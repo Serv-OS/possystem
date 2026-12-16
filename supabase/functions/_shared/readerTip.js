@@ -38,6 +38,8 @@
 // time rule (TipAmount explains the difference EXACTLY) keeps no cap, as before.
 
 /** Tip write attempts: now, then after 250 ms, then after 750 ms (under 1.5 s). */
+import { venueWordsIn } from './venueWords.js';   // 5.12.313: UK and US words
+
 export const TIP_WRITE_RETRY_DELAYS_MS = Object.freeze([0, 250, 750]);
 /** A heal credits at most this percentage of the bill... */
 export const TIP_HEAL_MAX_PCT = 50;
@@ -598,7 +600,12 @@ export function healActivity({ ref, tipMinor, fromMinor, toMinor, currency = 'GB
  * @param {{ kind: string, reason?: string, ref?: string|null, reportedMinor?: number|null, chargeMinor?: number|null, tipMinor?: number|null, currency?: string }} p
  * @returns {{ title: string, body: string, severity: 'action' }}
  */
-export function mismatchAlert({ kind, reason, ref, reportedMinor, chargeMinor, tipMinor, currency = 'GBP' }) {
+export function mismatchAlert(p) {
+  const a = mismatchWords(p);
+  // 5.12.313: our own sentence, read for the venue: the check, canceled. The figures and the ref never change.
+  return { ...a, body: venueWordsIn(a.body, ['bill', 'cancelled'], p.currency || 'GBP') };
+}
+function mismatchWords({ kind, reason, ref, reportedMinor, chargeMinor, tipMinor, currency = 'GBP' }) {
   const where = 'Check it in Back Office, Card readers, Payments that need checking.';
   if (kind === 'reversed') {
     return {

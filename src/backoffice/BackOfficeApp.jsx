@@ -156,6 +156,7 @@ import BetaTag from '../components/BetaTag';
 // pairing and its config, which unpaired a real till in another tab of this browser. Now only
 // the Back Office placeholder is dropped; a real pairing and its config are left alone.
 import { dropAdminPlaceholder } from '../lib/masterTillDevice';
+import { activeText, activeWord } from '../lib/venueWords.js';   // 5.12.313: UK and US words
 
 // Open-group height for the sidebar's collapse animation: rows are ~34px (8px padding, 12.8px
 // text, 1px gap) plus the list's own padding. Generous per row so nothing is ever clipped; the
@@ -1788,7 +1789,7 @@ const SOURCE_META = [
   { key:'catering', label:'Catering',        color:'#14b8a6' },
   { key:'delivery', label:'Delivery apps',   color:'#ef4444' },
 ];
-const ORDER_TYPE_LABEL = { 'dine-in':'Dine-in', takeaway:'Takeaway', collection:'Collection', delivery:'Delivery', 'bar-tab':'Bar tab', counter:'Counter', 'drive-thru':'Drive thru' };
+const ORDER_TYPE_LABEL = { 'dine-in':'Dine-in', get takeaway() { return activeWord('Takeaway'); }, get collection() { return activeWord('Collection'); }, delivery:'Delivery', 'bar-tab':'Bar tab', counter:'Counter', 'drive-thru':'Drive thru' };
 function payBucket(method) {
   const m = (method || '').toLowerCase();
   if (m.includes('split'))   return 'Split';
@@ -1977,7 +1978,7 @@ function BOOverview({ setSection, canOpen = () => true, orgCtx, aiItems = null, 
               rows={Object.entries(snap.products).map(([name,v])=>({ name, ...v })).sort((a,b)=>b.qty-a.qty).slice(0,6).map(p => ({ label:p.name, value:p.qty, color:'var(--grn)', display:`${p.qty} · ${money(p.rev)}` }))}/>
             <SnapCard title="How people paid" onClick={toReports} empty="No payments yet today"
               rows={Object.entries(snap.methods).sort((a,b)=>b[1]-a[1]).map(([m,total]) => ({ label:m, value:total, color:'var(--blu)', display:money(total) }))}/>
-            <SnapCard title="Eat in or take out" onClick={toReports} empty="No sales yet today"
+            <SnapCard title={activeText('[[Eat in]] or take out')} onClick={toReports} empty="No sales yet today"
               rows={Object.entries(snap.types).sort((a,b)=>b[1]-a[1]).map(([t,total]) => ({ label: ORDER_TYPE_LABEL[t] || t, value:total, color:'#e8a020', display:money(total) }))}/>
             <section className="ov-card">
               <div className="ov-card-h"><h3>Discounts, tips and refunds</h3></div>
@@ -2058,7 +2059,7 @@ function OnlineOrderingSection({ setSection }) {
     <div style={{ padding:'32px 40px', maxWidth:880 }}>
       <div style={{ fontSize:22, fontWeight:800, color:'var(--t1)', marginBottom:4, display:'flex', alignItems:'center', gap:8 }}><Icon name="globe" size={20} />Online ordering</div>
       <div style={{ fontSize:13, color:'var(--t3)', marginBottom:24 }}>
-        Customer-facing surfaces for online (collection / delivery) and QR table-side ordering.
+        Customer-facing surfaces for online ({activeWord('collection')} / delivery) and QR table-side ordering.
       </div>
 
       {loading && <div style={{ color:'var(--t4)', fontSize:13 }}>Loading…</div>}
@@ -2080,7 +2081,7 @@ function OnlineOrderingSection({ setSection }) {
               slug={slug}
               urlSuffix=""
               root={ROOT}
-              desc="Remote orders — collection / delivery, customer details, Adyen checkout."
+              desc={activeText('Remote orders — [[collection]] / delivery, customer details, Adyen checkout.')}
               setSection={setSection}/>
             <StatusCard
               title="QR table-side"

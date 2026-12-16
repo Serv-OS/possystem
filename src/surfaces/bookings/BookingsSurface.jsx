@@ -53,6 +53,7 @@ import WidgetScreen from './WidgetScreen.jsx';
 // 17 Oct 2026 (v5.11.73, PR 295 follow up): the booking requests inbox lives in the top bar, so
 // its count, its button and its alert are on every screen (it was in the Timeline header only).
 import RequestsInbox from './RequestsInbox.jsx';
+import { activeText } from '../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 const NAV = [
   { k: 'service',  label: 'Service',  icon: 'home' },
@@ -418,7 +419,7 @@ function PinScreen({ loc, venueName, onOk }) {
     setBusy(true);
     const data = await waitlistPinLogin(loc, p);
     setBusy(false);
-    if (!data?.ok) { setErr('PIN not recognised'); setPin(''); return; }
+    if (!data?.ok) { setErr(activeText('PIN not [[recognised]]')); setPin(''); return; }
     try { window.localStorage.setItem(pinLengthKey(loc), String(p.length)); } catch { /* private mode */ }
     setPinLen(venuePinLength(p.length));
     onOk({ id: data.id, name: data.name, role: data.role });

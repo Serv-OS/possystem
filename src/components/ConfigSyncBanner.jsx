@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useStore } from '../store';
 import { isMsmAutoApply, PENDING_WORDS } from '../lib/msm/msmTill.js';
+import { localeTimeString } from '../lib/venueDates.js';   // 5.12.313: the venue's way
 
 /**
  * Shows a sticky banner on the POS when the Back Office has pushed a config update.
@@ -18,7 +19,7 @@ export default function ConfigSyncBanner() {
 
   const snap = configUpdateSnapshot;
   const time = snap?.pushedAt
-    ? new Date(snap.pushedAt).toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' })
+    ? localeTimeString(new Date(snap.pushedAt), { hour:'2-digit', minute:'2-digit' })
     : 'just now';
 
   const handleApply = () => {

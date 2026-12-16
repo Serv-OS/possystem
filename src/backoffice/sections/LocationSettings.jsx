@@ -13,7 +13,8 @@ import SiteKindCard from './stock/SiteKindCard';
 import CaloriesCard from './stock/CaloriesCard';
 import { Icon } from '../../components/ServOSIcons';
 import { TIMEZONE_GROUPS, TIMEZONES } from '../../lib/timezones';
-import { localeTimeString, venueHhmm } from '../../lib/venueDates';
+import { localeTimeString, storedTime, venueHhmm } from '../../lib/venueDates';
+import { activeText, activeWord } from '../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 // v5.7.29: the venue timezone drives EVERY business-time decision in the
 // system (menu schedules, dayparts, booking slots, report days, auto-capture
@@ -427,12 +428,12 @@ export default function LocationSettings() {
 
       {/* v4.6.60: Collection lead time */}
       <div style={S.card}>
-        <div style={{ ...S.h2, display:'flex', alignItems:'center', gap:6 }}><Icon name="clock" size={15} />Collection lead time</div>
+        <div style={{ ...S.h2, display:'flex', alignItems:'center', gap:6 }}><Icon name="clock" size={15} />{activeWord('Collection')} lead time</div>
         <div style={S.desc}>
-          When a customer schedules a collection time, the kitchen ticket fires this many minutes before the collection time.
+          When a customer schedules a {activeWord('collection')} time, the kitchen ticket fires this many minutes before the {activeWord('collection')} time.
           Set to <strong>30</strong> for a normal kitchen. Set to <strong>0</strong> to fire immediately on send.
         </div>
-        <label style={S.label}>Fire to kitchen N minutes before collection</label>
+        <label style={S.label}>Fire to kitchen N minutes before {activeWord('collection')}</label>
         <select style={{ ...S.select, maxWidth:160 }} value={collectionLeadMin} onChange={e => setCollectionLeadMin(parseInt(e.target.value, 10) || 0)}>
           {Array.from({ length: 25 }, (_, i) => i * 5).map(m => (
             <option key={m} value={m}>{m === 0 ? 'Fire immediately' : `${m} minutes`}</option>
@@ -440,7 +441,7 @@ export default function LocationSettings() {
         </select>
         <div style={{ fontSize:11, color:'var(--t4)', marginTop:6 }}>
           {/* 5.12.57: the example reads the venue's clock words (7:00 PM at a US venue) */}
-          Example: customer collects at <strong style={{ color:'var(--t2)' }}>{venueHhmm('19:00', currency)}</strong>, lead time <strong style={{ color:'var(--t2)' }}>{collectionLeadMin} min</strong> → kitchen fires at <strong style={{ color:'var(--t2)' }}>{collectionLeadMin === 0 ? `${venueHhmm('19:00', currency)} (immediately)` : (() => { const m = ((19 * 60 - collectionLeadMin) % 1440 + 1440) % 1440; return venueHhmm(`${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`, currency); })()}</strong>.
+          Example: customer {activeWord('collects')} at <strong style={{ color:'var(--t2)' }}>{venueHhmm('19:00', currency)}</strong>, lead time <strong style={{ color:'var(--t2)' }}>{collectionLeadMin} min</strong> → kitchen fires at <strong style={{ color:'var(--t2)' }}>{collectionLeadMin === 0 ? `${venueHhmm('19:00', currency)} (immediately)` : (() => { const m = ((19 * 60 - collectionLeadMin) % 1440 + 1440) % 1440; return venueHhmm(`${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`, currency); })()}</strong>.
         </div>
       </div>
       </div>
@@ -571,13 +572,13 @@ export default function LocationSettings() {
       <div style={S.card}>
         <div style={{ ...S.h2, display:'flex', alignItems:'center', gap:6 }}><Icon name="user" size={15} />Customer details on the POS</div>
         <div style={S.desc}>
-          What the POS asks for when a customer goes on an order, for every order type: dine in, takeaway, collection and drive thru. Quick service: take just a name, or skip details completely.
+          What the POS asks for when a customer goes on an order, for every order type: dine in, {activeWord('takeaway')}, {activeWord('collection')} and drive thru. Quick service: take just a name, or skip details completely.
         </div>
         <div style={{ display:'flex', flexDirection:'column', gap:8 }}>
           {[
-            { value:'full', label:'Full details', sub:'Name and phone required on every order type. Collection time, email and notes available.' },
-            { value:'name', label:'Name only',    sub:'A name is enough. Takeaway and collection ask for nothing else; on dine in the phone stays optional, for loyalty.' },
-            { value:'none', label:'Not needed',   sub:'Nothing is asked. Takeaway and collection go straight through with a short order reference. Staff can still add a customer from the button, with a name alone.' },
+            { value:'full', label:'Full details', sub:activeText('Name and phone required on every order type. [[Collection]] time, email and notes available.') },
+            { value:'name', label:'Name only',    sub:activeText('A name is enough. [[Takeaway]] and [[collection]] ask for nothing else; on dine in the phone stays optional, for loyalty.') },
+            { value:'none', label:'Not needed',   sub:activeText('Nothing is asked. [[Takeaway]] and [[collection]] go straight through with a short order reference. Staff can still add a customer from the button, with a name alone.') },
           ].map(opt => {
             const active = takeawayDetails === opt.value;
             return (
@@ -642,7 +643,7 @@ function OnlineOrderingCard({
     <div style={S.card}>
       <div style={{ ...S.h2, display:'flex', alignItems:'center', gap:6 }}><Icon name="phone" size={15} />Online ordering & QR code</div>
       <div style={S.desc}>
-        Two customer-facing surfaces. <b>Online</b> is for remote orders (collection / delivery, pay online).
+        Two customer-facing surfaces. <b>Online</b> is for remote orders ({activeWord('collection')} / delivery, pay online).
         <b>QR table-side</b> is for in-store guests scanning a code at their table — fires straight into the table's session on the POS.
         Set a slug below and your URLs become {previewHost.includes('serv-os') ? <code style={{ color:'var(--acc)' }}>{previewHost}</code> : previewHost}.
       </div>
@@ -673,7 +674,7 @@ function OnlineOrderingCard({
           <div style={{ flex:1 }}>
             <div style={{ fontSize:13, fontWeight:700, color:'var(--t1)', display:'flex', alignItems:'center', gap:6 }}><Icon name="globe" size={14} />Online ordering</div>
             <div style={{ fontSize:11, color:'var(--t4)', marginTop:2 }}>
-              {slug ? <><code style={{ fontFamily:'var(--font-mono)' }}>{onlineUrl}</code> — collection / delivery, customer details, Adyen online checkout.</> : 'Set a slug above first.'}
+              {slug ? <><code style={{ fontFamily:'var(--font-mono)' }}>{onlineUrl}</code> — {activeWord('collection')} / delivery, customer details, Adyen online checkout.</> : 'Set a slug above first.'}
             </div>
           </div>
           <Toggle on={onlineEnabled} onChange={setOnlineEnabled} disabled={!slug}/>
@@ -863,7 +864,7 @@ function OpeningHoursCard({ hours, setHours, timezone, closedDateInput, setClose
                       )}
                       {endsBeforeStart && (
                         <div style={{ fontSize:11, color:'var(--amb, #b45309)', paddingLeft: idx > 0 ? 28 : 0 }}>
-                          Ends before it starts. For a late night, close at Midnight here and add Midnight to {w.close} on {nextDay}.
+                          Ends before it starts. For a late night, close at Midnight here and add Midnight to {storedTime(w.close)} on {nextDay}.
                         </div>
                       )}
                     </div>

@@ -1,5 +1,6 @@
 import { useStore } from '../store';
 import { Icon } from './ServOSIcons';
+import { localeTimeString } from '../lib/venueDates.js';   // 5.12.313: the venue's way
 
 /**
  * CardAdoptedBanner (30 Sep 2026): a card sale this till booked AFTER its checkout was closed.
@@ -18,7 +19,7 @@ export default function CardAdoptedBanner() {
   const dismiss = useStore(s => s.dismissCardAdoptedBanner);
   if (!banner?.text) return null;
   const time = banner.at
-    ? new Date(banner.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+    ? localeTimeString(new Date(banner.at), { hour: '2-digit', minute: '2-digit' })
     : null;
   return (
     <div role="alert" style={{

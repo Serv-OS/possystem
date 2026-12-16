@@ -20,6 +20,8 @@ import { withSiteColumn } from '../../../lib/reportSplit.js';
 import { StatTile, ExportBtn, EmptyState } from './_charts';
 import { toCsv, downloadCsv } from './_csv';
 import { bookingSites, siteDayOf, siteTimeOf, isoBounds } from './_bookingSites.js';
+import { activeText, activeUsWords } from '../../../lib/venueWords.js';   // 5.12.313: UK and US words
+import { localeDateString, storedTime } from '../../../lib/venueDates.js';   // 5.12.313: the venue's way
 
 const STATUS_FILTERS = [
   { id: 'all', label: 'All' },
@@ -151,7 +153,7 @@ export default function BookingPaymentsReport({ range = null, sites = [], fmtN =
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
               <StatTile label="Money taken" value={moneyMinor(t.taken, cur)} sub={`${moneyMinor(t.prepay, cur)} prepaid · ${moneyMinor(t.deposit, cur)} deposits · ${moneyMinor(t.refunded, cur)} refunded`} color="var(--grn)" />
               <StatTile label="No show and late cancel" value={moneyMinor(t.noShow, cur)} sub="charged to saved cards" color={t.noShow > 0 ? 'var(--grn)' : 'var(--t1)'} />
-              <StatTile label="Not on a check yet" value={fmtN(t.notOnCheck)} sub="money taken, not used on a bill" color={t.notOnCheck > 0 ? 'var(--amb,#e8a020)' : 'var(--t1)'} />
+              <StatTile label="Not on a check yet" value={fmtN(t.notOnCheck)} sub={activeText('money taken, not used on a [[bill]]')} color={t.notOnCheck > 0 ? 'var(--amb,#e8a020)' : 'var(--t1)'} />
               <StatTile label="Owed back" value={moneyMinor(t.owedBack, cur)} sub="to refund to guests" color={t.owedBack > 0 ? 'var(--red)' : 'var(--t1)'} />
               <StatTile label="Cards saved" value={fmtN(t.cardsSaved)} sub="nothing taken" color="var(--acc)" />
               <StatTile label="Failed" value={fmtN(t.failed)} sub="declined or errored" color={t.failed > 0 ? 'var(--red)' : 'var(--t1)'} />
@@ -181,12 +183,12 @@ export default function BookingPaymentsReport({ range = null, sites = [], fmtN =
         {shown.slice(0, SHOW_ROWS).map((l, i) => (
           <div key={`${l.siteId}:${l.id}`} title={l.note || undefined} style={{ ...gridRow(multi), ...rowSt, background: i % 2 ? 'var(--bg2)' : 'transparent' }}>
             {multi && <span style={cut}>{l.siteName}</span>}
-            <span style={{ ...mono, color: 'var(--t2)' }}>{l.day.slice(5)} {l.time}</span>
+            <span style={{ ...mono, color: 'var(--t2)' }}>{dayAndTime(l.day, l.time)}</span>
             <span><span style={{ fontSize:15, fontWeight: 800, padding: '2px 7px', borderRadius: 5, background: 'var(--bg3)', color: STATUS_COL[l.statusName] || 'var(--t3)', whiteSpace: 'nowrap' }}>{l.statusName}</span></span>
             <span style={{ ...cut, color: 'var(--t2)' }}>{l.kindName}</span>
             <span style={{ ...cut, color: 'var(--t1)', fontWeight: 600 }}>{l.guest || '-'}</span>
             <span style={{ ...cut, color: 'var(--t3)' }}>{l.table || '-'}</span>
-            <span style={{ ...mono, color: 'var(--t3)' }}>{l.bookingDate ? `${l.bookingDate.slice(5)} ${l.bookingTime}` : '-'}</span>
+            <span style={{ ...mono, color: 'var(--t3)' }}>{l.bookingDate ? dayAndTime(l.bookingDate, l.bookingTime) : '-'}</span>
             <span style={{ ...mono, color: 'var(--t3)' }}>{l.cardEnding ? `···${l.cardEnding}` : '-'}</span>
             <span style={{ ...mono, textAlign: 'right', color: l.taken ? 'var(--grn)' : 'var(--t3)', fontWeight: 700 }}>
               {l.kind === 'hold' ? <span style={{ color: 'var(--t4)', fontWeight: 400 }}>{l.holdMinor ? `hold ${moneyMinor(l.holdMinor, l.currency)}` : '-'}</span> : moneyMinor(l.amountMinor, l.currency)}
@@ -239,9 +241,11 @@ const mono = { fontFamily: 'var(--font-mono)', whiteSpace: 'nowrap' };
 const cut = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
 const headSt = { padding: '9px 14px', background: 'var(--bg3)', borderBottom: '1px solid var(--bdr)', fontSize:15, fontWeight: 700, color: 'var(--t4)', gap: 8 };
 const rowSt = { padding: '9px 14px', borderBottom: '1px solid var(--bdr)', fontSize:15, alignItems: 'center', gap: 8 };
+const dayAndTime = (day, time) => (activeUsWords() ? `${localeDateString(new Date(`${day}T12:00:00`), { day: 'numeric', month: 'short' })} ${storedTime(time)}` : `${day.slice(5)} ${time}`);
 const gridRow = (multi) => ({
-  display: 'grid', minWidth: multi ? 1080 : 960,
-  gridTemplateColumns: `${multi ? '110px ' : ''}100px 96px 110px 1.3fr 80px 100px 70px 90px 78px 86px`,
+  display: 'grid', minWidth: (multi ? 1080 : 960) + (activeUsWords() ? 110 : 0),
+  // Paid and Booking hold a day and a time: 'Dec 16 12:30 PM' at a US venue
+  gridTemplateColumns: activeUsWords() ? `${multi ? '110px ' : ''}152px 96px 110px 1.3fr 80px 152px 70px 90px 78px 86px` : `${multi ? '110px ' : ''}100px 96px 110px 1.3fr 80px 100px 70px 90px 78px 86px`,
 });
 const chip = (on) => ({
   padding: '5px 11px', borderRadius: 999, fontSize:15, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit',

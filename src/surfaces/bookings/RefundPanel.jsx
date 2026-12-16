@@ -13,6 +13,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { moneyMinor } from '../../lib/currency';
 import { loadBookingMoney, refundBookingPayment } from '../../lib/bookings/hostData.js';
+import { activeWord, activeWordsIn } from '../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 const KIND = { prepay: 'prepaid', deposit: 'deposit' };
 const inp = {
@@ -72,7 +73,7 @@ export default function RefundPanel({ b, backOffice = false, by = null, onChange
       onChanged?.();
       return;
     }
-    setMsg({ ok: false, text: out?.error || 'Refund NOT made. Try again.' });
+    setMsg({ ok: false, text: activeWordsIn(out?.error, ['bill', 'recognised', 'cancelled']) || 'Refund NOT made. Try again.' });
     // Held as pending (Adyen did not answer): show the row on its way, and never offer it again.
     if (out?.pending) { setOpen(null); setPin(''); setNonce((n) => n + 1); onChanged?.(); }
   };
@@ -95,10 +96,10 @@ export default function RefundPanel({ b, backOffice = false, by = null, onChange
               )}
             </div>
             {r.refundDueMinor > 0 && r.leftMinor > 0 && (
-              <div style={{ fontSize: 12, color: 'var(--orn)', fontWeight: 700, marginTop: 4 }}>{moneyMinor(r.refundDueMinor)} was not used on the bill. Give it back with Refund.</div>
+              <div style={{ fontSize: 12, color: 'var(--orn)', fontWeight: 700, marginTop: 4 }}>{moneyMinor(r.refundDueMinor)} was not used on the {activeWord('bill')}. Give it back with Refund.</div>
             )}
             {seatedHold && r.leftMinor > 0 && (
-              <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 4, lineHeight: 1.4 }}>Seated: this money comes off the bill. Refund anything left over after the bill closes.</div>
+              <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 4, lineHeight: 1.4 }}>Seated: this money comes off the {activeWord('bill')}. Refund anything left over after the {activeWord('bill')} closes.</div>
             )}
             {(r.refunds || []).map((x) => (
               <div key={x.id} style={{ fontSize: 12, marginTop: 4, color: x.status === 'failed' ? 'var(--red)' : x.status === 'pending' ? 'var(--t3)' : 'var(--grn)' }}>

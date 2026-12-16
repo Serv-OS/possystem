@@ -42,6 +42,7 @@ import { Btn, Pill, Switch, Segmented, Popover, SiteChecklist, MenuButton, Notic
 import { ui, money } from './msmStyle';
 // 5.12.57 (US basics, batch 6): the words name the venue's own tax (VAT at a UK venue, unchanged).
 import { activeTaxText as tt } from '../../../lib/taxWords';
+import { activeWord } from '../../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 // The product column. 5.12.265 (Peter: "the product box is too small ... names seem squashed"): up to
 // 520 px and a third of the grid (it was 300 px and a quarter), narrower on an iPad so the site
@@ -475,7 +476,7 @@ export default function MsmGrid({ ix, live, eff, sites, staged, ctx, stage, edit
             </div>
             <div style={{ ...headCell, width: DEF_W }} title={tt(mode === 'vat' ? 'The group\'s VAT for this order type' : 'The price every site follows unless it has its own')}>
               {mode === 'vat' ? <>{tt('Group VAT')}<br /><span style={{ fontWeight: 500, color: 'var(--t4)' }}>{TAX_TYPE_WORDS[taxKey]}</span></>
-                : <>Group price<br /><span style={{ fontWeight: 500, color: 'var(--t4)' }}>{channel ? `${CHANNEL_LABELS[channel]} (blank = ${channel === 'driveThru' ? 'takeaway' : 'standard'})` : 'Standard price'}</span></>}
+                : <>Group price<br /><span style={{ fontWeight: 500, color: 'var(--t4)' }}>{channel ? `${CHANNEL_LABELS[channel]} (blank = ${channel === 'driveThru' ? activeWord('takeaway') : 'standard'})` : 'Standard price'}</span></>}
             </div>
             {cols.map((s) => (
               <div key={s.id} role="columnheader" style={{ ...headCell, width: siteW, position: 'relative' }} title={s.name} aria-label={s.name}

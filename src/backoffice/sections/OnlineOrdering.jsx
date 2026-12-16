@@ -25,6 +25,7 @@ import { Icon } from '../../components/ServOSIcons';
 // 5.12.57: the tab money labels use the venue's own symbol, never a typed pound.
 import { currencySymbol } from '../../lib/currency';
 import { activeRegionPack } from '../../lib/regionPack';
+import { activeText, activeWord } from '../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 // Icon sitting inline before button or line text.
 const IC_INLINE = { display:'inline-block', verticalAlign:'-2px', marginRight:6 };
@@ -411,7 +412,7 @@ export default function OnlineOrdering({ setSection, canOpen = () => true }) {
     if (ccNow.qr !== ccWas.qr || ccNow.label !== (ccWas.label || '').replace(/\s+/g, ' ').trim()) {
       const { data: b, error: be } = await patchBranding(opsLocId, counterCollectPatch(ccNow));
       if (be || !b) {
-        setError('Counter collect QR could not save: ' + (be?.message || 'no answer') + '. Try again.');
+        setError(activeText('[[Counter collect]] QR could not save: ') + (be?.message || 'no answer') + '. Try again.');
         setSaving(false);
         return;
       }
@@ -518,7 +519,7 @@ export default function OnlineOrdering({ setSection, canOpen = () => true }) {
       <div style={S.card}>
         <div style={{ ...S.h2, display:'flex', alignItems:'center', gap:6 }}><Icon name="palette" size={15} />Branding</div>
         <div style={S.desc}>
-          Your logo, colours, header style, header photo and page background for the online ordering &amp;
+          Your logo, {activeWord('colours')}, header style, header photo and page background for the online ordering &amp;
           catering pages are all set in <b>one place now — Back office → Menu appearance</b>, with a live
           preview. This screen no longer edits branding, so the two can’t overwrite each other. (The kiosk
           is still branded separately in Kiosk settings.)
@@ -533,17 +534,17 @@ export default function OnlineOrdering({ setSection, canOpen = () => true }) {
         </div>
 
         <Field
-          label="Collection wait quoted to customers (minutes)"
+          label={activeText('[[Collection]] wait quoted to customers (minutes)')}
           type="number" min="0"
           value={leadMin}
           onChange={v => setLeadMin(parseInt(v, 10) || 0)}
-          help={`The wait shown online, at the kiosk, on a QR menu and to staff taking a phone order. Nothing can be collected sooner than ${leadMin} minute${leadMin === 1 ? '' : 's'} from now. Separate from "Fire to kitchen N minutes before collection" in Location Settings, which is when the kitchen STARTS a pre-order.`}/>
+          help={activeText(`The wait shown online, at the kiosk, on a QR menu and to staff taking a phone order. Nothing can be [[collected]] sooner than ${leadMin} minute${leadMin === 1 ? '' : 's'} from now. Separate from "Fire to kitchen N minutes before [[collection]]" in Location Settings, which is when the kitchen STARTS a pre-order.`)}/>
 
         {/* v5.8.18: some venues only take orders for the day. */}
         <div style={{ marginTop: 14, paddingTop: 14, borderTop: '1px solid var(--bdr)' }}>
           <div style={{ ...S.label, marginBottom: 2 }}>Orders in advance</div>
           <div style={{ fontSize: 11.5, color: 'var(--t4)', lineHeight: 1.55, marginBottom: 10 }}>
-            How far ahead a customer can schedule a collection or delivery. <b>0</b> means today only: the
+            How far ahead a customer can schedule a {activeWord('collection')} or delivery. <b>0</b> means today only: the
             Schedule option only offers times later today. Leave blank for 7 days.
           </div>
           <Field label="Days ahead customers can order (0 = today only)" type="number" min="0"
@@ -555,7 +556,7 @@ export default function OnlineOrdering({ setSection, canOpen = () => true }) {
         <div style={{ marginTop: 14, paddingTop: 14, borderTop: '1px solid var(--bdr)' }}>
           <div style={{ ...S.label, marginBottom: 2 }}>Add time when the kitchen is busy</div>
           <div style={{ fontSize: 11.5, color: 'var(--t4)', lineHeight: 1.55, marginBottom: 10 }}>
-            Optional. Leave blank and the collection time above is used all day, however busy you are.
+            Optional. Leave blank and the {activeWord('collection')} time above is used all day, however busy you are.
             Only orders still being cooked count. Orders already made and waiting on the shelf do not.
           </div>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>
@@ -760,7 +761,7 @@ function QrSettingsBlock({
           <button onClick={() => setPaymentMode('both')}     style={radioStyle(paymentMode === 'both')}>Both</button>
         </div>
         <div style={{ fontSize: 11, color: 'var(--t4)', marginTop: 6, lineHeight: 1.5 }}>
-          Pay-now charges immediately. Open-tab pre-authorises the card and bills at end (lands in commit 3).
+          Pay-now charges immediately. Open-tab {activeWord('pre-authorises')} the card and bills at end (lands in commit 3).
         </div>
       </div>
 
@@ -802,7 +803,7 @@ function QrSettingsBlock({
           </div>
 
           <Field
-            label={`Pre-authorisation hold (${currencySymbol()})`}
+            label={activeText(`[[Pre-authorisation]] hold (${currencySymbol()})`)}
             type="number" min="0"
             value={tabPreAuth}
             onChange={v => setTabPreAuth(parseFloat(v) || 0)}
@@ -824,7 +825,7 @@ function QrSettingsBlock({
               type="number" min="0"
               value={tabSurchargePct}
               onChange={v => setTabSurchargePct(parseFloat(v) || 0)}
-              help="0 = none. Applied on top of the bill if force-closed."/>
+              help={activeText('0 = none. Applied on top of the [[bill]] if force-closed.')}/>
             <Field
               label={`Left-open surcharge (${currencySymbol()} flat)`}
               type="number" min="0"
@@ -943,7 +944,7 @@ function GroupLinkCard({ group }) {
       </div>
       <div style={S.desc}>
         {group.brandVenue
-          ? <>The page wears <b>{group.brandVenue}</b>'s Menu appearance (header image, logo, colour and background): the venue with the most complete look.{group.brandHasHero ? '' : ' Add a header image to any venue and the page uses it.'}</>
+          ? <>The page wears <b>{group.brandVenue}</b>'s Menu appearance (header image, logo, {activeWord('colour')} and background): the venue with the most complete look.{group.brandHasHero ? '' : ' Add a header image to any venue and the page uses it.'}</>
           : <>No venue has a Menu appearance yet, so the page shows the default look. Set one in Menu appearance.</>}
       </div>
       <div style={{ display:'flex', gap:8, alignItems:'center', flexWrap:'wrap' }}>
@@ -1117,15 +1118,15 @@ function CounterQrBox({ slug, on, setOn, label, setLabel }) {
 
   return (
     <div style={{ marginTop: 18, paddingTop: 14, borderTop: '1px solid var(--bdr)' }}>
-      <div style={{ ...S.label, marginBottom: 2 }}>Counter collect QR</div>
+      <div style={{ ...S.label, marginBottom: 2 }}>{activeWord('Counter collect')} QR</div>
       <div style={{ fontSize: 11.5, color: 'var(--t4)', lineHeight: 1.55, marginBottom: 10 }}>
         One QR code for the counter, the wall or the tables, with no table number. The customer orders, pays,
-        and collects at the counter. Taxed as eat in. If they give their mobile, the text says their order is
-        ready to collect at the counter. The kiosk has its own Counter collect switch in Kiosk settings.
+        and {activeWord('collects')} at the counter. Taxed as {activeWord('eat in')}. If they give their mobile, the text says their order is
+        ready to {activeWord('collect')} at the counter. The kiosk has its own {activeWord('Counter collect')} switch in Kiosk settings.
       </div>
       <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: 'pointer', marginBottom: 10 }}>
         <input type="checkbox" checked={!!on} onChange={(e) => setOn(e.target.checked)} />
-        Turn on the Counter collect QR
+        Turn on the {activeWord('Counter collect')} QR
       </label>
       {on && (
         <>

@@ -17,9 +17,10 @@ import { extraMenusChangeWords, menuKeyNames, allExtraMenus, mainMenuWords } fro
 import { activeTaxWords } from '../taxWords.js';
 // 5.12.124: a Combo's steps in words (lib/combo.js).
 import { comboStepsOf, stepsSummary } from '../combo.js';
+import { activeWord } from '../venueWords.js';   // 5.12.313: UK and US words
 
 const listOf = (v) => (Array.isArray(v) ? v : []);
-const TAX_WORDS = { 'dine-in': 'eat in', takeaway: 'takeaway', delivery: 'delivery', bar: 'bar tab' };
+const TAX_WORDS = { get 'dine-in'() { return activeWord('eat in'); }, get takeaway() { return activeWord('takeaway'); }, delivery: 'delivery', bar: 'bar tab' };
 // Fields a sentence above already covers, per target (the rest get one plain line each change, so
 // every change has a sentence before Add to draft and Publish: design 6.4, round 2 review).
 const COVERED = {
@@ -242,7 +243,7 @@ export function summarise(changes, central, opts = {}) {
       // 5.12.115 "Sold as" (lib/soldAs.js): the order types a product is sold on live beside the
       // "where it shows" switches. A change to them gets its own sentence, in its own words.
       if (ch.target === 'product' && rest.includes('visibility') && !sameSoldAs({ visibility: a.visibility }, { visibility: b.visibility })) {
-        const sum = soldAsSummary({ visibility: a.visibility });
+        const sum = soldAsSummary({ visibility: a.visibility }, activeWord);
         out.push(`${pName(ch.entity_id)}: now ${sum ? `${sum.charAt(0).toLowerCase()}${sum.slice(1)}` : 'sold on every order type'} at every site${when}.`);
         rest = rest.filter((k) => k !== 'visibility');
       }

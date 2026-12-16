@@ -82,6 +82,9 @@ import { compareMenuItems } from '../lib/menuItemOrder.js';
 // to say, and nothing at all if it ever fails (bookings/GuestTags.jsx, lib/bookings/tillGuestTags.js).
 import { TillGuestTags } from './bookings/GuestTags.jsx';
 import { showPhone } from '../lib/regionPack';   // 5.12.212: (801) 555-1234 at a US venue
+import { activeOrderType, activeText, activeUsWords, activeWord } from '../lib/venueWords.js';   // 5.12.313: UK and US words
+import { activeTaxText } from '../lib/taxWords.js';   // 5.12.313: UK and US words
+import { localeString, localeTimeString, storedTime } from '../lib/venueDates.js';   // 5.12.313: the venue's way
 
 const COURSE_COLORS = {
   0:{label:'Immediate',color:'#22d3ee',bg:'rgba(34,211,238,.1)'},
@@ -158,7 +161,7 @@ export default function POSSurface() {
     // refunds made today on earlier sales, which come off today as in Daily trading.
     const { sales, payments, sources } = summariseShift(checks, { range: businessDayRange({ now, timezone, dayStart }), refundRows: st.closedChecks, currency: cfg.currency });
     let printedAtText = '';
-    try { printedAtText = new Date(now).toLocaleString('en-GB', { timeZone: timezone, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch { /* optional */ }
+    try { printedAtText = localeString(new Date(now), { timeZone: timezone, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch { /* optional */ }
     try {
       const res = await printService.printShiftReport({
         kind, venueName: cfg.name || st.locationProfile?.name || '', dayLabel: businessDayOf(now, timezone, dayStart) || '',
@@ -442,13 +445,16 @@ export default function POSSurface() {
     () => allowedCategoryIds(menuCategories, deviceMenuId, _categoryLinks),
     [menuCategories, deviceMenuId, _categoryLinks]);
   // Drive thru (16 Sep 2026) shows only when the device profile ticks it, like every type here.
-  const ALL_ORDER_TYPES = [['dine-in','dinein','Dine in'],['takeaway','takeaway','Takeaway'],['collection','collect','Collect'],['drive-thru','drivethru','Drive thru']];
+  // 5.12.313: the venue's country is read once for the whole screen, never per button.
+  const usVenue = activeUsWords();
+  const ALL_ORDER_TYPES = [['dine-in','dinein','Dine in'],['takeaway','takeaway',usVenue ? 'To go' : 'Takeaway'],['collection','collect',usVenue ? 'Pickup' : 'Collect'],['drive-thru','drivethru','Drive thru']];
+  const notForWord = activeWord(SOLD_AS_WORDS[soldAsKey(orderType)] || 'this order');   // the greyed tiles
   const visibleOrderTypes = ALL_ORDER_TYPES.filter(([t]) => allowedOrderTypes.includes(t));
   // The order header, reprint title and send toast print the raw key ('takeaway'), which
   // reads fine until a key carries a hyphen. Only drive thru is mapped so no other venue
   // sees a change.
   const ORDER_TYPE_LABEL = { 'drive-thru': 'Drive thru' };
-  const orderTypeLabel = ORDER_TYPE_LABEL[orderType] || orderType;
+  const orderTypeLabel = usVenue ? activeOrderType(orderType) : ORDER_TYPE_LABEL[orderType] || orderType;
 
   const [cat, setCat]             = useState('quick');
   const [subCat, setSubCat]       = useState(null);
@@ -828,7 +834,7 @@ export default function POSSurface() {
   // on (wine on a takeaway). The switch is refused with the names, and the caller is told (false).
   const handleTypeChange = (t) => {
     const stuck = linesNotSoldAs(items, t, rawItems);
-    if (stuck.length) { showToast(switchBlockedWords(stuck, t), 'error'); return false; }
+    if (stuck.length) { showToast(switchBlockedWords(stuck, t, activeWord), 'error'); return false; }
     if (t!=='dine-in') {
       // v5.5.799: quick-service venues — 'Not needed' skips the customer prompt on
       // takeaway/collection entirely; the order carries its short ref like an unnamed walk-in.
@@ -848,7 +854,7 @@ export default function POSSurface() {
     if (eightySixIds.includes(item.id)) { showToast(`${item.name} is 86'd`,'error'); return; }
     // 5.12.115 (Peter, 26 Nov 2026: "grey it out and say not available for X order type when
     // clicked"): the tile is greyed, and a tap says why. Nothing is added.
-    if (!isSoldAs(item, orderType, rawItems)) { showToast(notSoldAsWords(item, orderType), 'error'); return; }
+    if (!isSoldAs(item, orderType, rawItems)) { showToast(notSoldAsWords(item, orderType, activeWord), 'error'); return; }
     // v5.5.311: also block when this item's tracked stock is exhausted, even if
     // it isn't (yet) in eightySixIds. Guards the cross-device oversell window
     // where another terminal sold the last unit (dailyCounts arrives via
@@ -1148,7 +1154,7 @@ export default function POSSurface() {
         // shape the send modal's Counter choice writes), so Orders shows its short ref.
         if (!customerNow?.name) setCustomer(typeNow === 'dine-in' ? { name: '', isASAP: true, channel: 'counter' } : { name: '', isASAP: true });
         const name = customerNow?.name;
-        const type = ORDER_TYPE_LABEL[typeNow] || typeNow;
+        const type = usVenue ? activeOrderType(typeNow) : ORDER_TYPE_LABEL[typeNow] || typeNow;
         setShowCheckout(false);
         sendToKitchen();
         // v4.6.5 follow-up: clear the POS after send, matching every OrderTypeModal branch
@@ -1400,7 +1406,7 @@ export default function POSSurface() {
         <div style={{width:32,height:32,borderRadius:'50%',background:'var(--acc-d)',border:'1.5px solid var(--acc-b)',display:'flex',alignItems:'center',justifyContent:'center',fontSize:11,fontWeight:800,color:'var(--acc)',flexShrink:0}}>{customerInitials(customer.name, customer.phone)}</div>
         <div style={{flex:1,minWidth:0}}>
           <div style={{fontSize:13,fontWeight:700,color:'var(--t1)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{customerLabel(customer.name)}{stampChip(customer.stampSummary) ? <span style={{fontSize:11,fontWeight:800,color:'var(--acc)',marginLeft:6,display:'inline-flex',alignItems:'center',gap:3,verticalAlign:'-1px'}}><EmojiIcon value={customer.stampSummary[0]?.icon} fallback="cup" size={12} />{stripEmoji(stampChip(customer.stampSummary))}</span> : null}</div>
-          <div style={{fontSize:11,color:'var(--t3)'}}>{showPhone(customer.phone)}{orderType==='collection'?<> · {customer.isASAP?<><Icon name="bolt" size={11} style={{display:'inline-block',verticalAlign:'-2px',marginRight:4}} />ASAP</>:<><Icon name="clock" size={11} style={{display:'inline-block',verticalAlign:'-2px',marginRight:4}} />{customer.collectionTime}</>}</>:orderType==='dine-in'?(activeTableId?' · Guest':' · Named order'):''}</div>
+          <div style={{fontSize:11,color:'var(--t3)'}}>{showPhone(customer.phone)}{orderType==='collection'?<> · {customer.isASAP?<><Icon name="bolt" size={11} style={{display:'inline-block',verticalAlign:'-2px',marginRight:4}} />ASAP</>:<><Icon name="clock" size={11} style={{display:'inline-block',verticalAlign:'-2px',marginRight:4}} />{storedTime(customer.collectionTime)}</>}</>:orderType==='dine-in'?(activeTableId?' · Guest':' · Named order'):''}</div>
           {/* v5.5.894: persistent allergy warning — the attach toast is only ~3s */}
           {Array.isArray(customer.allergens)&&customer.allergens.length>0&&(
             <div style={{fontSize:11,fontWeight:800,color:'var(--red)',marginTop:2}}>
@@ -1571,9 +1577,9 @@ export default function POSSurface() {
                   _entries.map(e => {
                     const sign = _SIGN[e.type] ?? 0;
                     const amt = Number(e.amount) || 0;
-                    const tStr = new Date(e.timestamp || Date.now()).toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' });
+                    const tStr = localeTimeString(new Date(e.timestamp || Date.now()), { hour:'2-digit', minute:'2-digit' });
                     return (
-                      <div key={e.id} style={{ display:'grid', gridTemplateColumns:'60px 1fr auto', gap:10, padding:'5px 0', fontSize:12, alignItems:'baseline' }}>
+                      <div key={e.id} style={{ display:'grid', gridTemplateColumns: usVenue ? '68px 1fr auto' : '60px 1fr auto', gap:10, padding:'5px 0', fontSize:12, alignItems:'baseline' }}>
                         <span style={{ color:'var(--t4)', fontFamily:'var(--font-mono)' }}>{tStr}</span>
                         <span style={{ color:'var(--t2)' }}>{_TYPE_LABEL[e.type] || e.type}{e.reason ? <span style={{ color:'var(--t4)' }}> &middot; {e.reason}</span> : null}</span>
                         <span style={{ color: sign > 0 ? 'var(--grn)' : sign < 0 ? 'var(--red)' : 'var(--t4)', fontFamily:'var(--font-mono)', fontWeight:700 }}>
@@ -1961,7 +1967,7 @@ export default function POSSurface() {
                   ) : (
                     <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',fontSize:11,color:'var(--red)',marginBottom:3,padding:'2px 0'}}>
                       <span>Delivery unavailable{deliveryQuote.reason === 'out_of_radius' ? ' — out of range' : deliveryQuote.reason === 'out_of_coverage' ? ' — outside courier area' : deliveryQuote.reason === 'not_configured' ? ' — not set up' : deliveryQuote.reason === 'disabled' ? '' : ''}</span>
-                      <span style={{fontSize:10,color:'var(--t4)'}}>offer collection</span>
+                      <span style={{fontSize:10,color:'var(--t4)'}}>offer {activeWord('collection')}</span>
                     </div>
                   )
                 )}
@@ -2092,7 +2098,7 @@ export default function POSSurface() {
               // v5.5.657: delivery gates — can't take payment for an undeliverable address or
               // an order below the delivery minimum.
               if (orderType === 'delivery' && deliveryQuote) {
-                if (!deliveryQuote.available) { showToast('Delivery unavailable for this address — switch to collection or takeaway.', 'error'); return; }
+                if (!deliveryQuote.available) { showToast(activeText('Delivery unavailable for this address — switch to [[collection]] or [[takeaway]].'), 'error'); return; }
                 if (deliveryQuote.belowMinimum) { showToast(`Minimum delivery order is ${deliveryQuote.minOrderMinor != null ? money(deliveryQuote.minOrderMinor/100) : 'higher'} — add more items or change the order type.`, 'error'); return; }
               }
               openCheckout();   // 30 Sep 2026: flag number (when the profile asks), allergen gate, checkout
@@ -2462,7 +2468,7 @@ export default function POSSurface() {
                           <div style={{display:'flex',gap:3,flexDirection:'column',alignItems:'flex-end'}}>
                             {notForType&&(
                               <span data-testid="pos-not-sold-as" style={{fontSize:9,fontWeight:800,padding:'2px 6px',borderRadius:4,background:hasImg?'rgba(0,0,0,.6)':'var(--bg4)',color:hasImg?'#fff':'var(--t2)',border:'none',textAlign:'right'}}>
-                                Not for {SOLD_AS_WORDS[soldAsKey(orderType)] || 'this order'}
+                                Not for {notForWord}
                               </span>
                             )}
                             {count&&!is86&&(
@@ -2652,7 +2658,7 @@ export default function POSSurface() {
         return (
         <div className="modal-back"><div className="modal-box" style={{maxWidth:360}} data-testid="gift-amount-modal">
           <div style={{fontSize:16,fontWeight:600,marginBottom:6,color:'var(--t1)'}}>Gift card</div>
-          <div style={{fontSize:12,color:'var(--t3)',marginBottom:14}}>No VAT at the sale. The card is loaded or printed after payment.</div>
+          <div style={{fontSize:12,color:'var(--t3)',marginBottom:14}}>{activeTaxText('No VAT at the sale. The card is loaded or printed after payment.')}</div>
           <div style={{display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:8,marginBottom:12}}>
             {GIFT_CARD_PRESETS_MINOR.map(m=>(
               <button key={m} className="btn btn-ghost" style={{padding:'12px 0',fontSize:15,fontWeight:800,fontFamily:'var(--font-mono)'}} onClick={()=>add(m)}>{fmt(m)}</button>
@@ -2743,7 +2749,7 @@ export default function POSSurface() {
               store.sendToKitchen();
               store.clearWalkIn();
               // v5.5.799: 'Not needed' mode sends with no name — the order shows its short ref.
-              showToast(result.name ? `${result.name} — ${result.type} sent` : `${result.type} sent`, 'success');
+              showToast(result.name ? `${result.name} — ${activeOrderType(result.type)} sent` : `${activeOrderType(result.type)} sent`, 'success');
 
             } else if (result.type === 'delivery') {
               store.setCustomer({ name: result.name, phone: result.phone, address: result.address, isASAP: false });
@@ -2920,7 +2926,7 @@ function OrderItem({
             }}>
               {item.name}
               {/* v5.11.118: a gift card sold at the till is outside VAT and never discounted */}
-              {isGiftCardSaleLine(item) && <span data-testid="gift-line-no-vat" style={{fontSize:9,fontWeight:700,padding:'1px 5px',borderRadius:4,background:'var(--bg4)',color:'var(--t3)',letterSpacing:.04}}>no VAT</span>}
+              {isGiftCardSaleLine(item) && <span data-testid="gift-line-no-vat" style={{fontSize:9,fontWeight:700,padding:'1px 5px',borderRadius:4,background:'var(--bg4)',color:'var(--t3)',letterSpacing:.04}}>{activeTaxText('no VAT')}</span>}
               {isVoided && <span style={{fontSize:9,fontWeight:800,padding:'1px 5px',borderRadius:4,background:'var(--red-d)',color:'var(--red)',letterSpacing:.04}}>VOIDED</span>}
               {/* v5.7.27: pre-order line seated without its options chosen (how
                   is the steak cooked?) — amber badge opens the same options

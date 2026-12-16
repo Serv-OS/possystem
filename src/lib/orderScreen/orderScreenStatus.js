@@ -19,7 +19,7 @@
 
 // ── Constants ────────────────────────────────────────────────────────────────
 
-import { activeText, venueText } from '../venueWords.js';
+import { activeText, venueText, activeWord } from '../venueWords.js';
 
 export const CHANNELS = [
   { key: 'till', label: 'POS', group: 'venue' },
@@ -43,9 +43,9 @@ export const CHANNELS = [
 // Drive thru (16 Sep 2026) is written only by a till whose device profile enables it, so
 // a venue that never ticks it never sees it here beyond the tick box.
 export const ORDER_TYPES = [
-  { key: 'dine-in', label: 'Eat in' },
-  { key: 'takeaway', label: 'Takeaway' },
-  { key: 'collection', label: 'Collection' },
+  { key: 'dine-in', get label() { return activeWord('Eat in'); } },
+  { key: 'takeaway', get label() { return activeWord('Takeaway'); } },
+  { key: 'collection', get label() { return activeWord('Collection'); } },
   { key: 'delivery', label: 'Delivery' },
   { key: 'drive-thru', label: 'Drive thru' },
 ];

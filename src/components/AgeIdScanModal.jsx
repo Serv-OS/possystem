@@ -17,6 +17,7 @@ import { checkRow, withoutNewColumns } from '../lib/ageIdGate';
 import { legalDrinkingAge, isUsVenue } from '../lib/foodLaw';
 import { partsToYmd, ymdText } from '../lib/aamva';
 import { venueToday } from '../lib/venueDates';
+import { activeWord } from '../lib/venueWords.js';   // 5.12.313: UK and US words
 
 async function saveCheck(row) {
   let { error } = await supabase.from('challenge_21_checks').insert(row);
@@ -110,7 +111,7 @@ export default function AgeIdScanModal({ open, itemName, opsLocationId, onPass, 
         <div style={{ padding: 22, display: 'grid', gap: 14 }}>
           {phase === 'scan' && (
             <>
-              <div style={{ fontSize: 15, lineHeight: 1.5, color: 'var(--t1)' }}>Scan the barcode on the <b>back</b> of the driver's licence or ID with the scanner.</div>
+              <div style={{ fontSize: 15, lineHeight: 1.5, color: 'var(--t1)' }}>Scan the barcode on the <b>back</b> of the driver's {activeWord('licence')} or ID with the scanner.</div>
               <div style={{ padding: 16, borderRadius: 10, border: '2px dashed var(--bdr2)', textAlign: 'center', color: 'var(--t3)', fontSize: 13 }} data-testid="age-id-waiting">Waiting for the scan…</div>
               {error && <div style={{ color: 'var(--red)', fontSize: 13, fontWeight: 600 }}>{error}</div>}
               <div style={{ display: 'flex', gap: 10 }}>

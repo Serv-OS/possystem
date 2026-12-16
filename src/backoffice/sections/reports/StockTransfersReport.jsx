@@ -13,6 +13,7 @@ import { TabBar, Btn, EmptyLine, Segmented } from '../stock/stockUi';
 import { useExportFlow } from './ExportStatus';
 import { col, withSites, siteNameOf, toggleSort, sortLoaded, notesOf, whenAt, initialPick, initialSite } from '../../../lib/stock/reportView.js';
 import { money } from '../../../lib/currency';
+import { activeWord } from '../../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 const TITLE = 'Transfers and central kitchen';
 const SUB = 'What moved between sites, what is still on the road, shorts and disputes, the central kitchen\'s fill rate and margin, and recharges between companies.';
@@ -106,7 +107,7 @@ export default function StockTransfersReport({ orgId, sites, siteById, range, co
               <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', margin: '12px 0 10px' }}>
                 <b style={{ fontSize:17 }}>{TABS.find((x) => x.id === tab)?.label}{site ? ` at ${nameOf(site)}` : ''}</b>
                 {site && <Btn kind="link" small onClick={() => { setSite(null); setSort(null); }}>Every site</Btn>}
-                {tab === 'recharges' && <span style={{ fontSize:15, color: 'var(--t4)' }}>Only between sites in different legal companies (Xero organisations), at the price the site paid.</span>}
+                {tab === 'recharges' && <span style={{ fontSize:15, color: 'var(--t4)' }}>Only between sites in different legal companies (Xero {activeWord('organisations')}), at the price the site paid.</span>}
                 {tab === 'kitchen' && <span style={{ fontSize:15, color: 'var(--t4)' }}>Fill rate is what was sent against what was ordered.</span>}
               </div>
               {tab === 'kitchen' && kitchenSelf.length > 0 && (

@@ -29,6 +29,7 @@ import {
   loadKdsAutoStatusSettings, saveKdsAutoStatusSettings,
   loadNamesEnabled, LOGO_TYPES,
 } from '../../lib/orderScreen/orderScreenData';
+import { activeText, activeWordsIn } from '../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 const ABSENT_LINE = 'Order screens need a database update before you can use them. Ask ServOS support to switch them on.';
 const NAME_OPTIONS = [
@@ -305,8 +306,8 @@ function KeepPaidBox({ locId }) {
   return (
     <Box title="Paid POS orders" help={[
       'Turn this on when customers pay at the POS and then wait for their order.',
-      'Staff must tap Ready and then Collected in Orders Hub, so the order screen stays right.',
-      'Until staff tap Collected, the order stays open and adds to the wait time online and kiosk customers see.',
+      activeText('Staff must tap Ready and then [[Collected]] in Orders Hub, so the order screen stays right.'),
+      activeText('Until staff tap [[Collected]], the order stays open and adds to the wait time online and kiosk customers see.'),
       'Customers who gave a phone number or email may get messages when their order is confirmed and when it is ready.',
       'Each POS picks up this change the next time it starts.',
     ]}>
@@ -314,7 +315,7 @@ function KeepPaidBox({ locId }) {
         checked={value === true}
         disabled={value === null || busy}
         onChange={change}
-        label="Keep paid POS orders in Orders Hub until they are collected"
+        label={activeText('Keep paid POS orders in Orders Hub until they are [[collected]]')}
       />
       {msg.text && <div style={{ ...S.help, marginTop: 8, color: msg.ok ? 'var(--grn)' : 'var(--red)' }} role="status">{msg.text}</div>}
     </Box>
@@ -358,7 +359,7 @@ function KitchenBumpBox({ locId }) {
       'For coffee shops and counters where the kitchen screen is the last step.',
       'With the first switch on, the order is marked ready the moment the last kitchen screen bumps it. Staff no longer tap Ready.',
       'Customers who gave a phone number or email get their ready message as usual, and the order screen moves it to Ready.',
-      'With the second switch on as well, a paid order is then marked collected too, so it leaves the queue. An order that still needs payment stays at Ready.',
+      activeText('With the second switch on as well, a paid order is then marked [[collected]] too, so it leaves the queue. An order that still needs payment stays at Ready.'),
       'Kitchen screens pick up a change within a minute.',
       'POS and kitchen screens must be on the latest version. Restart them after turning this on, or orders sent from an older POS will not mark ready by themselves.',
     ]}>
@@ -372,7 +373,7 @@ function KitchenBumpBox({ locId }) {
         checked={value?.collected === true}
         disabled={value === null || busy || value?.ready !== true}
         onChange={(on) => change({ collected: on })}
-        label="Also mark collected"
+        label={activeText('Also mark [[collected]]')}
       />
       {msg.text && <div style={{ ...S.help, marginTop: 8, color: msg.ok ? 'var(--grn)' : 'var(--red)' }} role="status">{msg.text}</div>}
     </Box>
@@ -519,7 +520,7 @@ function Editor({ initial, locId, onSaved, onClose }) {
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <input type="color" aria-label={label} value={HEX_RE.test(theme[key] || '') ? theme[key] : '#000000'}
                       onChange={e => setTheme({ [key]: e.target.value.toUpperCase() })} style={S.swatch} />
-                    <input style={{ ...S.inp, width: 120 }} aria-label={`${label} colour code`} value={theme[key] ?? ''}
+                    <input style={{ ...S.inp, width: 120 }} aria-label={activeText(`${label} [[colour]] code`)} value={theme[key] ?? ''}
                       onChange={e => setTheme({ [key]: e.target.value.trim() })} />
                   </div>
                 </Field>
@@ -558,7 +559,7 @@ function Editor({ initial, locId, onSaved, onClose }) {
           {/* 4. Status words */}
           <Box title="Status words">
             <div style={S.colourGrid}>
-              {LABEL_FIELDS.map(([key, label]) => (
+              {LABEL_FIELDS.map(([key, label]) => [key, activeWordsIn(label, ['collected'])]).map(([key, label]) => (
                 <Field key={key} label={label}>
                   <input style={S.inp} maxLength={24} placeholder={DEFAULT_LABELS[key]} value={labels[key] ?? ''}
                     onChange={e => setLabels({ [key]: e.target.value })} />
@@ -569,7 +570,7 @@ function Editor({ initial, locId, onSaved, onClose }) {
 
           {/* 5. Timing and sound */}
           <Box title="Timing and sound" help={['Orders show as Ready when staff tap Ready in Orders Hub or on the handheld POS.']}>
-            <Field label="Keep collected orders on screen for this many minutes" help="0 means the order leaves the screen the moment staff tap Collected.">
+            <Field label={activeText('Keep [[collected]] orders on screen for this many minutes')} help={activeText('0 means the order leaves the screen the moment staff tap [[Collected]].')}>
               <input type="number" min={0} max={30} step={1} style={{ ...S.inp, width: 120 }}
                 value={settings.lingerMinutes ?? ''} onChange={e => setSettings({ lingerMinutes: e.target.value })} />
             </Field>

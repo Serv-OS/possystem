@@ -87,22 +87,25 @@ export function isSoldAs(item, orderType, items = null) {
   return parent ? !notSoldAs(parent).includes(key) : true;
 }
 
-/** What the POS says when a greyed out product is tapped: "Wine is not available for Takeaway." */
-export function notSoldAsWords(item, orderType) {
+/**
+ * What the POS says when a greyed out product is tapped: "Wine is not available for Takeaway."
+ * `say` (5.12.313) reads an order type's word for the venue: lib/venueWords.js activeWord on a screen.
+ */
+export function notSoldAsWords(item, orderType, say = (w) => w) {
   const key = soldAsKey(orderType);
   const name = (item && (item.menuName || item.menu_name || item.name)) || 'This product';
-  return `${name} is not available for ${key ? SOLD_AS_WORDS[key] : 'this order type'}.`;
+  return `${name} is not available for ${key ? say(SOLD_AS_WORDS[key]) : 'this order type'}.`;
 }
 
 /** A short line for a product card or sheet: "Dine in only", "Not for Delivery", or '' when sold on all. */
-export function soldAsSummary(item) {
+export function soldAsSummary(item, say = (w) => w) {
   const no = notSoldAs(item);
   if (!no.length) return '';
   const yes = SOLD_AS_TYPES.filter((k) => !no.includes(k));
   if (!yes.length) return 'Not sold on any order type';
-  if (yes.length === 1) return `${SOLD_AS_WORDS[yes[0]]} only`;
-  if (no.length === 1) return `Not for ${SOLD_AS_WORDS[no[0]]}`;
-  return `${yes.map((k) => SOLD_AS_WORDS[k]).join(', ')} only`;
+  if (yes.length === 1) return `${say(SOLD_AS_WORDS[yes[0]])} only`;
+  if (no.length === 1) return `Not for ${say(SOLD_AS_WORDS[no[0]])}`;
+  return `${yes.map((k) => say(SOLD_AS_WORDS[k])).join(', ')} only`;
 }
 
 /**
@@ -150,14 +153,14 @@ export function linesNotSoldAs(lines, orderType, items) {
 }
 
 /** "Wine and Prosecco are not available for Takeaway. Take them off the order first." */
-export function switchBlockedWords(lines, orderType) {
+export function switchBlockedWords(lines, orderType, say = (w) => w) {
   const key = soldAsKey(orderType);
   const names = [...new Set((Array.isArray(lines) ? lines : []).map((l) => (l && (l.name || l.menuName || l.label)) || 'An item'))];
   if (!names.length) return '';
   const list = names.length === 1 ? names[0] : names.length === 2 ? `${names[0]} and ${names[1]}` : `${names.slice(0, 2).join(', ')} and ${names.length - 2} more`;
   const verb = names.length === 1 ? 'is' : 'are';
   const it = names.length === 1 ? 'it' : 'them';
-  return `${list} ${verb} not available for ${key ? SOLD_AS_WORDS[key] : 'that order type'}. Take ${it} off the order first.`;
+  return `${list} ${verb} not available for ${key ? say(SOLD_AS_WORDS[key]) : 'that order type'}. Take ${it} off the order first.`;
 }
 
 // ── "SHOWS ON": WHERE HEAD OFFICE HIDES A PRODUCT, AT EVERY SITE (5.12.116) ──

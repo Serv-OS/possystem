@@ -78,6 +78,7 @@ import { C, SANS, MONO, ghostBtn, pill, monoLabel, KDS_KEYFRAMES } from './kdsSt
 import { Icon } from '../../components/ServOSIcons';
 import BillingNotice from '../../components/BillingNotice';
 import { stripEmoji } from '../../lib/emojiIcons';
+import { active12h } from '../../lib/venueDates.js';   // 5.12.313: the venue's way
 
 // Database fence stage 1, fix round 2 (the zero row blocker): every kds_tickets update here counts
 // the rows it changed. One that changes nothing while this screen is not linked is kept and sent
@@ -310,9 +311,11 @@ export function KDSSurface({ billingNotice = false } = {}) {
   }, [locationId]);
   const tz = storeTz || venueCfg?.timezone || 'Europe/London';
   const clockFmt = useMemo(() => {
+    // 5.12.313: a US kitchen reads 5:05 PM. Built once, as before.
+    if (active12h()) { try { return new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' }); } catch { /* the way it was, below */ } }
     try { return new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: false }); }
     catch { return new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false }); }
-  }, [tz]);
+  }, [tz, venueCfg]);
   const dayStartIso = useCallback(() => {
     try { return venueBusinessDayStart(Date.now(), tz, venueCfg?.businessDayStart || '06:00').toISOString(); }
     catch { const d = new Date(); d.setHours(0, 0, 0, 0); return d.toISOString(); }

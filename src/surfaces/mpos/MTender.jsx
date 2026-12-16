@@ -12,6 +12,8 @@ import { bookingCreditFor, bookingLegsForBill } from '../../lib/bookings/booking
 import { Sx, money } from './MShellStyles';
 import { adyenLocalBridgeAvailable } from '../../lib/payments/adyenLocalTerminal';
 import { findPaxTerminal, getPosDeviceId } from '../../lib/payments/terminalJobs';
+import { activeText } from '../../lib/venueWords.js';   // 5.12.313: UK and US words
+import { activeTaxText } from '../../lib/taxWords.js';   // 5.12.313: UK and US words
 
 // Fallback only. v5.8.25: the chips come from the reader bound to this handset
 // (terminal_devices.tip_config, the same bands the reader's own tip screen and
@@ -124,7 +126,7 @@ export default function MTender({ onBack, onConfirm }) {
             {money(preTip)}
           </div>
           {bookingPayment && (
-            <div style={{ fontSize:11, color:'var(--t4)', marginTop:2 }}>{`${bookingCredit.label || 'Booking payment'} ${money(bookingApplied)} already paid (bill ${money(billTotal)})`}</div>
+            <div style={{ fontSize:11, color:'var(--t4)', marginTop:2 }}>{activeText(`${bookingCredit.label || 'Booking payment'} ${money(bookingApplied)} already paid ([[bill]] ${money(billTotal)})`)}</div>
           )}
           {discountsOff > 0.004 && (
             <div style={{ fontSize:11, color:'var(--t4)', marginTop:2 }}>{`incl. ${money(discountsOff)} off`}</div>
@@ -135,7 +137,7 @@ export default function MTender({ onBack, onConfirm }) {
           {tax > 0 && (
             <div style={{ fontSize:11, color:'var(--t4)', marginTop:2 }}>
               {/* v5.7.31: the "+" figure is the exclusive share actually charged, never totalTax */}
-              {exclusive ? `${money(preTip - exclusiveTax)} + ${money(exclusiveTax)} tax` : `incl. VAT ${money(tax)}`}
+              {exclusive ? `${money(preTip - exclusiveTax)} + ${money(exclusiveTax)} tax` : activeTaxText(`incl. VAT ${money(tax)}`)}
             </div>
           )}
         </div>

@@ -148,7 +148,7 @@ test('the rule file imports nothing, and the two engines and every lib close pat
   assert.match(groups, /const ov = itemOverrideFor\(item, ot\);/);
   // the item editor says so next to the rows
   const editor = read('../backoffice/sections/MenuManager.jsx');
-  assert.match(editor, /takeaway:'Collection and online collection use the Takeaway rate\.'/);
+  assert.match(editor, /get takeaway\(\) \{ return activeText\('\[\[Collection\]\] and online \[\[collection\]\] use the \[\[Takeaway\]\] rate\.'\); \}/);
   assert.match(editor, /bar:'Bar tabs use the Bar rate\.'/);
   assert.match(editor, /ORDER_TYPE_TAX_NOTE\[ot\]/);
 });

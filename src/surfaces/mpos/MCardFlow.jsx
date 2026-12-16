@@ -25,6 +25,7 @@ import { isTrainingMode } from '../../lib/trainingMode';
 import { adyenLocalBridgeAvailable, runAdyenLocalPayment, abortAdyenLocalPayment } from '../../lib/payments/adyenLocalTerminal';
 import { resolveSelfHostedAdyenTerminal } from '../../lib/payments/localTerminalIdentity';
 import { dispatchTerminalJob, buildCheckKey, toMinor, forgetJob, getPosDeviceId, cancelTerminalJob, findPaxTerminal, pollTerminalJob, abortTerminalJob } from '../../lib/payments/terminalJobs';
+import { activeText, activeWord } from '../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 // 9 Sep 2026: ONE closed-check id per bill, held across a remount of this
 // component. The error screen's only exit is "Back to tender", and Confirm
@@ -59,7 +60,7 @@ const LOCAL_STAGE_COPY = {
   present_card: { title: 'Present the card',     sub: 'Tap, insert or swipe on THIS terminal' },
   confirming:   { title: 'Confirming',           sub: 'Checking the result with the bank…' },
   recovering:   { title: 'Checking the result',  sub: 'Do not take payment again — finding out what happened' },
-  cancelling:   { title: 'Cancelling',           sub: 'Stopping the payment on this terminal…' },
+  cancelling:   { get title() { return activeWord('Cancelling'); },           sub: 'Stopping the payment on this terminal…' },
 };
 
 export default function MCardFlow({ payment, onCancel, onApproved }) {
@@ -433,7 +434,7 @@ export default function MCardFlow({ payment, onCancel, onApproved }) {
         title={copy.title}
         sub={copy.sub}
         cancelLabel={
-          localStage === 'cancelling' ? 'Cancelling…'
+          localStage === 'cancelling' ? activeText('[[Cancelling]]…')
             : localStage === 'recovering' ? 'Waiting for the result…'
               : live ? '✕ Stop this payment' : '✕ Cancel payment'
         }

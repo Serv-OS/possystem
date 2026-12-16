@@ -37,6 +37,7 @@ import { Icon } from '../components/ServOSIcons';
 import { usePaymentBusy } from '../lib/usePaymentBusy';
 import { amountMismatchCopy } from '../lib/payments/amountMismatchCopy';
 import { shouldAutoCheckReader, KICK_SETTLE_LIMIT_MS } from '../lib/payments/paxAutoCheck';
+import { activeText, activeWord } from '../lib/venueWords.js';   // 5.12.313: UK and US words
 
 // v5.11.16 — how often, and for how long, this screen re-reads an Adyen job the card machine
 // charged a different amount for. The server heals a tip by itself within seconds of Adyen's
@@ -60,7 +61,7 @@ const STATUS_COPY = {
   // modal's poll caught up. Without an entry here the header fell back to blank.
   reconciled:      { icon: 'checkCircle', title: 'Approved',                   sub: '' },
   declined:        { icon: 'ban', title: 'Declined',                   sub: 'Ask for another card, or take cash.' },
-  cancelled:       { icon: 'hand', title: 'Cancelled',                  sub: 'Nothing was charged.' },
+  cancelled:       { icon: 'hand', get title() { return activeWord('Cancelled'); },                  sub: 'Nothing was charged.' },
   expired:         { icon: 'clock', title: 'Timed out',                  sub: 'Nothing was charged — start again.' },
   unknown:         { icon: 'warn', title: 'Outcome not confirmed',      sub: '' },
 };
@@ -254,7 +255,7 @@ export default function PaxTerminal({ job: initialJob, terminalLabel, onComplete
       } else if (res?.kind === 'never_received') {
         const fresh = await fetchJob(job.id).catch(() => null);
         if (fresh) setJob(fresh);
-        setCancelMsg('Cancelled. The card machine never took this payment.');
+        setCancelMsg(activeText('[[Cancelled]]. The card machine never took this payment.'));
       } else {
         // v5.7.88: never leave the button silent. The usual reason a cancel
         // "does nothing" is that the card was ALREADY approved, which is the one
@@ -276,7 +277,7 @@ export default function PaxTerminal({ job: initialJob, terminalLabel, onComplete
       if (fresh) setJob(fresh);
     } else if (r?.error === 'already_captured' || r?.reason === 'already_captured') {
       // The tap beat the cancel. Never imply it was called off — the money moved.
-      setCancelMsg('That card has already paid — refund it instead of cancelling.');
+      setCancelMsg(activeText('That card has already paid — refund it instead of [[cancelling]].'));
       const fresh = await fetchJob(job.id).catch(() => null);
       if (fresh) setJob(fresh);
     } else {
@@ -421,7 +422,7 @@ export default function PaxTerminal({ job: initialJob, terminalLabel, onComplete
         background: 'var(--bg3)', border: '1px solid var(--bdr)',
         display: 'flex', flexDirection: 'column', gap: 6, textAlign: 'left',
       }}>
-        <Row label="Bill" value={money(dueGbp)} />
+        <Row label={activeWord('Bill')} value={money(dueGbp)} />
         {tipGbp != null && <Row label="Tip" value={money(tipGbp)} />}
         {chargeGbp != null && <Row label="Charging" value={money(chargeGbp)} strong />}
       </div>
@@ -479,7 +480,7 @@ export default function PaxTerminal({ job: initialJob, terminalLabel, onComplete
       <div style={{ display: 'flex', gap: 10, justifyContent: 'center', marginTop: 22, flexWrap: 'wrap' }}>
         {canOfferCancel && (
           <button className="btn" style={{ height: 44, padding: '0 18px' }} disabled={cancelBusy} onClick={doCancel}>
-            {cancelBusy ? 'Cancelling…' : 'Cancel payment'}
+            {cancelBusy ? activeText('[[Cancelling]]…') : 'Cancel payment'}
           </button>
         )}
         {/* v5.7.37 — the wedged Adyen states get an answer instead of a dead Cancel. */}

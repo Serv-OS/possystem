@@ -29,6 +29,7 @@ import { LATER_WORDS } from '../../../lib/stock/reportLink';
 // 4 Nov 2026: a tile may carry `descUs`, the words a US venue reads instead of `desc` (the UK delivery
 // apps are not named at a US venue); UK venues read `desc` byte for byte as before.
 import { activeRegionPack } from '../../../lib/regionPack';
+import { activeText } from '../../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 /* ── Icons ───────────────────────────────────────────────────────────────── */
 const svg = (size, sw, kids) => (
@@ -150,7 +151,7 @@ export const CATEGORIES = [
       { id:'stock_value', label:'Stock value', desc:'Any past date, by site, category, area or legal company', gate:'stock-gp' },
       { id:'stock_movement', label:'Stock movement', desc:'Opening to closing, between two counts', gate:'stock-gp' },
       { id:'stock_gap', label:'Theoretical against actual', desc:'The gap per site and top items', gate:'stock-gp' },
-      { id:'stock_cogs', label:'Cost of sales and GP', desc:'Food, drink, other; flash GP with labour', gate:'stock-gp' },
+      { id:'stock_cogs', label:'Cost of sales and GP', get desc() { return activeText('Food, drink, other; flash GP with [[labour]]'); }, gate:'stock-gp' },
       { id:'stock_product_gp', label:'Product GP and menu engineering', desc:'Adds up to site GP', gate:'stock-gp' },
       { id:'stock_waste', label:'Waste', desc:'By reason, item and person', gate:'stock-gp' },
       { id:'stock_purchases', label:'Purchases', desc:'Supplier by site grid, reliability', gate:'stock-gp' },

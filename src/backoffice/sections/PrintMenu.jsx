@@ -18,6 +18,7 @@ import { boardItemsByCategory } from '../../lib/menuBoardSections';
 // this site adds, kcal); the Calories toggle starts from the venue's Show calories setting.
 import { withFacts, showCalories as venueShowsCalories } from '../../lib/menuStockFacts';
 import { Icon } from '../../components/ServOSIcons';
+import { activeText, activeWord } from '../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 const CUR = { gbp: '£', usd: '$', eur: '€', aud: '$', cad: '$', nzd: '$' };
 
@@ -262,7 +263,7 @@ export default function PrintMenu() {
             <div style={S.field}><label style={S.label}>Subtitle (optional)</label>
               <input style={S.input} value={cfg.subtitle} placeholder="e.g. Autumn menu · served 12–9pm" onChange={e => set({ subtitle: e.target.value })} /></div>
             <div style={S.field}><label style={S.label}>Logo</label>
-              <Pills opts={[['top-center', 'Top centre'], ['top-left', 'Top left'], ['none', 'No logo']]} val={cfg.logo} on={v => set({ logo: v })} />
+              <Pills opts={[['top-center', activeText('Top [[centre]]')], ['top-left', 'Top left'], ['none', 'No logo']]} val={cfg.logo} on={v => set({ logo: v })} />
               {!branding.logoUrl && cfg.logo !== 'none' && <div style={S.hint}>No logo set — add one in <b>Menu appearance</b> to show it here.</div>}
             </div>
           </div>
@@ -280,10 +281,10 @@ export default function PrintMenu() {
               <select style={S.input} value={cfg.font} onChange={e => set({ font: e.target.value })}>
                 {Object.entries(PRINT_FONTS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
               </select></div>
-            <div style={S.field}><label style={S.label}>Accent colour</label>
+            <div style={S.field}><label style={S.label}>Accent {activeWord('colour')}</label>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                 <input type="color" value={/^#[0-9a-fA-F]{6}$/.test(cfg.accent) ? cfg.accent : (branding.brandColor || '#1a1a1a')} onChange={e => set({ accent: e.target.value })} style={{ width: 42, height: 34, border: '1px solid var(--bdr2)', borderRadius: 8, background: 'none', cursor: 'pointer' }} />
-                <button style={S.ghost} onClick={() => set({ accent: '' })}>Use brand colour</button>
+                <button style={S.ghost} onClick={() => set({ accent: '' })}>Use brand {activeWord('colour')}</button>
               </div></div>
           </div>
 

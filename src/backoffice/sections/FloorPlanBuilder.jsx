@@ -8,6 +8,7 @@ import { isSessionClosed } from '../../sync/sessionClosure';
 import { reportSave } from '../../lib/saveHealth';
 import { Icon, EmojiIcon } from '../../components/ServOSIcons';
 import { SV_CSS } from '../kit/svKit.js';
+import { activeText, activeWord } from '../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 const SHAPES = [{ id:'sq', label:'Square/Rect' }, { id:'rd', label:'Round' }];
 const SECTION_PALETTE = ['#3b82f6','#e8a020','#22c55e','#a855f7','#ef4444','#22d3ee','#f97316','#ec4899'];
@@ -931,9 +932,9 @@ function SectionModal({ section, onSave, onDelete, onClose }) {
             <input style={{ width:'100%', background:'var(--bg3)', border:'1.5px solid var(--bdr2)', borderRadius:12, padding:'10px 14px', minHeight:48, color:'var(--t1)', fontSize:16, fontFamily:'inherit', outline:'none', boxSizing:'border-box' }} value={label} onChange={e => setLabel(e.target.value)} placeholder="e.g. Rooftop, Garden, Private dining" autoFocus/>
           </div>
           <div style={{ marginBottom:14 }}>
-            <label style={{ display:'block', fontSize:15, fontWeight:700, color:'var(--t3)', marginBottom:8 }}>Colour</label>
+            <label style={{ display:'block', fontSize:15, fontWeight:700, color:'var(--t3)', marginBottom:8 }}>{activeWord('Colour')}</label>
             <div style={{ display:'flex', gap:8, flexWrap:'wrap' }}>
-              {SECTION_PALETTE.map(c => <button key={c} data-sw aria-label={`Colour ${c}`} onClick={() => setColor(c)} style={{ width:40, height:40, borderRadius:'50%', background:c, border:'none', cursor:'pointer', outline:color===c?'3px solid var(--t1)':'3px solid transparent', outlineOffset:2 }}/>)}
+              {SECTION_PALETTE.map(c => <button key={c} data-sw aria-label={activeText(`[[Colour]] ${c}`)} onClick={() => setColor(c)} style={{ width:40, height:40, borderRadius:'50%', background:c, border:'none', cursor:'pointer', outline:color===c?'3px solid var(--t1)':'3px solid transparent', outlineOffset:2 }}/>)}
             </div>
           </div>
           <div style={{ marginBottom:20 }}>

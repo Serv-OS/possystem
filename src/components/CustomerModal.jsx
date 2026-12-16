@@ -16,6 +16,8 @@ import { activeCountry, activeRegionPack } from '../lib/regionPack';
 import { postcodeLabel, addressCountry } from '../lib/online/deliveryCoverage';
 import { getActiveCurrencyCode } from '../lib/currency';
 import { showPhone } from '../lib/regionPack';   // 5.12.212: (801) 555-1234 at a US venue
+import { activeText, activeWord } from '../lib/venueWords.js';   // 5.12.313: UK and US words
+import { storedTime } from '../lib/venueDates.js';   // 5.12.313: the venue's way
 
 // forTable: a dine in form opened on a floor table ('Attach to table'); false for a walk in dine in
 // order ('Add customer to order'). Missing means a table (TablesSurface never passes it).
@@ -252,10 +254,10 @@ export default function CustomerModal({ orderType, existing, onConfirm, onCancel
           <div>
             <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--t1)', display: 'flex', alignItems: 'center', gap: 8 }}>
               <Icon name={isDriveThru ? 'car' : orderType === 'collection' ? 'package' : isDineIn ? 'user' : isDelivery ? 'car' : 'takeaway'} size={18}/>
-              {isDriveThru ? 'Drive thru order' : orderType === 'collection' ? 'Collection order' : isDineIn ? (forTable ? 'Add customer to table' : 'Add customer to order') : isDelivery ? 'Delivery order' : 'Takeaway order'}
+              {isDriveThru ? 'Drive thru order' : orderType === 'collection' ? activeText('[[Collection]] order') : isDineIn ? (forTable ? 'Add customer to table' : 'Add customer to order') : isDelivery ? 'Delivery order' : activeText('[[Takeaway]] order')}
             </div>
             <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 3 }}>
-              {existing ? 'Editing customer details: update only what you need' : (isDriveThru ? 'Name or car, so the order reaches the right window' : orderType === 'collection' ? 'Customer collects from the counter' : isDineIn ? (fields.phone ? 'Attach a customer so this visit counts toward their loyalty' : 'A name is enough. Add the phone so this visit counts toward their loyalty') : isDelivery ? 'Delivery to the customer’s address' : 'Order to be taken away now')}
+              {existing ? 'Editing customer details: update only what you need' : (isDriveThru ? 'Name or car, so the order reaches the right window' : orderType === 'collection' ? activeText('Customer [[collects]] from the counter') : isDineIn ? (fields.phone ? 'Attach a customer so this visit counts toward their loyalty' : 'A name is enough. Add the phone so this visit counts toward their loyalty') : isDelivery ? 'Delivery to the customer’s address' : 'Order to be taken away now')}
             </div>
           </div>
           <button onClick={cancel} style={{ background:'none', border:'none', color:'var(--t3)', cursor:'pointer', fontSize:22, lineHeight:1 }}>×</button>
@@ -338,7 +340,7 @@ export default function CustomerModal({ orderType, existing, onConfirm, onCancel
         {isCollection && (
           <div style={{ marginBottom: 18 }}>
             <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: 'var(--t2)', textTransform: 'uppercase', letterSpacing: '.06em', marginBottom: 10 }}>
-              Collection time
+              {activeWord('Collection')} time
             </label>
 
             {/* ASAP toggle */}
@@ -350,7 +352,7 @@ export default function CustomerModal({ orderType, existing, onConfirm, onCancel
                 border: 'none', fontSize: 13, fontWeight: 700, transition: 'all .15s',
                 display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
               }}>
-                <Icon name="bolt" size={14}/>ASAP ({slots[0]?.label})
+                <Icon name="bolt" size={14}/>ASAP ({storedTime(slots[0]?.label)})
               </button>
               <button onClick={() => setIsASAP(false)} style={{
                 flex: 1, padding: '10px', cursor: 'pointer', fontFamily: 'inherit',
@@ -377,7 +379,7 @@ export default function CustomerModal({ orderType, existing, onConfirm, onCancel
                       color: active ? 'var(--acc)' : 'var(--t2)',
                       fontSize: 13, fontWeight: 600, fontFamily: 'inherit', transition: 'all .12s',
                     }}>
-                      {slot.label}
+                      {storedTime(slot.label)}
                     </button>
                   );
                 })}
@@ -401,7 +403,7 @@ export default function CustomerModal({ orderType, existing, onConfirm, onCancel
         <div style={{ display: 'flex', gap: 8 }}>
           <button className="btn btn-ghost" style={{ flex: 1 }} onClick={cancel}>Cancel</button>
           <button className="btn btn-acc" style={{ flex: 2, height: 46, fontSize: 15, opacity: busy ? .6 : 1 }} onClick={handleConfirm} disabled={busy}>
-            {isDineIn ? (forTable ? 'Attach to table' : 'Add to order') : isDelivery ? 'Confirm delivery →' : isDriveThru ? 'Confirm drive thru →' : ('Confirm ' + (orderType === 'collection' ? 'collection' : 'takeaway') + ' →')}
+            {isDineIn ? (forTable ? 'Attach to table' : 'Add to order') : isDelivery ? 'Confirm delivery →' : isDriveThru ? 'Confirm drive thru →' : ('Confirm ' + (orderType === 'collection' ? activeWord('collection') : activeWord('takeaway')) + ' →')}
           </button>
         </div>
       </div>

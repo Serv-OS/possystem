@@ -36,6 +36,7 @@ import AddPartyDrawer from './AddPartyDrawer';
 import SeatModal from './SeatModal';
 import QueueBoard from './QueueBoard';
 import FloorView from './FloorView';
+import { activeText } from '../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 const mono = { fontFamily: 'var(--font-mono)' };
 
@@ -305,7 +306,7 @@ function PinScreen({ loc, venueName, onOk }) {
     setBusy(true);
     const data = await waitlistPinLogin(loc, p);
     setBusy(false);
-    if (!data?.ok) { setErr('PIN not recognised'); setPin(''); return; }
+    if (!data?.ok) { setErr(activeText('PIN not [[recognised]]')); setPin(''); return; }
     try { window.localStorage.setItem(pinLengthKey(loc), String(p.length)); } catch { /* private mode */ }
     setPinLen(venuePinLength(p.length));
     onOk({ id: data.id, name: data.name, role: data.role });

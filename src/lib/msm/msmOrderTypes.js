@@ -26,6 +26,7 @@ import { PRICE_TYPE_WORDS, TAX_TYPE_WORDS } from './msmWords.js';
 // 5.12.57 (US basics, batch 6): the words name the venue's own tax (VAT at a UK venue, as before;
 // tax at a US one). The Back Office's own venue: lib/taxWords.js activeTaxWords.
 import { activeTaxWords } from '../taxWords.js';
+import { activeText, activeWord } from '../venueWords.js';   // 5.12.313: UK and US words
 // "Zero Rate" stays "Zero Rate"; "VAT" becomes "VAT rate" (never "Zero Rate rate").
 const rateName = (name) => (!name ? 'matching rate' : /\brate$/i.test(String(name).trim()) ? String(name).trim() : `${String(name).trim()} rate`);
 
@@ -68,7 +69,7 @@ export function shownTaxTypes(central) {
 export function groupTypeFallback(product, ch) {
   const def = product?.default_channels || {};
   const base = num(product?.default_price);
-  if (ch === 'driveThru' && num(def.takeaway) != null) return { value: num(def.takeaway), words: `Blank uses the Takeaway price, ${money2(def.takeaway)}` };
+  if (ch === 'driveThru' && num(def.takeaway) != null) return { value: num(def.takeaway), words: activeText(`Blank uses the [[Takeaway]] price, ${money2(def.takeaway)}`) };
   return { value: base, words: base == null ? 'Blank uses the Standard price' : `Blank uses the Standard price, ${money2(base)}` };
 }
 
@@ -84,7 +85,7 @@ export function siteTypeFallback(product, ps, ch, siteStandard = undefined) {
   const def = product?.default_channels || {};
   let from = 'the Standard price';
   if (num(def[ch]) != null) from = `the group's ${PRICE_TYPE_WORDS[ch]} price`;
-  else if (ch === 'driveThru' && (num(site.channel_prices?.takeaway) != null || num(def.takeaway) != null)) from = 'the Takeaway price';
+  else if (ch === 'driveThru' && (num(site.channel_prices?.takeaway) != null || num(def.takeaway) != null)) from = activeText('the [[Takeaway]] price');
   return { value: v, words: v == null ? `Blank uses ${from}` : `Blank uses ${from}, ${money2(v)}` };
 }
 
@@ -188,7 +189,7 @@ export function vatExample({ product, taxByType, kept = null, rates, orderType =
   const { rate } = resolveLineTaxRate({ taxRateId: own.id, taxOverrides: overrides }, rates, orderType);
   const p = num(price);
   const who = `${p != null ? `A ${money2(p)} ` : 'A '}${product?.name || 'product'}`;
-  const typeWord = String(orderType === 'collection' ? 'collection' : TAX_TYPE_WORDS[key] || orderType).toLowerCase();
+  const typeWord = String(orderType === 'collection' ? activeWord('collection') : TAX_TYPE_WORDS[key] || orderType).toLowerCase();
   if (!rate) return { ok: true, words: `${who}, ${typeWord} at ${siteName}: no ${tw.tax} rate applies.`, rate: null };
   // tax_rates.rate is a fraction on live data (0.2 is 20%): rateFraction reads either way.
   const f = rateFraction(rate.rate);

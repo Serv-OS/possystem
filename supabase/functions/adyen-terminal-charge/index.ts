@@ -91,6 +91,7 @@ import {
   selectUnsentSweepCandidates, UNSENT_SWEEP_MIN_AGE_MS, UNSENT_SWEEP_MAX_AGE_MS, UNSENT_SWEEP_LIMIT,
 } from '../_shared/terminalKick.js';
 import { secondStepRefusal } from '../_shared/second-step.ts';
+import { usWords } from '../_shared/venueWords.js';   // 5.12.313: UK and US words
 // 30 Sep 2026: the alert of last resort after an approved settle (see afterSettle).
 import { findSameCardRepeat, sameCardAlert, cardKeyOf, SAME_CARD_WINDOW_MS } from '../_shared/repeatCharge.js';
 // 13 Oct 2026: a card machine is never left locked by a payment it never had.
@@ -310,7 +311,7 @@ async function afterSettle(jobId: string, settled: any, ctx: {
     if ((settled as any)?.ok === true && (settled as any)?.idempotent !== true
         && (settled as any)?.status === 'approved') {
       const { data: j } = await opsAdmin.from('terminal_jobs')
-        .select('location_id, due_minor, check_draft').eq('id', jobId).maybeSingle();
+        .select('location_id, due_minor, currency, check_draft').eq('id', jobId).maybeSingle();
       const d = (j?.check_draft ?? {}) as Record<string, unknown>;
       if (j && d.source === 'adyen_pay_at_table' && d.partial === true) {
         // Publish paid-so-far onto the live session FIRST — that column is what
@@ -318,10 +319,11 @@ async function afterSettle(jobId: string, settled: any, ctx: {
         await opsAdmin.rpc('terminal_sync_table_paid', { p_job_id: jobId })
           .then(() => {}, (e: Error) => console.error('adyen-terminal-charge: sync paid', e?.message));
         const left = Number(d.remainingAfterMinor) || 0;
+        const sign = usWords(String(j.currency || '')) ? '$' : '£';   // 5.12.313: a US venue's note said £
         await opsAdmin.from('activity_events').insert({
           location_id: j.location_id, kind: 'system', severity: 'action',
           title: `Part payment — ${d.tableLabel ?? d.tableId ?? 'table'}`,
-          body: `£${((Number(j.due_minor) || 0) / 100).toFixed(2)} taken on the card reader. £${(left / 100).toFixed(2)} left to pay — take the rest with Pay at table.`,
+          body: `${sign}${((Number(j.due_minor) || 0) / 100).toFixed(2)} taken on the card reader. ${sign}${(left / 100).toFixed(2)} left to pay — take the rest with Pay at table.`,
           ref_type: 'terminal_job', ref_id: jobId,
         });
       }

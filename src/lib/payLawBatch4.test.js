@@ -186,7 +186,7 @@ test('the leaver dialog at a US venue states the balance and sends deductions to
 test('the Workforce menu says Tip pool at a US venue and Tronc / tips at a UK one', () => {
   const src = read('src/lib/boSections.js');
   assert.match(src, /\['wf-tronc','Tronc \/ tips'\]/);
-  assert.match(src, /LABEL_WHEN_US = Object\.freeze\(\{ 'wf-tronc': 'Tip pool', 'wf-rota': 'Schedule' \}\)/);
+  assert.match(src, /LABEL_WHEN_US = Object\.freeze\(\{ 'wf-tronc': 'Tip pool', 'wf-rota': 'Schedule', wastage: 'Waste' \}\)/);
 });
 
 // ── 6. the UK law words guard ────────────────────────────────────────────────

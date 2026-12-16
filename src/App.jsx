@@ -128,6 +128,8 @@ import { VERSION } from './lib/version';
 import { money, currencySymbol } from './lib/currency';
 import { ServOSIcon } from './components/ServOSBrand';
 import { Icon } from './components/ServOSIcons';
+import { activeText, activeWord } from './lib/venueWords.js';   // 5.12.313: UK and US words
+import { localeString } from './lib/venueDates.js';   // 5.12.313: the venue's way
 
 // v5.5.890: the CHANGELOG array (~1MB of source, 9,300 lines) moved to src/lib/changelog.js
 // and only loads with the lazy What's New modal. Every deploy still adds its entry at the
@@ -1333,7 +1335,7 @@ function ShiftBar({ version, onWhatsNew, theme, onToggleTheme, syncPulse }) {
 
       {/* clock */}
       <div style={{ fontFamily:'var(--font-mono)', fontSize:11, letterSpacing:'.04em', color:'var(--t3)', whiteSpace:'nowrap', flexShrink:0 }}>
-        {new Date().toLocaleString('en-GB',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}
+        {localeString(new Date(),{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}
       </div>
 
       {/* theme segmented (sun | moon) */}
@@ -1538,7 +1540,7 @@ function OrderAlert({ alert, onDismiss, setSurface }) {
             display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 28, flexShrink: 0 }}><Icon name={m.icon} size={28} /></div>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.09em', textTransform: 'uppercase', opacity: 0.9 }}>
-              {isCancel ? 'Order cancelled' : `New ${m.label} order`}
+              {isCancel ? activeText('Order [[cancelled]]') : `New ${m.label} order`}
             </div>
             <div style={{ fontSize: 21, fontWeight: 900, lineHeight: 1.2, marginTop: 2,
               overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -1565,7 +1567,7 @@ function OrderAlert({ alert, onDismiss, setSurface }) {
         )}
         {isCancel && (
           <div style={{ padding: '16px 20px', fontSize: 13.5, color: 'var(--t2)', borderBottom: '1px solid var(--bdr)' }}>
-            This order was cancelled on the channel. If the kitchen has started it, stop and reconcile.
+            This order was {activeWord('cancelled')} on the channel. If the kitchen has started it, stop and reconcile.
           </div>
         )}
 

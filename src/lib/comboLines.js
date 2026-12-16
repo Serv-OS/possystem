@@ -21,6 +21,7 @@ import { sizeOrMainOptions, modifierGroupRequired, instructionGroupMin, assignme
 import { isSoldAs, notSoldAsWords, optionHiddenOn, groupsShownOn, soldAsKey, SOLD_AS_WORDS } from './soldAs.js';
 import { compareMenuItems } from './menuItemOrder.js';
 import { comboLinePlan, comboSteps, pickPrice, pickLineName, isComboPick, entryState, normaliseStep, PRICING_OWN, PRICING_SET, cents } from './combo.js';
+import { activeWord } from './venueWords.js';   // 5.12.313: UK and US words
 
 const listOf = (v) => (Array.isArray(v) ? v : []);
 const parentIdOf = (row) => row?.parentId ?? row?.parent_id ?? null;
@@ -249,9 +250,9 @@ export function comboPosContext({ item = null, menuItems = [], eightySixIds = []
       return c.remaining + (back.get(id) || 0) - (taken.get(id) || 0);
     },
     soldAs: (row) => isSoldAs(row, orderType, rowsById),
-    notSoldWords: (row) => notSoldAsWords(row, orderType),
+    notSoldWords: (row) => notSoldAsWords(row, orderType, activeWord),
     /** The short words for a greyed tile: "Not for Takeaway". */
-    notSoldShort: () => { const k = soldAsKey(orderType); return k ? `Not for ${SOLD_AS_WORDS[k]}` : 'Not available'; },
+    notSoldShort: () => { const k = soldAsKey(orderType); return k ? `Not for ${activeWord(SOLD_AS_WORDS[k])}` : 'Not available'; },
     hiddenHere: (row) => optionHiddenOn(row, 'pos'),
     requiresAnswers: (row) => factsOf(row).requiresAnswers,
     hasOptions: (row) => factsOf(row).hasOptions,

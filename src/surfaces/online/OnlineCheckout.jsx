@@ -61,7 +61,7 @@ import { activeRegionPack } from '../../lib/regionPack';   // 5.12.57: phone exa
 import { orderTypeChip, tipModuleFor } from '../../lib/counterOrder';
 import { Icon } from '../../components/ServOSIcons';
 import { eligibleMatcher, eligibleItemNames, eligibleOrderLines } from '../../lib/loyaltyMenuMatch';
-import { venueText, venueWord } from '../../lib/venueWords';   // 5.12.310: UK and US words
+import { activeText, venueText, venueWord } from '../../lib/venueWords';   // 5.12.310: UK and US words
 import { taxText } from '../../lib/taxWords';
 
 const FUNCTIONS_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1`;
@@ -1030,7 +1030,7 @@ export default function OnlineCheckout({ cart, theme, location, orderType, loyal
       logActivity(opsLocationId, {
         kind: 'system', severity: 'action',
         title: 'Promo code not deducted',
-        body: `Online order ${orderShape.ref}: ${promoApplied.code} discounted the bill but was NOT recorded (${r.error}) — it can still be used again.`,
+        body: activeText(`Online order ${orderShape.ref}: ${promoApplied.code} discounted the [[bill]] but was NOT recorded (${r.error}) — it can still be used again.`),
         refType: 'order', refId: orderShape.ref,
       }).catch(() => {});
     }
@@ -1058,7 +1058,7 @@ export default function OnlineCheckout({ cart, theme, location, orderType, loyal
       logActivity(opsLocationId, {
         kind: 'system', severity: 'action',
         title: 'Loyalty reward not deducted',
-        body: `Online order ${orderShape.ref}: ${rewardApplied.reward_name || 'reward'} discounted the bill but was NOT deducted (${r.error}) — check the customer's balance in Back Office.`,
+        body: activeText(`Online order ${orderShape.ref}: ${rewardApplied.reward_name || 'reward'} discounted the [[bill]] but was NOT deducted (${r.error}) — check the customer's balance in Back Office.`),
         refType: 'order', refId: orderShape.ref,
       }).catch(() => {});
     }

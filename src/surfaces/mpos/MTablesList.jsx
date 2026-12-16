@@ -9,6 +9,7 @@ import { useStore } from '../../store';
 import { Sx, money, elapsed, STATUS_PILL } from './MShellStyles';
 import MFloorPlan from './MFloorPlan';
 import { Icon } from '../../components/ServOSIcons';
+import { activeText } from '../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 const VIEW_KEY = 'mpos-tables-view'; // 'list' | 'floor'
 
@@ -120,7 +121,7 @@ export default function MTablesList({ onPickTable }) {
           {[
             { id:'all',       label:'All',       n:tables.length },
             { id:'mine',      label:'Mine',      n:counts.mine },
-            { id:'bill_req',  label:'Bill req',  n:counts.bill, urgent:true },
+            { id:'bill_req',  label:activeText('[[Bill]] req'),  n:counts.bill, urgent:true },
             { id:'open',      label:'Open',      n:counts.open },
             { id:'available', label:'Available', n:counts.available },
           ].map(f => {

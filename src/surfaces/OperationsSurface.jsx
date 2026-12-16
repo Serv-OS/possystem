@@ -31,6 +31,8 @@ import { reportSave } from '../lib/saveHealth';
 import { fmtYmd } from '../lib/venueDate';
 import { OpsDocuments, OpsForms } from './ops/OpsDocsForms';
 import { useLayout } from './manager/useLayout';
+import { activeText } from '../lib/venueWords.js';   // 5.12.313: UK and US words
+import { localeDateString, localeString, localeTimeString } from '../lib/venueDates.js';   // 5.12.313: the venue's way
 
 // unit-type → glyph + category hue (the OKLCH identity scale, --h)
 const TYPE_META = {
@@ -194,7 +196,7 @@ function PinScreen({ loc, venueName, onOk }) {
   const [err, setErr] = useState('');
   const submit = async (p) => {
     const { data, error } = await opsPinLogin(loc, p);
-    if (error || !data?.ok) { setErr('PIN not recognised'); setPin(''); return; }
+    if (error || !data?.ok) { setErr(activeText('PIN not [[recognised]]')); setPin(''); return; }
     onOk({ id: data.id, name: data.name, role: data.role });
   };
   const tap = (d) => { setErr(''); const next = (pin + d).slice(0, 6); setPin(next); if (next.length === 4) submit(next); };
@@ -332,7 +334,7 @@ function Home({ loc, operator, onOpen, onBell }) {
       <div className="sv-glass" style={{ padding: '18px 20px', marginBottom: 14, display: 'flex', alignItems: 'center', gap: 16 }}>
         <div style={{ flex: 1 }}>
           <div style={{ fontSize: 19, fontWeight: 800 }}>Good {new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 17 ? 'afternoon' : 'evening'}{operator?.name ? `, ${operator.name.split(' ')[0]}` : ''}</div>
-          <div style={{ fontSize: 11, color: 'var(--t3)', marginTop: 3, textTransform: 'uppercase', letterSpacing: '.06em', ...mono }}>{new Date().toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short' }).toUpperCase()} · {new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</div>
+          <div style={{ fontSize: 11, color: 'var(--t3)', marginTop: 3, textTransform: 'uppercase', letterSpacing: '.06em', ...mono }}>{localeDateString(new Date(), { weekday: 'short', day: '2-digit', month: 'short' }).toUpperCase()} · {localeTimeString(new Date(), { hour: '2-digit', minute: '2-digit' })}</div>
         </div>
         {onBell && (
           <button onClick={onBell} aria-label="Alerts" className="sv-glass" style={{ position: 'relative', width: 38, height: 38, borderRadius: 11, display: 'grid', placeItems: 'center', cursor: 'pointer', color: 'var(--t1)', border: '1px solid var(--bdr)', flexShrink: 0, ...L.s.hit }}>
@@ -411,7 +413,7 @@ function Temperature({ loc, onBack, onPick }) {
               <div style={{ width: 38, height: 38, borderRadius: 10, display: 'grid', placeItems: 'center', background: `oklch(0.8 0.12 ${m.h} / 0.18)`, color: `oklch(0.85 0.14 ${m.h})` }}><Icon name={hot ? 'fire' : 'snow'} size={20} /></div>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 14, fontWeight: 700 }}>{u.name}</div>
-                <div style={{ fontSize: 11, color: 'var(--t3)', ...mono }}>{range}{lr ? ` · ${new Date(lr.recordedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` : ''}</div>
+                <div style={{ fontSize: 11, color: 'var(--t3)', ...mono }}>{range}{lr ? ` · ${localeTimeString(new Date(lr.recordedAt), { hour: '2-digit', minute: '2-digit' })}` : ''}</div>
               </div>
               {due ? (
                 <span className="btn btn-acc" style={{ padding: '8px 14px', fontSize: 13, fontWeight: 800, borderRadius: 999 }}>Log now</span>
@@ -470,7 +472,7 @@ function LogUnit({ loc, unit, operator, onDone, onSaved }) {
         <div className="sv-glass" style={{ padding: 18, marginBottom: 14, textAlign: 'center', border: '1px solid var(--red-b)', background: 'var(--red-d)' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, fontSize: 11, color: 'var(--red)', textTransform: 'uppercase', letterSpacing: '.1em', ...mono }}><Icon name="warn" size={14} /> Out of safe range</div>
           <div style={{ fontSize: 44, fontWeight: 800, color: 'var(--red)', margin: '6px 0', textShadow: '0 0 22px rgba(255,90,74,.4)', ...mono }}>{displayTemp(readingC, dUnit).label}</div>
-          <div style={{ fontSize: 12, color: 'var(--t3)', ...mono }}>target {displayTemp(unit.targetMinC ?? def.min, dUnit).value}–{displayTemp(unit.targetMaxC ?? def.max, dUnit).value}°{dUnit} · {b.deltaC}° {b.direction} · {new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</div>
+          <div style={{ fontSize: 12, color: 'var(--t3)', ...mono }}>target {displayTemp(unit.targetMinC ?? def.min, dUnit).value}–{displayTemp(unit.targetMaxC ?? def.max, dUnit).value}°{dUnit} · {b.deltaC}° {b.direction} · {localeTimeString(new Date(), { hour: '2-digit', minute: '2-digit' })}</div>
         </div>
         <div style={{ fontSize: 13, color: 'var(--t2)', marginBottom: 12, lineHeight: 1.5 }}>A reading above range needs a corrective action before the check can close.</div>
         <div style={{ fontSize: 10.5, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 8, ...mono }}>Corrective action — required</div>
@@ -858,7 +860,7 @@ function ChecklistRun({ loc, operator, checklist, onDone }) {
           const cm = done[t.id]; const on = !!cm;
           const overdue = !on && t.dueBy && (hhmmToMin(t.dueBy) ?? 1e9) < nowMin;
           const at = cm && (cm.at || cm.completedAt);
-          const timeStr = at ? new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : null;
+          const timeStr = at ? localeTimeString(new Date(at), { hour: '2-digit', minute: '2-digit' }) : null;
           const uploading = uploadingId === t.id;
           const photo = cm && cm.photoUrl;
           const meta = uploading ? 'Uploading photo…'
@@ -957,7 +959,7 @@ function MaintRow({ m, muted }) {
         <span style={{ width: 9, height: 9, borderRadius: 999, background: fg, flexShrink: 0 }} />
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 14, fontWeight: 700 }}>{m.title}</div>
-          <div style={{ fontSize: 11, color: 'var(--t3)', ...mono }}>{m.reporterName || '—'} · {new Date(m.createdAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })}{m.assigneeName ? ` · ${m.assigneeName}` : ''}{m.source === 'temp_breach' ? ' · auto' : ''}</div>
+          <div style={{ fontSize: 11, color: 'var(--t3)', ...mono }}>{m.reporterName || '—'} · {localeDateString(new Date(m.createdAt), { day: '2-digit', month: 'short' })}{m.assigneeName ? ` · ${m.assigneeName}` : ''}{m.source === 'temp_breach' ? ' · auto' : ''}</div>
         </div>
         <span style={{ fontSize: 10.5, fontWeight: 700, color: prioCol, textTransform: 'uppercase', ...mono }}>{m.priority}</span>
         <span style={{ fontSize: 10, fontWeight: 700, color: fg, background: bg, padding: '3px 8px', borderRadius: 999, ...mono }}>{(m.status || '').replace('_', ' ')}</span>
@@ -996,7 +998,7 @@ function Alerts({ loc, operator, onBack }) {
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 14, fontWeight: 700 }}>{a.title}</div>
                   {a.body && <div style={{ fontSize: 12, color: 'var(--t2)', marginTop: 2 }}>{a.body}</div>}
-                  <div style={{ fontSize: 10.5, color: 'var(--t3)', marginTop: 4, ...mono }}>{new Date(a.createdAt).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}{a.acknowledgedByName ? ` · ack ${a.acknowledgedByName}` : ''}</div>
+                  <div style={{ fontSize: 10.5, color: 'var(--t3)', marginTop: 4, ...mono }}>{localeString(new Date(a.createdAt), { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}{a.acknowledgedByName ? ` · ack ${a.acknowledgedByName}` : ''}</div>
                 </div>
                 {unread && <button onClick={() => ack(a)} className="btn btn-acc" style={{ padding: '6px 12px', fontSize: 12, fontWeight: 700, borderRadius: 999, flexShrink: 0, border: 0, cursor: 'pointer', fontFamily: 'inherit' }}>Got it</button>}
               </div>

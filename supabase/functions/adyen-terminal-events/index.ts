@@ -30,6 +30,7 @@ import { parsePaymentResponse, buildMenuInputRequest, parseMenuInputResponse, bu
 // v5.11.16 (R3618): the same tip write and settle hardening as adyen-terminal-charge.
 import { amountEvidence, tipEvidenceKey } from '../_shared/readerTip.js';
 import { recordTipWithRetry, settleRpcWithRetry, logDurable, reportParkedMismatch } from '../_shared/readerTipHeal.ts';
+import { usWords, venueWord } from '../_shared/venueWords.js';   // 5.12.313: UK and US words
 
 const opsAdmin = createClient(
   Deno.env.get('SUPABASE_URL') ?? '',
@@ -77,6 +78,9 @@ function settleCard(p: ReturnType<typeof parsePaymentResponse>) {
   return { brand: c.brand, last4: c.last4, auth_code: c.authCode, read_method: c.readMethod, aid: c.aid, application_name: c.applicationName, cvm: c.cvm, account_type: null };
 }
 
+// 5.12.313: the sign a US venue reads on the card machine was £. Every other venue keeps the line it had.
+const signOf = (currency: unknown) => (usWords(String(currency || '')) ? '$' : '£');
+
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return new Response('method not allowed', { status: 405 });
   if (!authorized(req)) return new Response('unauthorized', { status: 401 });
@@ -91,7 +95,7 @@ Deno.serve(async (req) => {
     const poiid = resp?.MessageHeader?.POIID ?? null;
     if (serviceId) {
       const { data: tj } = await opsAdmin.from('terminal_jobs')
-        .select('id, status, charge_minor, due_minor, processor, target_terminal_id, location_id, check_draft')
+        .select('id, status, charge_minor, due_minor, currency, processor, target_terminal_id, location_id, check_draft')
         .eq('nexo_service_id', serviceId).eq('processor', 'adyen').maybeSingle();
       // v968 review hardening: ServiceIDs are now random+DB-unique, and the match
       // is additionally scoped to the sending terminal's POIID; swept 'unknown'
@@ -182,7 +186,7 @@ Deno.serve(async (req) => {
             await opsAdmin.from('activity_events').insert({
               location_id: tj.location_id, kind: 'system', severity: 'action',
               title: `Part payment — ${d.tableLabel ?? d.tableId ?? 'table'}`,
-              body: `£${((Number(tj.due_minor) || 0) / 100).toFixed(2)} taken on the card reader. £${(left / 100).toFixed(2)} left to pay — take the rest with Pay at table.`,
+              body: `${signOf(tj.currency)}${((Number(tj.due_minor) || 0) / 100).toFixed(2)} taken on the card reader. ${signOf(tj.currency)}${(left / 100).toFixed(2)} left to pay — take the rest with Pay at table.`,
               ref_type: 'terminal_job', ref_id: tj.id,
             }).then(() => {}, () => {});
           }
@@ -258,8 +262,9 @@ Deno.serve(async (req) => {
             opsAdmin.from('active_sessions')
               .select('table_id, total_minor, paid_minor, session').eq('location_id', term.location_id),
             opsAdmin.from('floor_tables').select('id, label').eq('location_id', term.location_id),
-            platformAdmin.from('locations').select('id').eq('ops_location_id', term.location_id).maybeSingle(),
+            platformAdmin.from('locations').select('id, currency').eq('ops_location_id', term.location_id).maybeSingle(),
           ]);
+          const sign = signOf(maaRow?.currency);
           mark('queries');
           const sessBy = new Map((sess || []).map((r) => [String(r.table_id), r]));
           // 16 Oct 2026 (bookings audit item 1): money a guest paid in advance for the booking
@@ -362,7 +367,7 @@ Deno.serve(async (req) => {
               saleId,
               serviceId: newServiceId(),
               title: 'Pay at table — choose the table',
-              entries: openTables.map((f) => `${f.label}  ·  £${(remainingFor(f.id) / 100).toFixed(2)}`),
+              entries: openTables.map((f) => `${f.label}  ·  ${sign}${(remainingFor(f.id) / 100).toFixed(2)}`),
             });
             mark('menu_sent');
             const mres = await askInput(menu);
@@ -386,7 +391,7 @@ Deno.serve(async (req) => {
           const table = candidates[0];
           // The stuck-job check + RPC + charge dispatch below are several more
           // seconds of server work with nothing on screen.
-          status(`${table.label} — checking the bill…`);
+          status(usWords(maaRow?.currency) ? `${table.label}: reading the check…` : `${table.label} — checking the bill…`);
 
           // ── Unwedge a stuck job BEFORE refusing (v5.6.70) ──────────────────
           // A job left 'unknown' (dispatched, no result — live 15 Aug on T4)
@@ -444,15 +449,15 @@ Deno.serve(async (req) => {
               ? `${table.label} was paid in advance on the booking. Close it on the POS.`
               : Number.isFinite(t) && t > 0
                 ? `${table.label} is fully paid. Settle any difference on the POS.`
-                : `${table.label} has no bill yet. Send the order from the POS first.`);
+                : `${table.label} has no ${venueWord('bill', maaRow?.currency)} yet. Send the order from the POS first.`);
             return;
           }
           let amountMinor: number | null = null;               // null = charge everything owed
           mark('paymenu_sent');
           const pres = await askInput(buildMenuInputRequest({
             poiid, saleId, serviceId: newServiceId(),
-            title: `${table.label}  ·  £${(remaining / 100).toFixed(2)}`,
-            entries: [`Pay all  ·  £${(remaining / 100).toFixed(2)}`, 'Split — enter amount'],
+            title: `${table.label}  ·  ${sign}${(remaining / 100).toFixed(2)}`,
+            entries: [`Pay all  ·  ${sign}${(remaining / 100).toFixed(2)}`, 'Split — enter amount'],
             maxInputTime: 45,
           }));
           mark('paymenu_answered');
@@ -481,7 +486,7 @@ Deno.serve(async (req) => {
               return;
             }
             if (amt.amountMinor > remaining) {
-              await say(`Only £${(remaining / 100).toFixed(2)} left on ${table.label} — taking that.`);
+              await say(`Only ${sign}${(remaining / 100).toFixed(2)} left on ${table.label} — taking that.`);
             }
             amountMinor = Math.min(amt.amountMinor, remaining);      // the RPC clamps too
           }

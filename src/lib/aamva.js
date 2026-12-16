@@ -8,6 +8,8 @@
 // The scanner may send the line breaks as Enter, as nothing at all, or as the record separator, so
 // the fields are found by their three letter codes wherever they sit.
 
+import { activeText } from './venueWords.js';   // 5.12.313: UK and US words
+
 const CODES = ['DAQ', 'DCS', 'DAC', 'DCT', 'DAD', 'DBB', 'DBA', 'DBD', 'DAJ', 'DAK', 'DAG', 'DAI', 'DCF', 'DCG', 'DBC', 'DAU', 'DAY', 'DCA', 'DCB', 'DCD', 'DDE', 'DDF', 'DDG', 'DAB', 'DAA', 'DDA', 'DDB', 'DDD', 'DAW', 'DAZ', 'DCU'];
 const CODE_RE = new RegExp(`(${CODES.join('|')})`, 'g');
 
@@ -41,7 +43,7 @@ const title = (v) => clean(v).toLowerCase().replace(/(^|[\s'-])([a-z])/g, (m, a,
  */
 export function parseAamva(text) {
   const raw = String(text || '');
-  if (!looksLikeAamva(raw)) return { ok: false, why: 'This is not a driver\'s licence or ID barcode. Scan the barcode on the back of the card.' };
+  if (!looksLikeAamva(raw)) return { ok: false, why: activeText('This is not a driver\'s [[licence]] or ID barcode. Scan the barcode on the back of the card.') };
   // Every field starts with its code: cut the text at each code and keep the first value of each.
   const f = {};
   const parts = raw.split(CODE_RE);

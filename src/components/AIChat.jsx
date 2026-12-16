@@ -11,6 +11,7 @@ import { Icon } from './ServOSIcons';
 // still runs its tools here (the open order lives on this screen).
 import { supabase, getLocationId } from '../lib/supabase';
 import { askAi } from '../lib/askAi';
+import { activeText } from '../lib/venueWords.js';   // 5.12.313: UK and US words
 
 // The server writes plain text, but a model may still write **bold** or "- " bullets.
 const plain = (t) => String(t || '').replace(/\*\*|__/g, '').replace(/^\s*[-*]\s+/gm, '• ').replace(/^#+\s*/gm, '');
@@ -287,7 +288,7 @@ export default function AIChat({ mode = 'foh', initialContext = '', placeholder 
     if (!pendingAction) return;
     const { pendingMessages } = pendingAction;
     if (pendingAction.server) {
-      const after = [...pendingMessages, { role: 'assistant', content: 'Cancelled: nothing was changed.' }];
+      const after = [...pendingMessages, { role: 'assistant', content: activeText('[[Cancelled]]: nothing was changed.') }];
       setMessages(after);
       setPendingAction(null);
       if (pendingAction.queue?.length) showNextProposal(pendingAction.queue, after);

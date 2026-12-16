@@ -10,6 +10,7 @@
 import { useMemo, useState } from 'react';
 import { useStore } from '../../store';
 import { mono, tintBg, tintBd, money, EmptyNote , courseColor } from './bits.jsx';
+import { localeDateString } from '../../lib/venueDates.js';   // 5.12.313: the venue's way
 
 const UNIT_LABEL = { per_cover: 'per cover', per_booking: 'per booking', minimum_spend: 'min spend' };
 const COURSE_LABEL = { 0: 'Immediate', 1: 'Course 1', 2: 'Course 2', 3: 'Course 3' };
@@ -24,7 +25,7 @@ const payLabel = (p) =>
 const fmtDate = (iso) => {
   if (!iso) return null;
   const d = new Date(`${iso}T12:00:00`);
-  return Number.isNaN(d.getTime()) ? null : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  return Number.isNaN(d.getTime()) ? null : localeDateString(d, { day: 'numeric', month: 'short' });
 };
 
 const daysLabel = (days) => {

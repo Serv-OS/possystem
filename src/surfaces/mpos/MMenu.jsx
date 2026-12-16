@@ -16,6 +16,7 @@ import { resolveItemPrice, variantFromPrice } from '../../lib/menuPricing';
 import { channelVisible } from '../../lib/channelMenu';
 import { isOptionOnlyItem, optionOnlyCategoryIds } from '../../lib/menuRules';
 import { isSoldAs, notSoldAsWords, soldAsKey, SOLD_AS_WORDS } from '../../lib/soldAs';
+import { activeWord } from '../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 // categoryLinks: the menu_category_links rows MPOSSurface resolved the active
 // menu with (store links, or its early-boot backstop fetch). Same list, same
@@ -32,7 +33,7 @@ export default function MMenu({ onPickItem, onOpenCart, onBack, headerTitle, hea
   // says why. A table is always dine in.
   const soldType = activeTableId ? 'dine-in' : orderType;
   const notSoldHere = (item) => !isSoldAs(item, soldType, menuItems);
-  const sayNotSold = (item) => showToast?.(notSoldAsWords(item, soldType), 'error');
+  const sayNotSold = (item) => showToast?.(notSoldAsWords(item, soldType, activeWord), 'error');
   const categoryLinks = Array.isArray(linksProp) ? linksProp : storeLinks;
 
   // The active menu is resolved ONCE, in MPOSSurface (always mounted while the
@@ -275,7 +276,7 @@ export default function MMenu({ onPickItem, onOpenCart, onBack, headerTitle, hea
             variantInfo={variantInfo}
             priceOf={priceOf}
             eightySixIds={eightySixIds}
-            notSoldHere={notSoldHere} onNotSold={sayNotSold} notSoldWords={`Not for ${SOLD_AS_WORDS[soldAsKey(soldType)] || 'this order'}`}
+            notSoldHere={notSoldHere} onNotSold={sayNotSold} notSoldWords={`Not for ${activeWord(SOLD_AS_WORDS[soldAsKey(soldType)] || 'this order')}`}
             empty={
               showSearch
                 ? { icon:'search', title:`No items match "${query}"`, sub:'Try a different search term.' }

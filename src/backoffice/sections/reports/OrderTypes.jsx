@@ -18,11 +18,12 @@ import { isSplit, keyedMatrix, orderTypesFromSums } from '../../../lib/reportSpl
 import { useParts, exportSites } from './_siteSplit';
 import { SplitHeader, Blocks, GroupChange, SiteChange, SiteMatrix } from './SiteSplit';
 import { Icon, hasIcon } from '../../../components/ServOSIcons';
+import { activeWord } from '../../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 const TYPE_STYLE = {
   'dine-in':    { label:'Dine-in',    color:'#e8a020', icon:'seat' },
-  'takeaway':   { label:'Takeaway',   color:'#22c55e', icon:'takeaway' },
-  'collection': { label:'Collection', color:'#22c55e', icon:'package' },
+  'takeaway':   { get label() { return activeWord('Takeaway'); },   color:'#22c55e', icon:'takeaway' },
+  'collection': { get label() { return activeWord('Collection'); }, color:'#22c55e', icon:'package' },
   'delivery':   { label:'Delivery',   color:'#3b82f6', icon:'scooter' },
   'bar':        { label:'Bar',        color:'#a78bfa', icon:'cocktail' },
   'counter':    { label:'Counter',    color:'#f97316', icon:'tag' },

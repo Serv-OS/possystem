@@ -33,6 +33,7 @@ import { creditTaxMinor } from '../../../../supabase/functions/_shared/accountin
 import { useParts, exportSites } from './_siteSplit';
 import { useSiteMenus, useOtherSiteMenu } from './_siteMenus';
 import { SplitHeader, Blocks, SiteRows, SiteMatrix } from './SiteSplit';
+import { activeOrderType } from '../../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 // One empty list, so a view with nothing to show does not rebuild its tables every render.
 const NONE = Object.freeze([]);
@@ -152,7 +153,7 @@ function TaxOne({ checks, fmt, sites, rangeFrom, rangeTo, locationId = null }) {
 
   const onExportTypes = () => {
     const csv = toCsv(analysis.orderTypeRows, [
-      { label:'Order type', key:'orderType' },
+      { label:'Order type', key:(r) => activeOrderType(r.orderType) },
       { label:'Checks',     key:'checks' },
       { label:'Net',        key: r => r.net.toFixed(2) },
       { label:'Tax',        key: r => r.tax.toFixed(2) },
@@ -236,7 +237,7 @@ function TaxOne({ checks, fmt, sites, rangeFrom, rangeTo, locationId = null }) {
         </div>
         {analysis.orderTypeRows.map((r, i) => (
           <div key={r.orderType} style={{ display:'grid', gridTemplateColumns:'1.4fr 80px 110px 110px 110px', padding:'10px 14px', borderBottom: i === analysis.orderTypeRows.length - 1 ? 'none' : '1px solid var(--bdr)', fontSize:15, alignItems:'center', gap:8 }}>
-            <span style={{ color:'var(--t1)', fontWeight:600 }}>{r.orderType}</span>
+            <span style={{ color:'var(--t1)', fontWeight:600 }}>{activeOrderType(r.orderType)}</span>
             <span style={{ textAlign:'right', color:'var(--t2)', fontFamily:'var(--font-mono)' }}>{r.checks}</span>
             <span style={{ textAlign:'right', color:'var(--t2)', fontFamily:'var(--font-mono)' }}>{fmt(r.net)}</span>
             <span style={{ textAlign:'right', color:'var(--acc)', fontFamily:'var(--font-mono)', fontWeight:700 }}>{fmt(r.tax)}</span>
@@ -321,7 +322,7 @@ function TaxSites(props) {
         const eff = all.totalNet > 0 ? (all.totalDerivedTax / all.totalNet) * 100 : 0;
         const rateRows = rateMatrix(b.parts, p => bySite.get(p.id).rateRows);
         const tw = b.currency ? taxWords(b.currency) : mixedTaxWords(b.parts.map(venueOf));
-        const typeRows = rateMatrix(b.parts, p => bySite.get(p.id).orderTypeRows.map(r => ({ ...r, key: r.orderType, label: r.orderType })));
+        const typeRows = rateMatrix(b.parts, p => bySite.get(p.id).orderTypeRows.map(r => ({ ...r, key: r.orderType, label: activeOrderType(r.orderType) })));
         return (
           <>
             <div style={{ display:'grid', gridTemplateColumns:'repeat(4,1fr)', gap:10, marginBottom:18 }}>

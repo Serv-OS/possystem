@@ -24,10 +24,11 @@ import { effectiveTaxByType } from '../../../supabase/functions/_shared/msmTax.j
 import { isOptionOnlyItem } from '../menuRules.js';
 // 5.12.57 (US basics, batch 6): the words name the venue's own tax (VAT at a UK venue, as before).
 import { activeTaxWords } from '../taxWords.js';
+import { activeWord } from '../venueWords.js';   // 5.12.313: UK and US words
 
 const listOf = (v) => (Array.isArray(v) ? v : []);
-const TAX_WORDS = { 'dine-in': 'Eat in', takeaway: 'Takeaway', delivery: 'Delivery', bar: 'Bar tab' };
-const PRICE_WORDS = { dineIn: 'eat in', takeaway: 'takeaway', collection: 'collection', delivery: 'delivery', driveThru: 'drive thru' };
+const TAX_WORDS = { get 'dine-in'() { return activeWord('Eat in'); }, get takeaway() { return activeWord('Takeaway'); }, delivery: 'Delivery', bar: 'Bar tab' };
+const PRICE_WORDS = { get dineIn() { return activeWord('eat in'); }, get takeaway() { return activeWord('takeaway'); }, get collection() { return activeWord('collection'); }, delivery: 'delivery', driveThru: 'drive thru' };
 const json = (v) => JSON.stringify(v ?? null);
 const rateWords = (r) => (r ? `${r.name}${r.percent != null ? ` (${pctText(r.percent)})` : ''}` : `the product's own ${activeTaxWords().tax}`);
 // A product's tax as picked: a rate, a tax profile by name (a name, no percent), or nothing set.

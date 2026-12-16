@@ -34,6 +34,7 @@ import { moneyMinor } from '../../lib/currency.js';
 import { mono, tintBg, tintBd, rulesOf, bookingName, Chip } from './bits.jsx';
 // 16 Oct 2026 (v5.11.70 host tools): VIP, Regular and visits beside the guest.
 import GuestTags from './GuestTags.jsx';
+import { localeDateString, storedTime } from '../../lib/venueDates.js';   // 5.12.313: the venue's way
 
 const COVERS = [1, 2, 3, 4, 5, 6, 7, 8, 10, 12];
 
@@ -45,7 +46,7 @@ const lbl = { fontSize: 10, fontWeight: 700, color: 'var(--t3)', textTransform: 
 
 // 'Sat 17 Oct', the way a host says a date.
 const sayDate = (d) => {
-  try { return new Date(`${d}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }); } catch { return d; }
+  try { return localeDateString(new Date(`${d}T12:00:00`), { weekday: 'short', day: 'numeric', month: 'short' }); } catch { return d; }
 };
 
 // The iOS keyboard does not shrink a fixed overlay, so the sheet sizes itself
@@ -229,7 +230,7 @@ export default function EditBookingSheet({ b, onClose, onSaved, editedBy = null 
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 18px', borderBottom: '1px solid var(--bdr)' }}>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 17, fontWeight: 800 }}>Edit booking</div>
-            <div style={{ fontSize: 12, color: 'var(--t3)', ...mono }}>{bookingName(snap)} · {snap.covers} cvr · {String(snap.startTime || '').slice(0, 5)} · {tablesOf(snap).map(labelOf).join(' + ')}</div>
+            <div style={{ fontSize: 12, color: 'var(--t3)', ...mono }}>{bookingName(snap)} · {snap.covers} cvr · {storedTime(String(snap.startTime || '').slice(0, 5))} · {tablesOf(snap).map(labelOf).join(' + ')}</div>
           </div>
           <button onClick={onClose} aria-label="Close" style={{ background: 'none', border: 'none', color: 'var(--t4)', cursor: 'pointer', fontSize: 18, padding: 4 }}>✕</button>
         </div>
@@ -242,7 +243,7 @@ export default function EditBookingSheet({ b, onClose, onSaved, editedBy = null 
         ) : saved ? (
           <div style={{ padding: 18 }}>
             <div role="status" style={{ padding: '12px 14px', borderRadius: 10, background: tintBg('var(--grn)', 10), border: `1px solid ${tintBd('var(--grn)')}`, color: 'var(--grn)', fontSize: 14, fontWeight: 700, lineHeight: 1.45 }}>
-              Saved. {bookingName(saved.booking)} is now {saved.booking.covers} covers at {saved.booking.startTime} on {sayDate(saved.booking.date)}, {(saved.booking.tables || []).map(labelOf).join(' + ')}.
+              Saved. {bookingName(saved.booking)} is now {saved.booking.covers} covers at {storedTime(saved.booking.startTime)} on {sayDate(saved.booking.date)}, {(saved.booking.tables || []).map(labelOf).join(' + ')}.
               {saved.booking.date !== bookingsDate ? ' It has moved to another day, so it leaves this diary.' : ''}
             </div>
             <PaymentLine payment={payment} pkg={pkg} covers={saved.booking.covers} />
@@ -258,7 +259,7 @@ export default function EditBookingSheet({ b, onClose, onSaved, editedBy = null 
                 <input type="date" value={date} onChange={(e) => { if (e.target.value) setDate(e.target.value); }} aria-label="Booking date" style={{ ...inp, marginBottom: 12 }} />
                 <div style={lbl}>Time</div>
                 <select value={time} onChange={(e) => setTime(e.target.value)} aria-label="Booking time" style={{ ...inp, marginBottom: 12, ...mono }}>
-                  {times.map((t) => <option key={t} value={t}>{t}</option>)}
+                  {times.map((t) => <option key={t} value={t}>{storedTime(t)}</option>)}
                 </select>
                 <div style={lbl}>Covers</div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
@@ -273,7 +274,7 @@ export default function EditBookingSheet({ b, onClose, onSaved, editedBy = null 
                   <div role="alert" style={{ fontSize: 12, color: 'var(--orn)', fontWeight: 700, marginBottom: 8, lineHeight: 1.4 }}>{preorderWords}</div>
                 )}
                 <div style={{ fontSize: 11, color: 'var(--t3)', marginBottom: 12, ...mono }}>
-                  {turnMinutes} min at the table · free again at {time ? toHM(toMin(time) + turnMinutes) : ''}{pkg?.turnMinutes ? ' · package time' : ''}
+                  {turnMinutes} min at the table · free again at {time ? storedTime(toHM(toMin(time) + turnMinutes)) : ''}{pkg?.turnMinutes ? ' · package time' : ''}
                 </div>
 
                 <div style={lbl}>Guest</div>
@@ -299,12 +300,12 @@ export default function EditBookingSheet({ b, onClose, onSaved, editedBy = null 
 
               {/* right: tables and the money */}
               <div style={{ minWidth: 0 }}>
-                <div style={lbl}>Tables for {time} · {tableIds.length ? `${tableIds.map(labelOf).join(' + ')} seats ${seats}` : 'none picked'}{seats && seats < covers ? ` · ${covers} covers will not fit` : ''}</div>
+                <div style={lbl}>Tables for {storedTime(time)} · {tableIds.length ? `${tableIds.map(labelOf).join(' + ')} seats ${seats}` : 'none picked'}{seats && seats < covers ? ` · ${covers} covers will not fit` : ''}</div>
                 <div style={{ fontSize: 10.5, color: 'var(--t4)', marginBottom: 8 }}>Tap to add or remove a table. The first one picked is where the tab opens. Red means already booked at that time.</div>
                 {suggestion && (
                   <button className="btn btn-ghost" onClick={() => setTableIds(suggestion.set)}
                     style={{ width: '100%', minHeight: 44, marginBottom: 8, fontSize: 13, fontWeight: 800, color: 'var(--acc)', border: `1.5px solid ${tintBd('var(--acc)')}`, background: tintBg('var(--acc)', 8), whiteSpace: 'normal', lineHeight: 1.3 }}>
-                    Use {suggestion.set.map(labelOf).join(' + ')} (seats {suggestion.cap}, free {time} to {toHM(toMin(time) + turnMinutes)})
+                    Use {suggestion.set.map(labelOf).join(' + ')} (seats {suggestion.cap}, free {storedTime(time)} to {storedTime(toHM(toMin(time) + turnMinutes))})
                   </button>
                 )}
                 {floorTables.length === 0 && <div style={{ fontSize: 12, color: 'var(--t3)' }}>No floor plan loaded.</div>}
@@ -322,7 +323,7 @@ export default function EditBookingSheet({ b, onClose, onSaved, editedBy = null 
                           color: col || 'var(--t1)',
                         }}>
                         <div style={{ fontSize: 13, fontWeight: 800, ...mono }}>{t.label}</div>
-                        <div style={{ fontSize: 10, color: busy ? 'var(--red)' : 'var(--t4)', ...mono }}>{busy ? `booked ${toHM(t.conflicts[0].startMin)}` : `seats ${t.covers}`}</div>
+                        <div style={{ fontSize: 10, color: busy ? 'var(--red)' : 'var(--t4)', ...mono }}>{busy ? `booked ${storedTime(toHM(t.conflicts[0].startMin))}` : `seats ${t.covers}`}</div>
                       </button>
                     );
                   })}

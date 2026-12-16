@@ -17,6 +17,7 @@ import { venueDiscountList, NO_DISCOUNTS_TEXT } from '../../lib/venueDiscounts';
 import MManagerPin, { getCachedManagerAuth } from './MManagerPin';
 import MBottomSheet from './MBottomSheet';
 import { Icon, hasIcon } from '../../components/ServOSIcons';
+import { activeWord } from '../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 export default function MOrderActions({ onClose }) {
   const {
@@ -163,7 +164,7 @@ export default function MOrderActions({ onClose }) {
           <div>
             <div style={{ fontSize:13, fontWeight:800, color:'var(--t1)', marginBottom:8 }}>Fire a held course</div>
             <div style={{ fontSize:12, color:'var(--t3)', marginBottom:10, lineHeight:1.4 }}>
-              Sends a "FIRE COURSE N" marker docket to every production centre that has items in that course.
+              Sends a "FIRE COURSE N" marker docket to every production {activeWord('centre')} that has items in that course.
             </div>
             <div style={{ display:'flex', flexDirection:'column', gap:6 }}>
               {heldCourses.map(c => (
