@@ -125,7 +125,7 @@ test('the checkout block words: one wording for the details step and the payment
   assert.equal(deliveryBlockWords({ available: false, reason: 'out_of_coverage' }, { fmt: gbp }), 'Sorry, your address is outside our delivery area. Please choose collection.');
   assert.equal(deliveryBlockWords({ available: false, reason: 'quote_failed' }, { fmt: gbp }), 'Delivery is not available for this address right now. Please choose collection.');
   assert.equal(deliveryBlockWords({ ...covered, belowMinimum: true }, { fmt: gbp }), 'Minimum order for delivery is £15.00. Add more to your basket or choose collection.');
-  assert.equal(deliveryBlockWords({ ...covered, belowMinimum: true }, { fmt: gbp, location: { currency: 'USD' } }), 'Minimum order for delivery is £15.00. Add more to your basket or choose pickup.');
+  assert.equal(deliveryBlockWords({ ...covered, belowMinimum: true }, { fmt: gbp, location: { currency: 'USD' } }), 'Minimum order for delivery is £15.00. Add more to your cart or choose pickup.');
   assert.equal(deliveryBlockWords(covered, { fmt: gbp }), null);
 });
 

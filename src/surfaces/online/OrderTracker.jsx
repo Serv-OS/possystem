@@ -14,12 +14,15 @@ import { courierPhase, courierLegs, courierLateness } from '../../lib/delivery/c
 import { collectionLabel } from '../../lib/collectionLabel';
 import { Icon } from '../../components/ServOSIcons';
 import { displayOrder, isComboPick } from '../../lib/combo';   // 5.12.125: a Combo's picks sit under it
+import { activeText, activeWord } from '../../lib/venueWords';   // 5.12.310: UK and US words
+import { localeTimeString } from '../../lib/venueDates';
+import { getActiveCurrencyCode } from '../../lib/currency';
 
 const STEPS = [
   { key: 'received', label: 'Received',  icon: 'inbox', desc: 'We\'ve got your order.' },
   { key: 'prep',     label: 'Preparing', icon: 'chef', desc: 'The kitchen is on it.' },
   { key: 'ready',    label: 'Ready',     icon: 'gift', desc: 'Ready when you are.' },
-  { key: 'collected',label: 'Collected', icon: 'checkCircle', desc: 'Enjoy!' },
+  { key: 'collected',label: '[[Collected]]', icon: 'checkCircle', desc: 'Enjoy!' },
 ];
 
 export default function OrderTracker({ orderRef, locationId, theme, onClose, tz = 'Europe/London', trackKey = null, counter = false }) {
@@ -119,7 +122,7 @@ export default function OrderTracker({ orderRef, locationId, theme, onClose, tz 
   const cancelled = status === 'cancelled';
   const currentIdx = Math.max(0, STEPS.findIndex(s => s.key === status));
   const isDelivery = orderType === 'delivery' || deliveryMode != null;
-  const fmtEta = (iso) => { if (!iso) return null; const d = new Date(iso); return isNaN(d.getTime()) ? null : d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); };
+  const fmtEta = (iso) => { if (!iso) return null; const d = new Date(iso); return isNaN(d.getTime()) ? null : localeTimeString(d, { hour: '2-digit', minute: '2-digit' }); };
   const COURIER_LABEL = {
     scheduled: ['Scheduled delivery', 'calendar'],
     dispatching: ['Finding a courier…', 'search'], pending: ['Finding a courier…', 'search'],
@@ -155,7 +158,7 @@ export default function OrderTracker({ orderRef, locationId, theme, onClose, tz 
         </div>
         <div style={{ textAlign: 'center', marginBottom: 24 }}>
           <div style={{ marginBottom: 6, display: 'flex', justifyContent: 'center' }}><Icon name={cancelled ? 'warn' : 'checkCircle'} size={40} /></div>
-          <div style={{ fontSize: 26, fontWeight: 900, letterSpacing: '-0.025em', color: theme.fg }}>{cancelled ? 'Order cancelled' : 'Order confirmed'}</div>
+          <div style={{ fontSize: 26, fontWeight: 900, letterSpacing: '-0.025em', color: theme.fg }}>{cancelled ? activeText('Order [[cancelled]]') : 'Order confirmed'}</div>
           <div style={{ fontSize: 13, color: muted, marginTop: 6 }}>
             ref <span style={{ fontFamily: 'monospace', fontWeight: 700, color: theme.fg }}>{orderRef}</span>
           </div>
@@ -166,7 +169,7 @@ export default function OrderTracker({ orderRef, locationId, theme, onClose, tz 
 
         {cancelled && (
           <div role="status" style={{ padding: 16, marginBottom: 16, background: '#ef444415', border: '1px solid #ef444455', borderRadius: 12, color: '#b91c1c', fontSize: 14, fontWeight: 700, lineHeight: 1.5 }}>
-            The venue has cancelled this order. If you have already paid, the venue will refund you. Please contact them if you have any questions.
+            {activeText('The venue has [[cancelled]] this order.')} If you have already paid, the venue will refund you. Please contact them if you have any questions.
           </div>
         )}
 
@@ -205,10 +208,10 @@ export default function OrderTracker({ orderRef, locationId, theme, onClose, tz 
                 </div>
                 <div style={{ flex: 1, paddingTop: 8 }}>
                   <div style={{ fontSize: 15, fontWeight: 800, color: reached ? theme.fg : muted }}>
-                    {step.label}
+                    {activeText(step.label)}
                   </div>
                   <div style={{ fontSize: 12, color: muted, marginTop: 2 }}>
-                    {isCurrent ? (counterCollect && step.key === 'ready' ? 'Ready. Collect it at the counter.' : step.desc) : (reached ? '✓ Done' : '')}
+                    {isCurrent ? (counterCollect && step.key === 'ready' ? activeText('Ready. [[Collect]] it at the counter.') : step.desc) : (reached ? '✓ Done' : '')}
                   </div>
                 </div>
               </div>
@@ -248,7 +251,7 @@ export default function OrderTracker({ orderRef, locationId, theme, onClose, tz 
               {/* Mini timeline — collected / estimated / delivered, only what's known. */}
               {!badState && (pickedTxt || dropTxt || deliveredTxt) && (
                 <div style={{ marginTop: 10, fontSize: 12, color: muted, display: 'flex', flexDirection: 'column', gap: 2 }}>
-                  {pickedTxt && <div style={{ color: '#16a34a', fontWeight: 700 }}>✓ Collected from the kitchen · {pickedTxt}</div>}
+                  {pickedTxt && <div style={{ color: '#16a34a', fontWeight: 700 }}>✓ {activeText('[[Collected]] from the kitchen')} · {pickedTxt}</div>}
                   {phase === 'done'
                     ? <div style={{ color: '#16a34a', fontWeight: 700 }}>✓ Delivered · {deliveredTxt}</div>
                     : (dropTxt && !(late.known && !late.onTime)) ? <div>~ Estimated to you · {dropTxt}</div> : null}
@@ -313,15 +316,15 @@ export default function OrderTracker({ orderRef, locationId, theme, onClose, tz 
                     only place that would not tell them when to set off. For
                     delivery, collection_time is when the food LEAVES, not when
                     it lands, so it must not be labelled as an arrival. */}
-                {(() => { const when = collectionLabel(order.customer?.collection_at || order.collection_time, tz); return order.is_asap
+                {(() => { const when = collectionLabel(order.customer?.collection_at || order.collection_time, tz, new Date(), getActiveCurrencyCode()); return order.is_asap
                   ? (isDelivery
                       ? <><Icon name="bolt" size={14} style={{ display: 'inline-block', verticalAlign: '-0.15em', marginRight: 6 }} /><b>ASAP</b> — leaving the kitchen around <b>{when}</b>. Your courier is arranged once it’s ready.</>
                       : counterCollect
-                        ? <><Icon name="bolt" size={14} style={{ display: 'inline-block', verticalAlign: '-0.15em', marginRight: 6 }} /><b>ASAP</b> · ready to collect at the counter around <b>{when}</b></>
-                        : <><Icon name="bolt" size={14} style={{ display: 'inline-block', verticalAlign: '-0.15em', marginRight: 6 }} /><b>ASAP</b> — ready for collection around <b>{when}</b></>)
+                        ? <><Icon name="bolt" size={14} style={{ display: 'inline-block', verticalAlign: '-0.15em', marginRight: 6 }} /><b>ASAP</b> · {activeText('ready to [[collect]] at the counter around')} <b>{when}</b></>
+                        : <><Icon name="bolt" size={14} style={{ display: 'inline-block', verticalAlign: '-0.15em', marginRight: 6 }} /><b>ASAP</b> — {activeText('ready for [[collection]] around')} <b>{when}</b></>)
                   : (isDelivery
                       ? <><Icon name="calendar" size={14} style={{ display: 'inline-block', verticalAlign: '-0.15em', marginRight: 6 }} />Leaving the kitchen <b>{when}</b></>
-                      : <><Icon name="calendar" size={14} style={{ display: 'inline-block', verticalAlign: '-0.15em', marginRight: 6 }} />Collection <b>{when}</b></>); })()}
+                      : <><Icon name="calendar" size={14} style={{ display: 'inline-block', verticalAlign: '-0.15em', marginRight: 6 }} />{activeWord('Collection')} <b>{when}</b></>); })()}
               </div>
             )}
           </div>

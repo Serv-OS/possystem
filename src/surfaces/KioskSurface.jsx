@@ -24,6 +24,8 @@ import { isOpenNow, nextOpensAt, formatHoursPreview } from '../lib/openingHours'
 import KioskV2Preview from './kiosk/preview/KioskV2Preview';
 import { VERSION } from '../lib/version';
 import { ensureKioskViewportMeta } from '../lib/kioskKeyboard.js';
+import { opensWords } from '../lib/venueDates';
+import { getActiveCurrencyCode } from '../lib/currency';
 
 const LS_KIOSK_ID = 'rpos-kiosk-id';
 const LS_KIOSK_TOKEN = 'rpos-kiosk-token';
@@ -304,7 +306,7 @@ function KioskHoursGate({ kiosk, onUnpair }) {
   void tick; // re-render trigger
   const next = nextOpensAt(config.opening_hours, config.timezone);
   const fmt = next
-    ? new Intl.DateTimeFormat('en-GB', { timeZone: config.timezone, weekday:'long', hour:'numeric', minute:'2-digit', hour12:true }).format(next)
+    ? opensWords(next, config.timezone)
     : null;
   return (
     <div style={pageStyle()}>
@@ -315,7 +317,7 @@ function KioskHoursGate({ kiosk, onUnpair }) {
           {fmt ? <>Opens <b style={{ color:'#fff' }}>{fmt}</b></> : 'Please come back later.'}
         </div>
         <div style={{ fontSize:12, color:'#666', marginTop:24 }}>
-          {formatHoursPreview(config.opening_hours)}
+          {formatHoursPreview(config.opening_hours, getActiveCurrencyCode())}
         </div>
         <div style={{ fontSize:10, color:'#444', marginTop:36 }}>
           Kiosk auto-opens at the next service window. No need to refresh.

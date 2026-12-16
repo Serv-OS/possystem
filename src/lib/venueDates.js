@@ -51,6 +51,14 @@ export const localeTimeString = (d, opts, venue) => core.localeTimeString(d, opt
 /** Date#toLocaleString for the active venue (or `venue`). */
 export const localeString = (d, opts, venue) => core.localeString(d, opts, V(venue));
 
+// 5.12.310: a guest's dates and times, for the active venue (or `venue`). The words are in core.
+/** 'Saturday 17 October' / 'Saturday, October 17' for a plain 'YYYY-MM-DD'. */
+export const dayLong = (ymd, venue) => core.dayLong(ymd, V(venue));
+/** 'Sat 19 Dec' / 'Sat Dec 19'. */
+export const dayShort = (d, venue, tz) => core.dayShort(d, V(venue), tz);
+/** 'Wednesday 11:00 am' / 'Wednesday 11:00 AM': when a closed venue opens. */
+export const opensWords = (d, tz, venue, weekday) => core.opensWords(d, tz, V(venue), weekday);
+
 /** An instant as Date#toLocaleString on the venue's clock (tz, else the active venue's); '' with no zone. */
 export function venueStamp(ts, opts, tz, venue) {
   const z = zoneOr(tz);

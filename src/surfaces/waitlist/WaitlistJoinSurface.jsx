@@ -29,6 +29,7 @@ import {
 } from '../../lib/waitlist/waitlistData';
 import { normalisePhone } from '../../lib/customerLookup';
 import { Icon } from '../../components/ServOSIcons';
+import { activeWord } from '../../lib/venueWords';   // 5.12.310: UK and US words
 
 const FONT = '-apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-serif';
 const FALLBACK_ACCENT = '#15C36B';
@@ -239,7 +240,7 @@ export default function WaitlistJoinSurface({ location, view = 'join' }) {
             ) : cancelled ? (
               <div style={{ ...S.banner, background: '#fef2f2', border: '1.5px solid #fecaca', textAlign: 'center' }}>
                 <div style={{ marginBottom: 6, display: 'flex', justifyContent: 'center' }}><Icon name="ban" size={42} /></div>
-                <div style={{ fontSize: 20, fontWeight: 900, color: '#b91c1c' }}>Cancelled</div>
+                <div style={{ fontSize: 20, fontWeight: 900, color: '#b91c1c' }}>{activeWord('Cancelled')}</div>
                 <div style={{ fontSize: 13, color: '#9a4444', marginTop: 6 }}>You’re no longer on the list. See the host if you’d like to re-join.</div>
               </div>
             ) : seated ? (

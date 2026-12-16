@@ -30,6 +30,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { resolveAndRender, wrapInEmailHtml, substituteTags } from '../_shared/template-resolver.ts';
 import { resolveSenderFrom, type Sender } from '../_shared/sending-domain.ts';
 import { collectionLabel } from '../_shared/collection-label.ts';
+import { venueText } from '../_shared/venueWords.js';
 import { isCounterCollectOrder, counterReadyText, kioskTileOn } from '../_shared/counterCollect.js';
 import {
   parseNotifyPayload, scopeToOrder, scopeToOtherVenues, ledgerClaimFor, isMissingTableError,
@@ -362,8 +363,10 @@ Deno.serve(async (req) => {
     // Now: the clock time goes in its own tag, and the minutes are derived from
     // it against the moment the order was placed, in the venue's timezone.
     estimated_time: estimatedMinutes(order, venueTz),
-    // Day-aware: "Tomorrow 12:45" for a pre-order, "12:45" for today.
-    collection_time: collectionLabel((order.customer as Record<string, unknown>)?.collection_at || order.collection_time, venueTz) || 'shortly',
+    // Day-aware: "Tomorrow 12:45" for a pre-order, "12:45" for today. A US venue's guest reads
+    // "12:45 PM" (5.12.310, as the sample in the US texting campaign). estimatedMinutes above reads the
+    // stored HH:MM itself, never this.
+    collection_time: collectionLabel((order.customer as Record<string, unknown>)?.collection_at || order.collection_time, venueTz, new Date(), currency) || 'shortly',
     order_items: itemsText(order.items),
     collection_point: driveThru ? 'the drive thru window' : 'the counter',
   };
@@ -384,9 +387,9 @@ Deno.serve(async (req) => {
         smsBody = event === 'confirmed'
           ? `Thanks ${firstName}! Order #${ref} confirmed at ${venueName}. Total: ${mergeData.order_total}.`
           : counterCollect
-            ? counterReadyText({ firstName, ref, shortRef: kioskV2 ? shortRef(ref) : null, venueName })
+            ? counterReadyText({ firstName, ref, shortRef: kioskV2 ? shortRef(ref) : null, venueName, venue: currency })
           : kioskV2
-            ? `Your order ${shortRef(ref)} is ready to collect at ${venueName}.`
+            ? venueText(`Your order ${shortRef(ref)} is ready to [[collect]] at`, currency) + ` ${venueName}.`
             : driveThru
               ? `Hi ${firstName}, your order #${ref} is ready at the ${venueName} drive thru window!`
               : usVenue

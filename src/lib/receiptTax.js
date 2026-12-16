@@ -15,11 +15,15 @@
  *      0% percent. Returns null when the check has no v2 record (legacy checks),
  *      and callers fall back to today's rendering unchanged.
  *
- * PURE MODULE: no imports, runs under `node --test`.
+ * PURE MODULE: one pure import (the venue's country), runs under `node --test`.
  */
+import { usWords } from '../../supabase/functions/_shared/venueWords.js';
 
 /** The venue's tax vocabulary for one check: 'VAT' or 'Sales Tax'. */
-export function taxTermFor(taxBk) {
+// venue (5.12.310): the venue's currency or row. A US venue never reads VAT, however its tax was charged;
+// the word only, no amount is read or changed. Left out, or anywhere else, the rule is the one above.
+export function taxTermFor(taxBk, venue = null) {
+  if (usWords(venue)) return 'Sales Tax';
   if (!taxBk || typeof taxBk !== 'object') return 'VAT';
   const v2 = taxBk.taxV2;
   if (Array.isArray(v2?.lines) && v2.lines.length) {

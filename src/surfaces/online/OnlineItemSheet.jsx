@@ -22,6 +22,7 @@ import AllergenChips, { allergenPaletteFromTheme, allergenChipLabels } from '../
 import { kcalWords, mayContainWords, kcalNote, ALLERGEN_CHECK_EN } from '../../lib/menuStockFacts';
 import { isOnceEach } from '../../lib/choiceKinds';
 import { groupsShownOn } from '../../lib/soldAs';
+import { activeText } from '../../lib/venueWords';
 
 const capFirst = (s) => { const v = String(s || ''); return v ? v.charAt(0).toUpperCase() + v.slice(1) : ''; };
 
@@ -874,7 +875,7 @@ export default function OnlineItemSheet({ item, theme, allItems, instGroupDefs =
             fontFamily: 'inherit',
             display: 'flex', justifyContent: 'space-between', alignItems: 'center',
           }}>
-            <span>{effectiveIs86 ? 'Out of stock' : has86Selection ? 'Option out of stock' : stockShort.length ? `Only ${stockShort[0].avail} ${stockShort[0].name} left` : (addLabel || `Add ${qty} to basket`)}</span>
+            <span>{effectiveIs86 ? 'Out of stock' : has86Selection ? 'Option out of stock' : stockShort.length ? `Only ${stockShort[0].avail} ${stockShort[0].name} left` : (addLabel || activeText(`Add ${qty} to [[basket]]`))}</span>
             <span>{extraPrices ? extraLabel(lineTotal, 'Extra ') : money(lineTotal)}</span>
           </button>
         </div>

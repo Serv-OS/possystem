@@ -61,6 +61,8 @@ import { activeRegionPack } from '../../lib/regionPack';   // 5.12.57: phone exa
 import { orderTypeChip, tipModuleFor } from '../../lib/counterOrder';
 import { Icon } from '../../components/ServOSIcons';
 import { eligibleMatcher, eligibleItemNames, eligibleOrderLines } from '../../lib/loyaltyMenuMatch';
+import { venueText, venueWord } from '../../lib/venueWords';   // 5.12.310: UK and US words
+import { taxText } from '../../lib/taxWords';
 
 const FUNCTIONS_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1`;
 
@@ -694,7 +696,7 @@ export default function OnlineCheckout({ cart, theme, location, orderType, loyal
         setGiftCode('');
         return true;
       }
-      promoRefusalRef.current = promoRefusalWords(j, money);
+      promoRefusalRef.current = promoRefusalWords(j, money, location);
       return false;
     } catch {
       return false;
@@ -749,7 +751,7 @@ export default function OnlineCheckout({ cart, theme, location, orderType, loyal
       // Short codes can't be gift cards (16 chars) — try promo directly.
       if (clean.length < 16) {
         if (await tryPromoCode(typedPromoCode(giftCode))) return;
-        throw new Error(promoRefusalRef.current || 'Code not recognised');
+        throw new Error(promoRefusalRef.current || venueText('Code not [[recognised]]', location));
       }
       const token = await getAuthToken();
       const baseUrl = import.meta.env.VITE_SUPABASE_URL;
@@ -762,7 +764,7 @@ export default function OnlineCheckout({ cart, theme, location, orderType, loyal
       if (!res.ok || j.error) {
         // Not a gift card — try the same code as a promo before erroring.
         if (!promoApplied && await tryPromoCode(typedPromoCode(giftCode))) return;
-        throw new Error(j.error === 'Card not found' ? (promoRefusalRef.current || 'Code not recognised') : (j.error || `HTTP ${res.status}`));
+        throw new Error(j.error === 'Card not found' ? (promoRefusalRef.current || venueText('Code not [[recognised]]', location)) : (j.error || `HTTP ${res.status}`));
       }
       if (j.status !== 'active') throw new Error(`Card is ${j.status}`);
       if (j.balance <= 0) throw new Error('Card has zero balance');
@@ -881,9 +883,9 @@ export default function OnlineCheckout({ cart, theme, location, orderType, loyal
   const startPayment = async () => {
     // 8 Oct 2026 (VAT audit): no payment while this venue's tax rates are not loaded, and never a
     // card charged for a sale the page cannot book with its VAT (publicCheckTaxFields throws).
-    if (vatGate) { setError(vatGate.message); setStep('details'); return; }
+    if (vatGate) { setError(taxText(vatGate.message, location)); setStep('details'); return; }
     try { publicCheckTaxFields(chargedTaxBreakdown, { hasTaxConfig, goods: subtotal }); }
-    catch (e) { setError(e?.message || 'Could not work out the VAT. Try again.'); setStep('details'); return; }
+    catch (e) { setError(taxText(e?.message || 'Could not work out the VAT. Try again.', location)); setStep('details'); return; }
     const gate = deliveryGateError();
     if (gate) { setError(gate); setStep('details'); return; }
     // Adyen (slice 1a): the Drop-in creates its own session — advance to pay.
@@ -1135,9 +1137,9 @@ export default function OnlineCheckout({ cart, theme, location, orderType, loyal
   // ── Gift-only payment (no card) ───────────────────────────────────────
   const onGiftOnlyPayment = async () => {
     // 8 Oct 2026: this path books a check too (paid by gift card or reward): same gate as a card.
-    if (vatGate) { setError(vatGate.message); setStep('details'); return; }
+    if (vatGate) { setError(taxText(vatGate.message, location)); setStep('details'); return; }
     try { publicCheckTaxFields(chargedTaxBreakdown, { hasTaxConfig, goods: subtotal }); }
-    catch (e) { setError(e?.message || 'Could not work out the VAT. Try again.'); setStep('details'); return; }
+    catch (e) { setError(taxText(e?.message || 'Could not work out the VAT. Try again.', location)); setStep('details'); return; }
     const gate = deliveryGateError();
     if (gate) { setError(gate); setStep('details'); return; }
     try {
@@ -1603,7 +1605,7 @@ export default function OnlineCheckout({ cart, theme, location, orderType, loyal
               {step === 'pay' ? 'Payment' : step === 'rewards' ? 'Rewards' : step === 'gift' ? 'Gift Card' : 'Checkout'}
             </div>
             <div style={{ fontSize: 12, color: muted, marginTop: 2 }}>
-              {orderTypeChip(orderType, { counterLabel }).label} · {linesWithoutPicks(cart).length} item{linesWithoutPicks(cart).length === 1 ? '' : 's'} · {money(subtotal)}
+              {orderTypeChip(orderType, { counterLabel, venue: location }).label} · {linesWithoutPicks(cart).length} item{linesWithoutPicks(cart).length === 1 ? '' : 's'} · {money(subtotal)}
               {autoDiscountMinor > 0 ? ` · Offers -${money((autoDiscountMinor / 100))}` : ''}
               {giftApplied ? ` · Gift card -${money((giftApplied.applied / 100))}` : ''}
               {promoApplied ? ` · ${promoApplied.code} -${money((promoAppliedMinor / 100))}` : ''}
@@ -2029,7 +2031,7 @@ export default function OnlineCheckout({ cart, theme, location, orderType, loyal
           {isDelivery && deliveryQuote?.belowMinimum && (
             <div style={{ background: '#fffbeb', border: '1.5px solid #f59e0b', borderRadius: 12, padding: '12px 14px', color: '#92400e', fontSize: 13.5, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 10, margin: '4px 0' }}>
               <Icon name="warn" size={18} />
-              <span>Minimum order for delivery is {deliveryQuote.minOrderMinor != null ? money(deliveryQuote.minOrderMinor / 100) : ''}. Add {money(Math.max(0, ((deliveryQuote.minOrderMinor || 0) - discountedSubtotalMinor) / 100))} more, or switch to collection.</span>
+              <span>Minimum order for delivery is {deliveryQuote.minOrderMinor != null ? money(deliveryQuote.minOrderMinor / 100) : ''}. Add {money(Math.max(0, ((deliveryQuote.minOrderMinor || 0) - discountedSubtotalMinor) / 100))} more, or switch to {venueWord('collection', location)}.</span>
             </div>
           )}
           <Field label="Notes (optional)" value={notes} onChange={setNotes} placeholder="Buzzer / leave at door / dietary…" theme={theme} cardBdr={cardBdr} inputBg={inputBg}/>
@@ -2042,7 +2044,7 @@ export default function OnlineCheckout({ cart, theme, location, orderType, loyal
               background: inputBg, border: `1.5px solid ${cardBdr}`, borderRadius: 12,
               padding: '11px 14px', fontSize: 13, fontWeight: 600, lineHeight: 1.5,
             }}>
-              <Icon name="bolt" size={14} style={{ display: 'inline-block', verticalAlign: '-0.15em', marginRight: 6 }} />As soon as it's ready, about {leadMin} min. We'll text you when it's ready to collect at the counter.
+              <Icon name="bolt" size={14} style={{ display: 'inline-block', verticalAlign: '-0.15em', marginRight: 6 }} />As soon as it's ready, about {leadMin} min. {venueText("We'll text you when it's ready to [[collect]] at the counter.", location)}
             </div>
           ) : orderAheadOnly ? (
             <div style={{
@@ -2107,7 +2109,7 @@ export default function OnlineCheckout({ cart, theme, location, orderType, loyal
             {chargedTaxBreakdown.totalTax > 0 && chargedTaxBreakdown.breakdown.map((b, i) => (
               <div key={`vat-${i}`} style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0', fontSize: 12, color: muted }}>
                 {/* v5.7.31: exclusive (added-on) rates show "+" — they are charged on top and included in the Total below */}
-                <span>{breakdownIsExclusive(b) ? '+ ' : 'incl. '}{b.rate?.name || b.name || (b.rate ? `${taxTermFor(chargedTaxBreakdown)} ${(Number(b.rate.rate) * 100).toFixed(0)}%` : 'Tax')}</span>
+                <span>{breakdownIsExclusive(b) ? '+ ' : 'incl. '}{b.rate?.name || b.name || (b.rate ? `${taxTermFor(chargedTaxBreakdown, location)} ${(Number(b.rate.rate) * 100).toFixed(0)}%` : 'Tax')}</span>
                 <span>{money(b.tax)}</span>
               </div>
             ))}

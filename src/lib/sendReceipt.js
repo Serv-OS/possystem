@@ -9,7 +9,7 @@
 import { supabase, ensureAuthToken } from './supabase';
 import { isTrainingMode } from './trainingMode';
 import { loadLocationBranding } from './receiptBranding';
-import { money } from './currency';  // v5.5.326: shared multi-currency formatter
+import { money, getActiveCurrencyCode } from './currency';  // v5.5.326: shared multi-currency formatter
 import { cardReceiptLines } from './cardReceipt';  // v5.5.719: card-scheme block (masked PAN/auth/CVM)
 // v5.7.34: shared receipt tax vocabulary + rate-null guards. taxTermFor keeps
 // 'VAT' byte-identical on inclusive-only venues and says 'Sales Tax' the moment
@@ -128,7 +128,7 @@ export async function sendEmailReceipt({ to, locationId, check, locationLabel, b
   const deliveryFee = Number(check.customer?.delivery_fee ?? check.deliveryFee) || 0;
   if (deliveryFee > 0) itemLines.push(`Delivery: ${money(deliveryFee)}`);
   if (tip > 0) itemLines.push(`Gratuity: ${money(tip)}`);
-  const taxTerm = taxTermFor(taxBk);   // 'VAT' (inclusive-only) | 'Sales Tax' (any exclusive)
+  const taxTerm = taxTermFor(taxBk, getActiveCurrencyCode());   // 'VAT' (inclusive-only) | 'Sales Tax' (any exclusive)
   if (taxBk?.breakdown?.length) {
     itemLines.push('');
     taxBk.breakdown.forEach(br => {
@@ -213,7 +213,7 @@ function buildReceiptHtml({ check, locationLabel, branding, greetingText }) {
   const taxAmount  = Number(check.taxAmount) || 0;
   const total      = Number(check.total) || 0;
   const taxBk      = check.taxBreakdown;
-  const taxTerm    = taxTermFor(taxBk);   // v5.7.34: 'VAT' | 'Sales Tax'
+  const taxTerm    = taxTermFor(taxBk, getActiveCurrencyCode());   // v5.7.34: 'VAT' | 'Sales Tax'
 
   // CSS styles
   const S = {
@@ -385,7 +385,7 @@ function buildReceiptText({ check, locationLabel, branding }) {
   const taxAmount = Number(check.taxAmount) || 0;
   const total    = Number(check.total) || 0;
   const taxBk    = check.taxBreakdown;
-  const taxTerm  = taxTermFor(taxBk);   // v5.7.34: 'VAT' | 'Sales Tax'
+  const taxTerm  = taxTermFor(taxBk, getActiveCurrencyCode());   // v5.7.34: 'VAT' | 'Sales Tax'
 
   const pad = (l, r, w = 44) => {
     const gap = Math.max(1, w - l.length - r.length);

@@ -211,7 +211,7 @@ test('7. the wiring: both pages, both checkouts, the status page and catering-re
   assert.match(catering, /combosReadyOn\(supabase\)\.then/);
   assert.match(catering, /\{openItem && combosReady && comboHasSteps\(openItem\) && \(\n\s+<OnlineComboSheet/);
   assert.match(catering, /onRemove=\{\(uid\) => setCart\(\(c\) => removeBasketLine\(c, uid\)\)\}/);
-  assert.match(catering, /View basket \(\{basketCount\(cart\)\}\)/);
+  assert.match(catering, /View \[\[basket\]\]', cur\)\} \(\{basketCount\(cart\)\}\)/);
   assert.match(catering, /if \(n > lim\.max\) \{ alert\(`You've reached the maximum \(\$\{lim\.max\}\) for \$\{l\.name\}\.`\); return; \}/);
   // The lines the server gets carry the Combo words; deals, promo codes and rewards never read a pick.
   const oc = read('../../surfaces/online/OnlineCheckout.jsx');

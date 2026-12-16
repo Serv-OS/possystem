@@ -1,5 +1,16 @@
 export const CHANGELOG = [
   {
+    v: '5.12.310',
+    date: '16 Dec 2026',
+    items: [
+      'US venues: guests now read US words. Online ordering, the order status page, the kiosk, table and counter QR, the customer display, bookings, the waitlist, catering, the loyalty pages, the order screen and the venue website say Pickup, To go, Dine in, Cart, Check, ZIP code, Canceled and Program.',
+      'US venues: dates and times a guest sees read Friday, December 18 and 4:30 PM on online ordering, the order status page, bookings, catering, the closed screens, the loyalty pages and the venue website.',
+      'US venues: the order confirmed text and email give the ready time as 4:30 PM. No other word of the three order texts has changed. Booking messages, the pay link text, the counter ready text and the loyalty welcome email use US words, dates and times.',
+      'US venues: a receipt with no table prints Pickup or To go, and the tax line reads Sales Tax (a tax rate the venue named itself prints as it was named). No amount has changed.',
+      'It follows the venue\'s country, like the currency does. There is no setting, and nothing changes at a UK or Irish venue.',
+    ],
+  },
+  {
     v: '5.12.309',
     date: '16 Dec 2026',
     items: [

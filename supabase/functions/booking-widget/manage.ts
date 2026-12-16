@@ -42,6 +42,8 @@ import {
 import { isMissingColumnError, isMissingFunctionError } from '../_shared/bookingPromote.ts';
 import { GUEST_CANCEL_REASON, isMissingTable, readBookingPayments, healGuestCancel } from '../_shared/bookingGuestDb.ts';
 import { widgetPartyBounds } from '../_shared/bookingHost.js';
+import { venueText, venueWordsIn } from '../_shared/venueWords.js';
+import { dayLong, guestSay } from '../_shared/venueDates.js';
 
 // deno-lint-ignore no-explicit-any
 type Row = Record<string, any>;
@@ -135,7 +137,7 @@ export async function handleManage(action: string, body: Row, d: Deps): Promise<
       phone: contact.phone || null,
       address: contact.address || null,
       date: bk.booking_date,
-      dateWords: fmtDateWords(bk.booking_date),
+      dateWords: dayLong(bk.booking_date, currency),
       time: hm(bk.start_time),
       party: bk.covers,
       status: bk.status,
@@ -144,7 +146,7 @@ export async function handleManage(action: string, body: Row, d: Deps): Promise<
       packageName: pkg?.name || null,
       canCancel: state.canCancel,
       canChange: state.canChange,
-      why: state.why ? `${state.why}${/call the venue/i.test(state.why) && contact.phone ? ` The number is ${contact.phone}.` : ''}` : null,
+      why: state.why ? `${venueWordsIn(state.why, ['cancelled'], currency)}${/call the venue/i.test(state.why) && contact.phone ? ` The number is ${contact.phone}.` : ''}` : null,
       windowHours: state.windowHours,
       paidLine: money.capturedMinor > 0 ? `${moneyWords(money.capturedMinor, money.currency || currency)} paid`
         : owedBackMinor() > 0 ? `${moneyWords(owedBackMinor(), currency)} paid, to be refunded by the venue`
@@ -234,14 +236,14 @@ export async function handleManage(action: string, body: Row, d: Deps): Promise<
     if (sameDay && ownTime && !grid.includes(ownTime)) grid.push(ownTime);
     grid.sort((a, b) => toMin(a) - toMin(b));
     if (!grid.length) {
-      return d.json({ ok: true, date, party, slots: [], message: guestClosedDayWords(rules, date) || 'No times on this date. Try another day.' });
+      return d.json({ ok: true, date, party, slots: [], message: guestClosedDayWords(rules, date, guestSay(currency)) || 'No times on this date. Try another day.' });
     }
     const nowCtx = { ymd: today, nowMinutes: d.venueNowMin(tz) };
     const slots: Row[] = [];
     for (const time of grid) {
       const kept = sameDay && time === ownTime;
       // gone ('past'), or inside the venue's online notice ('notice', which the page explains)
-      const why = kept ? null : bookingTimeRefusal(rules, date, time, { online: true, now: nowCtx });
+      const why = kept ? null : bookingTimeRefusal(rules, date, time, { online: true, now: nowCtx, say: guestSay(currency) });
       const greyed = why ? (why.code === 'too_soon' ? 'notice' : 'past') : null;
       const reason = greyed ?? (ctx.kitchenFull(time) ? 'kitchen' : ctx.candidates(time).length === 0 ? 'tables' : null);
       slots.push({ time, full: reason !== null, reason, current: kept && party === Number(bk.covers) });
@@ -279,8 +281,8 @@ export async function handleManage(action: string, body: Row, d: Deps): Promise<
     // venue's online notice, on the slot grid. edit_booking checks the same when it moves.
     const moved = date !== String(bk.booking_date) || time !== hm(bk.start_time);
     if (moved) {
-      const why = bookingTimeRefusal(rules, date, time, { online: true, now: { ymd: today, nowMinutes: d.venueNowMin(tz) } });
-      if (why) return say(why.code, guestTimeWords(why, date));
+      const why = bookingTimeRefusal(rules, date, time, { online: true, now: { ymd: today, nowMinutes: d.venueNowMin(tz) }, say: guestSay(currency) });
+      if (why) return say(why.code, guestTimeWords(why, date, guestSay(currency)));
       if (!serviceSlots(rules, date, { online: true }).includes(time)) return say('outside_service', 'Pick one of the times shown.');
     }
     if (date === today && tMin <= d.venueNowMin(tz)) return say('bad_input', 'That time has gone. Pick a later one.');
@@ -334,7 +336,7 @@ export async function handleManage(action: string, body: Row, d: Deps): Promise<
       if (last === 'not_editable' || last === 'awaiting_payment') return say('not_changeable', 'This booking can no longer be changed online.');
       // The database's own service period check (20261016e): the same for every table, in words.
       if (TIME_REFUSALS.has(last)) {
-        return say(last, last === 'blocked' ? guestTimeWords({ code: 'blocked' }, date) : String(data?.message || guestTimeWords(null, date)));
+        return say(last, last === 'blocked' ? guestTimeWords({ code: 'blocked' }, date, guestSay(currency)) : String(data?.message || guestTimeWords(null, date, guestSay(currency))));
       }
       break;
     }
@@ -377,7 +379,7 @@ export async function handleManage(action: string, body: Row, d: Deps): Promise<
   }
 
   if (action === 'manage_cancel') {
-    if (!state.canCancel) return say('not_cancellable', summary().why || 'This booking cannot be cancelled online.');
+    if (!state.canCancel) return say('not_cancellable', summary().why || venueText('This booking cannot be [[cancelled]] online.', currency));
     // Two writes: the cancel, then the refund flag. If the second is lost, healGuestCancel
     // flags it on the guest's next visit and the booking-reminders sweep within 5 minutes.
     const { data: moved, error: upErr } = await d.db.from('bookings')

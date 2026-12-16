@@ -33,32 +33,34 @@
 //     before it is sent, only while the venue is open. It is source 'online', so it never opens
 //     a table on the floor. Table QR codes are unchanged.
 
+import { venueWord } from '../../supabase/functions/_shared/venueWords.js';
+
 export const COUNTER_PATH = '/counter';
 export const COUNTER_TYPE = 'dine-in';
 export const COUNTER_DEFAULT_LABEL = 'Counter collect';
 export const COUNTER_LABEL_MAX = 40;
 
 /** The name a guest sees: the venue's own, else "Counter collect". */
-export function counterLabel(raw) {
+export function counterLabel(raw, venue = null) {
   const s = typeof raw === 'string' ? raw.replace(/\s+/g, ' ').trim().slice(0, COUNTER_LABEL_MAX) : '';
-  return s || COUNTER_DEFAULT_LABEL;
+  return s || venueWord(COUNTER_DEFAULT_LABEL, venue);
 }
 
 /**
  * The venue's Counter collect QR from a platform locations row (or its online_branding).
  * Off unless switched on: a venue that never saved it sees nothing new.
  */
-export function counterCollect(row) {
+export function counterCollect(row, venue = null) {
   const branding = row && typeof row === 'object' && 'online_branding' in row ? row.online_branding : row;
   const c = branding && typeof branding === 'object' ? branding.collection : null;
   const o = c && typeof c === 'object' ? c : {};
-  return { qr: o.qr === true, label: counterLabel(o.label) };
+  return { qr: o.qr === true, label: counterLabel(o.label, venue) };
 }
 
 /** A kiosk's own Counter collect tile, from its device_profiles row. Off before 20261028a runs. */
-export function kioskCounterCollect(profile) {
+export function kioskCounterCollect(profile, venue = null) {
   const p = profile && typeof profile === 'object' ? profile : {};
-  return { on: p.kiosk_counter_collect === true, label: counterLabel(p.kiosk_label_counter_collect) };
+  return { on: p.kiosk_counter_collect === true, label: counterLabel(p.kiosk_label_counter_collect, venue) };
 }
 
 /** The words as saved: tidied, at most 40 characters, blank as null (the default then shows). */
@@ -73,12 +75,12 @@ export function counterCollectPatch({ qr = false, label = '' } = {}) {
 }
 
 /** The words and icon the online page shows for an order type. */
-export function orderTypeChip(type, { counterLabel: name = null } = {}) {
+export function orderTypeChip(type, { counterLabel: name = null, venue = null } = {}) {
   if (type === COUNTER_TYPE && name) return { icon: '🛎', label: name };
   if (type === 'delivery') return { icon: '🚴', label: 'Delivery' };
   if (type === 'dine-in') return { icon: '🍽', label: 'Dine-in' };
-  if (type === 'takeaway') return { icon: '🥡', label: 'Take away' };
-  return { icon: '🥡', label: 'Collection' };
+  if (type === 'takeaway') return { icon: '🥡', label: venueWord('Take away', venue) };
+  return { icon: '🥡', label: venueWord('Collection', venue) };
 }
 
 /** The tipping rule a page reads: the counter link sits in Back Office's QR box, so it reads 'qr'. */
