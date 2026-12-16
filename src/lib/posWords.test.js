@@ -15,8 +15,9 @@ import { orderVoidLabel } from './voidRules.js';
 import { filterNav, NAV_IA, routeLabel } from './boSections.js';
 import { PRICE_TYPE_WORDS } from './msm/msmWords.js';
 import { TILL_VAT_WORDS } from './tillVatGate.js';
-import { activeOrderType, activeTicketLabel, activeWord, orderTypeText, receiptOrderType, ticketLabel, venueWord } from './venueWords.js';
-import { storedTime } from './venueDates.js';
+import { activeOrderType, activeTicketLabel, activeWord, activeWordsIn, orderTypeText, receiptOrderType, ticketLabel, venueWord } from './venueWords.js';
+import { active12h, storedTime } from './venueDates.js';
+import { FLAG_CANCELLED_AFTER_FIRE, advanceStatusLabel } from './ezcaterCatering.js';
 import { mismatchAlert, healNote } from '../../supabase/functions/_shared/readerTip.js';
 import { lateMoneyAlert } from '../../supabase/functions/_shared/readerLock.js';
 
@@ -152,4 +153,39 @@ test('a saved pickup time reads 6:30 PM in the US; one typed by hand is never ca
   assert.equal(storedTime('18:30', 'USD'), '6:30 PM'); assert.equal(storedTime('18:30:00', 'USD'), '6:30 PM');
   for (const v of ['6:30 PM', '6:30', 'ASAP', 'after 7', '', null, undefined]) assert.equal(storedTime(v, 'USD'), v);
   for (const cur of ['GBP', 'EUR']) for (const v of ['18:30', '18:30:00', '6:30 PM', '6:30', 'ASAP', '', null, undefined]) assert.equal(storedTime(v, cur), v);
+});
+
+test('a box made for 17:30 is made wider for 12:30 PM, at a US venue only', () => {
+  const boxes = [
+    ['src/surfaces/bookings/ServiceScreen.jsx', 'width: active12h() ? 62 : 40,'],
+    ['src/surfaces/bookings/DiaryScreen.jsx', "gridTemplateColumns: `${active12h() ? 78 : 58}px minmax(150px, 1fr) 62px 100px 104px 64px minmax(220px, 340px) 20px`"],
+    ['src/surfaces/POSSurface.jsx', "gridTemplateColumns: usVenue ? '68px 1fr auto' : '60px 1fr auto'"],
+    ['src/backoffice/sections/reports/BookingsReport.jsx', '110px ${active12h() ? 84 : 60}px 1.4fr 60px 100px 110px 120px 110px'],
+    ['src/backoffice/sections/reports/BookingPaymentsReport.jsx', "}100px 96px 110px 1.3fr 80px 100px 70px 90px 78px 86px`"],
+  ];
+  for (const [file, box] of boxes) assert.ok(read(file).includes(box), `${file}: the UK width is the one it always had`);
+  at('USD'); assert.equal(active12h(), true);
+  for (const cur of ELSEWHERE) { at(cur); assert.equal(active12h(), false, `${cur} keeps the 24 hour box`); }
+});
+
+test('the order type window: To go is taken now, Pickup is ordered ahead, and the UK lines are the same letters', () => {
+  const src = read('src/components/OrderTypeModal.jsx');
+  assert.ok(src.includes("activeUsWords() ? 'Customer takes it with them: name, then time or ASAP' : 'Customer will collect \u2014 provide name and collection time'"));
+  assert.ok(src.includes("activeUsWords() ? 'Ordered ahead for pickup: name, then time or ASAP' : 'Pre-ordered collection \u2014 name and time required'"));
+  assert.match(src, /const asksNothing = \(type\) => usVenue && takeawayMode === 'none'/, 'the line asks for nothing when the next step does, at a US venue only');
+});
+
+test('a canceled ezCater order: the flag saved on it never moves, only what is drawn', () => {
+  assert.equal(FLAG_CANCELLED_AFTER_FIRE, 'Cancelled on ezCater after it went to the kitchen: stop this order');
+  const shown = (t) => activeWordsIn(t, ['Cancelled']);
+  at('USD'); assert.equal(shown(FLAG_CANCELLED_AFTER_FIRE), 'Canceled on ezCater after it went to the kitchen: stop this order'); assert.equal(shown(advanceStatusLabel({ status: 'cancelled' })), 'Canceled');
+  for (const cur of ELSEWHERE) { at(cur); assert.equal(shown(FLAG_CANCELLED_AFTER_FIRE), FLAG_CANCELLED_AFTER_FIRE); assert.equal(shown(advanceStatusLabel({ status: 'cancelled' })), 'Cancelled'); }
+  const hub = read('src/surfaces/OrdersHub.jsx');
+  assert.equal((hub.match(/\{activeWordsIn\(ezcaterFlagText\((?:view)?[oO]rder\), \['Cancelled'\]\)\}/g) || []).length, 2);
+});
+
+test('money notes in the activity feed: dollars at a US venue, and the pound everywhere it was', () => {
+  const note = read('src/store/index.js').split('\n').find((l) => l.includes('captured on the terminal but the sale record'));
+  assert.ok(note.includes("${activeUsWords() ? '$' : '\u00a3'}${((job.charge_minor ?? 0) / 100).toFixed(2)} captured on the terminal"));
+  assert.ok(read('src/lib/activity.js').includes("bits.push((activeUsWords() ? '$' : '\u00a3') + total.toFixed(2));"));
 });

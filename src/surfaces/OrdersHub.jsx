@@ -49,7 +49,7 @@ import { qrCloseTax, qrTabService, qrTabDealLines, qrGrossSubtotal } from '../li
 import { taxCtxHasConfig } from '../lib/taxCompute';
 import { confirmLinkBeforeCard } from '../lib/deviceLink';
 import { holdPaymentBusy } from '../lib/paymentBusy';
-import { activeOrderType, activeText, activeUsWords, activeWord } from '../lib/venueWords.js';   // 5.12.313: UK and US words
+import { activeOrderType, activeText, activeUsWords, activeWord, activeWordsIn } from '../lib/venueWords.js';   // 5.12.313: UK and US words
 import { localeTimeString, storedTime } from '../lib/venueDates.js';   // 5.12.313: the venue's way
 
 // Inline icon before text
@@ -1266,7 +1266,7 @@ export default function OrdersHub() {
               {viewOrder.ref} · {ezcaterBadge(viewOrder) || cateringChannelLabel(viewOrder) || activeOrderType(viewOrder.channel)}
               {viewOrder.customer?.event_date ? ` · ${viewOrder.customer.event_date}${(viewOrder.customer?.event_time || viewOrder.collectionTime) ? ` at ${storedTime(viewOrder.customer.event_time || viewOrder.collectionTime)}` : ''}` : ''}
             </div>
-            {ezcaterFlagText(viewOrder) && <div style={{ fontSize:12.5, fontWeight:800, color:'#ef4444', marginBottom:10 }}><Icon name="warn" size={13} style={ICON_INLINE} />{ezcaterFlagText(viewOrder)}</div>}
+            {ezcaterFlagText(viewOrder) && <div style={{ fontSize:12.5, fontWeight:800, color:'#ef4444', marginBottom:10 }}><Icon name="warn" size={13} style={ICON_INLINE} />{activeWordsIn(ezcaterFlagText(viewOrder), ['Cancelled'])}</div>}
             {isAwaitingEzcaterAcceptance(viewOrder) && <div style={{ fontSize:12.5, fontWeight:700, color:'#f59e0b', marginBottom:10 }}>{AWAITING_LABEL}: it will not go to the kitchen until ezCater accepts it.</div>}
             {viewOrder.customer && (viewOrder.customer.name || viewOrder.customer.phone || viewOrder.customer.address) && (
               <div style={{ fontSize:12.5, color:'var(--t2)', marginBottom:12, lineHeight:1.5 }}>
@@ -1672,7 +1672,7 @@ function OrderCardInner({ order, onAdvance, onAccept, onAcceptDelay, onReject, o
             {/* v5.5.850: a HubRise partial payment no longer reads as PAID — amber badge with the balance due */}
             {!(order.paid || order.customer?.paid) && Number(order.customer?.paidAmount) > 0 && <span style={{ fontSize:9, fontWeight:700, padding:'1px 6px', borderRadius:8, background:'#f59e0b18', border:'1px solid #f59e0b44', color:'#f59e0b' }}>PART-PAID · {money(Number(order.customer?.due) || 0)} due</span>}
           </div>
-          {ezcaterFlagText(order) && <div style={{ marginTop:4, fontSize:11, fontWeight:800, color:'#ef4444' }}><Icon name="warn" size={12} style={ICON_INLINE} />{ezcaterFlagText(order)}</div>}
+          {ezcaterFlagText(order) && <div style={{ marginTop:4, fontSize:11, fontWeight:800, color:'#ef4444' }}><Icon name="warn" size={12} style={ICON_INLINE} />{activeWordsIn(ezcaterFlagText(order), ['Cancelled'])}</div>}
           <div style={{ display:'flex', gap:8, marginTop:3, flexWrap:'wrap' }}>
             {order.server  && <span style={{ fontSize:10, color:'var(--t3)' }}><Icon name="user" size={11} style={ICON_INLINE} />{order.server}</span>}
             {order.covers  && <span style={{ fontSize:10, color:'var(--t3)' }}><Icon name="users" size={11} style={ICON_INLINE} />{order.covers}</span>}

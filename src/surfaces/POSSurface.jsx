@@ -1579,7 +1579,7 @@ export default function POSSurface() {
                     const amt = Number(e.amount) || 0;
                     const tStr = localeTimeString(new Date(e.timestamp || Date.now()), { hour:'2-digit', minute:'2-digit' });
                     return (
-                      <div key={e.id} style={{ display:'grid', gridTemplateColumns:'60px 1fr auto', gap:10, padding:'5px 0', fontSize:12, alignItems:'baseline' }}>
+                      <div key={e.id} style={{ display:'grid', gridTemplateColumns: usVenue ? '68px 1fr auto' : '60px 1fr auto', gap:10, padding:'5px 0', fontSize:12, alignItems:'baseline' }}>
                         <span style={{ color:'var(--t4)', fontFamily:'var(--font-mono)' }}>{tStr}</span>
                         <span style={{ color:'var(--t2)' }}>{_TYPE_LABEL[e.type] || e.type}{e.reason ? <span style={{ color:'var(--t4)' }}> &middot; {e.reason}</span> : null}</span>
                         <span style={{ color: sign > 0 ? 'var(--grn)' : sign < 0 ? 'var(--red)' : 'var(--t4)', fontFamily:'var(--font-mono)', fontWeight:700 }}>

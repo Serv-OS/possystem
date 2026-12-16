@@ -11,7 +11,7 @@ import { getLocationConfig } from '../../lib/locationTime';
 import { advanceStatusLabel, ezcaterBadge, ezcaterFlagText, isPrepaidByChannel } from '../../lib/ezcaterCatering';
 import { Icon } from '../../components/ServOSIcons';
 import { showPhone } from '../../lib/regionPack';   // 5.12.212: (801) 555-1234 at a US venue
-import { activeWord } from '../../lib/venueWords.js';   // 5.12.313: UK and US words
+import { activeWord, activeWordsIn } from '../../lib/venueWords.js';   // 5.12.313: UK and US words
 import { localeDateString, storedTime } from '../../lib/venueDates.js';   // 5.12.313: the venue's way
 
 const S = {
@@ -126,7 +126,7 @@ export default function CateringOrders() {
                   <div style={{ minWidth: 0 }}><div style={{ fontWeight: 700, fontSize: 13.5, color: 'var(--t1)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name || 'Customer'}</div><div style={{ fontSize: 12, color: 'var(--t3)' }}>{c.fulfilment === 'delivery' ? 'Delivery' : activeWord('Collection')} · {itemsCount(o)} items{c.phone ? ` · ${showPhone(c.phone)}` : ''}</div></div>
                   <div style={{ textAlign: 'right', fontWeight: 800, fontSize: 13.5, color: 'var(--t1)' }}>{money(o.total, cur)}</div>
                   <div style={{ textAlign: 'center' }}><span style={{ ...S.pill, color: o.paid ? 'var(--grn)' : 'var(--amber, #d98a00)', borderColor: o.paid ? 'var(--grn)' : 'var(--amber, #d98a00)' }}>{o.paid ? 'Paid' : 'Pay later'}</span></div>
-                  <div style={{ textAlign: 'right' }}><span style={{ ...S.pill }}>{statusLabel(o)}</span></div>
+                  <div style={{ textAlign: 'right' }}><span style={{ ...S.pill }}>{activeWordsIn(statusLabel(o), ['Cancelled'])}</span></div>
                 </div>
                 {isOpen && (
                   <div style={{ borderTop: '1px solid var(--bdr2)', padding: '12px 14px', background: 'var(--bg2)' }}>
@@ -137,7 +137,7 @@ export default function CateringOrders() {
                       {c.tax_id && <div><b>Tax/VAT id:</b> {c.tax_id}</div>}
                       {c.notes && <div style={{ gridColumn: '1 / -1' }}><b>Notes:</b> {c.notes}</div>}
                       {ezcaterBadge(o) && <div style={{ gridColumn: '1 / -1' }}><b>Channel:</b> {ezcaterBadge(o)} · paid through ezCater · our ref {o.ref}</div>}
-                      {ezcaterFlagText(o) && <div style={{ gridColumn: '1 / -1', color: 'var(--red, #ef4444)', fontWeight: 800, display: 'flex', alignItems: 'center', gap: 6 }}><Icon name="warn" size={14} />{ezcaterFlagText(o)}</div>}
+                      {ezcaterFlagText(o) && <div style={{ gridColumn: '1 / -1', color: 'var(--red, #ef4444)', fontWeight: 800, display: 'flex', alignItems: 'center', gap: 6 }}><Icon name="warn" size={14} />{activeWordsIn(ezcaterFlagText(o), ['Cancelled'])}</div>}
                     </div>
                     <div style={{ fontSize: 12.5 }}>
                       {(o.items || []).map((i, idx) => (

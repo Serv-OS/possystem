@@ -15,6 +15,7 @@ import { priceLineWords } from '../../../supabase/functions/_shared/msmPlan.js';
 import { keptValueWords } from './msmWords.js';
 // 5.12.57 (US basics, batch 6): the audit names the venue's own tax (VAT at a UK venue, as before).
 import { activeTaxText as tt } from '../taxWords.js';
+import { activeWord } from '../venueWords.js';   // 5.12.313: UK and US words
 
 const listOf = (v) => (Array.isArray(v) ? v : []);
 const ms = (v) => (v == null ? null : typeof v === 'number' ? v : Date.parse(v));
@@ -269,7 +270,7 @@ const COL_WORDS = {
   assigned_modifier_groups: 'modifier groups', visibility: 'where it shows', sold_alone: 'sold on its own', item_code: 'item code', combo: 'steps',
   tags: 'tags', type: 'type', label: 'name', sort_order: 'order', tax_overrides: 'VAT by order type', tax_profile_id: 'tax profile',   // taxText: auditLines
 };
-const PRICE_WORDS = { base: '', dineIn: ' (eat in)', takeaway: ' (takeaway)', collection: ' (collection)', delivery: ' (delivery)', driveThru: ' (drive thru)' };
+const PRICE_WORDS = { base: '', get dineIn() { return ` (${activeWord('eat in')})`; }, get takeaway() { return ` (${activeWord('takeaway')})`; }, get collection() { return ` (${activeWord('collection')})`; }, delivery: ' (delivery)', driveThru: ' (drive thru)' };
 
 /**
  * The audit of one site's publish in plain words: ["Latte: 2.80 to 2.95", "Mince pie: new here"].

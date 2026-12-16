@@ -13,6 +13,7 @@ import { parsePctList } from '../../lib/tipping';
 import { Icon } from '../../components/ServOSIcons';
 import { currencySymbol, getActiveCurrencyCode } from '../../lib/currency';
 import { activeRegionPack } from '../../lib/regionPack';
+import { activeWord } from '../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 const S = {
   h1: { fontSize: 22, fontWeight: 800, color: 'var(--t1)', margin: 0, letterSpacing: '-.01em' },
@@ -249,10 +250,10 @@ export default function CateringSettings() {
       {/* Fulfilment */}
       <div style={S.card}>
         <h2 style={S.h2}>Takeout &amp; delivery</h2>
-        <label style={{ ...S.toggle, marginBottom: 10 }}><input type="checkbox" checked={s.takeout_enabled} onChange={(e) => set({ takeout_enabled: e.target.checked })} /> Takeout / collection</label>
+        <label style={{ ...S.toggle, marginBottom: 10 }}><input type="checkbox" checked={s.takeout_enabled} onChange={(e) => set({ takeout_enabled: e.target.checked })} /> Takeout / {activeWord('collection')}</label>
         {s.takeout_enabled && (
           <div style={{ ...S.field, paddingLeft: 24 }}><label style={S.label}>Order type</label>
-            <select style={{ ...S.input, maxWidth: 220 }} value={s.takeout_dining_option} onChange={(e) => set({ takeout_dining_option: e.target.value })}><option value="collection">Collection</option><option value="takeaway">Takeaway</option></select>
+            <select style={{ ...S.input, maxWidth: 220 }} value={s.takeout_dining_option} onChange={(e) => set({ takeout_dining_option: e.target.value })}><option value="collection">{activeWord('Collection')}</option><option value="takeaway">{activeWord('Takeaway')}</option></select>
           </div>
         )}
         <label style={{ ...S.toggle, margin: '12px 0 10px' }}><input type="checkbox" checked={s.delivery_enabled} onChange={(e) => set({ delivery_enabled: e.target.checked })} /> Delivery</label>
@@ -351,7 +352,7 @@ function GroupCaterLinkCard({ group }) {
       <h2 style={{ ...S.h2, display: 'flex', alignItems: 'center', gap: 8 }}><Icon name="building" size={17} />Group catering link</h2>
       <div style={{ ...S.hint, marginTop: 0, marginBottom: 12 }}>
         <b>{group.name}</b> has {group.count} locations. Put this ONE link on the group's website —
-        customers see every venue that offers catering (with its delivery / collection options) and pick
+        customers see every venue that offers catering (with its delivery / {activeWord('collection')} options) and pick
         theirs. If only one venue offers catering, the link goes straight to it. The group <b>online
         ordering</b> link lives in Channels → Online ordering.
       </div>

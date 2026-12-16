@@ -20,7 +20,7 @@ import { comboStepsOf, stepsSummary } from '../combo.js';
 import { activeWord } from '../venueWords.js';   // 5.12.313: UK and US words
 
 const listOf = (v) => (Array.isArray(v) ? v : []);
-const TAX_WORDS = { 'dine-in': 'eat in', takeaway: 'takeaway', delivery: 'delivery', bar: 'bar tab' };
+const TAX_WORDS = { get 'dine-in'() { return activeWord('eat in'); }, get takeaway() { return activeWord('takeaway'); }, delivery: 'delivery', bar: 'bar tab' };
 // Fields a sentence above already covers, per target (the rest get one plain line each change, so
 // every change has a sentence before Add to draft and Publish: design 6.4, round 2 review).
 const COVERED = {

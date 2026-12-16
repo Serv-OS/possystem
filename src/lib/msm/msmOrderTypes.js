@@ -26,7 +26,7 @@ import { PRICE_TYPE_WORDS, TAX_TYPE_WORDS } from './msmWords.js';
 // 5.12.57 (US basics, batch 6): the words name the venue's own tax (VAT at a UK venue, as before;
 // tax at a US one). The Back Office's own venue: lib/taxWords.js activeTaxWords.
 import { activeTaxWords } from '../taxWords.js';
-import { activeText } from '../venueWords.js';   // 5.12.313: UK and US words
+import { activeText, activeWord } from '../venueWords.js';   // 5.12.313: UK and US words
 // "Zero Rate" stays "Zero Rate"; "VAT" becomes "VAT rate" (never "Zero Rate rate").
 const rateName = (name) => (!name ? 'matching rate' : /\brate$/i.test(String(name).trim()) ? String(name).trim() : `${String(name).trim()} rate`);
 
@@ -189,7 +189,7 @@ export function vatExample({ product, taxByType, kept = null, rates, orderType =
   const { rate } = resolveLineTaxRate({ taxRateId: own.id, taxOverrides: overrides }, rates, orderType);
   const p = num(price);
   const who = `${p != null ? `A ${money2(p)} ` : 'A '}${product?.name || 'product'}`;
-  const typeWord = String(orderType === 'collection' ? 'collection' : TAX_TYPE_WORDS[key] || orderType).toLowerCase();
+  const typeWord = String(orderType === 'collection' ? activeWord('collection') : TAX_TYPE_WORDS[key] || orderType).toLowerCase();
   if (!rate) return { ok: true, words: `${who}, ${typeWord} at ${siteName}: no ${tw.tax} rate applies.`, rate: null };
   // tax_rates.rate is a fraction on live data (0.2 is 20%): rateFraction reads either way.
   const f = rateFraction(rate.rate);

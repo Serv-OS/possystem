@@ -24,7 +24,7 @@ import { loadPaymentsForBookings, loadTableLabels } from '../../../lib/bookings/
 import { bookingsReport, moneyByBooking, serviceFor } from '../../../lib/bookings/bookingReports.js';
 import { withSiteColumn } from '../../../lib/reportSplit.js';
 import { moneyMinor } from '../../../lib/currency';
-import { localeDateString, storedTime } from '../../../lib/venueDates';
+import { active12h, localeDateString, storedTime } from '../../../lib/venueDates';
 import { faultText } from '../../../lib/pagedRead';
 import { StatTile, ExportBtn, EmptyState, BarRow } from './_charts';
 import { toCsv, downloadCsv } from './_csv';
@@ -439,7 +439,7 @@ export default function BookingsReport({ fromDay, toDay, locationConfig, range =
   );
 }
 
-const tableCols = (multi) => `${multi ? '110px ' : ''}110px 60px 1.4fr 60px 100px 110px 120px 110px`;
+const tableCols = (multi) => `${multi ? '110px ' : ''}110px ${active12h() ? 84 : 60}px 1.4fr 60px 100px 110px 120px 110px`;   // 12:30 PM at a US venue
 
 // ── Covers-by-day plain-div bar chart (HourBar idiom, day-keyed) ─────────────
 // todayKey is the venue's business day now, the day the Today period shows (v5.11.1: was

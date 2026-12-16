@@ -7473,7 +7473,7 @@ export const useStore = create((set, get) => ({
         logActivity(record.locationId || d.locationId || null, {
           kind: 'system', severity: 'action',
           title: 'Card taken — sale not yet recorded',
-          body: `${d.tableLabel || tableId || 'Counter'}: £${((job.charge_minor ?? 0) / 100).toFixed(2)} captured on the terminal but the sale record has not saved yet. Retrying automatically. If this persists, check the POS's connection.`,
+          body: `${d.tableLabel || tableId || 'Counter'}: ${activeUsWords() ? '$' : '£'}${((job.charge_minor ?? 0) / 100).toFixed(2)} captured on the terminal but the sale record has not saved yet. Retrying automatically. If this persists, check the POS's connection.`,
           refType: 'terminal_job', refId: job.id,
         }).catch(() => {});
       }

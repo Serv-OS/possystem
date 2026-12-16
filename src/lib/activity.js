@@ -4,6 +4,7 @@
 // realtime as KDS) to show a bell + slide-over panel and chime/toast for action items. RLS on
 // activity_events is permissive (matches kds_tickets), so anon devices can write + read it.
 import { supabase, isMock } from './supabase';
+import { activeUsWords } from './venueWords.js';   // 5.12.313: UK and US words
 
 const rowToEvent = (r) => ({
   id: r.id, kind: r.kind, severity: r.severity, title: r.title, body: r.body || '',
@@ -46,7 +47,7 @@ export function logOrderActivity(locationId, row = {}) {
   const name = cust && (cust.name || cust.firstName || cust.first_name) ? String(cust.name || cust.firstName || cust.first_name) : null;
   const total = row.total != null ? Number(row.total) : null;
   const bits = [];
-  if (total != null && !Number.isNaN(total)) bits.push('£' + total.toFixed(2));
+  if (total != null && !Number.isNaN(total)) bits.push((activeUsWords() ? '$' : '£') + total.toFixed(2));   // 5.12.313: a US venue's feed said £
   if (name) bits.push(name);
   return logActivity(locationId, {
     kind: 'order', severity: 'info', title: `${label} order`,

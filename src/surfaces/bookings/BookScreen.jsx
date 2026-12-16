@@ -18,6 +18,7 @@ import {
 import { useVenueClock } from './useVenueClock.js';
 import { showPhone } from '../../lib/regionPack';   // 5.12.212: (801) 555-1234 at a US venue
 import { storedTime } from '../../lib/venueDates.js';   // 5.12.313: the venue's way
+import { activeText } from '../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 const COVERS = [1, 2, 3, 4, 5, 6, 7, 8, 10, 12];
 
@@ -172,7 +173,7 @@ export default function BookScreen({ onBooked }) {
                 border: `1.5px solid ${p.full ? tintBd('var(--red)') : active ? tintBd('var(--acc)') : 'var(--bdr)'}`,
                 transition: 'all 140ms cubic-bezier(.2,.8,.3,1)',
               }}>
-                <div style={{ fontSize: 13, fontWeight: 700, color: active ? (p.full ? 'var(--red)' : 'var(--acc)') : 'var(--t1)', ...mono }}>{t}</div>
+                <div style={{ fontSize: 13, fontWeight: 700, color: active ? (p.full ? 'var(--red)' : 'var(--acc)') : 'var(--t1)', ...mono }}>{storedTime(t)}</div>
                 <div style={{ fontSize: 10, color: p.full ? 'var(--red)' : 'var(--t4)', ...mono }}>
                   {p.full ? `${p.load} cvr, full for ${party}` : `${p.load} cvr booked`}
                 </div>
@@ -199,7 +200,7 @@ export default function BookScreen({ onBooked }) {
 
       {/* ── column 2: table, auto-optimised ── */}
       <div style={{ ...col, flex: 1, minWidth: 260 }}>
-        <SectionTitle n={2}>Table: auto-optimised</SectionTitle>
+        <SectionTitle n={2}>{activeText('Table: auto-[[optimised]]')}</SectionTitle>
         {taken && (
           <div style={{ marginBottom: 10, padding: '10px 12px', borderRadius: 10, background: tintBg('var(--red)', 10), border: `1px solid ${tintBd('var(--red)')}`, color: 'var(--red)', fontSize: 12, fontWeight: 700 }}>
             {taken} was taken by another device. Here are alternatives.

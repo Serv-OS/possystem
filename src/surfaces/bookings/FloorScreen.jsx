@@ -60,6 +60,9 @@ const textWidth = (() => {
 // onPickBooking: parent (Service view) selects the tile's booking for its
 // inspector. showWalkIn: the Service view hides the walk-in panel while its
 // inspector occupies the right edge. Standalone use keeps both defaults.
+// On a small table a US time drops its PM before it is cut off; a UK time is the same either way.
+const gridShort = (hhmm) => String(storedTime(String(hhmm || '').slice(0, 5)) || '').replace(/ [AP]M$/, '');
+
 export default function FloorScreen({ onPickBooking = null, showWalkIn = true }) {
   const tables = useStore((s) => s.tables) || [];
   const bookings = useStore((s) => s.bookings) || [];
@@ -335,7 +338,7 @@ export default function FloorScreen({ onPickBooking = null, showWalkIn = true })
               : t.session ? (t.session.server
                   ? pick(t.session.server, firstWord(t.session.server))
                   : pick('Open tab', 'Tab'))
-              : next ? pick(String(next.startTime || '').slice(0, 5))
+              : next ? pick(storedTime(String(next.startTime || '').slice(0, 5)), gridShort(next.startTime))
               : pick('free');
             const line3 = active ? pickMono(
                 `${active.covers} cvr · ${storedTime(String(active.startTime || '').slice(0, 5))}`,

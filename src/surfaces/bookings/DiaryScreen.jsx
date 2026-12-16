@@ -61,8 +61,10 @@ const CARD_IMPOSSIBLE_SOURCES = new Set(['walk_in', 'host']);
 import GuestMessages from './GuestMessages.jsx';
 import { showPhone } from '../../lib/regionPack';   // 5.12.212: (801) 555-1234 at a US venue
 import { activeText, activeWord, activeWordsIn } from '../../lib/venueWords.js';   // 5.12.313: UK and US words
-import { localeString, storedTime } from '../../lib/venueDates.js';   // 5.12.313: the venue's way
+import { active12h, localeString, storedTime } from '../../lib/venueDates.js';   // 5.12.313: the venue's way
 
+// The head of the timeline has room for five letters over two narrow columns: a US venue reads 5 PM, then 5:30.
+const gridTime = (m) => (active12h() ? storedTime(toHM(m)).replace(m % 60 === 0 ? ':00' : / [AP]M$/, '') : toHM(m));
 const MIN_SLOT_W = 24;   // narrowest a 15-min column may go before overflow-x kicks in
 const GUTTER = 104;      // row-label column (border-box, divider included)
 const WRAP_CHROME = 30;  // scroll-container padding (14×2) + timeline card border (1×2)
@@ -400,7 +402,7 @@ export default function DiaryScreen({ sel, onSelect, onBook }) {
                     onClick={() => onSelect(isSel ? null : b.id)}
                     style={{
                       display: 'grid', alignItems: 'center', columnGap: 14, width: '100%', padding: '11px 16px',
-                      gridTemplateColumns: '58px minmax(150px, 1fr) 62px 100px 104px 64px minmax(220px, 340px) 20px',
+                      gridTemplateColumns: `${active12h() ? 78 : 58}px minmax(150px, 1fr) 62px 100px 104px 64px minmax(220px, 340px) 20px`,
                       borderRadius: 11, textAlign: 'left', cursor: 'pointer',
                       background: 'var(--bg1)', opacity: dead ? 0.65 : 1,
                       border: `1.5px solid ${isSel ? 'var(--acc)' : 'var(--bdr)'}`,
@@ -457,8 +459,8 @@ export default function DiaryScreen({ sel, onSelect, onBook }) {
                     <div key={i} style={{
                       width: slotW, flexShrink: 0, display: 'grid', placeItems: 'center',
                       borderLeft: m % 60 === 0 ? '1px solid var(--bdr2)' : `1px solid ${tintBg('var(--t1)', 3)}`,
-                      fontSize: 10, fontWeight: 700, color: 'var(--t4)', ...mono,
-                    }}>{m % 30 === 0 ? storedTime(toHM(m)) : ''}</div>
+                      fontSize: 10, fontWeight: 700, color: 'var(--t4)', whiteSpace: 'nowrap', ...mono,
+                    }}>{m % 30 === 0 ? gridTime(m) : ''}</div>
                   );
                 })}
               </div>
@@ -543,7 +545,7 @@ export default function DiaryScreen({ sel, onSelect, onBook }) {
                       <div style={{ fontSize: 10, color: 'var(--t2)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', ...mono }}>
                         {/* v5.7.23 - the table's NAME, never its raw id (t-1783614852190
                             told the operator nothing). Fallback: the id's last 4 chars. */}
-                        {b.covers} cvr · {String(b.startTime || '').slice(0, 5)} · {(b.tables || []).map((id) => rows.find((t) => t.id === id)?.label || String(id).slice(-4)).join('+')}
+                        {b.covers} cvr · {storedTime(String(b.startTime || '').slice(0, 5))} · {(b.tables || []).map((id) => rows.find((t) => t.id === id)?.label || String(id).slice(-4)).join('+')}
                       </div>
                       {pkg && <div style={{ fontSize: 9, color: 'var(--grn)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{pkg.name}</div>}
                     </button>

@@ -33,6 +33,7 @@ import { Btn, Modal, Segmented, SiteChecklist, Field, Notice, Pill, WindowedList
 import { ui, money } from './msmStyle';
 import { currencySymbol } from '../../../lib/currency';
 import { draftCount } from '../../../lib/msm/msmStatus';
+import { activeUsWords } from '../../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 const ROW_H = 36;
 
@@ -274,7 +275,7 @@ export default function MsmChangePrices({ api, menu, live, eff, ix, sites, stage
               {!channel && (
                 <label style={{ ...ui.row, alignItems: 'flex-start', fontSize:16, marginTop: 8, cursor: 'pointer' }}>
                   <input type="checkbox" checked={alsoChannels} onChange={(e) => setAlsoChannels(e.target.checked)} style={{ marginTop: 2 }} />
-                  <span>Also change order type prices that are set<span style={{ ...ui.sub, display: 'block', fontSize:15 }}>So an Eat in, Takeaway, Collection or Drive thru price of its own moves by the same amount. Delivery prices are set by each platform's menu.</span></span>
+                  <span>Also change order type prices that are set<span style={{ ...ui.sub, display: 'block', fontSize:15 }}>So {activeUsWords() ? 'a Dine in, To go, Pickup' : 'an Eat in, Takeaway, Collection'} or Drive thru price of its own moves by the same amount. Delivery prices are set by each platform's menu.</span></span>
                 </label>
               )}
             </Field>

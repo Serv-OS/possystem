@@ -259,7 +259,7 @@ export default function EditBookingSheet({ b, onClose, onSaved, editedBy = null 
                 <input type="date" value={date} onChange={(e) => { if (e.target.value) setDate(e.target.value); }} aria-label="Booking date" style={{ ...inp, marginBottom: 12 }} />
                 <div style={lbl}>Time</div>
                 <select value={time} onChange={(e) => setTime(e.target.value)} aria-label="Booking time" style={{ ...inp, marginBottom: 12, ...mono }}>
-                  {times.map((t) => <option key={t} value={t}>{t}</option>)}
+                  {times.map((t) => <option key={t} value={t}>{storedTime(t)}</option>)}
                 </select>
                 <div style={lbl}>Covers</div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>

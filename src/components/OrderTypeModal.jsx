@@ -45,7 +45,7 @@ const TYPES = [
     get label() { return activeWord('Takeaway'); },
     icon: 'takeaway',
     color: '#e8a020',
-    get desc() { return activeUsWords() ? 'Customer will pick up: give a name and pickup time' : 'Customer will collect — provide name and collection time'; },
+    get desc() { return activeUsWords() ? 'Customer takes it with them: name, then time or ASAP' : 'Customer will collect — provide name and collection time'; },
     get shortDesc() { return activeWord('Takeaway'); },
   },
   {
@@ -53,7 +53,7 @@ const TYPES = [
     get label() { return activeUsWords() ? 'Pickup' : 'Click & collect'; },
     icon: 'package',
     color: '#22c55e',
-    get desc() { return activeUsWords() ? 'Ordered ahead for pickup: name and time required' : 'Pre-ordered collection — name and time required'; },
+    get desc() { return activeUsWords() ? 'Ordered ahead for pickup: name, then time or ASAP' : 'Pre-ordered collection — name and time required'; },
     get shortDesc() { return activeWord('Collection'); },
   },
   {
@@ -115,6 +115,10 @@ export default function OrderTypeModal({ items, onClose, onComplete }) {
   // v5.5.799: venue setting — how much customer detail takeaway/collection asks for.
   // 'none' skips the details step entirely; 'name' shows only the name field below.
   const takeawayMode = takeawayCustomerDetails || 'full';
+
+  // 5.12.313: with customer details set to Not needed these two go straight to the kitchen, so a US venue's line asks for nothing.
+  const usVenue = activeUsWords();
+  const asksNothing = (type) => usVenue && takeawayMode === 'none' && (type.id === 'takeaway' || type.id === 'collection');
 
   const handleTypeSelect = (type) => {
     setSelectedType(type);
@@ -215,7 +219,7 @@ export default function OrderTypeModal({ items, onClose, onComplete }) {
                   </div>
                   <div style={{ flex: 1 }}>
                     <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--t1)', marginBottom: 2 }}>{type.label}</div>
-                    <div style={{ fontSize: 11, color: 'var(--t3)', lineHeight: 1.4 }}>{type.desc}</div>
+                    <div style={{ fontSize: 11, color: 'var(--t3)', lineHeight: 1.4 }}>{asksNothing(type) ? type.desc.split(':')[0] : type.desc}</div>
                   </div>
                   <span style={{ color: 'var(--t4)', fontSize: 18 }}>›</span>
                 </button>

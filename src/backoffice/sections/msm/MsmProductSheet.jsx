@@ -59,7 +59,7 @@ import { COMBO_TYPE, comboStepsOf, comboColumnValue } from '../../../lib/combo.j
 import MenuItemFactsPanel from '../stock/MenuItemFactsPanel';   // v5.11.93 (multi site stock Drop 2)
 // 5.12.57 (US basics, batch 6): the words name the venue's own tax (VAT at a UK venue, unchanged).
 import { activeTaxWords as tw, activeTaxText as tt } from '../../../lib/taxWords';
-import { activeWord } from '../../../lib/venueWords.js';   // 5.12.313: UK and US words
+import { activeUsWords, activeWord } from '../../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 const newId = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID()
   : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => Math.floor(Math.random() * 16).toString(16)));
@@ -421,7 +421,7 @@ export default function MsmProductSheet({ live, eff, ix, sites, ctx, stage, edit
   const exKey = example.type === 'collection' || example.type === 'drive-thru' ? 'takeaway' : example.type;
   const exProfile = exSite && !(tbt && tbt[exKey]) ? profileExample({
     product: { name: form.menu_name || form.name || 'This product', tax_rate_name: form.tax_rate_name, tax_rate_percent: form.tax_rate_percent },
-    loc: exSite, profilesByLoc, siteName: siteName.get(exSite), typeWord: (EXAMPLE_TYPES.find(([k]) => k === example.type)?.[1] || '').toLowerCase(),
+    loc: exSite, profilesByLoc, siteName: siteName.get(exSite), typeWord: activeWord(EXAMPLE_TYPES.find(([k]) => k === example.type)?.[1] || '').toLowerCase(),
   }) : null;
   const ex = exProfile || exRates;
 
@@ -664,7 +664,7 @@ export default function MsmProductSheet({ live, eff, ix, sites, ctx, stage, edit
                         </span>
                       ))}
                       {ownTypeKeys.length > 0 && tbt.takeaway && (
-                        <span style={{ ...ui.sub, fontSize:15 }}>{s.name} has its own {ownTypeKeys.map((k) => (k === 'drive-thru' ? 'Drive thru' : 'Collection')).join(' and ')} {tw().tax} on this, so the group Takeaway {tw().tax} will not reach {ownTypeKeys.length === 1 ? 'it' : 'them'} there.</span>
+                        <span style={{ ...ui.sub, fontSize:15 }}>{s.name} has its own {ownTypeKeys.map((k) => (k === 'drive-thru' ? 'Drive thru' : activeWord('Collection'))).join(' and ')} {tw().tax} on this, so the group {activeWord('Takeaway')} {tw().tax} will not reach {ownTypeKeys.length === 1 ? 'it' : 'them'} there.</span>
                       )}
                     </div>
                   )}
@@ -740,7 +740,7 @@ export default function MsmProductSheet({ live, eff, ix, sites, ctx, stage, edit
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 6 }}>
                   <span style={{ ...ui.label, margin: 0 }}>Try it</span>
                   <select aria-label="Example order type" style={{ ...ui.input, width: 'auto', padding: '4px 8px' }} value={example.type} onChange={(e) => setExample({ ...example, type: e.target.value })}>
-                    {EXAMPLE_TYPES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                    {EXAMPLE_TYPES.map(([k, l]) => <option key={k} value={k}>{activeWord(l)}</option>)}
                   </select>
                   {visibleSites.length > 1 && (
                     <select aria-label="Example site" style={{ ...ui.input, width: 'auto', padding: '4px 8px' }} value={exSite || ''} onChange={(e) => setExample({ ...example, loc: e.target.value })}>
@@ -749,7 +749,7 @@ export default function MsmProductSheet({ live, eff, ix, sites, ctx, stage, edit
                   )}
                 </div>
                 <div data-testid="msm-vat-example" style={{ fontSize:17, fontWeight: 650, color: ex.ok ? 'var(--t1)' : 'var(--red)' }}>{ex.words}</div>
-                <div style={{ ...ui.sub, fontSize:15 }}>Worked out by the same {tw().tax} rules the POS uses. Collection and Drive thru use Takeaway.</div>
+                <div style={{ ...ui.sub, fontSize:15 }}>Worked out by the same {tw().tax} rules the POS uses. {activeWord('Collection')} and Drive thru use {activeWord('Takeaway')}.</div>
               </div>
             )}
           </div>
@@ -798,7 +798,7 @@ export default function MsmProductSheet({ live, eff, ix, sites, ctx, stage, edit
           const differ = mates.filter((x) => !sameSoldAs(x, { visibility: form.visibility }));
           const catName = ix.categories.get(form.category_id)?.label || 'this category';
           return (
-            <Field label="Sold as" hint={no.length ? `${soldAsSummary({ visibility: form.visibility }, activeWord)}. On the POS it is greyed out on the other order types and says why when tapped. It is left off the kiosk and online for them.` : 'Sold on every order type. Untick one it must not be sold on, like wine to take away.'}>
+            <Field label="Sold as" hint={no.length ? `${soldAsSummary({ visibility: form.visibility }, activeWord)}. On the POS it is greyed out on the other order types and says why when tapped. It is left off the kiosk and online for them.` : activeUsWords() ? 'Sold on every order type. Untick one it must not be sold on, like wine to go.' : 'Sold on every order type. Untick one it must not be sold on, like wine to take away.'}>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }} data-testid="msm-sold-as">
                 {SOLD_AS_TYPES.map((k) => {
                   const on = !no.includes(k);
