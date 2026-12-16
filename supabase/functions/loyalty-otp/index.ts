@@ -30,6 +30,7 @@
 // needed. The portal sends this token on subsequent requests (refresh / update_profile).
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { logSms, CODE_LOG_WORDS } from '../_shared/smsLog.js';
 import { startVerification, checkVerification, verifyConfigured, getVerifyServiceName } from '../_shared/twilio-verify.ts';
 import { sameServiceName } from '../_shared/otpName.js';
 import { ensureVenueService, auditVenues, recordVenueResult, recordAuditRun } from '../_shared/otpService.ts';
@@ -761,6 +762,11 @@ Deno.serve(async (req) => {
     console.log('[loyalty-otp] send', { serviceSid: serviceSid || 'shared', venueName, locationId });
 
     const r = await startVerification(phone!, { channel: 'sms', friendlyName: venueName, serviceSid: serviceSid || undefined });
+    // 16 Dec 2026: every code text goes in the text log, so the volume can be counted. Never the code
+    // (Twilio makes it and we never see it). An older page that names no site cannot be logged.
+    await logSms(opsAdmin, {
+      locationId, to: phone, from: 'Twilio Verify', message: CODE_LOG_WORDS, type: 'otp', ok: r.ok, error: r.error,
+    });
     console.info('[loyalty-otp] send result', { ok: r.ok, twilioStatus: (r as any).status || null, httpStatus: (r as any).httpStatus || null, phoneCountry: String(phone).slice(0, 3), phoneLength: String(phone).length, phoneEnd: String(phone).slice(-2), region: phoneRegion || '(none)' });
     if (!r.ok) {
       if (r.code === 'rate_limited') {

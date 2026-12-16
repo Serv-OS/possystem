@@ -28,7 +28,8 @@
 //   RECEIPT_EMAIL_FROM (defaults to 'hello@posup.co.uk')
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { toE164 as regionE164 } from '../_shared/regionPack.js';
+import { toE164 as regionE164, withStopWords } from '../_shared/regionPack.js';
+import { logSms } from '../_shared/smsLog.js';
 import { smsFrom } from '../_shared/smsSender.ts';
 import { resolveSenderFrom, callerCanBrandForLocation, type Sender } from '../_shared/sending-domain.ts';
 import { resolveAndRender } from '../_shared/template-resolver.ts';
@@ -77,10 +78,12 @@ function toE164(phone: string, currency?: string | null): string {
 }
 
 // ── SMS via Twilio ───────────────────────────────────────────────────
-async function sendSms(to: string, message: string, currency?: string | null): Promise<boolean> {
+type SmsResult = { ok: boolean; from: string; sid: string | null; segments: string | null; error: string | null };
+async function sendSms(to: string, message: string, currency?: string | null): Promise<SmsResult> {
   // 5.12.212: a US venue's welcome text goes from the US number, every other venue's from the UK one.
   const from = smsFrom(currency ?? null, to) || TWILIO_FROM;
-  if (!TWILIO_SID || !TWILIO_TOKEN || !from || !to) return false;
+  const out: SmsResult = { ok: false, from: from || '', sid: null, segments: null, error: null };
+  if (!TWILIO_SID || !TWILIO_TOKEN || !from || !to) return { ...out, error: 'texting is not set up' };
   try {
     const url = `https://api.twilio.com/2010-04-01/Accounts/${TWILIO_SID}/Messages.json`;
     const res = await fetch(url, {
@@ -91,9 +94,11 @@ async function sendSms(to: string, message: string, currency?: string | null): P
       },
       body: new URLSearchParams({ To: to, From: from, Body: message }),
     });
-    return res.ok;
-  } catch {
-    return false;
+    const r = await res.json().catch(() => ({}));
+    if (!res.ok) return { ...out, error: r?.message || `Twilio HTTP ${res.status}` };
+    return { ...out, ok: true, sid: r?.sid || null, segments: r?.num_segments ?? null };
+  } catch (e) {
+    return { ...out, error: (e as Error)?.message || String(e) };
   }
 }
 
@@ -206,19 +211,16 @@ Deno.serve(async (req) => {
     // An empty {{portal_url}} never leaves a dangling "View your account:" line (v5.9.85).
     const smsMsg = dropEmptyLinkLines(rendered?.body || `Hi ${firstName || 'there'}! Welcome to ${venueName}! You're now earning loyalty points on every order.`);
 
-    smsSent = await sendSms(e164, smsMsg, loc?.currency ?? null);
+    // 16 Dec 2026: a US venue's welcome text ends with how to opt out, as every send-sms text does.
+    const text = withStopWords(smsMsg, loc?.currency ?? null);
+    const sms = await sendSms(e164, text, loc?.currency ?? null);
+    smsSent = sms.ok;
 
-    // Audit log
-    try {
-      await opsAdmin.from('sms_messages').insert({
-        location_id,
-        to_phone: e164,
-        message: smsMsg,
-        type: 'welcome',
-        reference_id: customer_id,
-        status: smsSent ? 'sent' : 'failed',
-      });
-    } catch {}
+    // Into the text log (it was refused before: the row named a column the table does not have).
+    await logSms(opsAdmin, {
+      locationId: location_id, to: e164, from: sms.from, message: text, type: 'welcome', referenceId: customer_id,
+      ok: sms.ok, sid: sms.sid, segments: sms.segments, error: sms.error,
+    });
   }
 
   // ── 5. Send email (uses custom template if operator edited it) ─────
