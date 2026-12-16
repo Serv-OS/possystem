@@ -17,6 +17,8 @@ import { readProfileReply, customerAfterSave, isSignInAgain } from '../../lib/po
 import { portalLoyaltyView } from '../../lib/portalLoyaltyView';
 import { Icon, EmojiIcon } from '../../components/ServOSIcons';
 import { activeCountry, activeRegionPack } from '../../lib/regionPack';   // 5.12.57: phone example follows the venue
+import { activeText } from '../../lib/venueWords';   // 5.12.310: UK and US words
+import { localeDateString, localeTimeString } from '../../lib/venueDates';
 
 const OPS_URL = import.meta.env.VITE_SUPABASE_URL;
 const OPS_ANON = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -391,7 +393,7 @@ export default function CustomerPortal({ location }) {
         )}
         {screen === 'register_form' && (
           <div style={{ fontSize: 13, color: t.textMuted, marginTop: 4 }}>
-            Join our loyalty programme
+            {activeText('Join our loyalty [[programme]]')}
           </div>
         )}
         {(screen === 'register' || screen === 'register_otp') && (
@@ -534,7 +536,7 @@ function LoginScreen({ t, phone, setPhone, loading, error, onSubmit }) {
         New here?{' '}
         <a href={`${window.location.pathname.replace(/\/$/, '')}/register`}
           style={{ color: t.accent, fontWeight: 600, textDecoration: 'none' }}>
-          Join our loyalty programme
+          {activeText('Join our loyalty [[programme]]')}
         </a>
       </div>
     </Card>
@@ -572,7 +574,7 @@ function RegisterFormScreen({ t, loading, error, onSubmit }) {
     <Card t={t}>
       <div style={{ fontSize: 18, fontWeight: 700, marginBottom: 4 }}>Create your account</div>
       <div style={{ fontSize: 13, color: t.textMuted, marginBottom: 20, lineHeight: 1.5 }}>
-        Fill in your details to join our loyalty programme and start collecting rewards.
+        {activeText('Fill in your details to join our loyalty [[programme]] and start collecting rewards.')}
       </div>
 
       {/* First name + Last name side by side */}
@@ -851,7 +853,7 @@ function RegisterScreen({ t, location, token, customer, loyalty, onComplete, onS
             opacity: saving ? 0.6 : 1,
           }}
         >
-          {saving ? 'Creating account…' : 'Join loyalty programme'}
+          {saving ? 'Creating account…' : activeText('Join loyalty [[programme]]')}
         </button>
 
         <div style={{ fontSize: 11, color: t.textDim, marginTop: 12, textAlign: 'center', lineHeight: 1.5 }}>
@@ -1321,7 +1323,7 @@ function HomeTab({ t, view, loyalty, giftCards, setTab, walletAvail, walletLoadi
             <div style={{ marginBottom: 10, display: 'flex', justifyContent: 'center' }}><Icon name="star" size={36} /></div>
             <div style={{ fontSize: 16, fontWeight: 700, marginBottom: 6 }}>Loyalty coming soon</div>
             <div style={{ fontSize: 13, color: t.textMuted, lineHeight: 1.5 }}>
-              This venue hasn't enabled their loyalty programme yet. Check back soon!
+              {activeText("This venue hasn't enabled their loyalty [[programme]] yet. Check back soon!")}
             </div>
           </div>
         </Card>
@@ -1454,8 +1456,8 @@ function HistoryTab({ t, loyalty }) {
         }[tx.type] || tx.type;
 
         const d = new Date(tx.created_at);
-        const dateStr = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-        const timeStr = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+        const dateStr = localeDateString(d, { day: 'numeric', month: 'short' });
+        const timeStr = localeTimeString(d, { hour: '2-digit', minute: '2-digit' });
 
         return (
           <div key={i} style={{

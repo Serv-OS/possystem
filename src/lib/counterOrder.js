@@ -33,6 +33,8 @@
 //     before it is sent, only while the venue is open. It is source 'online', so it never opens
 //     a table on the floor. Table QR codes are unchanged.
 
+import { venueWord } from '../../supabase/functions/_shared/venueWords.js';
+
 export const COUNTER_PATH = '/counter';
 export const COUNTER_TYPE = 'dine-in';
 export const COUNTER_DEFAULT_LABEL = 'Counter collect';
@@ -73,12 +75,12 @@ export function counterCollectPatch({ qr = false, label = '' } = {}) {
 }
 
 /** The words and icon the online page shows for an order type. */
-export function orderTypeChip(type, { counterLabel: name = null } = {}) {
+export function orderTypeChip(type, { counterLabel: name = null, venue = null } = {}) {
   if (type === COUNTER_TYPE && name) return { icon: '🛎', label: name };
   if (type === 'delivery') return { icon: '🚴', label: 'Delivery' };
   if (type === 'dine-in') return { icon: '🍽', label: 'Dine-in' };
-  if (type === 'takeaway') return { icon: '🥡', label: 'Take away' };
-  return { icon: '🥡', label: 'Collection' };
+  if (type === 'takeaway') return { icon: '🥡', label: venueWord('Take away', venue) };
+  return { icon: '🥡', label: venueWord('Collection', venue) };
 }
 
 /** The tipping rule a page reads: the counter link sits in Back Office's QR box, so it reads 'qr'. */

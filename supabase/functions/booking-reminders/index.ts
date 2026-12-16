@@ -49,6 +49,8 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { resolveAndRender, wrapInEmailHtml, substituteTags } from '../_shared/template-resolver.ts';
 import { getDefaultTemplate } from '../_shared/message-types.ts';
+import { hhmmText } from '../_shared/venueDates.js';
+import { regionOf } from '../_shared/regionPack.js';
 import { platformAdmin } from '../_shared/gift-card-utils.ts';
 import { pagedRows } from '../_shared/pagedRows.js';
 import {
@@ -219,12 +221,12 @@ async function templateOff(companyId: string, type: string, channel: Channel): P
 
 // The operator's words, else the registry default (rendered here when the template store
 // cannot be reached, so a platform blip never blocks a booking message).
-async function renderTpl(companyId: string, type: string, channel: Channel, data: Record<string, string>): Promise<{ subject?: string; body: string } | null> {
+async function renderTpl(companyId: string, type: string, channel: Channel, data: Record<string, string>, country: string | null = null): Promise<{ subject?: string; body: string } | null> {
   try {
-    const r = await resolveAndRender(companyId, type, channel, data);
+    const r = await resolveAndRender(companyId, type, channel, data, { country });
     if (r) return r;
   } catch { /* fall through to the default */ }
-  const def = getDefaultTemplate(type, channel);
+  const def = getDefaultTemplate(type, channel, country);
   return def ? { subject: def.subject ? substituteTags(def.subject, data) : undefined, body: substituteTags(def.body, data) } : null;
 }
 
@@ -294,14 +296,17 @@ async function compose(kind: Kind, channel: Channel, bk: Row, venue: Venue, opts
     when: kind === 'reminder_day' ? 'tomorrow' : kind === 'reminder_2h' ? 'today' : '',
     moneyLine: await moneyLineFor(kind, String(bk.id), venue.currency),
   }) as Record<string, string>;
+  // 5.12.310: a US venue's guest reads '7:30 PM' and the US words; any other venue's messages are as before.
+  data.time = hhmmText(data.time, venue.currency);
+  const country = regionOf(venue.currency);
   if (channel === 'sms') {
-    const r = await renderTpl(venue.companyId, type, 'sms', data);
+    const r = await renderTpl(venue.companyId, type, 'sms', data, country);
     if (!r?.body) return { skip: 'no_template' };
     return { to, type, text: tidyText(r.body), detail: snapshotOf(bk) };
   }
   const safe: Record<string, string> = {};
   for (const [k, v] of Object.entries(data)) safe[k] = escapeHtml(v);
-  const r = await renderTpl(venue.companyId, type, 'email', safe);
+  const r = await renderTpl(venue.companyId, type, 'email', safe, country);
   if (!r?.body) return { skip: 'no_template' };
   return {
     to, type, subject: unescapeHtml(tidyText(r.subject || `${venue.name}: your booking`)),
@@ -697,14 +702,15 @@ Deno.serve(async (req) => {
       const link = `${meta.base}/book?preorder=${token}`;
       const cust = (bk.customer || {}) as Record<string, unknown>;
       const first = String(cust.name || 'there').split(' ')[0];
-      const when = `${fmtDate(bk.booking_date)} at ${String(bk.start_time).slice(0, 5)}`;
-      const { data: loc } = await db.from('locations').select('name').eq('id', bk.location_id).maybeSingle();
+      const { data: loc } = await db.from('locations').select('name, currency').eq('id', bk.location_id).maybeSingle();
+      const time = hhmmText(String(bk.start_time).slice(0, 5), loc?.currency || 'GBP');
+      const when = `${fmtDate(bk.booking_date)} at ${time}`;
       const venueName = loc?.name || 'the venue';
       const tplData: Record<string, string> = {
         customer_name: first,
         venue_name: venueName,
         date: fmtDate(bk.booking_date),
-        time: String(bk.start_time).slice(0, 5),
+        time,
         party_size: String(bk.covers),
         package_name: String(pkg.name || 'your package'),
         preorder_link: link,

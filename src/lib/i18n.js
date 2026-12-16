@@ -14,6 +14,7 @@
 // ============================================================
 
 import { useSyncExternalStore } from 'react';
+import { activeUsWords } from './venueWords.js';
 
 const STORAGE_KEY = 'rpos-kiosk-lang';
 const DEFAULT_LANG = 'en';
@@ -2173,6 +2174,37 @@ const STRINGS = {
   },
 };
 
+// 5.12.310 (Peter, 16 Dec 2026: "yes to the words"): the English lines a US venue's kiosk reads in US words.
+// Same keys, same meaning; every key not here reads the English above, and every other language is
+// unchanged. The kiosk is on its venue's currency, so it follows the venue (venueWords.js).
+const ENGLISH_US = {
+  'orderType.eatIn': 'Dine in',
+  'orderType.takeaway': 'To go',
+  'orderType.takeaway.subtitle': 'Pick up at the counter',
+  'k2.start.titleEatIn': 'Dining in? Grab a table',
+  'k2.start.titleEatInFlag': 'Dining in? Grab a flag',
+  'k2.start.eatIn': 'Dine in',
+  'k2.start.takeaway': 'To go',
+  'k2.start.takeawaySub': 'Pick up at the counter',
+  'k2.menu.eatIn': 'Dine in',
+  'k2.menu.takeaway': 'To go',
+  'k2.menu.collect': 'Pick up at the counter',
+  'k2.review.whereEatInTable': 'Dine in · Table {table}',
+  'k2.review.whereEatInAnywhere': 'Dine in · sit anywhere',
+  'k2.review.whereTakeaway': 'To go · pick up at counter',
+  'k2.code.notRecognised': "We don't recognize that code.",
+  'k2.alcohol.takeaway': 'Your order has alcohol. Please show ID when you pick it up.',
+  'k2.done.takeawayText': "We'll text you the moment it's ready to pick up.",
+  'k2.done.takeaway': "We'll call your number when it's ready to pick up.",
+  'k2.done.counterText': "We'll text you the moment it's ready to pick up at the counter.",
+  'k2.done.counter': "We'll call your number when it's ready to pick up at the counter.",
+};
+
+/** An English line for the venue this kiosk is at: the US words at a US venue, else the line as it is. */
+function english(key) {
+  return (activeUsWords() ? ENGLISH_US[key] : null) ?? STRINGS[DEFAULT_LANG]?.[key];
+}
+
 // ----- module state + subscribers -----
 /** The language a kiosk starts in: the stored one when it is still offered, else English. */
 export function startupLanguage(stored) {
@@ -2207,11 +2239,11 @@ export function setLang(code) {
 
 export function t(key, lang) {
   const useLang = lang || _lang;
-  const langDict = STRINGS[useLang] || STRINGS[DEFAULT_LANG];
+  const langDict = useLang === DEFAULT_LANG ? null : STRINGS[useLang];
   if (langDict && langDict[key] != null) return langDict[key];
-  // Fall back to English
-  const enDict = STRINGS[DEFAULT_LANG] || {};
-  if (enDict[key] != null) return enDict[key];
+  // English, or the fallback to it, in the venue's own words
+  const en = english(key);
+  if (en != null) return en;
   // Loud fallback: return raw key so missing strings are visible
   return key;
 }
@@ -2232,6 +2264,11 @@ export function tn(base, n, vars = {}, lang) {
 /** Every English key starting with prefix (for tests). */
 export function englishKeys(prefix = '') {
   return Object.keys(STRINGS[DEFAULT_LANG]).filter(k => k.startsWith(prefix));
+}
+
+/** Every key with its own US English line (for tests). */
+export function usEnglishKeys() {
+  return Object.keys(ENGLISH_US);
 }
 
 /** Every key a language has its OWN text for (no English fallback), starting with prefix (for tests). */

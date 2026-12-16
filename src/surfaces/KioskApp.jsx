@@ -94,6 +94,7 @@ import OnlineComboSheet from './online/OnlineComboSheet';
 import { kioskComboLines, kioskBasketForCombo, kioskItemCount, kioskWithoutCombo, kioskBasketView } from '../lib/kioskCombo.js';
 import { setActiveMemberSession } from '../lib/memberSession.js';
 import { kioskCounterCollect } from '../lib/counterOrder';
+import { activeText } from '../lib/venueWords';   // 5.12.310: UK and US words
 // v5.5.871: a kiosk card payment goes to the venue's Adyen terminal through the same "send to
 // terminal" job path the POS/Table-Pay use (lib/payments/terminalJobs.js).
 
@@ -3425,7 +3426,7 @@ function ScreenGiftPromo({ brandColor, total, promoBasket = 0, promoLines = null
       // A gift card is already applied → this code can only be a promo.
       if (giftCardPayment) {
         const ok = await tryPromoCode(code, token);
-        if (!ok) setGiftError('Code not recognised. One gift card per order — this can be a promo code.');
+        if (!ok) setGiftError(activeText('Code not [[recognised]]. One gift card per order — this can be a promo code.'));
         return;
       }
       // Gift codes are exactly 16 chars once separators are stripped (gift-lookup rejects
@@ -3433,7 +3434,7 @@ function ScreenGiftPromo({ brandColor, total, promoBasket = 0, promoLines = null
       const stripped = code.replace(/[\s-]/g, '').toUpperCase();
       if (stripped.length !== 16) {
         if (await tryPromoCode(code, token)) return;
-        throw new Error('Code not recognised');
+        throw new Error(activeText('Code not [[recognised]]'));
       }
       const res = await fetch(`${OPS_URL}/functions/v1/gift-lookup`, {
         method: 'POST',
@@ -3445,7 +3446,7 @@ function ScreenGiftPromo({ brandColor, total, promoBasket = 0, promoLines = null
         // v5.5.887: not a usable gift card — try the SAME code as a promo/offer code before
         // erroring, so one field handles both (mirrors the POS GiftCardEntry fallthrough).
         if (await tryPromoCode(code, token)) return;
-        throw new Error(j.error === 'Card not found' ? 'Code not recognised' : (j.error || `HTTP ${res.status}`));
+        throw new Error(j.error === 'Card not found' ? activeText('Code not [[recognised]]') : (j.error || `HTTP ${res.status}`));
       }
       if (j.status !== 'active') throw new Error(`Card is ${j.status}`);
       if (!(j.balance > 0)) throw new Error('Card has zero balance');
@@ -5003,7 +5004,7 @@ function ScreenDone({ brandColor, customerName, customerPhone, orderNumber, orde
         <div style={{ fontSize: 'clamp(120px, 22vw, 220px)', fontWeight: 900, letterSpacing: '-0.05em', lineHeight: 0.9, marginBottom: 20, fontVariantNumeric: 'tabular-nums', color: W }}>{shortOrderRef(orderNumber) || '—'}</div>
         <div style={{ fontSize: 16, color: Wm, maxWidth: 360, lineHeight: 1.5, marginBottom: 8 }}>
           {orderType === 'dineIn' && tableNumber ? 'Your order will be brought to table ' + tableNumber + '.'
-            : counterPicked ? "We will call your number when it's ready to collect at the counter."   /* v5.11.97 Counter collect */
+            : counterPicked ? activeText("We will call your number when it's ready to [[collect]] at the counter.")   /* v5.11.97 Counter collect */
             : 'We will call your number when ready.'}
         </div>
         {avgWaitMinutes ? <div style={{ fontSize: 13, color: Wm, marginBottom: 40 }}>Average wait: {avgWaitMinutes} mins</div> : null}

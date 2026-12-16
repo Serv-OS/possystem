@@ -32,6 +32,7 @@ import BookingWidget from './online/BookingWidget';
 import { counterCollect } from '../lib/counterOrder';
 import { venueDisplayName } from '../lib/venueDisplayName';
 import { Icon } from '../components/ServOSIcons';
+import { activeText, activeWord } from '../lib/venueWords';   // 5.12.310: UK and US words
 
 export default function CustomerBoot({ slug, mode, tableId }) {
   // 5.12.81: marks the page as a customer page for globals.css (16px inputs on a touch screen,
@@ -305,7 +306,7 @@ function OnlineStub({ location }) {
       <div style={{ fontSize:11, color:'#e8a020', fontWeight:800, letterSpacing:'.08em', textTransform:'uppercase', marginBottom:8 }}>
         Online Ordering
       </div>
-      <div style={{ fontSize:18, fontWeight:800, marginBottom:6 }}>Open for collection &amp; delivery</div>
+      <div style={{ fontSize:18, fontWeight:800, marginBottom:6 }}>{activeText('Open for [[collection]] & delivery')}</div>
       <div style={{ fontSize:13, color:'#aaa', lineHeight:1.6 }}>
         We're open right now. Phase 3a builds the menu browse + cart + customer-detail capture + Adyen checkout flow on top of this surface.
       </div>
@@ -327,7 +328,7 @@ function QrStub({ location, tableId }) {
         {tableId ? <>You're at table <code style={{ fontFamily:'var(--font-mono)', color:'#e8a020' }}>{tableId}</code></> : 'Welcome'}
       </div>
       <div style={{ fontSize:13, color:'#aaa', lineHeight:1.6 }}>
-        We're open. Phase 3b builds the menu + cart + "fire to kitchen" flow that drops items into this table's session on the POS — no payment required upfront, your server settles the bill.
+        We're open. Phase 3b builds the menu + cart + "fire to kitchen" flow that drops items into this table's session on the POS — no payment required upfront, your server settles the {activeWord('bill')}.
       </div>
       <div style={{ marginTop:18, padding:'12px 14px', background:'#0e0e10', border:'1px solid #2a2a30', borderRadius:10, fontSize:11, color:'#888' }}>
         Resolved location: <b style={{ color:'#ccc' }}>{location.name}</b> ({location.id.slice(0, 8)}…)

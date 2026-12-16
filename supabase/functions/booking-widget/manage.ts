@@ -42,6 +42,7 @@ import {
 import { isMissingColumnError, isMissingFunctionError } from '../_shared/bookingPromote.ts';
 import { GUEST_CANCEL_REASON, isMissingTable, readBookingPayments, healGuestCancel } from '../_shared/bookingGuestDb.ts';
 import { widgetPartyBounds } from '../_shared/bookingHost.js';
+import { venueText, venueWordsIn } from '../_shared/venueWords.js';
 
 // deno-lint-ignore no-explicit-any
 type Row = Record<string, any>;
@@ -144,7 +145,7 @@ export async function handleManage(action: string, body: Row, d: Deps): Promise<
       packageName: pkg?.name || null,
       canCancel: state.canCancel,
       canChange: state.canChange,
-      why: state.why ? `${state.why}${/call the venue/i.test(state.why) && contact.phone ? ` The number is ${contact.phone}.` : ''}` : null,
+      why: state.why ? `${venueWordsIn(state.why, ['cancelled'], currency)}${/call the venue/i.test(state.why) && contact.phone ? ` The number is ${contact.phone}.` : ''}` : null,
       windowHours: state.windowHours,
       paidLine: money.capturedMinor > 0 ? `${moneyWords(money.capturedMinor, money.currency || currency)} paid`
         : owedBackMinor() > 0 ? `${moneyWords(owedBackMinor(), currency)} paid, to be refunded by the venue`
@@ -377,7 +378,7 @@ export async function handleManage(action: string, body: Row, d: Deps): Promise<
   }
 
   if (action === 'manage_cancel') {
-    if (!state.canCancel) return say('not_cancellable', summary().why || 'This booking cannot be cancelled online.');
+    if (!state.canCancel) return say('not_cancellable', summary().why || venueText('This booking cannot be [[cancelled]] online.', currency));
     // Two writes: the cancel, then the refund flag. If the second is lost, healGuestCancel
     // flags it on the guest's next visit and the booking-reminders sweep within 5 minutes.
     const { data: moved, error: upErr } = await d.db.from('bookings')

@@ -56,6 +56,8 @@ import { noticeWords } from '../../lib/bookings/optimiser';
 import { resolveActiveMenu } from '../../lib/menus/resolveActiveMenu';
 import { wallTimeToInstantMs } from '../../lib/cateringRules';
 import { Icon } from '../../components/ServOSIcons';
+import { venueText } from '../../lib/venueWords';   // 5.12.310: UK and US words
+import { hhmmText } from '../../lib/venueDates';
 
 const MONO = 'var(--font-mono, ui-monospace, monospace)';
 
@@ -136,7 +138,7 @@ function pkgRuleLine(model, cfg, party) {
   // A hold SAVES a card and takes nothing; no no-show charge exists, so none
   // is promised.
   if (model === 'prepay') {
-    return captureOn ? 'Paid in full when you book. It comes off the bill on the night.' : null;
+    return captureOn ? venueText('Paid in full when you book. It comes off the [[bill]] on the night.', pageCurrency) : null;
   }
   if (model === 'deposit') {
     return captureOn ? 'Deposit paid when you book. The rest is paid on the night.' : null;
@@ -155,7 +157,9 @@ function pkgRuleLine(model, cfg, party) {
 // line per course group ("Starter — your choice of 2"). Labels mirror the fn's
 // COURSE_LABEL — the course ints are the same ones the KDS fires by. A course
 // with a single "choice" option is effectively fixed, so it reads as the name.
-const COURSE_LABEL = { 0: 'On arrival', 1: 'Starter', 2: 'Main', 3: 'Dessert' };
+// 5.12.310: marked words follow the venue's country (courseLabel).
+const COURSE_LABEL = { 0: 'On arrival', 1: '[[Starter]]', 2: '[[Main]]', 3: 'Dessert' };
+const courseLabel = (c) => venueText(COURSE_LABEL[c], pageCurrency);
 // The owner's spec (13 Aug): the details must SAY the structure — "each guest
 // picks one" per choice course, with the actual options named, and preset
 // lines listed plainly as included for everyone.
@@ -167,7 +171,7 @@ function includesLines(includes) {
   const out = [];
   // Choice courses first, in course order — the structure IS the story.
   for (const [course, names] of [...byCourse.entries()].sort((a, b) => a[0] - b[0])) {
-    const label = COURSE_LABEL[course] || `Course ${course}`;
+    const label = courseLabel(course) || `Course ${course}`;
     if (names.length <= 1) { fixed.push(names[0]); continue; }   // one option = effectively preset
     out.push({ head: `${label}: each guest picks one`, body: joinOr(names.map((n) => n)) });
   }
@@ -229,7 +233,7 @@ function IncludesList({ includes, compact = false }) {
 // 10 Sep 2026: a hold SAVES the card and takes nothing today. No no-show
 // charge exists, so the copy never promises one or quotes a held figure.
 const PAY_TITLE = {
-  prepay: (amt) => `Pay ${amt} now. It comes off your bill.`,
+  prepay: (amt) => venueText(`Pay ${amt} now. It comes off your [[bill]].`, pageCurrency),
   deposit: (amt) => `Pay your ${amt} deposit`,
   hold: () => 'Save a card to hold your table. Nothing is taken today.',
 };
@@ -1107,7 +1111,7 @@ function PreorderPage({ token, shell, brand, onBrand, venueName, opsId = null, s
     seats.every((s) => choiceComplete(effSel(s, g.course), g.options, guestMenu)));
 
   const summaryLine = info
-    ? `${info.venue} · ${fmtDateLong(info.date)} · ${info.time} · ${info.party} ${info.party === 1 ? 'guest' : 'guests'}`
+    ? `${info.venue} · ${fmtDateLong(info.date)} · ${hhmmText(info.time, pageCurrency)} · ${info.party} ${info.party === 1 ? 'guest' : 'guests'}`
     : '';
 
   const submit = async () => {
@@ -1634,7 +1638,7 @@ export default function BookingWidget({ location }) {
           fontFamily: MONO, fontSize: 15, fontWeight: 700, margin: '12px 0 14px',
           color: 'var(--ink)',
         }}>
-          {fmtDateLong(result.date || date)} · {result.time || time} · {result.party || party} {(result.party || party) === 1 ? 'guest' : 'guests'}
+          {fmtDateLong(result.date || date)} · {hhmmText(result.time || time, pageCurrency)} · {result.party || party} {(result.party || party) === 1 ? 'guest' : 'guests'}
         </div>
         {result.package && (
           <div style={{ fontSize: 13.5, color: 'var(--muted)', marginBottom: 12 }}>
@@ -1684,7 +1688,7 @@ export default function BookingWidget({ location }) {
           fontFamily: MONO, fontSize: 15, fontWeight: 700, margin: '12px 0 14px',
           color: 'var(--ink)',
         }}>
-          {fmtDateLong(result.date || date)} · {result.time || time} · {result.party || party} {(result.party || party) === 1 ? 'guest' : 'guests'}
+          {fmtDateLong(result.date || date)} · {hhmmText(result.time || time, pageCurrency)} · {result.party || party} {(result.party || party) === 1 ? 'guest' : 'guests'}
         </div>
         {result.package && (
           // The full story of what was booked (owner, 13 Aug: "it didn't show
@@ -1909,7 +1913,7 @@ export default function BookingWidget({ location }) {
                   background: on && !full ? `${brand}1f` : (full ? 'transparent' : 'var(--card)'),
                   color: on && !full ? brand : (full ? 'var(--muted)' : 'var(--ink)'),
                   opacity: full ? 0.55 : 1,
-                }}>{s.time}</button>
+                }}>{hhmmText(s.time, pageCurrency)}</button>
             );
           })}
         </div>

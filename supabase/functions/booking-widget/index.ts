@@ -74,6 +74,7 @@ import { manageState } from '../_shared/bookingGuest.js';
 // the privacy link, and the pay link a host stand sends (booking-host makes it, this checks it).
 import { widgetPartyBounds, partyNeedsRequest, consentChannel, safeLink } from '../_shared/bookingHost.js';
 import { payLinkTokenOk } from '../_shared/payLink.js';
+import { venueText } from '../_shared/venueWords.js';
 
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type' };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, 'Content-Type': 'application/json' } });
@@ -163,13 +164,13 @@ async function venueAdyenUsable(opsLocationId: string): Promise<boolean> {
 // (no no-show charge exists yet), only with card capture on and from the
 // venue's covers threshold up (Peter, 13 Aug). The label rides the response.
 const DUE_LABEL: Record<string, string> = {
-  prepay: 'Paid now, comes off the bill',
-  deposit: 'Deposit, comes off the bill',
+  prepay: 'Paid now, comes off the [[bill]]',
+  deposit: 'Deposit, comes off the [[bill]]',
   hold: 'Card saved, nothing taken today',
 };
-function paymentDueFor(covers: unknown, pkg: Record<string, unknown> | null, rules: Record<string, unknown>) {
+function paymentDueFor(covers: unknown, pkg: Record<string, unknown> | null, rules: Record<string, unknown>, currency: unknown) {
   const due = computePaymentDue({ covers, pkg, rules });
-  return due ? { ...due, label: DUE_LABEL[due.kind] || '' } : null;
+  return due ? { ...due, label: venueText(DUE_LABEL[due.kind] || '', String(currency || '')) } : null;
 }
 
 // Plain words for a package that needs payment but cannot take it right now.
@@ -277,8 +278,8 @@ async function loadVenue(locationId: string) {
 // Guests pick ONE per course group (Peter, 12 Aug: "choose one of these per
 // person — starters, mains and desserts"). Groups derive from the package's
 // pre-order-choice lines' course ints — the same ints the KDS fires by.
-const COURSE_LABEL: Record<number, string> = { 0: 'On arrival', 1: 'Starter', 2: 'Main', 3: 'Dessert' };
-function choiceGroupsFor(packageId: string, choiceLines: Record<string, unknown>[]) {
+const COURSE_LABEL: Record<number, string> = { 0: 'On arrival', 1: '[[Starter]]', 2: '[[Main]]', 3: 'Dessert' };   // [[ ]]: follows the venue's country
+function choiceGroupsFor(packageId: string, choiceLines: Record<string, unknown>[], currency: unknown) {
   const mine = choiceLines.filter((l) => String(l.package_id) === String(packageId) && l.is_preorder_choice);
   const byCourse = new Map<number, Record<string, unknown>[]>();
   for (const l of mine) {
@@ -287,7 +288,7 @@ function choiceGroupsFor(packageId: string, choiceLines: Record<string, unknown>
   }
   return [...byCourse.entries()].sort((a, b) => a[0] - b[0]).map(([course, lines]) => ({
     course,
-    label: COURSE_LABEL[course] || `Course ${course}`,
+    label: venueText(COURSE_LABEL[course] || `Course ${course}`, String(currency || '')),
     // priceOverride (10 Sep 2026): the page prices a size or an option
     // relative to this line, with the same package rule the till uses.
     options: lines.map((l) => ({
@@ -463,13 +464,13 @@ Deno.serve(async (req) => {
         return json({ ok: false, error: 'unknown_or_closed' }, 404);
       }
       const [{ data: loc2 }, { data: pkg2 }, { data: lines2 }, { data: existing }] = await Promise.all([
-        db.from('locations').select('name, timezone').eq('id', bk.location_id).maybeSingle(),
+        db.from('locations').select('name, timezone, currency').eq('id', bk.location_id).maybeSingle(),
         db.from('packages').select('*').eq('id', bk.package_id).maybeSingle(),
         db.from('package_lines').select('id, package_id, item_id, display_name, course, sort_order, is_preorder_choice, price_override')
           .eq('package_id', bk.package_id).eq('is_preorder_choice', true).order('sort_order'),
         loadPreorderRows(String(bk.id)),
       ]);
-      const groups2 = choiceGroupsFor(String(bk.package_id), (lines2 || []) as Record<string, unknown>[]);
+      const groups2 = choiceGroupsFor(String(bk.package_id), (lines2 || []) as Record<string, unknown>[], loc2?.currency);
       const dl = new Date(`${bk.booking_date}T12:00:00`);
       dl.setDate(dl.getDate() - (Number(pkg2?.preorder_days_before) || 0));
       const summary = {
@@ -765,13 +766,13 @@ Deno.serve(async (req) => {
           dl.setDate(dl.getDate() - (o.preorderDaysBefore || 0));
           return {
             ...o,
-            choiceGroups: o.requiresPreorder ? choiceGroupsFor(String(o.id), venue.choiceLines) : [],
+            choiceGroups: o.requiresPreorder ? choiceGroupsFor(String(o.id), venue.choiceLines, venue.loc.currency) : [],
             // v5.7.26 - the fork and the deadline only exist when the package
             // actually has something to choose.
             preorderChoiceAtBooking: o.requiresPreorder
-              && choiceGroupsFor(String(o.id), venue.choiceLines).length > 0
+              && choiceGroupsFor(String(o.id), venue.choiceLines, venue.loc.currency).length > 0
               && daysAhead <= (o.preorderDaysBefore || 0),
-            preorderDeadline: o.requiresPreorder && choiceGroupsFor(String(o.id), venue.choiceLines).length > 0
+            preorderDeadline: o.requiresPreorder && choiceGroupsFor(String(o.id), venue.choiceLines, venue.loc.currency).length > 0
               ? dl.toISOString().slice(0, 10) : null,
             terms: String(pkgRow?.terms || ''),
             // What the package includes, for the landing/confirmation display.
@@ -847,7 +848,7 @@ Deno.serve(async (req) => {
       if (pkgNeed.needsPayment && !rules.cardCaptureEnabled) {
         return json({ ok: false, error: 'payment_unavailable', message: PAYMENT_UNAVAILABLE_MESSAGE });
       }
-      const paymentDue = paymentDueFor(party, pkg, rules as unknown as Record<string, unknown>);
+      const paymentDue = paymentDueFor(party, pkg, rules as unknown as Record<string, unknown>, venue.loc.currency);
       const createStatus = statusAtBooking(paymentDue);
       // Resolve the venue's Adyen config BEFORE the booking exists, and refuse
       // here when it cannot take a card (live without live keys, no client
@@ -919,7 +920,7 @@ Deno.serve(async (req) => {
       // widget MUST collect one choice per guest per course group. Further
       // out, we book now and hand back a token — the guest chooses later via
       // the link (reminded by email + SMS as the deadline approaches).
-      const groups = pkg?.requires_preorder ? choiceGroupsFor(String(pkg.id), venue.choiceLines) : [];
+      const groups = pkg?.requires_preorder ? choiceGroupsFor(String(pkg.id), venue.choiceLines, venue.loc.currency) : [];
       const choicesDue = !!pkg?.requires_preorder && groups.length > 0
         && daysAhead <= (Number(pkg.preorder_days_before) || 0);
       const submitted = Array.isArray(body.preorders) ? body.preorders : [];

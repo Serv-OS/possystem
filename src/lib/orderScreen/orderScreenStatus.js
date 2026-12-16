@@ -19,6 +19,8 @@
 
 // ── Constants ────────────────────────────────────────────────────────────────
 
+import { activeText } from '../venueWords.js';
+
 export const CHANNELS = [
   { key: 'till', label: 'POS', group: 'venue' },
   { key: 'kiosk', label: 'Kiosk', group: 'venue' },
@@ -245,6 +247,7 @@ export function newSection(n = 1) {
   };
 }
 
+// 5.12.310: a NEW screen starts in the venue's own words; a saved screen's titles are the venue's, never changed.
 export function newDisplayTemplate() {
   return {
     name: 'Order screen',
@@ -252,10 +255,10 @@ export function newDisplayTemplate() {
     orientation: 'portrait',
     rotate: 0,
     sections: [
-      { id: 's1', title: 'Eat in orders', subtitle: 'Pick up at the counter',
+      { id: 's1', title: activeText('[[Eat in]] orders'), subtitle: 'Pick up at the counter',
         channels: ['till', 'kiosk'], orderTypes: ['dine-in'],
         statuses: ['received', 'preparing', 'ready'], nameFormat: 'short', showChannel: true },
-      { id: 's2', title: 'Takeaway and collection', subtitle: 'Pick up from the shelf',
+      { id: 's2', title: activeText('[[Takeaway]] and [[collection]]'), subtitle: 'Pick up from the shelf',
         channels: ['till', 'kiosk', 'online', 'catering'], orderTypes: ['takeaway', 'collection'],
         statuses: ['received', 'preparing', 'ready'], nameFormat: 'short', showChannel: true },
       { id: 's3', title: 'Delivery and app orders', subtitle: 'Find your app name and order code',

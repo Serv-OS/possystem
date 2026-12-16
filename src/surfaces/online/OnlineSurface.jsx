@@ -83,6 +83,7 @@ import { readTheme, deriveVars, DISPLAY_FONT } from '../menu/menuTheme';
 import { isLightBackground, sheetThemeFrom } from './sheetTheme';
 import { activeCountry, activeRegionPack } from '../../lib/regionPack';   // 5.12.57: phone example follows the venue
 import { handoffCodeFrom, hashWithoutHandoff, claimHandoff } from '../../lib/online/appHandoff.js';
+import { venueText, venueWord, activeText, activeWord } from '../../lib/venueWords';   // 5.12.310: UK and US words
 
 // closedInfo (v5.5.802) — set by CustomerBoot when the venue is CLOSED but the
 // customer tapped through to browse: { reopenAt: Date|null, canOrderAhead: bool }.
@@ -224,7 +225,7 @@ export default function OnlineSurface({ location, mode = 'online', tableId = nul
   useEffect(() => { applyMenuLang(menuLang, menuLangOffer); }, [menuLang, menuLangOffer]);
   useEffect(() => () => applyMenuLang('en', null), []);
   const allOrderTypes = useMemo(() => {
-    const arr = [{ id: 'collection', label: 'Collection', icon: 'takeaway', desc: 'Pick up at the venue' }];
+    const arr = [{ id: 'collection', label: venueWord('Collection', location), icon: 'takeaway', desc: 'Pick up at the venue' }];
     if (location.online_delivery_enabled) arr.push({ id: 'delivery', label: 'Delivery', icon: 'bike', desc: 'Brought to your door' });
     return arr;
   }, [location.online_delivery_enabled]);
@@ -1161,7 +1162,7 @@ export default function OnlineSurface({ location, mode = 'online', tableId = nul
             padding: '12px 18px', borderRadius: 12, background: '#fef3c7',
             border: '1px solid #f59e0b', color: '#78350f', fontSize: 13, fontWeight: 700,
             boxShadow: '0 8px 24px rgba(0,0,0,0.15)',
-          }}>Payment cancelled — your order wasn't placed.</div>
+          }}>{venueText('Payment [[cancelled]]', location)} — your order wasn't placed.</div>
         )}
         {paymentNotice === 'verify_failed' && (
           <div style={{
@@ -2032,7 +2033,7 @@ function ConfirmationModal({ theme, cardBdr, muted, info, onClose }) {
           Order placed!
         </div>
         <div style={{ fontSize: 14, color: muted, lineHeight: 1.55, marginBottom: 20 }}>
-          {info?.type === 'delivery' ? 'Delivery' : 'Collection'} {info?.when ? 'scheduled for' : ''}
+          {info?.type === 'delivery' ? 'Delivery' : activeWord('Collection')} {info?.when ? 'scheduled for' : ''}
           {' '}<b style={{ color: theme.fg }}>{whenLabel}</b>.
           {' '}You'll receive a confirmation shortly.
         </div>
@@ -2332,7 +2333,7 @@ function ConfirmTableScreen({ theme, cardBdr, muted, locationName, presetLabel, 
               {openTabs.length > 0 && onSettleTab && (
                 <div style={{ marginTop: 18, padding: 14, background:'rgba(0,0,0,0.35)', borderRadius:14, border:'1px solid rgba(255,255,255,0.25)' }}>
                   <div style={{ fontSize:12, fontWeight:800, opacity:0.95, marginBottom:8, textTransform:'uppercase', letterSpacing:'0.05em' }}>
-                    <Icon name="card" size={14} style={{ display: 'inline-block', verticalAlign: '-0.15em', marginRight: 6 }} />Open bill{openTabs.length > 1 ? 's' : ''} at this table
+                    <Icon name="card" size={14} style={{ display: 'inline-block', verticalAlign: '-0.15em', marginRight: 6 }} />{activeText('Open [[bill]]')}{openTabs.length > 1 ? 's' : ''} at this table
                   </div>
                   {openTabs.map(t => (
                     <button key={t.tab_handle || t.payment_intent_id} onClick={() => onSettleTab(t)}

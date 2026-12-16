@@ -20,6 +20,8 @@ import {
 import {
   stageSize, splitSectionHeights, layoutSection, pageIndexAt, formatVenueTime, deriveBoardTheme,
 } from '../../lib/orderScreen/orderScreenLayout';
+import { activeWord, venueWordsIn } from '../../lib/venueWords';
+import { getActiveCurrencyCode } from '../../lib/currency';
 
 const FONT_STACK = "'Space Grotesk', 'Plus Jakarta Sans', system-ui, sans-serif";
 const EMPTY_SET = new Set();
@@ -117,7 +119,8 @@ export default function OrderBoard({
 
   const d = display || {};
   const theme = deriveBoardTheme({ ...DEFAULT_THEME, ...(d.theme || {}) }, DEFAULT_THEME);
-  const labels = { ...DEFAULT_LABELS, ...(d.labels || {}) };
+  // 5.12.310: our own words follow the venue's country; the venue's own typed labels are left as typed.
+  const labels = { ...DEFAULT_LABELS, ready: venueWordsIn(DEFAULT_LABELS.ready, ['collect'], getActiveCurrencyCode()), collected: activeWord(DEFAULT_LABELS.collected), ...(d.labels || {}) };
   const settings = { ...DEFAULT_SETTINGS, ...(d.settings || {}) };
   const sections = Array.isArray(d.sections) ? d.sections : [];
   const isPreview = mode === 'preview';

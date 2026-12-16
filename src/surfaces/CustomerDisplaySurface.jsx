@@ -28,6 +28,7 @@ import { displayHoldMs, loyaltyResultHoldMs } from '../lib/customerDisplayIdle';
 import { stampDots, showPoints } from '../lib/stampSummary';
 import { displayAccent, inkOnAccent } from '../lib/customerDisplayAccent';
 import { resolveDisplayBrand, DISPLAY_BRAND_COLUMN } from '../lib/customerDisplayBrand';
+import { activeText } from '../lib/venueWords';   // 5.12.310: UK and US words
 
 // v5.9.79: how long a state holds with no word from the till (lib/customerDisplayIdle.js). An open
 // order never times out on its own; the 45 s timer sent customers back to the ads mid order.
@@ -227,7 +228,7 @@ export default function CustomerDisplaySurface() {
     const send = (amt) => { setTipReq(null); publishCustomerTip(Math.round(amt * 100) / 100, tipReq.nonce); };
     return (
       <div style={{ ...root, alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: 24 }}>
-        <div style={{ fontSize: 26, color: C.dim, fontWeight: 700 }}>Your bill</div>
+        <div style={{ fontSize: 26, color: C.dim, fontWeight: 700 }}>{activeText('Your [[bill]]')}</div>
         <div style={{ fontSize: 68, fontWeight: 900, color: brand, fontVariantNumeric: 'tabular-nums', marginTop: 4 }}>{money(bill)}</div>
         <div style={{ fontSize: 30, fontWeight: 800, marginTop: 26 }}>Would you like to add a tip?</div>
         <div style={{ display: 'flex', gap: 16, marginTop: 26, flexWrap: 'wrap', justifyContent: 'center' }}>

@@ -3,10 +3,12 @@
 // The Day / Time pick for a scheduled online order. Lived inside OnlineCheckout.jsx; the menu
 // page's Order timing sheet shows the same pick (5.12.34), so it is its own file now. Unchanged.
 
+import { activeText } from '../../lib/venueWords';
+
 export default function SlotPicker({ slots, value, onChange, theme, cardBdr, inputBg }) {
   if (!slots.length) {
     return <div style={{ padding: 14, fontSize: 12, color: theme.isLight ? '#6b6b70' : '#a0a0a8', background: inputBg, borderRadius: 10, border: `1px solid ${cardBdr}` }}>
-      No collection slots available right now. Try ASAP, or come back during opening hours.
+      {activeText('No [[collection]] slots available right now.')} Try ASAP, or come back during opening hours.
     </div>;
   }
   // Group by day, preserving insertion order (already chronological)

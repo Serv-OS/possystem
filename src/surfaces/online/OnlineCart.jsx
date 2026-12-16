@@ -8,6 +8,8 @@ import { money } from '../../lib/currency';
 import { orderTypeChip } from '../../lib/counterOrder';
 import { Icon } from '../../components/ServOSIcons';
 import { basketBlocks } from '../../lib/online/comboCart';
+import { activeWord } from '../../lib/venueWords';   // 5.12.310: UK and US words
+import { getActiveCurrencyCode } from '../../lib/currency';
 
 // checkoutDisabledReason (v5.5.802): when set, the Checkout button is disabled and
 // the reason shows above the CTAs — used while the venue is closed with no
@@ -66,7 +68,7 @@ export default function OnlineCart({ cart, theme, orderType, taxRates = [], taxC
           {/* v5.5.154: order-type-aware label. dine-in (QR) is neither
               collection nor delivery — it's eat-in at the table. */}
           <div style={{ fontSize: 12, fontWeight: 700, color: muted, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-            {orderTypeChip(orderType).label}
+            {orderTypeChip(orderType, { venue: getActiveCurrencyCode() }).label}
           </div>
         </div>
 
@@ -158,7 +160,7 @@ export default function OnlineCart({ cart, theme, orderType, taxRates = [], taxC
                 collection line — it's eat-in at the table, no fulfilment
                 cost. Only show the row for online order types. */}
             {orderType !== 'dine-in' && (
-              <Row label={orderType === 'delivery' ? 'Delivery fee' : 'Collection'}
+              <Row label={orderType === 'delivery' ? 'Delivery fee' : activeWord('Collection')}
                 value={orderType === 'delivery' ? 'Calculated at checkout' : 'Free'}
                 muted={muted}/>
             )}

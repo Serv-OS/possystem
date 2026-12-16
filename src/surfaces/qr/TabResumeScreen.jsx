@@ -32,6 +32,8 @@ import { taxCtxHasConfig } from '../../lib/taxCompute';
 import VatGateNotice from '../online/VatGateNotice';
 import { Icon } from '../../components/ServOSIcons';
 import { linesWithoutPicks } from '../../lib/online/comboCart';   // 5.12.126: a Combo counts once
+import { activeText } from '../../lib/venueWords';   // 5.12.310: UK and US words
+import { activeTaxText } from '../../lib/taxWords';
 
 // taxCtx / menuItems / taxRates: the venue's tax context (buildLocalTaxCtx), menu and rates the
 // page already loaded, for the tab's VAT. Without them the check books no VAT, as before.
@@ -55,7 +57,7 @@ export default function TabResumeScreen({
   const handleClose = async () => {
     if (closing) return;
     // 8 Oct 2026: before the capture, before the question: no close while the rates are not loaded.
-    if (vatGate) { setError(vatGate.message); return; }
+    if (vatGate) { setError(activeTaxText(vatGate.message)); return; }
     if (!confirm(`Close your tab and charge ${money(runningTotal)} to your card?`)) return;
     const locId = rounds?.[0]?.location_id || null;
     setClosing(true); setError('');
@@ -275,7 +277,7 @@ export default function TabResumeScreen({
         </div>
 
         <div style={{ marginTop: 30, fontSize: 11, color: muted, lineHeight: 1.5 }}>
-          <Icon name="lock" size={12} style={{ display: 'inline-block', verticalAlign: '-2px', marginRight: 4 }} />We held {money(Number(tab.pre_auth_amount || 0))} on your card when you opened this tab. Closing it captures the actual bill — anything held but unspent is released.
+          <Icon name="lock" size={12} style={{ display: 'inline-block', verticalAlign: '-2px', marginRight: 4 }} />We held {money(Number(tab.pre_auth_amount || 0))} on your card when you opened this tab. {activeText('Closing it captures the actual [[bill]]')} — anything held but unspent is released.
         </div>
       </div>
     </div>

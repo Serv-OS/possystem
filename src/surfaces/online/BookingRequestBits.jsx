@@ -16,6 +16,7 @@ import { useEffect, useState } from 'react';
 import SmsConsentNote from '../../components/SmsConsentNote';   // 5.12.262: US text consent line
 import { supabase, ensureAuthToken, isMock } from '../../lib/supabase';
 import { Icon } from '../../components/ServOSIcons';
+import { venueHhmm } from '../../lib/venueDates';
 
 async function callWidget(body) {
   if (!supabase) return { ok: false, error: 'offline' };
@@ -63,7 +64,7 @@ export function LargePartyRequest({ opsId, venueName, smsVenue = null, minParty 
       <div style={box} role="status">
         <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--ink)' }}>Request sent</div>
         <div style={{ fontSize: 13.5, color: 'var(--muted)', lineHeight: 1.55, marginTop: 4 }}>
-          {venueName} has your request for {party} guests on {sayDate(day)} at {time}. They will call or text you to confirm. Nothing is booked yet.
+          {venueName} has your request for {party} guests on {sayDate(day)} at {venueHhmm(time)}. They will call or text you to confirm. Nothing is booked yet.
         </div>
         <button type="button" onClick={onClose} style={{ ...S.linkBtn, fontSize: 13, marginTop: 8 }}>Close</button>
       </div>
@@ -125,7 +126,7 @@ export function PayLinkPage({ bookingId, token, opsId, venueName, shell, shellCo
 
   const card = { ...S.card, textAlign: 'center', padding: '34px 22px' };
   const b = info?.booking || null;
-  const line = b ? `${sayDate(b.date)} · ${b.time} · ${b.party} ${Number(b.party) === 1 ? 'guest' : 'guests'}` : '';
+  const line = b ? `${sayDate(b.date)} · ${venueHhmm(b.time)} · ${b.party} ${Number(b.party) === 1 ? 'guest' : 'guests'}` : '';
   if (!info) return <Shell {...shell}><div style={card}><div style={{ color: 'var(--muted)', fontSize: 14 }}>Loading your booking…</div></div></Shell>;
   if (paid || info.paid) {
     return (

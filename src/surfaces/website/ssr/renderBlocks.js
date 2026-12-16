@@ -37,6 +37,7 @@ const cardWords = (p, brand, defLabel) => {
 const cardStyle = (url) => (url ? ` data-img="1" style="background-image:linear-gradient(rgba(0,0,0,.18),rgba(0,0,0,.5)),url(${attr(JSON.stringify(url))})"` : '');
 import { canonicalHost } from '../hostParse.js';
 import { formHtml } from '../../../lib/forms/formHtml.js';
+import { venueText } from '../../../../supabase/functions/_shared/venueWords.js';   // 5.12.310: UK and US words
 
 const DIET_WORDS = { V: 'Vegetarian', VG: 'Vegan', GF: 'Gluten free', DF: 'Dairy free' };
 
@@ -158,7 +159,7 @@ const R = {
     const loc = blockLocation(ctx, p);
     const s = ctx.settings;
     const items = [
-      p.collection && channelOn(s, 'online') && { label: 'Order for collection', href: 'servos:order' },
+      p.collection && channelOn(s, 'online') && { label: venueText('Order for [[collection]]', loc), href: 'servos:order' },
       p.delivery && channelOn(s, 'online') && { label: 'Order delivery', href: 'servos:order' },
       p.book && channelOn(s, 'bookings') && { label: 'Book a table', href: 'servos:book' },
       p.catering && channelOn(s, 'catering') && { label: 'Catering', href: 'servos:catering' },
@@ -270,7 +271,7 @@ const R = {
     if (!locs.length) return section(b, CN.hours, heading(p.title) + empty('Opening hours are not set yet.'));
     const body = locs.map((loc) => {
       const st = openStatus(loc.opening_hours, loc.timezone, ctx.now);
-      const rows = hoursRows(loc.opening_hours, loc.timezone, { todayFirst: p.show_today_first !== false, now: ctx.now });
+      const rows = hoursRows(loc.opening_hours, loc.timezone, { todayFirst: p.show_today_first !== false, now: ctx.now, venue: loc });
       return `${locs.length > 1 ? `<h3>${esc(loc.name)}</h3>` : ''}${st.text ? `<p class="${cls(CN.muted, st.open ? CN.open : CN.closed)}">${esc(st.text)}</p>` : ''}` +
         `<table class="${CN.hoursTable}"><tbody>${rows.map((r) => `<tr class="${r.today ? CN.hoursToday : ''}"><td>${esc(r.label)}</td><td>${esc(r.text)}</td></tr>`).join('')}</tbody></table>`;
     }).join('');
@@ -284,7 +285,7 @@ const R = {
     const cards = locs.map((loc) => {
       const st = openStatus(loc.opening_hours, loc.timezone, ctx.now);
       const addr = addressText(loc);
-      const rows = p.show_hours ? hoursRows(loc.opening_hours, loc.timezone, { todayFirst: true, now: ctx.now }).slice(0, 7) : [];
+      const rows = p.show_hours ? hoursRows(loc.opening_hours, loc.timezone, { todayFirst: true, now: ctx.now, venue: loc }).slice(0, 7) : [];
       const dir = p.show_map ? directionsUrl(loc, ctx.settings) : '';
       const cta = CTA[p.cta] || CTA.order;
       const canMain = p.show_order_buttons && locationChannelOn(loc, ctx.settings, cta.channel);

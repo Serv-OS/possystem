@@ -33,6 +33,9 @@ import { foldLineMods } from '../../lib/channelMoney';
 import { attributeOnlineOrder } from '../../lib/customerLookup';
 import { chooseTrackKey, afterPlaced } from '../../lib/publicOrder';
 import { Icon } from '../../components/ServOSIcons';
+import { venueText, venueWord, usWords } from '../../lib/venueWords';   // 5.12.310: UK and US words
+import { taxText } from '../../lib/taxWords';
+import { hhmmText } from '../../lib/venueDates';
 
 const FUNCTIONS_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1`;
 const money = (n, cur) => `${({ gbp: '£', usd: '$', eur: '€' }[cur] || '£')}${Number(n || 0).toFixed(2)}`;
@@ -242,13 +245,13 @@ export default function CateringCheckout({ location, cfg, cart, taxRates, taxCtx
   // throws a named error instead), and nothing is placed or charged while the rates are not in.
   const hasTaxConfig = taxCtxHasConfig(taxCtx || { taxRates: taxRates || [] });
   const vatRefusal = () => {
-    if (vatGate) return vatGate.message;
-    try { publicCheckTaxFields(taxBk, { hasTaxConfig, goods: subtotal }); } catch (e) { return e?.message || 'The VAT could not be worked out.'; }
+    if (vatGate) return taxText(vatGate.message, cur);
+    try { publicCheckTaxFields(taxBk, { hasTaxConfig, goods: subtotal }); } catch (e) { return taxText(e?.message || 'The VAT could not be worked out.', cur); }
     return null;
   };
   const placeLater = async () => {
     { const why = vatRefusal(); if (why) { setErr(why); return; } }
-    if (!valid) { setErr(belowMin ? `Minimum order for delivery is ${deliveryQuote?.minOrderMinor != null ? money(deliveryQuote.minOrderMinor / 100, cur) : 'higher'} — add more items or choose collection.` : 'Please complete the required fields.'); return; }
+    if (!valid) { setErr(belowMin ? `Minimum order for delivery is ${deliveryQuote?.minOrderMinor != null ? money(deliveryQuote.minOrderMinor / 100, cur) : 'higher'} — add more items or choose ${venueWord('collection', cur)}.` : 'Please complete the required fields.'); return; }
     setBusy(true); setErr('');
     try {
       await ensureAuthToken();
@@ -275,7 +278,7 @@ export default function CateringCheckout({ location, cfg, cart, taxRates, taxCtx
   // ── PAY NOW (card) ─────────────────────────────────────────────────
   const startPayNow = async () => {
     { const why = vatRefusal(); if (why) { setErr(why); return; } }
-    if (!valid) { setErr(belowMin ? `Minimum order for delivery is ${deliveryQuote?.minOrderMinor != null ? money(deliveryQuote.minOrderMinor / 100, cur) : 'higher'} — add more items or choose collection.` : 'Please complete the required fields.'); return; }
+    if (!valid) { setErr(belowMin ? `Minimum order for delivery is ${deliveryQuote?.minOrderMinor != null ? money(deliveryQuote.minOrderMinor / 100, cur) : 'higher'} — add more items or choose ${venueWord('collection', cur)}.` : 'Please complete the required fields.'); return; }
     setErr('');
     // The customer pays in page on Adyen (the form online and QR use).
     setStep('pay');
@@ -397,8 +400,8 @@ export default function CateringCheckout({ location, cfg, cart, taxRates, taxCtx
         <div style={{ ...center, paddingTop: 24, paddingBottom: 40 }}>
           <div style={{ textAlign: 'center', marginBottom: 18 }}>
             <div style={{ display: 'flex', justifyContent: 'center' }}><Icon name={P.paid ? 'checkCircle' : 'mailOpen'} size={44} /></div>
-            <h2 style={{ margin: '8px 0 4px' }}>{P.paid ? 'Order confirmed' : 'Enquiry received'}</h2>
-            <div style={{ color: '#475569', fontSize: 14 }}>Order <b style={{ color: theme.fg || '#0f172a' }}>{P.ref}</b> · {P.isDelivery ? 'Delivery' : 'Collection'} <b style={{ color: theme.fg || '#0f172a' }}>{P.eventDate} at {P.eventTime}</b></div>
+            <h2 style={{ margin: '8px 0 4px' }}>{P.paid ? 'Order confirmed' : venueText('[[Enquiry]] received', cur)}</h2>
+            <div style={{ color: '#475569', fontSize: 14 }}>Order <b style={{ color: theme.fg || '#0f172a' }}>{P.ref}</b> · {P.isDelivery ? 'Delivery' : venueWord('Collection', cur)} <b style={{ color: theme.fg || '#0f172a' }}>{P.eventDate} at {hhmmText(P.eventTime, cur)}</b></div>
             <div style={{ color: '#475569', fontSize: 14, marginTop: 4 }}>{P.paid ? `${location.name} has received your payment of ${money(P.total, cur)}.` : `${location.name} will confirm and arrange payment with you.`}</div>
             {P.emailedTo && <div style={{ color: '#16a34a', fontSize: 13, marginTop: 6, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}><Icon name="mail" size={15} />Confirmation sent to {P.emailedTo}</div>}
           </div>
@@ -429,7 +432,7 @@ export default function CateringCheckout({ location, cfg, cart, taxRates, taxCtx
           </div>
 
           <div style={{ marginTop: 14, fontSize: 13, color: '#475569' }}>
-            <div><b style={{ color: theme.fg || '#0f172a' }}>{P.isDelivery ? 'Delivery to' : 'Collection by'}:</b> {P.customerName}</div>
+            <div><b style={{ color: theme.fg || '#0f172a' }}>{P.isDelivery ? 'Delivery to' : venueText('[[Collection]] by', cur)}:</b> {P.customerName}</div>
             {P.address && <div style={{ marginTop: 2 }}>{P.address.line1}, {P.address.postcode}</div>}
           </div>
 
@@ -452,11 +455,11 @@ export default function CateringCheckout({ location, cfg, cart, taxRates, taxCtx
       </header>
       <div style={{ ...center, paddingTop: 16 }}>
         <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 14, padding: 16, marginBottom: 14 }}>
-          <div style={{ fontWeight: 800, marginBottom: 4 }}>{isDelivery ? 'Delivery' : 'Collection'} · {eventDate} at {eventTime}</div>
+          <div style={{ fontWeight: 800, marginBottom: 4 }}>{isDelivery ? 'Delivery' : venueWord('Collection', cur)} · {eventDate} at {hhmmText(eventTime, cur)}</div>
           <div style={{ fontSize: 13, color: '#475569' }}>{basketCount(cart)} items · subtotal {money(subtotal, cur)}{exclusiveTax ? ` · tax ${money(exclusiveTax, cur)}` : ''}{deliveryFee ? ` · delivery ${money(deliveryFee, cur)}` : ''}{tip ? ` · tip ${money(tip, cur)}` : ''}{discount ? ` · promo −${money(discount, cur)}` : ''} · <b>total {money(total, cur)}</b></div>
           {isDelivery && (
             <div style={{ fontSize: 12, color: '#92400e', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 8, padding: '8px 10px', marginTop: 10, lineHeight: 1.5 }}>
-              <Icon name="clock" size={13} style={{ display: 'inline-block', verticalAlign: '-2px', marginRight: 4 }} /><b>{eventTime}</b> is when your order is ready to leave the kitchen. Delivery adds travel time on top — please choose a time that allows for the courier to reach you.
+              <Icon name="clock" size={13} style={{ display: 'inline-block', verticalAlign: '-2px', marginRight: 4 }} /><b>{hhmmText(eventTime, cur)}</b> is when your order is ready to leave the kitchen. Delivery adds travel time on top — please choose a time that allows for the courier to reach you.
             </div>
           )}
         </div>
@@ -482,10 +485,10 @@ export default function CateringCheckout({ location, cfg, cart, taxRates, taxCtx
             {belowMin && (
               <div style={{ marginTop: 12, background: '#fffbeb', border: '1.5px solid #f59e0b', borderRadius: 12, padding: '12px 14px', color: '#92400e', fontSize: 13.5, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 10 }}>
                 <Icon name="warn" size={18} />
-                <span>Minimum order for delivery is {deliveryQuote?.minOrderMinor != null ? money(deliveryQuote.minOrderMinor / 100, cur) : ''}. Add {money(Math.max(0, (deliveryQuote?.minOrderMinor || 0) / 100 - subtotal), cur)} more to your order, or choose collection.</span>
+                <span>Minimum order for delivery is {deliveryQuote?.minOrderMinor != null ? money(deliveryQuote.minOrderMinor / 100, cur) : ''}. Add {money(Math.max(0, (deliveryQuote?.minOrderMinor || 0) / 100 - subtotal), cur)} more to your order, or choose {venueWord('collection', cur)}.</span>
               </div>
             )}
-            {cfg.allow_tax_exempt && <div style={{ marginTop: 12 }}><label style={lbl}>Tax / VAT number <span style={{ color: '#94a3b8', fontWeight: 500 }}>optional</span></label><input style={inp} value={taxId} onChange={(e) => setTaxId(e.target.value)} /></div>}
+            {cfg.allow_tax_exempt && <div style={{ marginTop: 12 }}><label style={lbl}>{usWords(cur) ? 'Tax exempt number' : 'Tax / VAT number'} <span style={{ color: '#94a3b8', fontWeight: 500 }}>optional</span></label><input style={inp} value={taxId} onChange={(e) => setTaxId(e.target.value)} /></div>}
             {cfg.allow_promo && (
               <div style={{ marginTop: 12 }}>
                 <label style={lbl}>Promo code <span style={{ color: '#94a3b8', fontWeight: 500 }}>optional</span></label>

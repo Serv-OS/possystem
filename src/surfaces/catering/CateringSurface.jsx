@@ -43,6 +43,7 @@ import MenuHeader from '../menu/MenuHeader';
 import { readTheme, deriveVars, FIXED, BODY_FONT, DISPLAY_FONT } from '../menu/menuTheme';
 import { Icon } from '../../components/ServOSIcons';
 import { currencySymbol } from '../../lib/currency';
+import { venueText, venueWord } from '../../lib/venueWords';   // 5.12.310: UK and US words
 
 const FONT = '-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",system-ui,sans-serif';
 // Customer surfaces must be their OWN scroll container — the operator app sets body{overflow:hidden},
@@ -420,7 +421,7 @@ export default function CateringSurface({ location }) {
   // Try to go to checkout; if blocked, say WHY and scroll to the event card (don't silently close).
   const goCheckout = () => {
     if (cart.length === 0) return;
-    const reason = !fulfilment ? 'Choose collection or delivery.'
+    const reason = !fulfilment ? venueText('Choose [[collection]] or delivery.', cur)
       : !eventDate ? 'Please pick an event date.'
       : dateClosed(eventDate) ? 'We’re closed on that date — please pick another.'
       : atCapacity ? 'That date is fully booked — please choose another date.'
@@ -475,7 +476,7 @@ export default function CateringSurface({ location }) {
           {(cfg.takeout_enabled && cfg.delivery_enabled) && (
             <div style={{ marginTop: 12 }}><label style={lbl}>How would you like it?</label>
               <div style={{ display: 'flex', gap: 8 }}>
-                {['collection', 'delivery'].map((f) => <button key={f} onClick={() => setFulfilment(f)} style={{ ...pill, ...(fulfilment === f ? { background: theme.brand, color: '#fff', borderColor: theme.brand } : {}) }}>{f === 'collection' ? 'Collection' : 'Delivery'}</button>)}
+                {['collection', 'delivery'].map((f) => <button key={f} onClick={() => setFulfilment(f)} style={{ ...pill, ...(fulfilment === f ? { background: theme.brand, color: '#fff', borderColor: theme.brand } : {}) }}>{f === 'collection' ? venueWord('Collection', cur) : 'Delivery'}</button>)}
               </div>
             </div>
           )}

@@ -6,6 +6,8 @@
 // server's or the visitor's. Plain JS, used by SSR and React.
 
 import { isOpenNow } from '../../lib/openingHours.js';
+import { hhmmText } from '../../../supabase/functions/_shared/venueDates.js';
+import { usWords } from '../../../supabase/functions/_shared/venueWords.js';
 
 const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 const DAY_LABEL = { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' };
@@ -27,23 +29,24 @@ export function allDayWindow(w) {
   return !!(w && w.open && w.close && String(w.open) === String(w.close));
 }
 
-function windowText(w) {
+// venue (5.12.310): the location row, so a US venue's hours read '11:00 AM to 9:00 PM'.
+function windowText(w, venue) {
   if (!w || !w.open || !w.close) return '';
   if (allDayWindow(w)) return 'Open 24 hours';
-  return `${w.open} to ${w.close}`;
+  return `${hhmmText(w.open, venue)} to ${hhmmText(w.close, venue)}`;
 }
 
 /**
  * Rows for an hours table: [{ key, label, text, today }]. `text` is 'Closed' when the day has no
  * window. todayFirst rotates the week so today leads. Missing hours → every day 'Hours not set'.
  */
-export function hoursRows(hours, timezone, { todayFirst = true, now = new Date() } = {}) {
+export function hoursRows(hours, timezone, { todayFirst = true, now = new Date(), venue = null } = {}) {
   const weekly = hours && hours.weekly && typeof hours.weekly === 'object' ? hours.weekly : null;
   const today = todayKey(timezone, now);
   const start = todayFirst ? DAYS.indexOf(today) : 0;
   const order = DAYS.slice(start).concat(DAYS.slice(0, start));
   return order.map((key) => {
-    const wins = weekly && Array.isArray(weekly[key]) ? weekly[key].map(windowText).filter(Boolean) : null;
+    const wins = weekly && Array.isArray(weekly[key]) ? weekly[key].map((w) => windowText(w, venue)).filter(Boolean) : null;
     let text;
     if (!weekly) text = 'Hours not set';
     else if (!wins || !wins.length) text = 'Closed';
@@ -81,4 +84,13 @@ export function openingHoursSpecification(hours) {
     }
   }
   return out;
+}
+
+/**
+ * The venue whose words a line about the whole company uses (5.12.310): any US location when EVERY
+ * location is in the US, else null, so a company with UK and US sites keeps today's words there.
+ */
+export function siteVenue(locations) {
+  const list = Array.isArray(locations) ? locations.filter(Boolean) : [];
+  return list.length && list.every((l) => usWords(l)) ? list[0] : null;
 }
