@@ -28,7 +28,7 @@ import { displayHoldMs, loyaltyResultHoldMs } from '../lib/customerDisplayIdle';
 import { stampDots, showPoints } from '../lib/stampSummary';
 import { displayAccent, inkOnAccent } from '../lib/customerDisplayAccent';
 import { resolveDisplayBrand, DISPLAY_BRAND_COLUMN } from '../lib/customerDisplayBrand';
-import { activeText } from '../lib/venueWords';   // 5.12.310: UK and US words
+import { activeText, activeUsWords } from '../lib/venueWords';   // 5.12.310: UK and US words
 
 // v5.9.79: how long a state holds with no word from the till (lib/customerDisplayIdle.js). An open
 // order never times out on its own; the 45 s timer sent customers back to the ads mid order.
@@ -476,7 +476,7 @@ function LoyaltyResultPanel({ result, brand, venueName, C, onRedeem }) {
     <Centered>
       <div style={{ fontSize: 64 }}><Icon name="phone" size={58} style={{ margin: '0 auto' }} /></div>
       <div style={{ fontSize: 28, fontWeight: 800, marginTop: 8 }}>You're in!</div>
-      <div style={{ fontSize: 16, color: C.dim, marginTop: 10, maxWidth: 300 }}>We've texted you a link to finish setting up your {venueName} rewards. Earning points on this order.</div>
+      <div style={{ fontSize: 16, color: C.dim, marginTop: 10, maxWidth: 300 }}>{activeUsWords() ? `You're earning points with ${venueName} on this order.` : `We've texted you a link to finish setting up your ${venueName} rewards. Earning points on this order.`}</div>
     </Centered>
   );
 }
