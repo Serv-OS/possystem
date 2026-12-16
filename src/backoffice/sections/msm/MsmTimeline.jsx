@@ -22,8 +22,7 @@ import { ui } from './msmStyle';
 import { useMsmHistory } from './useMsmHistory';
 import { useConfirm } from './useConfirm';
 import { draftCount } from '../../../lib/msm/msmStatus';
-import { activeWord, activeWordsIn } from '../../../lib/venueWords.js';   // 5.12.314: UK and US words
-import { activeTaxText as tt } from '../../../lib/taxWords';
+import { activeWord } from '../../../lib/venueWords.js';   // 5.12.314: UK and US words
 
 const KIND = { publish: 'Published', scheduled: 'Scheduled', undo: 'Put back', import: 'Import', add_site: 'Site added' };
 
@@ -139,7 +138,7 @@ export default function MsmTimeline({ api, menu, live, sites, sets, canEdit, set
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
                     {e.sites.map((s) => (
                       <span key={s.location_id} title={siteRowWords(s, tzOf(s.location_id), now)} style={{ fontSize:15, padding: '3px 8px', borderRadius: 8, background: 'var(--bg2)', border: `1px solid ${s.status === 'failed' || s.precheck_ok === false ? 'var(--red-b)' : 'var(--bdr)'}`, color: 'var(--t2)' }}>
-                        {siteNames[s.location_id] || 'One site'}: {s.status === 'scheduled' ? clockText(Date.parse(s.due_at), tzOf(s.location_id)) : (s.status === 'done' || s.status === 'nothing') ? 'done' : s.status}
+                        {siteNames[s.location_id] || 'One site'}: {s.status === 'scheduled' ? clockText(Date.parse(s.due_at), tzOf(s.location_id)) : (s.status === 'done' || s.status === 'nothing') ? 'done' : activeWord(s.status)}
                       </span>
                     ))}
                   </div>
@@ -177,8 +176,8 @@ export default function MsmTimeline({ api, menu, live, sites, sets, canEdit, set
             </>
           )}>
           {!undo.plan.changes.length && <Notice>There is nothing in this version that can be put back.</Notice>}
-          {undo.plan.warnings.map((w) => <div key={w} style={{ marginBottom: 8 }}><Notice>{activeWordsIn(tt(w, { mid: true }), ['colour'])}</Notice></div>)}
-          {undo.plan.skipped.map((w) => <div key={w} style={{ marginBottom: 8 }}><Notice tone="bad">{activeWordsIn(tt(w, { mid: true }), ['colour'])}</Notice></div>)}
+          {undo.plan.warnings.map((w) => <div key={w} style={{ marginBottom: 8 }}><Notice>{planWords(w)}</Notice></div>)}
+          {undo.plan.skipped.map((w) => <div key={w} style={{ marginBottom: 8 }}><Notice tone="bad">{planWords(w)}</Notice></div>)}
           <WindowedList items={withBefore(live, undo.plan.changes)} rowHeight={30} height={300} renderRow={(c) => {
             const w = changeWords(c, names);
             return <div style={{ fontSize:16, borderBottom: '1px solid var(--bdr)', height: '100%', display: 'flex', alignItems: 'center', gap: 6, overflow: 'hidden', whiteSpace: 'nowrap' }}><strong>{w.subject}</strong><span style={{ color: 'var(--t3)', overflow: 'hidden', textOverflow: 'ellipsis' }}>{w.words}</span></div>;

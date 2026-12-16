@@ -10,7 +10,7 @@ import { W } from './ui.js';
 import { checkDomain, removeDomain } from './adminClient.js';
 import { BUTTON_SHAPES, LAYOUTS, MOODS, TYPE_PAIRINGS, draftChanges, expectedRecords, formatWhen, freeHost, isValidDomain, normaliseDomain, recordsMailto, siteUrl } from './helpers.js';
 import HeaderNavCard from './HeaderNav.jsx';
-import { activeText, activeWord } from '../../../lib/venueWords.js';   // 5.12.314: UK and US words
+import { activeText, activeWord, activeWordsIn, activeUsWords } from '../../../lib/venueWords.js';   // 5.12.314: UK and US words
 
 async function copyText(text) {
   try { await navigator.clipboard.writeText(String(text)); return true; } catch { return false; }
@@ -117,7 +117,7 @@ function ThemeCard({ site, saveSite, toast }) {
   return (
     <div style={W.card}>
       <h2 style={{ ...W.h2, marginBottom: 12 }}>Look</h2>
-      <Picker label="Layout" options={LAYOUTS} value={theme.layout || 'ember'} onPick={(v) => set({ layout: v })} hint={activeText(LAYOUTS.find(([v]) => v === (theme.layout || 'ember'))?.[2])} />
+      <Picker label="Layout" options={LAYOUTS.map(([v, l, sub]) => [v, l, activeWordsIn(sub, ['centred'])])} value={theme.layout || 'ember'} onPick={(v) => set({ layout: v })} hint={activeWordsIn(LAYOUTS.find(([v]) => v === (theme.layout || 'ember'))?.[2], ['centred'])} />
       <Picker label="Type pairing" options={TYPE_PAIRINGS} value={theme.type || 'warm-serif'} onPick={(v) => set({ type: v })} hint={TYPE_PAIRINGS.find(([v]) => v === (theme.type || 'warm-serif'))?.[2]} />
       <Picker label="Buttons" options={BUTTON_SHAPES} value={theme.buttons || 'pill'} onPick={(v) => set({ buttons: v })} />
       <Picker label="Mood" options={MOODS} value={theme.mood || 'light'} onPick={(v) => set({ mood: v })} hint={activeText('Dark is ink with paper text and your brand [[colour]] as the accent. Brand paints the page in your [[colour]].')} />
@@ -141,7 +141,7 @@ function ColourField({ label, value, onChange }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
       <span style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--t1)' }}>{label}</span>
-      <input type="color" aria-label={`${label} colour`} value={value || '#f6f2ec'} onChange={(e) => onChange(e.target.value)} style={{ width: 34, height: 30, padding: 0, border: '1px solid var(--bdr2)', borderRadius: 8, background: 'transparent', cursor: 'pointer' }} />
+      <input type="color" aria-label={`${label} ${activeWord('colour')}`} value={value || '#f6f2ec'} onChange={(e) => onChange(e.target.value)} style={{ width: 34, height: 30, padding: 0, border: '1px solid var(--bdr2)', borderRadius: 8, background: 'transparent', cursor: 'pointer' }} />
       {auto
         ? <span style={{ ...W.chip, fontSize: 11 }}>Automatic</span>
         : <button type="button" style={{ ...W.ghost, padding: '4px 8px', fontSize: 11.5 }} onClick={() => onChange(null)}>Automatic</button>}
@@ -272,14 +272,14 @@ function SeoCard({ site, saveSite, uploadAsset, toast }) {
     <div style={W.card}>
       <h2 style={{ ...W.h2, marginBottom: 12 }}>Search and sharing</h2>
       <div style={W.field}><label style={W.label}>Site title <span style={{ color: titleLen > 60 ? 'var(--red)' : 'var(--t4)', fontWeight: 500 }}>{titleLen}/60</span></label>
-        <input style={W.input} value={seo.title || ''} onChange={(e) => set({ title: e.target.value })} placeholder="Mozz Pizza, Leeds. Sourdough pizza, order online" />
+        <input style={W.input} value={seo.title || ''} onChange={(e) => set({ title: e.target.value })} placeholder={activeUsWords() ? 'Mozz Pizza, Provo. Sourdough pizza, order online' : 'Mozz Pizza, Leeds. Sourdough pizza, order online'} />
         <div style={W.hint}>What Google shows as the headline. Put the town in it.</div>
       </div>
       <div style={W.field}><label style={W.label}>Description <span style={{ color: descLen > 155 ? 'var(--red)' : 'var(--t4)', fontWeight: 500 }}>{descLen}/155</span></label>
-        <textarea style={{ ...W.textarea, minHeight: 70 }} value={seo.description || ''} onChange={(e) => set({ description: e.target.value })} placeholder={activeText('Wood fired sourdough pizza in Leeds. Order online for [[collection]] or delivery.')} />
+        <textarea style={{ ...W.textarea, minHeight: 70 }} value={seo.description || ''} onChange={(e) => set({ description: e.target.value })} placeholder={activeUsWords() ? 'Wood fired sourdough pizza in Provo. Order online for pickup or delivery.' : 'Wood fired sourdough pizza in Leeds. Order online for collection or delivery.'} />
       </div>
       <div style={W.field}><label style={W.label}>Keywords <span style={{ color: 'var(--t4)', fontWeight: 500 }}>optional, comma separated</span></label>
-        <input style={W.input} value={seo.keywords_text ?? (Array.isArray(seo.keywords) ? seo.keywords.join(', ') : '')} onChange={(e) => set({ keywords_text: e.target.value, keywords: undefined })} placeholder="pizza leeds, sourdough pizza, pizza delivery" />
+        <input style={W.input} value={seo.keywords_text ?? (Array.isArray(seo.keywords) ? seo.keywords.join(', ') : '')} onChange={(e) => set({ keywords_text: e.target.value, keywords: undefined })} placeholder={activeUsWords() ? 'pizza provo, sourdough pizza, pizza delivery' : 'pizza leeds, sourdough pizza, pizza delivery'} />
       </div>
       <div style={W.field}><label style={W.label}>Share image</label>
         <input ref={ogRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={pickOg} />

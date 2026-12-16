@@ -51,7 +51,7 @@ import { draftCount, siteCount } from '../../../lib/msm/msmStatus';
 // 5.12.57 (US basics, batch 6): the words name the venue's own tax (VAT at a UK venue, unchanged).
 import { activeTaxText as tt } from '../../../lib/taxWords';
 import { activeWord } from '../../../lib/venueWords.js';   // 5.12.314: UK and US words
-import { planWords, planLine } from '../../../lib/msm/msmWords';
+import { planWords } from '../../../lib/msm/msmWords';
 
 const LEADS = [
   { value: 0, label: 'Exactly at that time' },
@@ -463,7 +463,7 @@ function SiteTabs({ preview, central }) {
             renderRow={(l) => (
               <div style={{ ...ui.row, height: '100%', borderBottom: '1px solid var(--bdr)', fontSize:16, padding: '0 4px' }}>
                 <span style={{ width: 8, height: 8, borderRadius: 2, background: l.column === '(new)' ? 'var(--acc)' : l.column === 'archived' ? 'var(--t4)' : l.column?.startsWith('pricing.') ? 'var(--blu)' : 'var(--amber, #F5A623)', flexShrink: 0 }} />
-                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{planLine(l.words)}</span>
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{planWords(l.words)}</span>
               </div>
             )} />
         </div>
@@ -499,7 +499,7 @@ function DriftPanel({ drift, canEdit, onKeep, onPutBack, onBringIn, onSettle }) 
             {shown.map((l) => (
               <div key={l.key} style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', padding: '4px 0', fontSize:16, opacity: l.settled ? 0.55 : 1 }}>
                 <span style={{ flex: '1 1 220px', color: 'var(--t2)' }}>
-                  {planLine(l.words)}
+                  {planWords(l.words)}
                   {l.overwritten && !l.settled && <span style={{ color: 'var(--amber, #F5A623)', fontWeight: 700 }}> This publish overwrites it.</span>}
                   {l.settled && <span style={{ color: 'var(--t3)' }}> Settled.</span>}
                 </span>

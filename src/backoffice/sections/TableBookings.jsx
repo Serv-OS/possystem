@@ -32,7 +32,8 @@ import { claimWaitlistDevice } from '../../lib/waitlist/waitlistData';
 import { getActiveLocationSync } from '../../lib/supabase';
 // 16 Oct 2026: guest messages, the guest's change and cancel link, the cancellation window.
 import GuestManageSettings from './GuestManageSettings.jsx';
-import { active12h, storedTime } from '../../lib/venueDates.js';   // 5.12.313: the venue's way
+import { active12h, storedTime } from '../../lib/venueDates.js';
+import { activeText, activeWord } from '../../lib/venueWords.js';   // 5.12.314: UK and US words   // 5.12.313: the venue's way
 
 const MONO = 'var(--font-mono, ui-monospace, monospace)';
 
@@ -151,7 +152,7 @@ export default function TableBookings({ userName = null }) {
   return (
     <div style={{ maxWidth: 1400 }}>
       <Head title="Table bookings"
-        sub="The guard rails the diary, the optimiser and the booking widget obey — turn times, joins, pacing and no-show cover. Changes save instantly and every host stand reacts live; there is no save button." />
+        sub={activeText('The guard rails the diary, the [[optimiser]] and the booking widget obey — turn times, joins, pacing and no-show cover. Changes save instantly and every host stand reacts live; there is no save button.')} />
 
       {/* 16 Oct 2026: the day's bookings, each with Edit, so a manager can fix a
           booking from the office (the same sheet the host stand uses). */}
@@ -161,7 +162,7 @@ export default function TableBookings({ userName = null }) {
       <div style={{ display: 'flex', gap: 14, marginTop: 14, flexWrap: 'wrap', alignItems: 'flex-start' }}>
         <div style={{ ...S.section, flex: '1 1 380px', minWidth: 320 }}>
           <div style={S.lbl}>Turn times</div>
-          <div style={S.hint}>How long a party holds its table. Changing a band resizes every diary block and every optimiser window immediately.</div>
+          <div style={S.hint}>How long a party holds its table. Changing a band resizes every diary block and every {activeWord('optimiser')} window immediately.</div>
           {BANDS.map(b => (
             <BoStepper key={b.key} label={b.label}
               value={rules.turnBands[b.key]}
@@ -176,7 +177,7 @@ export default function TableBookings({ userName = null }) {
 
         <div style={{ ...S.section, flex: '1 1 380px', minWidth: 320 }}>
           <div style={S.lbl}>Combination, pacing &amp; no-shows</div>
-          <div style={S.hint}>The limits the optimiser and the widget obey.</div>
+          <div style={S.hint}>The limits the {activeWord('optimiser')} and the widget obey.</div>
           <BoStepper label="Max tables in one combination"
             sub="A join is only legal inside an authored join group."
             value={rules.maxJoin} onChange={v => patch({ maxJoin: v })}
@@ -274,7 +275,7 @@ export default function TableBookings({ userName = null }) {
       {/* ── 2 · Booking widget ── */}
       <div style={{ ...S.section, marginTop: 14 }}>
         <div style={S.lbl}>Booking widget</div>
-        <div style={S.hint}>The customer-facing booking page — the same optimiser and pacing rules as the host stand, sold from the venue website.</div>
+        <div style={S.hint}>The customer-facing booking page — the same {activeWord('optimiser')} and pacing rules as the host stand, sold from the venue website.</div>
         <BoToggle label="Sell bookings online"
           sub="Off takes the public booking page down immediately; the host stand keeps working."
           on={rules.widgetEnabled}

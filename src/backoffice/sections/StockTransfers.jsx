@@ -436,7 +436,7 @@ function TransferDetail({ id, locId, areas, areaName, venueName, items, itemsByI
     setBusy(false);
     reportSave('stock transfer cancel', res.error);
     if (res.error) { onChanged(res.error.message || 'Cancel failed', 'error'); return; }
-    await onChanged(`${t.reference || 'Transfer'} cancelled${t.status === 'SENT' ? `: the stock is back in ${areaName(t.fromAreaId) || 'its area'}` : ''}`);
+    await onChanged(`${t.reference || 'Transfer'} ${activeWord('cancelled')}${t.status === 'SENT' ? `: the stock is back in ${areaName(t.fromAreaId) || 'its area'}` : ''}`);
     await load();
   };
   const doRetry = async () => {

@@ -1,5 +1,4 @@
-
-import { activeText } from '../venueWords.js';   // 5.12.314: UK and US words// src/lib/secondStep/rules.js
+// src/lib/secondStep/rules.js
 //
 // THE BACK OFFICE SECOND SIGN IN STEP: pure rules (docs/SECOND_STEP.md).
 // No React, no network, no browser globals: every decision here is unit tested
@@ -9,6 +8,8 @@ import { activeText } from '../venueWords.js';   // 5.12.314: UK and US words// 
 // WORDS: "aal1" = the login has only typed a password. "aal2" = it also did Face ID,
 // fingerprint or an authenticator app code. Anonymous sessions (tills, kiosks, KDS, TVs,
 // customer pages) are never asked for anything.
+
+import { activeText } from '../venueWords.js';   // 5.12.314: UK and US words
 
 /** Peter sets the same minimum in Supabase (runbook step 1). Every password form uses this. */
 export const MIN_PASSWORD_LENGTH = 12;

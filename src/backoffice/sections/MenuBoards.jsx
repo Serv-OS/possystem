@@ -29,7 +29,7 @@ import { normalisePlaylist, itemHoldMs, addPlaylistItem, movePlaylistItem, remov
 import { fetchScreenNotes } from '../../lib/menuBoardNotes';
 import { screenNoteView } from '../../lib/menuBoardPairing';
 import { dateNumeric, localeTimeString } from '../../lib/venueDates';
-import { activeText } from '../../lib/venueWords.js';   // 5.12.314: UK and US words
+import { activeText, activeUsWords } from '../../lib/venueWords.js';   // 5.12.314: UK and US words
 
 const ASSET_BUCKET = 'receipt-assets';
 const FONTS = ['', 'Plus Jakarta Sans', 'Space Grotesk', 'Inter', 'Georgia', 'Oswald'];
@@ -581,7 +581,7 @@ function Editor({ board, setBoard, cats, catsErr = '', itemsByCat, addOnsByCat =
                 <Field label="Page title"><input style={S.inp} value={board.theme.title || ''} onChange={e => setTheme({ title: e.target.value })} placeholder="e.g. HOT DRINKS" /></Field>
                 <Field label="Note under the title">
                   <textarea style={{ ...S.inp, minHeight: 48, resize: 'vertical', fontFamily: 'inherit' }} value={board.theme.subtitle || ''} onChange={e => setTheme({ subtitle: e.target.value })}
-                    placeholder={'e.g. Alternative milk options available, additional 50p charge\nOat | Coconut | Almond, Soya is free'} />
+                    placeholder={activeUsWords() ? 'e.g. Alternative milk options available, additional 50¢ charge\nOat | Coconut | Almond, Soy is free' : 'e.g. Alternative milk options available, additional 50p charge\nOat | Coconut | Almond, Soya is free'} />
                 </Field>
                 <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap' }}>
                   <Field label="Title size"><Pills opts={SIZE_OPTS} val={board.theme.titleSize || 'm'} on={v => setTheme({ titleSize: v })} /></Field>

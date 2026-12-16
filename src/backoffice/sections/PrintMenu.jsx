@@ -11,7 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase, isMock, platformSupabase, getActiveLocationSync } from '../../lib/supabase';
 import { reportSave } from '../../lib/saveHealth';
 import { fetchMenuCategories, fetchMenuItems } from '../../lib/db';
-import { DEFAULT_PRINT_CONFIG, PRINT_FONTS, PAPER } from '../../lib/printMenu';
+import { DEFAULT_PRINT_CONFIG, serviceNoteText, PRINT_FONTS, PAPER } from '../../lib/printMenu';
 import { buildMenuPdf, expandSubCategories } from '../../lib/printMenuPdf';
 import { boardItemsByCategory } from '../../lib/menuBoardSections';
 // v5.11.93 (multi site stock Drop 2): the stock facts laid over the products (allergens the recipe at
@@ -118,10 +118,11 @@ export default function PrintMenu() {
       // config that has its own answer keeps it.
       const kcalDefault = venueShowsCalories(loc.pos_settings);
       const saved = (loc.print_menu_config && typeof loc.print_menu_config === 'object') ? loc.print_menu_config : null;
-      if (saved || kcalDefault) {
+      const noteText = serviceNoteText(saved?.serviceNote?.text, loc.currency);
+      if (saved || kcalDefault || noteText !== DEFAULT_PRINT_CONFIG.serviceNote.text) {
         setCfg({ ...DEFAULT_PRINT_CONFIG, showCalories: kcalDefault, ...(saved || {}),
           allergenNote: { ...DEFAULT_PRINT_CONFIG.allergenNote, ...(saved?.allergenNote || {}) },
-          serviceNote: { ...DEFAULT_PRINT_CONFIG.serviceNote, ...(saved?.serviceNote || {}) } });
+          serviceNote: { ...DEFAULT_PRINT_CONFIG.serviceNote, ...(saved?.serviceNote || {}), text: noteText } });
       }
       // Branding (logo + colour) lives on the platform location's online_branding.
       try {

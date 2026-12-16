@@ -17,7 +17,7 @@ const IC_INLINE = { display:'inline-block', verticalAlign:'-2px', marginRight:5 
 // gets (ESC/POS, Star Line Mode, Star raster) and the plain words note about the mode the
 // physical printer must be in. `unavailable` models (the USB only TSP100 ECO) stay listed
 // so a row saved earlier still shows and prints, but cannot be picked for a new printer.
-const MODELS = PRINTER_MODELS.map(m => ({ ...m, icon:'print' }));
+const MODELS = PRINTER_MODELS.map(m => Object.defineProperties({}, { ...Object.getOwnPropertyDescriptors(m), icon: { value: 'print', enumerable: true } }));   // 5.12.314: never a spread, so a note follows the venue
 
 // Only network is currently supported end-to-end (Android NetworkPrinter.java + iOS NetworkPrinter.swift).
 // Bluetooth and USB require additional native bridges, so they stay disabled until built.

@@ -292,7 +292,7 @@ export default function MsmChangePrices({ api, menu, live, eff, ix, sites, stage
         <div style={ui.card}>
           <div style={ui.h2}>3. Rounding</div>
           <div style={{ margin: '8px 0 10px' }}>
-            <Segmented small value={rounding} onChange={setRounding} options={[{ value: 'none', label: 'To the penny' }, { value: '5p', label: 'Nearest 5p' }, { value: 'ending', label: 'Ending in' }]} />
+            <Segmented small value={rounding} onChange={setRounding} options={[{ value: 'none', label: 'To the penny' }, { value: '5p', label: activeUsWords() ? 'Nearest 5¢' : 'Nearest 5p' }, { value: 'ending', label: 'Ending in' }]} />
           </div>
           {rounding === 'ending' && (
             <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>

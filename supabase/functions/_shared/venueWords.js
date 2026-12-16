@@ -95,6 +95,7 @@ export const WORD_PAIRS = Object.freeze([
   ['acknowledgement', 'acknowledgment', 'acknowledgements', 'acknowledgments'],
   ['unrecognised', 'unrecognized'],
   ['unauthorised', 'unauthorized'],
+  ['optimiser', 'optimizer'],
   ['maths', 'math'],
   ['autumn', 'fall'],
 ].map(Object.freeze));

@@ -18,7 +18,7 @@ import { groupsNeedRefresh } from '../../../../supabase/functions/_shared/msmPla
 import { Btn, Pill, Switch, Field, Notice } from './msmUi';
 import { menuTimesWords, refreshClash, REFRESH_CLASH_WORDS } from '../../../lib/msm/msmStatus';
 import { shownPriceTypes } from '../../../lib/msm/msmOrderTypes';
-import { PRICE_TYPE_WORDS, PRICE_TYPE_HELP } from '../../../lib/msm/msmWords';
+import { PRICE_TYPE_WORDS, PRICE_TYPE_HELP, planWords } from '../../../lib/msm/msmWords';
 import { ui } from './msmStyle';
 import { useConfirm } from './useConfirm';
 import { extraMenus, extraMenuAt, mainMenuWords, isSpareOfMain, menuKeysOf } from '../../../../supabase/functions/_shared/msmMenus.js';
@@ -30,7 +30,7 @@ import { activeTaxText as tt } from '../../../lib/taxWords';
 // in the multi site menu manager"): Delivery is one of them. It was left out on 17 Oct as "a
 // platform price"; its VAT row always showed.
 const TYPE_CHOICES = ['dineIn', 'takeaway', 'collection', 'delivery', 'driveThru', 'bar'];
-const TYPE_HELP = { ...PRICE_TYPE_HELP, bar: 'Shows a Bar tab VAT row. Bar tabs have no price of their own.' };   // taxText: read through tt() below
+const BAR_HELP = 'Shows a Bar tab VAT row. Bar tabs have no price of their own.';   // taxText: read through tt() below
 
 export default function MsmDetails({ api, client, menu, live, eff, sites, stage, editable, canEdit, rows = [], setNote, reload, venueMenus }) {
   const effMenu = eff?.menu || menu;
@@ -139,7 +139,7 @@ export default function MsmDetails({ api, client, menu, live, eff, sites, stage,
                   </div>
                 </div>
                 <Pill>{counts.get(s.id) || 0} on sale</Pill>
-                {ms?.last_error && <Pill tone="bad" title={ms.last_error}>Last publish failed</Pill>}
+                {ms?.last_error && <Pill tone="bad" title={planWords(ms.last_error)}>Last publish failed</Pill>}
                 {/* The picker is for a site whose main menu is MISSING. Moving a healthy site to another
                     menu is not offered: its categories would stay on the old one. */}
                 {canEdit && main?.missing && !picking && api?.setSiteMenu && (
@@ -371,7 +371,7 @@ function OrderTypes({ api, menu, live, canEdit, setNote, reload }) {
       {TYPE_CHOICES.map((k) => (
         <label key={k} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', padding: '5px 0', fontSize:16, cursor: canEdit ? 'pointer' : 'default' }}>
           <input type="checkbox" checked={now.has(k)} disabled={!canEdit || saving} onChange={() => flip(k)} style={{ marginTop: 2 }} />
-          <span><strong>{PRICE_TYPE_WORDS[k]}</strong><span style={{ ...ui.sub, display: 'block' }}>{tt(TYPE_HELP[k])}</span></span>
+          <span><strong>{PRICE_TYPE_WORDS[k]}</strong><span style={{ ...ui.sub, display: 'block' }}>{tt(k === 'bar' ? BAR_HELP : PRICE_TYPE_HELP[k])}</span></span>
         </label>
       ))}
       {canEdit && <div style={{ marginTop: 8 }}><Btn kind="primary" small disabled={!changed || saving} onClick={save}>{saving ? 'Saving…' : 'Save order types'}</Btn></div>}

@@ -86,7 +86,7 @@ export default function RecipeLinesEditor({ lines, onChange, disabled = false, r
               ? `Editing the base recipe: these lines apply to every order type. Pick an order type above to add lines just for it (a disposable cup for ${activeUsWords() ? 'to go orders' : 'takeaway'}).`
               : view === 'drive-thru'
                 ? activeText('Showing Drive thru: the shared lines, plus the [[Takeaway]] lines (drive thru uses them until a line is tagged Drive thru), plus any added just for Drive thru. New lines you add here apply to Drive thru only.')
-                : `Showing ${ORDER_TYPE_LABELS[view]}: the shared lines plus any added just for ${ORDER_TYPE_LABELS[view]}. New lines you add here apply to ${ORDER_TYPE_LABELS[view]} only. Widen them with Applies to.`}
+                : `Showing ${ORDER_TYPE_LABELS[view]}: the shared lines plus any added just for ${ORDER_TYPE_LABELS[view]}. New lines you add here apply to ${ORDER_TYPE_LABELS[view]}${activeUsWords() ? ' orders' : ''} only. Widen them with Applies to.`}
           </div>
         </div>
       )}

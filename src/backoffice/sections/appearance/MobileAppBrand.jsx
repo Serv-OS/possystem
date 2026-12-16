@@ -30,9 +30,9 @@ async function callAdmin(body) {
   if (error) {
     let b = null;
     try { b = await error.context?.json?.(); } catch { /* not json */ }
-    throw new Error(activeWordsIn(b?.error || error.message, ['organisation', 'colour']));
+    throw new Error(activeWordsIn(b?.error || error.message, ['organisation']));
   }
-  if (data?.error) throw new Error(activeWordsIn(data.error, ['organisation', 'colour']));
+  if (data?.error) throw new Error(activeWordsIn(data.error, ['organisation']));
   return data;
 }
 

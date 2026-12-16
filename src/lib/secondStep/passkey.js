@@ -1,5 +1,4 @@
-
-import { activeText } from '../venueWords.js';   // 5.12.314: UK and US words// src/lib/secondStep/passkey.js
+// src/lib/secondStep/passkey.js
 //
 // PASSKEY SIGN IN (docs/SECOND_STEP.md). The Toast flow Peter asked for on 20 Sep 2026: a
 // fingerprint on a laptop, a face on a phone, Windows Hello on Windows. No codes, no apps.
@@ -28,6 +27,8 @@ import { activeText } from '../venueWords.js';   // 5.12.314: UK and US words// 
 //
 // PURE ENOUGH TO TEST: every outside thing (fetch, navigator.credentials, the Supabase client)
 // is injected, so node:test drives all of it with fakes.
+
+import { activeText } from '../venueWords.js';   // 5.12.314: UK and US words
 
 /** base64url to Uint8Array (no padding, - and _ instead of + and /). */
 export function fromBase64Url(value) {

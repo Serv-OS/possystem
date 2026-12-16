@@ -1,5 +1,4 @@
-
-import { activeText } from '../venueWords.js';   // 5.12.314: UK and US words// src/lib/secondStep/passkeyRules.js
+// src/lib/secondStep/passkeyRules.js
 //
 // The pure rules of passkey sign in (docs/SECOND_STEP.md). No browser, no network, no Supabase,
 // so node:test drives every branch.
@@ -7,6 +6,8 @@ import { activeText } from '../venueWords.js';   // 5.12.314: UK and US words// 
 // PETER, 20 Sep 2026: "I just want it more secure I hate multi factor auth apps, this is what
 // toast does I want this", and "we need this for every user across every device". A passkey is
 // the fingerprint on his laptop, the face on his phone, Windows Hello on Windows.
+
+import { activeText } from '../venueWords.js';   // 5.12.314: UK and US words
 
 /** The web addresses a passkey can be made and used on. Supabase holds the same list. */
 export const PASSKEY_ORIGINS = Object.freeze(['app.serv-os.app', 'dev.serv-os.app', 'stage.serv-os.app']);

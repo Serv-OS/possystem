@@ -173,23 +173,24 @@ const FIELD = {
 /**
  * 5.12.314: a line from the publish planner or the server (msmPlan.js, msmDiff.js, msmModel.js), in this
  * venue's words. They are written in UK words and run where no venue's screen is known, so they change as
- * they are drawn. Anything in "quotes" is a name somebody typed, and is never touched.
+ * they are drawn. Each line also carries names people typed ("Fall Collection", "Takeaway cup"), with and
+ * without quotes round them, so an order type or colour changes only inside one of OUR OWN phrases below,
+ * never wherever the word appears. backOfficeWords.test.js fails when the planner gains a phrase that is
+ * not here.
  */
-const PLAN_WORDS = ['eat in', 'takeaway', 'collection', 'colour'];
-export const planWords = (text, { mid = false } = {}) => (typeof text !== 'string' || !activeUsWords() ? text
-  : text.split(/("[^"]*")/).map((part, i) => (i % 2 ? part : activeWordsIn(tt(part, { mid: mid || i > 0 }), PLAN_WORDS))).join(''));
-
-/**
- * One change line from the planner: "Latte (takeaway): 2.80 to 2.95". Everything before the first colon is a
- * name somebody typed ("Takeaway cup"), so there only the order type in brackets at its end changes.
- */
-export function planLine(text) {
+const OT = '(Eat in|eat in|Takeaway|takeaway|Collection|collection)';
+const PLAN_PHRASES = [
+  new RegExp(`(?<=\\b)${OT}(?= VAT\\b)`, 'g'),                                     // "the group Takeaway VAT", "its eat in VAT"   // taxText: a pattern, never shown
+  new RegExp(`(?<= \\()${OT}(?=\\): (?:now |back to |no price|the Standard price|[\\d.]))`, 'g'),   // "Latte (takeaway): 2.80 to 2.95"
+  new RegExp(`(?<= \\()${OT}(?=\\)\\. Add it in that site)`, 'g'),                   // "...for "Latte" (Takeaway). Add it in that site's Settings"
+  new RegExp(`(?<=, or set )${OT}(?= back to the product's VAT)`, 'g'),   // taxText: a pattern, never shown
+];
+const OUR_COLOUR = /(?<=: |\bits |place and )colour(?= changes?$| was changed | stay as )/g;
+export const planWords = (text) => {
   if (typeof text !== 'string' || !activeUsWords()) return text;
-  const at = text.indexOf(': ');
-  if (at < 0) return planWords(text);
-  const head = text.slice(0, at).replace(/\((eat in|takeaway|collection)\)$/, (_, w) => `(${activeWord(w)})`);
-  return `${head}: ${planWords(text.slice(at + 2), { mid: true })}`;
-}
+  const said = PLAN_PHRASES.reduce((t, re) => t.replace(re, (w) => activeWord(w)), text).replace(OUR_COLOUR, 'color');
+  return tt(said.replace(/(: |: no )VAT\b/g, '$1tax'), { mid: true });   // "Latte: tax rate becomes", mid sentence
+};
 
 export const fieldWord = (k) => tt(FIELD[k] || 'a setting', { mid: true });
 
