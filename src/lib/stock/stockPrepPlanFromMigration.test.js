@@ -55,5 +55,5 @@ test('the screen asks for a later week only when one is picked, and never shows 
   // 5.12.308: the Prep page shows today and the days after it; a day past the 14 the database takes is not changed
   const scr = fs.readFileSync(new URL('../../backoffice/sections/produce/PrepPage.jsx', import.meta.url), 'utf8');
   assert.doesNotMatch(scr, /prepPlan\(siteId, 7, from/);
-  assert.match(scr, /disabled=\{!canChange\(day\)\}/);
+  assert.match(scr, /disabled=\{!live \|\| !canChange\(day\)\}/);
 });

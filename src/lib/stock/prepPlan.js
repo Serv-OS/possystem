@@ -57,8 +57,10 @@ export function planFromServer(data) {
       runsOutK: r?.runs_out_k == null ? null : num(r.runs_out_k), runsOut: r?.runs_out || null,
       firstReadyK: r?.first_ready_k == null ? null : num(r.first_ready_k), late: !!r?.late,
       doneQty: num(r?.done_qty),
-      // 5.12.308, the Prep page (20270130a). null on a database before it: the page then hides the par
-      // and forecast boxes and works from need and make alone.
+      // 5.12.308, the Prep page (20270130a). Today's make is what is LEFT. made: what the day's done batches
+      // put on the shelf and who made them. unreadable: cooks waiting in a unit that cannot be read.
+      made: { qty: num(r?.made?.qty), batches: list(r?.made?.batches).map((b) => ({ id: b?.id ?? null, qty: num(b?.qty), byName: b?.by_name || '', at: b?.at || null })) },
+      unreadable: list(r?.unreadable).map((u) => ({ scheduleId: u?.schedule_id ?? null, name: u?.name || '', qty: num(u?.qty), unit: u?.unit || '' })),
       siteRecipeId: r?.site_recipe_id ?? null,
       baseUnit: r?.unit || null,
       useForecast: r?.use_forecast == null ? null : r.use_forecast !== false,
@@ -285,8 +287,9 @@ export function fromWords(row, k) {
 
 /** The rows with something to make on day k (or a person's own amount, even 0), trouble first. */
 export function dayRows(rows, k) {
-  return sortRows(list(rows).filter((r) => num(r?.make?.[k]) > 0.0001 || r?.changed?.[k] || num(r?.short?.[k]) > 0.0001 || (k === 0 && num(r?.doneQty) > 0)))
-    .sort((a, b) => num(b?.make?.[k]) / (b?.batch || 1) - num(a?.make?.[k]) / (a?.batch || 1)
+  return sortRows(list(rows).filter((r) => num(r?.make?.[k]) > 0.0001 || r?.changed?.[k] || num(r?.short?.[k]) > 0.0001 || (k === 0 && (num(r?.made?.qty) > 0 || list(r?.unreadable).length > 0))))
+    // by the whole day's amount, so a line does not move when it is made
+    .sort((a, b) => wholeDay(b, k) / (b?.batch || 1) - wholeDay(a, k) / (a?.batch || 1)
       || String(a.name).localeCompare(String(b.name), 'en-GB', { numeric: true, sensitivity: 'base' }));
 }
 
@@ -322,34 +325,28 @@ export function parWords(row) {
 }
 
 /**
- * Today's line once something is made (review, 16 Dec 2026): { left, made, words }. left is the day's
- * amount less what was made today (the prep ticks, or a mark this page made itself that the server has
- * not shown yet: localMade); words: 'Made 30 l by Sam Tester' or '' when nothing is made yet.
+ * Today's line: { left, made, words }. left is what is still to make (the plan's own figure); words:
+ * 'Made 30 l by Sam Tester, Alex Tester' from the done batches, '' when nothing is made yet.
  */
-export function madeToday(row, localMade = 0) {
-  const made = Math.max(num(row?.doneQty), num(localMade));
-  const left = Math.max(0, Math.round((num(row?.make?.[0]) - made) * 10000) / 10000);
+export function madeToday(row) {
+  const left = Math.max(0, num(row?.make?.[0]));
+  const made = num(row?.made?.qty);
   if (!(made > 0)) return { left, made: 0, words: '' };
-  const names = [...new Set(list(row?.ticks).map((t) => t?.by_name).filter(Boolean))];
+  const names = [...new Set(list(row?.made?.batches).map((b) => b.byName).filter(Boolean))];
   return { left, made, words: `Made ${unitsWords(made, row)}${names.length ? ` by ${names.join(', ')}` : ''}` };
 }
 
+/** A person's amount for the whole of today, what the box opens with: what they set, else what is left and made. */
+export const wholeDay = (row, k) => (row?.changed?.[k] ? num(row.changed[k].qty) : num(row?.make?.[k]) + (k === 0 ? num(row?.made?.qty) : 0));
+
 /**
- * A fixed schedule line as the Settings sheet shows it and as it is saved (review, 16 Dec 2026): saved
- * in the item's own base unit, so the plan counts it right before and after 20270130a (the older plan
- * added '1 batch' as 1 l). typed is in batches for an item made in batches.
+ * The cooks waiting in a unit that cannot be read, by name, or '':
+ *   'Tub cook (3 tub) is not counted here: tub is not a unit Bolognese is measured in. Fix the unit on the
+ *   prep schedule in Back Office for the next cook.'
  */
-export function schedShown(s, row) {
-  const u = String(s?.unit || '').trim().toLowerCase();
-  const base = String(row?.baseUnit || row?.unit || '').trim().toLowerCase();
-  if (hasBatch(row) && (u === 'batch' || u === 'batches')) return { typed: s?.qty == null ? '' : String(s.qty), unit: 'batches', convert: true };
-  if (hasBatch(row) && u === base) return { typed: s?.qty == null ? '' : String(Math.round((num(s.qty) / row.batch) * 100) / 100), unit: 'batches', convert: true };
-  return { typed: s?.qty == null ? '' : String(s.qty), unit: s?.unit || row?.unit || '', convert: false };
-}
-/** { qty, unit } to save for a schedule line: batches turned into the base unit; any other unit kept. null when not a number above 0. */
-export function schedToSave(typed, shown, row) {
-  const t = String(typed ?? '').trim().replace(',', '.');
-  if (!/^\d*\.?\d+$/.test(t) || !(Number(t) > 0)) return null;
-  if (shown?.convert && hasBatch(row)) return { qty: Math.round(Number(t) * row.batch * 10000) / 10000, unit: row.baseUnit || row.unit };
-  return { qty: Number(t), unit: shown?.unit || row?.baseUnit || row?.unit || '' };
+export function unreadableWords(row) {
+  const u = list(row?.unreadable);
+  if (!u.length) return '';
+  const units = [...new Set(u.map((x) => x.unit || 'no unit'))].join(' and ');
+  return `${u.map((x) => `${x.name || 'A cook'} (${amountText(x.qty)} ${x.unit || 'no unit'})`).join(', ')} ${u.length === 1 ? 'is' : 'are'} not counted here: ${units} is not a unit ${row.name} is measured in. Fix the unit on the prep schedule in Back Office for the next cook.`;
 }

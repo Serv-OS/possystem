@@ -1024,7 +1024,8 @@ export default function BackOfficeApp() {
   const navRows = filterNav(NAV_IA, access);
   // v5.11.89: the stock site picker, for a multi site company on Inventory, Produce and Purchasing
   // (never Daily counts: that is the signed in venue's menu counter). One site companies: never.
-  const showStockPicker = !!stockAccess.multi && ['inventory', 'produce', 'purchasing'].includes(sectionKeyOfRoute(section)) && section !== 'inventory';
+  // 5.12.308: Operations > Prep schedule (a login without Produce) works on the site picked too
+  const showStockPicker = !!stockAccess.multi && ((['inventory', 'produce', 'purchasing'].includes(sectionKeyOfRoute(section)) && section !== 'inventory') || section === 'ops-prep');
 
   return (
     <div style={{
@@ -1324,7 +1325,7 @@ export default function BackOfficeApp() {
           {section === 'wastage'    && <InventoryLook><StockSiteGate oneSiteId={stockSiteId}>{(id) => <Wastage siteId={id} />}</StockSiteGate></InventoryLook>}
           {section === 'stock-items' && <InventoryLook><StockItems orgCtx={orgCtx} siteId={stockSiteId} /></InventoryLook>}
           {section === 'recipes'    && <InventoryLook where="Produce"><Recipes orgCtx={orgCtx} siteId={stockSiteId} /></InventoryLook>}
-          {section === 'ops-prep'        && <InventoryLook where="Operations"><OpsPrepSchedule siteId={stockSiteId || orgCtx?.locationId || null} /></InventoryLook>}
+          {section === 'ops-prep'        && <InventoryLook where="Operations"><StockSiteGate oneSiteId={stockSiteId}>{(id) => <OpsPrepSchedule siteId={id} />}</StockSiteGate></InventoryLook>}
           {section === 'prep'       && <InventoryLook where="Produce"><StockSiteGate oneSiteId={stockSiteId}>{(id) => <PrepPage siteId={id} />}</StockSiteGate></InventoryLook>}
           {section === 'batches'    && <InventoryLook where="Produce"><Batches orgCtx={orgCtx} siteId={stockSiteId} /></InventoryLook>}
           {section === 'ops-overview'    && <InventoryLook where="Operations"><OpsOverview setSection={setSection} /></InventoryLook>}

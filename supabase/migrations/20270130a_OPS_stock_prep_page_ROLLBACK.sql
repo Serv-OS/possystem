@@ -1,7 +1,9 @@
 -- 20270130a_OPS_stock_prep_page_ROLLBACK.sql
 -- OPS DB ONLY (tbetcegmszzotrwdtqhi). Puts the prep plan back exactly as 20270124a left it (the live
--- body of 15 Dec 2026), drops stock_prep_settings_save and the two columns (the prep pars and the
--- forecast switches saved since are lost). Safe to run twice. ASCII only.
+-- body of 15 Dec 2026), drops the functions 20270130a added and the two rule columns (the prep pars and
+-- the forecast switches saved since are lost). production_batches.produced_by_name STAYS, so who made each
+-- batch is not lost; nothing older reads it. After it, 5.12.308 makes batches the way 5.12.307 does and its
+-- Prep page is read only. Safe to run twice. ASCII only.
 
 -- Guard (review, 16 Dec 2026): the OPS DB only, and only where the prep plan is there to put back.
 do $guard$
@@ -190,6 +192,10 @@ begin
 end
 $function$;
 
+drop function if exists public.stock_batch_make(uuid, uuid, jsonb, jsonb, jsonb, uuid, numeric);
+drop function if exists public.stock_prep_today(uuid);
+drop function if exists public.stock_prep__made(uuid, date);
+drop function if exists public.stock_prep__base(numeric, text, uuid, numeric);
 drop function if exists public.stock_prep_settings_save(uuid, uuid, integer, integer[], boolean, numeric[], text);
 alter table public.stock_prep_rules drop constraint if exists stock_prep_rules_par_by_day_check;
 alter table public.stock_prep_rules drop column if exists par_by_day;

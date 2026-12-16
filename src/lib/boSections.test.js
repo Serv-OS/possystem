@@ -967,7 +967,7 @@ test('BackOfficeApp: the stock screens get the picker\'s one site; one site comp
 });
 
 test('BackOfficeApp: the site picker shows only for a multi site company, on Inventory, Produce and Purchasing, never Daily counts', () => {
-  assert.match(boCode, /const showStockPicker = !!stockAccess\.multi && \['inventory', 'produce', 'purchasing'\]\.includes\(sectionKeyOfRoute\(section\)\) && section !== 'inventory';/);
+  assert.match(boCode, /const showStockPicker = !!stockAccess\.multi && \(\(\['inventory', 'produce', 'purchasing'\]\.includes\(sectionKeyOfRoute\(section\)\) && section !== 'inventory'\) \|\| section === 'ops-prep'\);/);
   assert.equal((boCode.match(/<StockSitePicker \/>/g) || []).length, 1, 'one picker');
   assert.match(boCode, /\{showStockPicker && <StockSitePicker \/>\}\s+\{routeLabel\(section, NAV\.find\(n => n\.id === section\)\?\.label \|\| \(section\?\.startsWith\('wf-'\) \? 'Workforce' : ''\), access\)\}\s+\{isBetaRoute\(section\) && <BetaTag \/>\}/);
   // the picker never switches venue: no venue writes, no reload

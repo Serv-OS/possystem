@@ -1,6 +1,7 @@
 // OpsPrepSchedule — Back Office editor for scheduled batch cooks ("prep schedule"). Defines what to
 // prep, how much, by when and on which days. The Manager Kitchen tab shows today's items and lets a
 // cook tap "Record" against each. (Back Office → Operations → Prep schedule.)
+import { useStockScope } from '../../StockScope';
 import { useEffect, useState, useCallback } from 'react';
 import { useStore } from '../../../store';
 import { fetchPrepSchedule, savePrepItem, deletePrepItem } from '../../../lib/prep';
@@ -24,6 +25,9 @@ const daysLabel = (a) => (!a || a.length === 0 ? 'Every day' : DAYS.filter(([n])
 export default function OpsPrepSchedule({ siteId = null, embedded = false, canEdit = true } = {}) {
   const showToast = useStore((s) => s.showToast);
   const locId = siteId;
+  // a company with many sites always sees whose schedule this is
+  const sc = useStockScope();
+  const siteName = sc.multi ? sc.siteName(siteId) || '' : '';
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(null);
@@ -69,13 +73,14 @@ export default function OpsPrepSchedule({ siteId = null, embedded = false, canEd
     <div className="sv-form sv-report" style={embedded ? { padding: 0 } : { height: '100%', overflowY: 'auto', padding: '24px 32px 40px', boxSizing: 'border-box' }}>
       <div className="sv-hello" style={{ marginBottom: 18 }}>
         <div style={{ minWidth: 0 }}>
-          <div className="sv-where">Produce &gt; Prep</div>
-          <h1 className="sv-h1">Schedule and times</h1>
+          <div className="sv-where">{embedded ? 'Produce > Prep' : 'Operations'}</div>
+          <h1 className="sv-h1">{embedded ? 'Schedule and times' : 'Prep schedule'}{siteName ? ` at ${siteName}` : ''}</h1>
           <p className="sv-sub">Every fixed cook and prep task, with the days and the time it is due. Cooks linked to a made item move stock and show on the Prep list; the others are tasks the kitchen ticks off in the Manager app.</p>
         </div>
         {canEdit && <button onClick={() => setEditing(blank())} style={{ ...field, width: 'auto', cursor: 'pointer', fontWeight: 700, color: 'var(--acc)', border: '1px solid var(--acc)', display: 'inline-flex', alignItems: 'center', gap: 6 }}><Icon name="plus" size={15} /> Add prep item</button>}
       </div>
 
+      {sc.failed && <div style={{ color: 'var(--red)', fontSize: 16, marginBottom: 12 }}>Your list of sites could not be read, so this is the schedule of the venue you are signed in to.</div>}
       {loading ? <div style={{ color: 'var(--t3)', padding: 16, fontSize:16 }}>Loading…</div> : items.length === 0 ? (
         <div style={{ border: '1px dashed var(--bdr)', borderRadius: 10, padding: 28, textAlign: 'center', color: 'var(--t3)', fontSize:16, marginTop: 10 }}>
           No prep items yet. Add things you batch-cook on a schedule (stocks, sauces, pickles…).

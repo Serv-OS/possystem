@@ -1,13 +1,12 @@
-# Prep page SQL tests (20270130a, 5.12.308)
+# Produce > Prep, the SQL proof (20270130a, 5.12.308)
 
-Run against a scratch PostgreSQL that already holds the live stock tables and function bodies
-(the forecast modifiers rig: `FM_KEEP=1 node supabase/tests/forecast_modifiers/run.mjs --no-perf`, then
-`createdb -T rig prep_t`). Never run these on a live database.
+`node supabase/tests/prep_page/run.mjs` builds a throwaway PostgreSQL 17, runs everything and removes it.
+Nothing connects anywhere else. `PP_KEEP=1` keeps the cluster.
 
-1. `psql -d prep_t -f stubs.sql` (test only: the sign in helpers, a forecast stub fed from `t_fc`)
-2. `psql -d prep_t -1 -f ../../migrations/20270130a_OPS_stock_prep_page.sql` (twice: it is safe to run again)
-3. Save the live core as `stock_prep_plan_core_was` (the 20270124a body, renamed) for case G1
-4. `psql -d prep_t -1 -f cases.sql`: 18 cases, each prints `ok`, any miss raises `FAIL`
-5. `psql -d prep_t -1 -f ../../migrations/20270130a_OPS_stock_prep_page_ROLLBACK.sql` (twice), then the file again
+- the live bodies, cut from the migrations, their md5 checked against live (16 Dec 2026)
+- the migration twice, then `cases.sql`: the rule, what is left today, one batch once, units, the run out alert
+- two sessions completing one batch (and one top up) at the same moment
+- 5.12.307, the app live before this release: its own prep list code on the old answer and the new one
+- the rollback twice (back to the live body), the migration again, and both files refusing another database
 
-16 Dec 2026: all 18 cases ok; the file and the rollback each ran twice and ended true.
+16 Dec 2026: every case ok.

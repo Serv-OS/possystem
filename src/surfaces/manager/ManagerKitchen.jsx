@@ -43,11 +43,11 @@ import { scanInvoice } from '../../lib/stock/purchasing';
 import { photoInputProps, photoButtonLabel } from '../../lib/cameraCapture';
 import { recordPrep } from '../../lib/prep';
 import { isTrainingMode } from '../../lib/trainingMode';
-import { ensureTodaysPlannedBatches, completePlannedBatch, produceBatch, plannedForItem } from '../../lib/stock/production';
+import { stockDayNow, ensureTodaysPlannedBatches, completePlannedBatch, produceBatch, plannedForItem } from '../../lib/stock/production';
 import { recordPrepLine } from '../../lib/stock/prepRecord';
-import { planFromServer, makeParts, fromWords, unitsWords, boxValue, boxToQty, boxUnit, madeToday } from '../../lib/stock/prepPlan';
+import { planFromServer, makeParts, fromWords, unitsWords, boxValue, boxToQty, boxUnit, madeToday, unreadableWords } from '../../lib/stock/prepPlan';
 import { TO_ORDER_QUEUE, prepTickNote } from '../../lib/stock/batchHowRules';
-import { managerRaisePO, managerReceivePO, managerApprove } from '../../lib/manager/data';
+import { managerRaisePO, managerReceivePO } from '../../lib/manager/data';
 import { deliveryTempRule, deliveryTempCheck, readingToC, readingIn } from '../../lib/stock/deliveryTempRule';
 import { money } from '../../lib/currency';
 import { taxWords } from '../../lib/taxWords';   // 5.12.57: the snapshot venue's own tax words
@@ -102,9 +102,6 @@ export default function ManagerKitchen({ ctx }) {
   const [prepQty, setPrepQty] = useState({});    // 5.12.308 Prep today: recipeId -> what was made (typed)
   const [prepBusy, setPrepBusy] = useState(null);
   const [prepErr, setPrepErr] = useState('');
-  const [prepPin, setPrepPin] = useState('');    // any staff PIN: who made it (prep.done), kept for the session
-  const [prepLocal, setPrepLocal] = useState({}); // recipeId -> made here when the done mark did not save (never offered again)
-  const [unhide, setUnhide] = useState({});      // item id -> true: a cook the Prep today list could not record shows in Batch cooks again
   const prepLock = useRef(false);                // a second tap while recording does nothing (set before any await)
   const [recNote, setRecNote] = useState({});    // batchId -> { tone, words }: 'bad' a batch that failed (red, once hidden behind a green tick), 'warn' a made to order cook (amber)
   // Raise PO (per supplier) — secure write path: manager-approve po.raise (device fence + PIN + audit).
@@ -252,54 +249,40 @@ export default function ManagerKitchen({ ctx }) {
   // 5.12.308: Prep today, the same list as Back Office > Produce > Prep. A cook whose made item is on it is
   // left out of Batch cooks below, so nothing is listed (or made) twice; tasks with no item stay there.
   const prepPlan = snap?.kitchen?.prepPlan ? planFromServer(snap.kitchen.prepPlan) : null;
-  const prepRows = prepPlan ? prepPlan.rows.filter((r) => r.make[0] > 0.0001 || r.changed[0] || r.doneQty > 0) : [];
-  const onPrep = new Set(prepRows.map((r) => r.outputItemId).filter((id) => id && !unhide[id]));
+  const prepRows = prepPlan ? prepPlan.rows.filter((r) => r.make[0] > 0.0001 || r.changed[0] || r.made.qty > 0 || r.unreadable.length > 0) : [];
+  const onPrep = new Set(prepRows.map((r) => r.outputItemId).filter(Boolean));
+  // a cook whose unit cannot be read is not in the Prep today amounts: it stays on Batch cooks, named on its line
+  const unreadCooks = new Set(prepRows.flatMap((r) => r.unreadable.map((u) => u.scheduleId)).filter(Boolean));
+  const allCooks = snap?.kitchen?.batches || [];
+  // every cook the snapshot marks made to order: the daily plan leaves them out on this device too
+  const toOrderIds = allCooks.filter((x) => x.madeToOrder === true && x.scheduleId).map((x) => x.scheduleId);
   const recordPrepRow = async (row) => {
     if (prepLock.current) return;
-    const left = madeToday(row, prepLocal[row.recipeId]).left;
     const typed = prepQty[row.recipeId];
-    const qty = typed == null || typed === '' ? left : boxToQty(typed, row);
+    const qty = typed == null || typed === '' ? madeToday(row).left : boxToQty(typed, row);
     if (!(qty > 0)) { setPrepErr(`${row.name}: enter how much was made.`); return; }
-    if (!prepPin) { setPrepErr('Type your PIN first: it says who made it.'); return; }
     prepLock.current = true;
     setPrepBusy(row.recipeId); setPrepErr('');
-    const call = (extra) => managerApprove(loc, prepPin, 'prep.done', null, extra);
-    let r;
     try {
-      r = await recordPrepLine({ siteId: loc, row, qty, today: prepPlan.businessDay, skipScheduleIds: toOrderIds }, {
-        ensureTodaysPlannedBatches, completePlannedBatch, produceBatch, plannedForItem, isTraining: isTrainingMode,
-        // proves the PIN before anything moves, and reads the business day now
-        businessDay: async () => { const c = await call({ check: true }); if (!c?.ok) throw new Error(c?.error || 'PIN not recognised'); return c.day; },
-        afterMade: async ({ qty: q, day, plannedFull }) => {
-          const d = await call({ recipe_id: row.recipeId, output_item_id: row.outputItemId, qty: q, day, planned: row.changed[0] ? null : plannedFull });
-          return d?.ok ? null : { error: d?.error || 'not saved' };
-        },
-      });
+      const r = await recordPrepLine({ siteId: loc, row, qty, today: prepPlan.businessDay, staffId: operator?.id || null, skipScheduleIds: toOrderIds },
+        { stockDayNow, ensureTodaysPlannedBatches, plannedForItem, completePlannedBatch, produceBatch, isTraining: isTrainingMode });
+      if (!r.ok) setPrepErr(r.error || 'Could not record');
+      if (r.ok || r.reload) {
+        setPrepQty((m) => { const next = { ...m }; delete next[row.recipeId]; return next; });
+        await refreshSnap?.();   // what is left and who made it come back from the done batches
+      }
     } catch (e) {
-      r = { ok: false, error: e?.message || 'Could not record' };
-      if (isPinErr(r.error)) setPrepPin('');
+      setPrepErr(e?.message || 'Could not record');
     } finally {
       prepLock.current = false;
       setPrepBusy(null);
     }
-    if (r.newDay) { setPrepErr(r.error); setPrepLocal({}); refreshSnap?.(); return; }
-    if (!r.ok) {
-      setPrepErr(r.error || 'Could not record');
-      // a cook this list cannot record goes back on Batch cooks below, with its own Record button
-      if (r.cannot && row.outputItemId) setUnhide((m) => ({ ...m, [row.outputItemId]: true }));
-      return;
-    }
-    if (r.doneWarning) { setPrepErr(r.doneWarning); setPrepLocal((m) => ({ ...m, [row.recipeId]: Math.max(row.doneQty, Number(m[row.recipeId]) || 0) + qty })); }
-    setPrepQty((m) => { const next = { ...m }; delete next[row.recipeId]; return next; });
-    refreshSnap?.();
   };
-  const batches = (snap?.kitchen?.batches || []).filter((b) => !(onPrep.size && b.outputItemId && onPrep.has(b.outputItemId))).map((b) => ({ ...b, dueAtMs: b.dueTime ? localToUtcMs(b.dueDate, b.dueTime, snap?.tz) : null }));
+  const batches = allCooks.filter((b) => !(b.outputItemId && onPrep.has(b.outputItemId) && !unreadCooks.has(b.scheduleId))).map((b) => ({ ...b, dueAtMs: b.dueTime ? localToUtcMs(b.dueDate, b.dueTime, snap?.tz) : null }));
   const grp = groupBatches(batches);
   // gap C: a made to order cook is listed on its own and never counted as due, overdue or done
   const batchTotal = grp.counts.done + grp.counts.overdue + grp.counts.due;
   const batchListed = batchTotal + grp.counts.toOrder;
-  // every cook the snapshot marks made to order: the daily plan leaves them out on this device too
-  const toOrderIds = batches.filter((x) => x.madeToOrder === true && x.scheduleId).map((x) => x.scheduleId);
 
   const doRecord = async (b) => {
     // what was ACTUALLY made (defaults to the plan); a 38 of 40 batch is not a 100% yield
@@ -664,15 +647,10 @@ export default function ManagerKitchen({ ctx }) {
           {prepRows.length > 0 && (
             <>
               <SectionTitle>Prep today</SectionTitle>
-              <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8 }}>
-                <span style={{ fontSize: 15, color: 'var(--t3)' }}>Your PIN</span>
-                <input type="password" inputMode="numeric" autoComplete="off" aria-label="Your PIN, to say who made it" value={prepPin} onChange={(e) => setPrepPin(e.target.value.replace(/\D/g, '').slice(0, 8))}
-                  style={{ width: 110, minHeight: 48, padding: '0 10px', borderRadius: 12, border: '1px solid var(--bdr)', background: 'var(--bg1)', color: 'var(--t1)', fontSize: 17, fontFamily: 'inherit' }} />
-              </div>
               {prepErr && <div className="sv-glass" style={{ padding: '10px 14px', marginBottom: 8, color: 'var(--red)', fontSize: 15, border: '1px solid var(--red-b)' }}>{prepErr}</div>}
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 {prepRows.map((row) => {
-                  const today = madeToday(row, prepLocal[row.recipeId]);
+                  const today = madeToday(row);
                   const parts = makeParts(today.left, row);
                   const busy = prepBusy === row.recipeId;
                   const allMade = today.made > 0 && today.left <= 0.0001;
@@ -686,6 +664,7 @@ export default function ManagerKitchen({ ctx }) {
                         {[parts.sub, `On hand ${unitsWords(row.onHand, row)}`, fromWords(row, 0)].filter(Boolean).join(' · ')}
                       </div>
                       {today.made > 0 && <div style={{ fontSize: 15, color: 'var(--grn)', marginTop: 4 }}>{today.words}{allMade ? '' : ' so far'}</div>}
+                      {unreadableWords(row) && <div style={{ fontSize: 15, color: 'var(--red)', marginTop: 4, lineHeight: 1.4 }}>{unreadableWords(row)} Record it under Batch cooks.</div>}
                       {!allMade && today.left > 0.0001 && (
                         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 10 }}>
                           <input type="text" inputMode="decimal" aria-label={`How much ${row.name} was made`} value={prepQty[row.recipeId] ?? boxValue(today.left, row)}

@@ -79,7 +79,7 @@ test('scheduleUnitOptions: the item\'s own units plus batch, a stale unit shown 
 
 test('production.js builds the batch row from the rule and resolves the unit before planning', () => {
   const src = readFileSync(resolve(here, './production.js'), 'utf8');
-  assert.match(src, /import \{ batchRow, resolveBatchOutput, unitToBase \} from '\.\/productionRules\.js';/);
+  assert.match(src, /import \{ batchRow, resolveBatchOutput, unitToBase, batchMoves, alreadyMadeWords, ALREADY_MADE \} from '\.\/productionRules\.js';/);
   assert.match(src, /\.insert\(batchRow\(\{/, 'produceBatch inserts the tested row');
   assert.doesNotMatch(src, /output_name: [^\n]*planned_qty:/, 'planned_qty never sits inside a comment again');
   assert.match(src, /resolveBatchOutput\(\{ outputUnit: b\.output_unit/, 'completePlannedBatch resolves the schedule unit');

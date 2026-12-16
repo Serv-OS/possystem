@@ -67,6 +67,8 @@ export default function BatchesSite({ siteId = null, loadHow = null, howWho = nu
     if (!completing || !(Number(actualIn) > 0)) return;
     const loc = siteId || getActiveLocationSync() || await getLocationId().catch(() => null);
     const { error } = await completePlannedBatch(completing.id, Number(actualIn), loc);
+    // 5.12.308: somebody else recorded it first: say who, and read the queue again
+    if (error?.code === 'ALREADY_MADE') { showToast?.(error.message, 'error'); setCompleting(null); setActualIn(''); loadQueue(); return; }
     if (error) { showToast?.(error.message, 'error'); return; }
     showToast?.(`Made ${actualIn} ${completing.outputUnit}, stock updated`, 'success');
     setCompleting(null); setActualIn(''); loadQueue();

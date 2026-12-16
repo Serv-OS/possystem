@@ -56,7 +56,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { secondStepRefusal } from '../_shared/second-step.ts';
 import { writeWfAudit } from '../_shared/wfAudit.js';
-import { businessDayOf } from '../_shared/businessDay.js';
 // v5.11.64: ONE copy of the purchasing rules with the Order pad (pack choice, pack content, net
 // price, order totals, next delivery day) and ONE unit conversion engine with Back Office receiving.
 // v5.11.96 (Drop 3): the order by rule (nextDelivery over the supplier's rules), never nextDeliveryYmd.
@@ -141,11 +140,11 @@ async function callerOf(req: Request): Promise<Caller> {
 // v5.11.96 (Drop 3): transfers, the central kitchen, shop buys, the fresh close down and forecast edits
 // are stock work too.
 const isStockAction = (action: string) => action === 'po.raise' || action === 'po.receive' || action.startsWith('stock.')
-  || action.startsWith('transfer.') || action.startsWith('kitchen.') || action === 'prep.done' || action === 'shop.buy' || action === 'waste.closedown' || action === 'forecast.edit';
+  || action.startsWith('transfer.') || action.startsWith('kitchen.') || action === 'shop.buy' || action === 'waste.closedown' || action === 'forecast.edit';
 // Actions that make something new (no target record) or read the venue as a whole.
-const NO_TARGET = new Set(['po.raise', 'transfer.send', 'transfer.request', 'kitchen.orders_in', 'kitchen.plan', 'kitchen.done', 'prep.done', 'shop.buy', 'waste.closedown', 'forecast.edit']);
+const NO_TARGET = new Set(['po.raise', 'transfer.send', 'transfer.request', 'kitchen.orders_in', 'kitchen.plan', 'kitchen.done', 'shop.buy', 'waste.closedown', 'forecast.edit']);
 // Any active staff PIN opens these (reads, waste, the plan's Done ticks); everything else needs a manager PIN.
-const STAFF_PIN_ACTIONS = new Set(['kitchen.orders_in', 'kitchen.plan', 'kitchen.done', 'prep.done', 'waste.closedown']);
+const STAFF_PIN_ACTIONS = new Set(['kitchen.orders_in', 'kitchen.plan', 'kitchen.done', 'waste.closedown']);
 
 
 // Does this signed in Back Office user reach the venue? officeReachesVenue for every action;
@@ -1003,44 +1002,6 @@ Deno.serve(async (req) => {
     // -- v5.11.96 (multi site stock Drop 3, contract 3.4): transfers, the central kitchen, shop buys,
     // the fresh close down and forecast edits on the phone. Each is ONE database call as the service
     // role with p_actor (this venue, the PIN holder or the login); the database checks the rest.
-    // ── 5.12.308 prep.done: the Manager app's Prep today. The batch itself is made on the phone through
-    //    the batch paths that move stock (lib/stock/prepRecord.js); this writes the done record a paired
-    //    phone cannot write itself (stock_prep_ticks and stock_prep_plan_changes are fenced to the
-    //    stock_prep_ functions): the day's amount as it stood before (only when nobody set one), then
-    //    the tick with who. check: true only proves the PIN and answers the stock business day.
-    //    Works on the database before and after 20270130a (both tables are older). ──
-    if (action === 'prep.done') {
-      // the stock business day, the plan's own rule (stock_co__clock_of: venue_clock, else the site's zone
-      // and 06:00); stock_co__today itself is not open to this function
-      const [{ data: clk }, { data: lz }] = await Promise.all([
-        sb.from('venue_clock').select('timezone, day_start').eq('location_id', loc).maybeSingle(),
-        sb.from('locations').select('timezone').eq('id', loc).maybeSingle(),
-      ]);
-      const tz = clk?.timezone || (String(lz?.timezone || '').trim() || 'Europe/London');
-      const day = businessDayOf(Date.now(), tz, String(clk?.day_start || '06:00').slice(0, 5));
-      if (!day) return json({ error: 'Could not read the business day. Nothing was recorded.' }, 400);
-      if (body.check) return json({ ok: true, day, by: op.name || null });
-      if (body.day !== day) return json({ ok: false, new_day: day, error: 'A new day has started. Nothing was recorded.' }, 200);
-      const recipe = String(body.recipe_id || '');
-      const qty = Number(body.qty);
-      if (!UUID.test(recipe) || !(qty > 0) || qty > 1000000) return json({ error: 'recipe_id and a qty above 0 are needed' }, 400);
-      const { data: locRow } = await sb.from('locations').select('org_id').eq('id', loc).maybeSingle();
-      const { data: onHere } = await sb.from('stock_co_recipe_sites').select('recipe_id, site_recipe_id').eq('location_id', loc).eq('recipe_id', recipe).maybeSingle();
-      if (!locRow?.org_id || !onHere) return json({ error: 'That item is not made at this site.' }, 400);
-      const planned = Number(body.planned);
-      if (Number.isFinite(planned) && planned > 0) {
-        await sb.from('stock_prep_plan_changes').upsert({ location_id: loc, recipe_id: recipe, org_id: locRow.org_id, make_day: day, qty: planned,
-          set_by: actor.uid, set_by_name: op.name || null, set_at: new Date().toISOString() }, { onConflict: 'location_id,recipe_id,make_day', ignoreDuplicates: true });
-      }
-      const { data: tick, error: tickErr } = await sb.from('stock_prep_ticks').insert({
-        org_id: locRow.org_id, location_id: loc, business_day: day, recipe_id: recipe, site_recipe_id: onHere.site_recipe_id || null,
-        output_item_id: UUID.test(String(body.output_item_id || '')) ? String(body.output_item_id) : null, qty,
-        done_by: actor.uid, done_by_name: op.name || null,
-      }).select('id').maybeSingle();
-      if (tickErr) return json({ error: tickErr.message || 'The done mark was not saved' }, 400);
-      return json({ ok: true, day, tick_id: tick?.id || null });
-    }
-
     if (action.startsWith('transfer.') || action.startsWith('kitchen.') || action === 'shop.buy' || action === 'waste.closedown' || action === 'forecast.edit') {
       const { data: locRow } = await sb.from('locations').select('org_id, timezone, name').eq('id', loc).maybeSingle();
       const orgId = locRow?.org_id || null;

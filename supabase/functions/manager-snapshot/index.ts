@@ -672,13 +672,16 @@ Deno.serve(async (req) => {
     } catch { kitchenBatches = []; }
 
     // ── 5.12.308: Prep today, the same list as Back Office > Produce > Prep: stock_prep_plan_core for this
-    //    site (service role; the phone's session is not a Back Office login), today's lines only (something
-    //    to make, a person's own amount, or made today). Isolated: a failure, or a database without the plan, gives null. ──
+    //    site (service role; the phone's session is not a Back Office login), today only. What is left, who
+    //    made what and the cooks that cannot be counted all come from the database, so the phone keeps
+    //    nothing of its own. p_days 1 is the answer asked for; the function still looks 14 days ahead inside
+    //    to size today's top up. Isolated: a failure, or a database before 20270130a (no items in the
+    //    answer), gives null and the phone shows Batch cooks as before. ──
     let kitchenPrepPlan: any = null;
     try {
-      const { data: pp, error: ppErr } = await sb.rpc('stock_prep_plan_core', { p_loc: loc, p_days: 1, p_from: null });   // today only (review): the answer is one day; the function still looks 14 days ahead inside to size today's top up
-      if (!ppErr && pp && Array.isArray(pp.rows)) {
-        const rows = pp.rows.filter((r: any) => Number(r?.make?.[0]) > 0 || (r?.changed && r.changed['0']) || Number(r?.done_qty) > 0).slice(0, 200);
+      const { data: pp, error: ppErr } = await sb.rpc('stock_prep_plan_core', { p_loc: loc, p_days: 1, p_from: null });
+      if (!ppErr && pp && Array.isArray(pp.rows) && Array.isArray(pp.items)) {
+        const rows = pp.rows.filter((r: any) => Number(r?.make?.[0]) > 0 || (r?.changed && r.changed['0']) || Number(r?.made?.qty) > 0 || (Array.isArray(r?.unreadable) && r.unreadable.length > 0)).slice(0, 200);
         kitchenPrepPlan = { business_day: pp.business_day, from: pp.from, ahead: pp.ahead, days: pp.days, rows };
       }
     } catch { kitchenPrepPlan = null; }
