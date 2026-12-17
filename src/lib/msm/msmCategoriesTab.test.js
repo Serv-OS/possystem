@@ -193,3 +193,12 @@ test('at a site: no twin on add; delete is refused with products, sub categories
   const tab = read('../../backoffice/sections/msm/MsmCategories.jsx');
   for (const id of ['msm-category-tab-rename', 'msm-category-tab-merge', 'msm-category-tab-remove', 'msm-category-bring-back', 'msm-category-twins']) assert.ok(tab.includes(`data-testid="${id}"`), id);
 });
+
+test('5.12.320: the product sheet says why beside the button, and offers the category that is already there', () => {
+  const sheet = readFileSync(new URL('../../backoffice/sections/msm/MsmProductSheet.jsx', import.meta.url), 'utf8');
+  const footer = sheet.slice(sheet.indexOf('footer={editable ?'), sheet.indexOf('You can look but not change the Multi site menu.'));
+  assert.match(footer, /\{whyHere && <div[^>]*><Notice tone="bad">\{plan\.words\}<\/Notice><\/div>\}/);
+  assert.match(footer, /whyHere \? 'Cannot be added yet' : 'No changes yet'/);
+  assert.match(sheet, /categoryTwin\(eff, newCat\.label, newCat\.parent_id \|\| null\)/);
+  assert.match(sheet, /set\('category_id', catTwin\.id\); setNewCat\(null\);/);
+});
