@@ -137,7 +137,9 @@ test('Wastage: the PIN prompt is behind the answer; End of day is for every comp
   assert.match(src, /\n {10}<button onClick=\{\(\) => setCloseDown\(true\)\}[^\n]*>End of day<\/button>/);
   assert.doesNotMatch(src, /sc\.multi && <button onClick=\{\(\) => setCloseDown\(true\)\}/, 'never behind the multi flag again');
   assert.match(src, /<FreshCloseDown siteId=\{locId\} unitItemOf=\{unitItemOf\} currency=\{siteCurrency\}/, 'each line gets the item\'s own Unit choice');
-  assert.match(src, /useWasteReasons\(sc\.multi \? locId : null, stockApi\)/, 'a one site company makes no reasons read');
+  // 5.12.317: a one site company sets its own reasons on Stock settings (5.12.305), the POS and the phone
+  // offered them, and this page still showed the standard list.
+  assert.match(src, /useWasteReasons\(locId, stockApi\)/, 'the company reasons, for one site and many sites');
 });
 
 test('Stock counts and Transfers: the company pieces are behind sc.multi (and head office for plans)', () => {

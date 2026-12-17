@@ -45,13 +45,14 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TABS = Object.freeze([
   Object.freeze({ id: 'details', value: 'details', key: 'details', label: 'Details' }),
   Object.freeze({ id: 'ingredients', value: 'ingredients', key: 'ingredients', label: 'Ingredients' }),
+  Object.freeze({ id: 'steps', value: 'steps', key: 'steps', label: 'Steps' }),
   Object.freeze({ id: 'sites', value: 'sites', key: 'sites', label: 'Sites' }),
   Object.freeze({ id: 'allergens', value: 'allergens', key: 'allergens', label: 'Allergens and nutrition' }),
   Object.freeze({ id: 'card', value: 'card', key: 'card', label: 'Recipe card' }),
   Object.freeze({ id: 'changes', value: 'changes', key: 'changes', label: 'Changes' }),
 ]);
 
-/** Details, Ingredients, Sites, Allergens and nutrition, Recipe card, Changes (no Sites tab when not multi). */
+/** Details, Ingredients, Steps, Sites, Allergens and nutrition, Recipe card, Changes (no Sites tab when not multi). */
 export function recipeTabs(multi) {
   return multi ? TABS.slice() : TABS.filter((t) => t.value !== 'sites');
 }
@@ -397,20 +398,8 @@ export function factsLineWords(row) {
   return out;
 }
 
-/**
- * Method text to steps: numbered lines ('1. Grind', '2) Steam') lose their number; else blank
- * lines break the steps; else each line is a step. An array is kept as it is.
- */
-export function cardSteps(method) {
-  if (Array.isArray(method)) return method.map((s) => String(s ?? '').trim()).filter(Boolean);
-  const t = String(method ?? '').replace(/\r\n?/g, '\n').trim();
-  if (!t) return [];
-  const lines = t.split('\n').map((l) => l.trim());
-  const numbered = lines.filter(Boolean).every((l) => /^\d+[.)]\s*/.test(l));
-  if (numbered) return lines.filter(Boolean).map((l) => l.replace(/^\d+[.)]\s*/, '')).filter(Boolean);
-  if (/\n\s*\n/.test(t)) return t.split(/\n\s*\n/).map((p) => p.replace(/\s*\n\s*/g, ' ').trim()).filter(Boolean);
-  return lines.filter(Boolean);
-}
+/** The steps of a method typed as text: one rule for every screen (lib/recipeCard.js). */
+export { cardSteps } from '../recipeCard.js';
 
 // ── Lines in the company form ────────────────────────────────────────────────
 
@@ -539,6 +528,7 @@ export const FIELD_WORDS = Object.freeze({
   msm_product_id: 'Menu product',
   photo: 'Photo link',
   method: 'Method',
+  step_pictures: 'Photos and videos on the steps',
   lines: 'Ingredients',
   local_location_id: 'Local to',
   archived_at: 'Archived',

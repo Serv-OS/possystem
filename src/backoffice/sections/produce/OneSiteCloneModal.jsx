@@ -11,6 +11,7 @@ import { useState } from 'react';
 import { useStore } from '../../../store';
 import { stockApi } from '../../../lib/stock/stockApi';
 import { cloneRequest, cloneDoneWords, cloneProblemWords, cloneMadeItemWords, sellsAsHint } from '../../../lib/stock/oneSiteRecipeTools';
+import { copySteps } from '../../../lib/stock/copySteps';
 import { Btn, Modal, Field, Notice, uiSv as ui } from '../stock/stockUi';
 
 // madeName: the name of the made item the recipe produces (a prep or batch), as the screen shows it.
@@ -34,12 +35,14 @@ export default function OneSiteCloneModal({ detail, siteId, products = [], madeN
     if (!req) { setProblem(cloneProblemWords(detail, name) || 'This recipe cannot be copied yet. Reload the page and try again.'); return; }
     setBusy(true);
     const r = await stockApi.saveRecipe(req);
+    const pictures = r.data?.id ? await copySteps(stockApi, detail, r.data.id) : '';
     setBusy(false);
     if (r.error || !r.data?.id) { setProblem(r.error?.message || 'The copy did not save. Try again.'); return; }
     const refused = (r.data?.sites || []).filter((s) => s.refused);
     const soldAs = menuId ? (products.find((p) => p.id === menuId)?.label || '') : '';
     if (refused.length) say(`${name.trim()} saved, but not switched on: ${refused[0].refused}`, 'warning');
     else say(cloneDoneWords(name.trim(), soldAs, { kind, madeName }), isDish ? 'success' : 'warning');
+    if (pictures) say(pictures, 'warning');
     onDone?.(r.data.id);
   };
 

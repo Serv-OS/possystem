@@ -10,6 +10,7 @@ import { useMemo, useState } from 'react';
 import { useStore } from '../../../store';
 import { useStockScope } from '../../StockScope';
 import { stockApi } from '../../../lib/stock/stockApi';
+import { copySteps } from '../../../lib/stock/copySteps';
 import { checklistGroups } from '../../../lib/stock/itemListRules';
 import { cloneFields, editorLinesOf, toCompanyLines, sitesArg } from '../../../lib/stock/recipeRules';
 import { Btn, Modal, Field, SiteChecklist, Notice, uiSv as ui } from '../stock/stockUi';
@@ -42,12 +43,14 @@ export default function CloneRecipeModal({ detail, sites, onDone, onClose }) {
     if (!fields) { setProblem('This recipe cannot be copied as it is: check its Details first.'); return; }
     setBusy(true);
     const r = await stockApi.saveRecipe({ recipe: { ...fields, location_id: ticked[0] }, lines: toCompanyLines(editorLinesOf(detail?.lines)), sites: sitesArg(ticked), version: null, section: 'produce' });
+    const pictures = r.data?.id ? await copySteps(stockApi, detail, r.data.id) : '';
     setBusy(false);
     if (r.error || !r.data?.id) { setProblem(r.error?.message || 'The copy did not save. Try again.'); return; }
     const refused = (r.data?.sites || []).filter((s) => s.refused);
     const n = ticked.length - refused.length;
     if (refused.length) say(`${name.trim()} saved. Not switched on at ${refused.length} site${refused.length === 1 ? '' : 's'}: ${refused[0].refused}`, 'warning');
     else say(`${name.trim()} saved. On at ${n} site${n === 1 ? '' : 's'} with every ingredient switched on there.`);
+    if (pictures) say(pictures, 'warning');
     onDone?.(r.data.id);
   };
 

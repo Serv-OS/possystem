@@ -201,7 +201,7 @@ test('manager-snapshot: the everything rule for the whole snapshot; Stock contro
   assert.match(src, /team: full \? \{ punches, shifts: teamShifts, labourLive, pendingTimesheets, pendingTimeOff, pendingSwaps, breakPolicy \} : null,/);
   assert.match(src, /ops: full \? ops : null,/);
   // v5.11.96 (Drop 3): a kitchen order in deliveries says internal, and the Drop 3 blocks ride on the kitchen line.
-  assert.match(src, /kitchen: \{ items: kitchenItems, deliveries: kitchenDeliveries\.map\(\(d: any\) => \(internalSup\.has\(String\(d\.supplierId\)\) \? \{ \.\.\.d, internal: true \} : d\)\), batches: kitchenBatches, prepPlan: kitchenPrepPlan, trackedItems, recipes: kitchenRecipes,\s+orderBy: kitchenOrderBy, approvals: kitchenApprovals, transfers: kitchenTransfers, closedown: kitchenClosedown, ordersIn: kitchenOrdersIn, wasteReasons: kitchenWasteReasons \},/);
+  assert.match(src, /kitchen: \{ items: kitchenItems, deliveries: kitchenDeliveries\.map\(\(d: any\) => \(internalSup\.has\(String\(d\.supplierId\)\) \? \{ \.\.\.d, internal: true \} : d\)\), batches: kitchenBatches, prepPlan: kitchenPrepPlan, trackedItems, recipes: kitchenRecipes, madeRecipes: kitchenMade,\s+orderBy: kitchenOrderBy, approvals: kitchenApprovals, transfers: kitchenTransfers, closedown: kitchenClosedown, ordersIn: kitchenOrdersIn, wasteReasons: kitchenWasteReasons \},/);
   // the phone's Count stock button reads the tracked item count
   assert.match(src, /\.select\('id', \{ count: 'exact', head: true \}\)\s+\.eq\('location_id', loc\)\.is\('archived_at', null\)\.eq\('is_tracked', true\);/);
   // archived supplier prices and bridges are left out of the order lists; the open order pack codes keep them (history)

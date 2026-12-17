@@ -7,7 +7,10 @@ import { money } from '../lib/currency';
 // this site (stock_recipe_card, read with the till's own device session; lib/recipeCard.js). The
 // seed's ITEM_RECIPES stays in src/data/seed.js for the demo venue but is no longer read here.
 import { supabase, getActiveLocationSync } from '../lib/supabase';
-import { useRecipeCard, buildRows, cardSteps, cardKcalWords, portionHeading } from '../lib/recipeCard';
+import { useRecipeCard, buildRows, cardKcalWords, portionHeading, cardPortionWords } from '../lib/recipeCard';
+import { stepsOf } from '../lib/recipeSteps';
+import FollowRecipe from './FollowRecipe';
+import RecipeStepsList from './RecipeStepsList';
 import { kcalWords } from '../lib/menuStockFacts';
 import { Icon, EmojiIcon } from './ServOSIcons';
 import { itemOptionGroups } from '../lib/menuRules';
@@ -91,6 +94,8 @@ export default function ItemInfoModal({ item, is86, onToggle86, onClose, onAddTo
   // session may not see it (then the tab is hidden). Never a cost or a price.
   const { card } = useRecipeCard(getActiveLocationSync(), item?.id, { client: supabase });
   const recipe = card;
+  const steps = stepsOf(card);
+  const [follow, setFollow] = useState(false);   // 5.12.317: one step at a time, with its photos
   // '<n> kcal': from the card, else the figure the stock facts laid over the product (store row).
   const kcalLine = cardKcalWords(card) || kcalWords(item?.kcal);
   const count  = dailyCounts[item.id];
@@ -174,7 +179,7 @@ export default function ItemInfoModal({ item, is86, onToggle86, onClose, onAddTo
         <div style={{ display:'flex', gap:0, padding:'10px 20px 0', borderBottom:'1px solid var(--bdr)', flexShrink:0 }}>
           {[
             ['info', 'Info'],
-            ...(recipe ? [['recipe','Recipe & method']] : []),
+            ...(recipe ? [['recipe','Recipe & steps']] : []),
             ['count', count ? `Count (${count.remaining}/${count.par})` : 'Daily count'],
             ...(onToggle86 && optionGroups.length ? [['options', 'Options']] : []),
           ].map(([t,l]) => (
@@ -286,16 +291,11 @@ export default function ItemInfoModal({ item, is86, onToggle86, onClose, onAddTo
 
               {/* Method */}
               <div>
-                <div style={{ fontSize:10, fontWeight:800, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.08em', marginBottom:10 }}>Method</div>
-                {cardSteps(recipe.method).length === 0 && <div style={{ fontSize:12, color:'var(--t4)' }}>No method written yet.</div>}
-                {cardSteps(recipe.method).map((step, i) => (
-                  <div key={i} style={{ display:'flex', gap:12, marginBottom:12 }}>
-                    <div style={{ width:24, height:24, borderRadius:'50%', background:m.color?`${m.color}22`:'var(--bg3)', border:`1.5px solid ${m.color||'var(--bdr)'}`, display:'flex', alignItems:'center', justifyContent:'center', fontSize:11, fontWeight:800, color:m.color||'var(--t3)', flexShrink:0, marginTop:1 }}>
-                      {i+1}
-                    </div>
-                    <div style={{ fontSize:13, color:'var(--t2)', lineHeight:1.6, flex:1, paddingTop:2 }}>{step}</div>
-                  </div>
-                ))}
+                <div style={{ fontSize:10, fontWeight:800, color:'var(--t4)', textTransform:'uppercase', letterSpacing:'.08em', marginBottom:10 }}>Steps</div>
+                {steps.length === 0 && <div style={{ fontSize:12, color:'var(--t4)' }}>No steps written yet.</div>}
+                {steps.length > 0 && <RecipeStepsList steps={steps} size={15} />}
+                {steps.length > 0 && <button type="button" onClick={()=>setFollow(true)} style={{ marginTop:16, minHeight:48, width:'100%', borderRadius:12, border:'1px solid var(--bdr2)', background:'transparent', color:'var(--t1)', fontSize:16, fontWeight:700, fontFamily:'inherit', cursor:'pointer' }}>Step by step</button>}
+                {follow && <FollowRecipe client={supabase} locationId={getActiveLocationSync()} menuItemId={item.id} title={recipe.name || item.name} making={cardPortionWords(recipe)} onClose={()=>setFollow(false)} />}
               </div>
             </>
           )}

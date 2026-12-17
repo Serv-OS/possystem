@@ -87,11 +87,11 @@ export default function Wastage({ siteId = null } = {}) {
   const [row, setRow] = useState({ item: null, qty: '', unit: 'each', reason: WASTE_REASONS[0], note: '' });
   const [busy, setBusy] = useState(false);
   const [venueTz, setVenueTz] = useState(null);
-  // v5.11.96 (multi site stock Drop 3): the company's waste reasons (today's list for a one site company and // d3 multi
+  // v5.11.96 (multi site stock Drop 3): the company's waste reasons, for one site and many (the standard list // d3 multi
   // before the database update), the manager PIN asked for only when the database says so (no limit is set // d3 multi
   // anywhere today), and the End of day fresh close down for a multi site company. // d3 multi
   const sc = useStockScope(); // d3 multi
-  const { reasons } = useWasteReasons(sc.multi ? locId : null, stockApi); // d3 multi
+  const { reasons } = useWasteReasons(locId, stockApi); // 5.12.317: every company, one site too
   const reasonNow = reasons.includes(row.reason) ? row.reason : startReason(reasons); // d3 multi
   const pinNow = useRef(null); // d3 multi
   const [pinAsk, setPinAsk] = useState(null); // d3 multi

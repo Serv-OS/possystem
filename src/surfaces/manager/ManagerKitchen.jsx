@@ -45,7 +45,7 @@ import { recordPrep } from '../../lib/prep';
 import { isTrainingMode } from '../../lib/trainingMode';
 import { stockDayNow, ensureTodaysPlannedBatches, completePlannedBatch, produceBatch, plannedForItem } from '../../lib/stock/production';
 import { recordPrepLine } from '../../lib/stock/prepRecord';
-import { planFromServer, makeParts, fromParts, unitsWords, boxValue, boxToQty, boxUnit, madeToday, unreadableWords } from '../../lib/stock/prepPlan';
+import { planFromServer, makeParts, fromParts, unitsWords, boxValue, boxToQty, boxUnit, madeToday, unreadableWords, followingOf } from '../../lib/stock/prepPlan';
 import { TO_ORDER_QUEUE, prepTickNote } from '../../lib/stock/batchHowRules';
 import { managerRaisePO, managerReceivePO } from '../../lib/manager/data';
 import { deliveryTempRule, deliveryTempCheck, readingToC, readingIn } from '../../lib/stock/deliveryTempRule';
@@ -59,6 +59,8 @@ import { useLayout } from './useLayout';
 import ManagerStock from './ManagerStock';
 // v5.11.93 (multi site stock Drop 2): recipe cards for staff on the phone.
 import ManagerRecipeCard from './ManagerRecipeCard';
+import StepsButton from '../../components/StepsButton';   // 5.12.317: the steps, from a Prep today line
+import { supabase } from '../../lib/supabase';
 // v5.11.96 (multi site stock Drop 3): the new phone sheets.
 import ManagerTransfers from './ManagerTransfers';
 import ManagerShopBuy from './ManagerShopBuy';
@@ -310,7 +312,7 @@ export default function ManagerKitchen({ ctx }) {
     // a made to order cook ('toOrder') has no time line: it is never due (batchSubWords)
     const sub = batchSubWords(b, state, state === 'done' ? timeOf(b.completedAtMs, snap) : '');
     return (
-      <div key={b.id} className="sv-glass" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderRadius: 14, border: state === 'overdue' ? '1px solid var(--red-b)' : '1px solid var(--bdr)' }}>
+      <div key={b.id} className="sv-glass" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderRadius: 14, flexWrap: 'wrap', border: state === 'overdue' ? '1px solid var(--red-b)' : '1px solid var(--bdr)' }}>
         {state === 'done'
           ? <span style={{ width: 22, height: 22, borderRadius: 6, background: 'var(--grn)', display: 'grid', placeItems: 'center', flexShrink: 0 }}><Icon name="check" size={14} style={{ color: '#06130C' }} /></span>
           : <Icon name="fire" size={16} style={{ color: tone, flexShrink: 0 }} />}
@@ -320,6 +322,7 @@ export default function ManagerKitchen({ ctx }) {
           {note && <div style={{ fontSize: 11, color: note.tone === 'warn' ? 'var(--amb,#e8a020)' : 'var(--red)', fontWeight: 700, marginTop: 3, lineHeight: 1.4 }}>{note.words}</div>}
           {!note && b.madeToOrder === true && state !== 'done' && <div style={{ fontSize: 11, color: 'var(--amb,#e8a020)', fontWeight: 700, marginTop: 3, lineHeight: 1.4 }}>{TO_ORDER_QUEUE}</div>}
         </div>
+        {b.recipeId && <StepsButton client={supabase} locationId={loc} recipeId={b.recipeId} title={b.name} make={{ qty: recQty[b.id] ?? b.plannedQty, unit: b.unit }} />}
         {state !== 'done' && (
           <>
             {numInput(recQty[b.id] ?? (b.plannedQty ?? ''), (v) => setRecQty((m) => ({ ...m, [b.id]: v })), 64)}
@@ -363,7 +366,7 @@ export default function ManagerKitchen({ ctx }) {
   // only where there is stock to count: the snapshot's head count, else (an older snapshot) any item with a par
   const hasStock = snap?.kitchen?.trackedItems != null ? snap.kitchen.trackedItems > 0 : items.length > 0;
   // v5.11.93: only where a till product has a live recipe link (the snapshot lists them)
-  const recipeCount = Array.isArray(snap?.kitchen?.recipes) ? snap.kitchen.recipes.length : 0;
+  const recipeCount = (snap?.kitchen?.recipes?.length || 0) + (snap?.kitchen?.madeRecipes?.length || 0);
   // v5.11.96 (Drop 3): the new sheets show once the snapshot carries the Drop 3 blocks (a server before
   // Drop 3 sends none, so an older server shows exactly today's tab)
   const d3 = Array.isArray(snap?.kitchen?.orderBy);
@@ -671,6 +674,7 @@ export default function ManagerKitchen({ ctx }) {
                       ))}
                       {today.made > 0 && <div style={{ fontSize: 15, color: 'var(--grn)', marginTop: 4 }}>{today.words}{allMade ? '' : ' so far'}</div>}
                       {unreadableWords(row) && <div style={{ fontSize: 15, color: 'var(--red)', marginTop: 4, lineHeight: 1.4 }}>{unreadableWords(row)} Record it under Batch cooks.</div>}
+                      <StepsButton client={supabase} locationId={loc} {...followingOf(row, 0, { on: prepQty[row.recipeId] != null, typed: prepQty[row.recipeId] })} style={{ minHeight: 48, fontSize: 17, fontWeight: 700, marginTop: 10 }} />
                       {!allMade && today.left > 0.0001 && (
                         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 10 }}>
                           <input type="text" inputMode="decimal" aria-label={`How much ${row.name} was made`} value={prepQty[row.recipeId] ?? boxValue(today.left, row)}
