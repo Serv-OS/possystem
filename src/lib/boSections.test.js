@@ -688,12 +688,13 @@ test('BackOfficeApp: links on Overview and in Reports to a part the login is not
   const catalog = code(read('../backoffice/sections/reports/Catalog.jsx'));
   // v5.11.92 (Drop 4a): a tile may also carry a gate (the Stock and GP category: stock-gp), checked
   // with the same canOpen; a gate with no canOpen to ask fails closed. The Inventory reports tile
-  // opens Stock and GP when the login may open it, else today's Inventory > Reports (sectionOf).
+  // opens Inventory > Reports while that is open (5.12.318: a one site company has both screens), and Stock
+  // and GP where it forwards there (two or more sites): sectionOf.
   assert.match(catalog, /const shown = \(r\) => \{\s+const s = sectionOf\(r, canOpen\);\s+return \(!s \|\| !canOpen \|\| canOpen\(s\)\) && \(!r\.gate \|\| \(!!canOpen && canOpen\(r\.gate\)\)\);\s+\};/);
-  assert.match(catalog, /function sectionOf\(r, canOpen\) \{\s+return r\?\.multiSection && typeof canOpen === 'function' && canOpen\(r\.multiSection\) \? r\.multiSection : \(r\?\.section \|\| null\);\s+\}/);
+  assert.match(catalog, /function sectionOf\(r, canOpen\) \{\s+return r\?\.multiSection && typeof canOpen === 'function' && !canOpen\(r\.section\) && canOpen\(r\.multiSection\) \? r\.multiSection : \(r\?\.section \|\| null\);\s+\}/);
   assert.match(catalog, /id:'stock_reports', label:'Inventory reports', section:'stock-reports', multiSection:'stock-gp',/);
   const inside = catalog.slice(catalog.indexOf('export default function Catalog('));
-  const afterMemo = inside.slice(inside.indexOf('}, [canOpen]);'));
+  const afterMemo = inside.slice(inside.indexOf('}, [canOpen, one]);'));
   assert.doesNotMatch(afterMemo, /\bALL_REPORTS\b|\bCATEGORIES\.|\bREPORT_BY_ID\b/, 'the catalog renders the filtered lists only');
   // The screens handed the setter get the guarded one (the only setSection in BackOfficeApp's scope).
   const shell = boCode.slice(boCode.indexOf('<div className="bo-page-shell">'), boCode.indexOf('{showLocationSwitcher &&'));

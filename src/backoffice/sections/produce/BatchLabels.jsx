@@ -138,7 +138,7 @@ export default function BatchLabels({ siteId, mode = 'batch', batch = null, star
     setForm((f) => ({ ...formFromBatch(b, f.madeBy || madeBy) }));
     setFactsNote('');
     const companyRef = companyRefs[b.recipeId] || null;
-    if (!companyRef) { setFactsNote('No company recipe behind this batch: set the allergens by hand.'); return; }
+    if (!companyRef) { setFactsNote(`No ${sc.multi ? 'company ' : ''}recipe behind this batch: set the allergens by hand.`); return; }
     const [f, d] = await Promise.all([stockApi.recipeFacts(companyRef, [siteId]), stockApi.recipeDetail(companyRef)]);
     const row = (Array.isArray(f.data?.rows) ? f.data.rows : []).find((r) => String(r.location_id) === String(siteId)) || null;
     if (f.error || !row) { setFactsNote(f.needsUpdate ? 'Allergens from the recipe need the database update: set them by hand.' : 'No allergen facts for this batch here yet: set them by hand.'); return; }

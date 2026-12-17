@@ -1,7 +1,8 @@
 // src/backoffice/sections/stock/CompanySettingsCard.jsx
 //
 // MULTI SITE STOCK, Drop 1 (map 4.21, contract 3.5 and 4.4, Peter's decision 8): the company's stock
-// settings, in a multi site company only. Drop 1 shows the cost rule (where an item's cost here comes
+// settings, for every company (5.12.318: a one site company has all of them, on its own Overview, in
+// words for one site). Drop 1 shows the cost rule (where an item's cost here comes
 // from: the price list, or deliveries); the other company settings arrive with the Drop that reads
 // them.
 //
@@ -109,6 +110,9 @@ export default function CompanySettingsCard({ orgId }) {
   const own = settings ? sites.filter((s) => settings.overrides[s.id]) : [];
   const chosen = siteId && settings ? ruleAt(settings, siteId) : null;
   const chosenName = sc.siteName(siteId) || 'that site';
+  // one site: the rule that applies there (its own when one was ever set, which only an owner may change)
+  const only = one ? sc.oneSite?.id || null : null;
+  const onlyRule = one && settings ? ruleAt(settings, only) : null;
 
   return (
     <div style={card} data-testid="stock-company-settings">
@@ -118,8 +122,8 @@ export default function CompanySettingsCard({ orgId }) {
       {error && <ErrorLine error={error} />}
       {!settings && !error && <div style={{ fontSize:15, color: 'var(--t3)', padding: '6px 0' }}>Loading{'…'}</div>}
       {settings && (
-        <RuleList name="company-cost-rule" value={settings.companyRule} disabled={!editable || busy}
-          onPick={(r) => save(r, null, `${COST_RULE_WORDS[r].label}: saved. ${every}${AFTER}`)} />
+        <RuleList name="company-cost-rule" value={onlyRule ? onlyRule.rule : settings.companyRule} disabled={(onlyRule?.own ? !owner : !editable) || busy}
+          onPick={(r) => save(r, onlyRule?.own ? only : null, `${COST_RULE_WORDS[r].label}: saved. ${every}${AFTER}`)} />
       )}
       {settings && own.length > 0 && (
         <div style={{ marginTop: 10, display: 'grid', gap: 6 }}>
@@ -211,6 +215,7 @@ function Drop3Settings({ orgId, editable, one = false }) {
       <div>
         <div style={label}>Counts over this value need a second approval</div>
         <input aria-label="Count second approval limit" inputMode="decimal" value={form.countSecond} disabled={off} onChange={(e) => set({ countSecond: e.target.value })} placeholder="No limit" style={box} />
+        {one && <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 6 }}>A different login gives the second approval. Leave it empty if only one person signs in.</div>}
       </div>
       <div>
         <div style={label}>Invoice tolerance</div>

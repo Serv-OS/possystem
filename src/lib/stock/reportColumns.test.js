@@ -169,7 +169,7 @@ export const ANSWERS_4B = {
     totals: ['sent_out', 'received_in', 'in_transit', 'in_transit_count', 'short', 'short_lines', 'disputed', 'requests_open', 'transfers'],
     levels: {
       grid: ['from_location_id', 'to_location_id', 'from_site', 'to_site', 'value', 'sent_value', 'transfers'],
-      list: ['id', 'reference', 'kind', 'status', 'words', 'from_location_id', 'to_location_id', 'from_site', 'to_site', 'sent_at', 'received_at', 'value', 'short_value', 'lines'],
+      list: ['id', 'reference', 'kind', 'status', 'words', 'from_location_id', 'to_location_id', 'from_site', 'to_site', 'at', 'sent_at', 'received_at', 'value', 'short_value', 'lines'],
       kitchen: ['kitchen_location_id', 'kitchen', 'location_id', 'site', 'orders', 'ordered_qty', 'sent_qty', 'fill_rate', 'short_lines', 'on_time_pct',
         'internal_sales', 'kitchen_cost', 'margin', 'made_value', 'planned_qty', 'kitchen_stock_value', 'kitchen_waste'],
       recharges: ['from_tenant', 'to_tenant', 'from_legal', 'to_legal', 'amount', 'transfers'],

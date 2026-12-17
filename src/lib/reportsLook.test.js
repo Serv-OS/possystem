@@ -42,7 +42,7 @@ test('the shell: full width, the shared header card, 44px controls, no capitals 
   const shell = read('../backoffice/sections/BOReports.jsx');
   assert.match(shell, /className="sv-form sv-report"/);
   assert.doesNotMatch(shell, /maxWidth: isStock \? 1400 : 1100/);
-  assert.match(shell, /<h1 className="sv-h1">\{current\?\.label \|\| view\}<\/h1>/);
+  assert.match(shell, /<h1 className="sv-h1">\{currentLabel\}<\/h1>/);
   assert.match(shell, /const selectSt = \{ padding:'0 12px', minHeight:44,/);
   const cat = read('../backoffice/sections/reports/Catalog.jsx');
   assert.match(cat, /<h1 className="sv-h1">Reports<\/h1>/);

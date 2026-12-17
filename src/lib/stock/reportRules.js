@@ -25,6 +25,9 @@ const finite = (v) => v != null && Number.isFinite(v);
 /** The rules line under the dashboard (the mockup's .design, word for word). */
 export const RULES_LINE = 'The rules behind every number. Product GP adds up to site GP. Loyalty, staff and comps sit on their own line. Each venue uses its own business day. A locked month never changes. Two currencies are never added together.';
 
+/** The same rules for a one site company (5.12.318): nothing about other venues or currencies. */
+export const RULES_LINE_ONE = 'The rules behind every number. Product GP adds up to your GP. Loyalty, staff and comps sit on their own line. Figures follow your business day, not midnight. A locked month never changes.';
+
 /** 'Mon 6 Oct' for a business day, whatever the browser's zone (no clock involved); 'Mon Oct 6' at a US venue (5.12.57). */
 export function dayWords(ymd, venue = null) {
   if (!isYmd(ymd)) return '';
@@ -135,13 +138,14 @@ export function currencyLine(meta) {
  * Every line the frame prints under a report's title, in order: each site's window words (when
  * more than one site, or the window differs from the period), the snapshot and part locked flags,
  * 'Demo history left out', 'Shown per currency', the not posted line, then meta.notes.
+ * one: a one site company (5.12.318): the same lines without the site's name in front.
  */
-export function metaLines(meta) {
+export function metaLines(meta, { one = false } = {}) {
   const out = [];
   if (!meta) return out;
   const windows = list(meta.windows);
   for (const w of windows) {
-    const name = siteNameOf(meta, w.location_id);
+    const name = one ? '' : siteNameOf(meta, w.location_id);   // 5.12.318: one site never names itself on every line
     const words = windowWords(w);
     const differs = w.from_day !== meta.from || w.to_day !== meta.to || w.window_missing === true;
     if (words && (windows.length > 1 || differs)) out.push(name ? `${name}: ${words}` : words);

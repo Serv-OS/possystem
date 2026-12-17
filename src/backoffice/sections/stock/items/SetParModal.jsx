@@ -1,5 +1,5 @@
 /**
- * Bulk bar > Set par at sites (multi site stock Drop 1): type one par, or one per site. The numbers
+ * Bulk bar > Set par at sites (Set par for a one site company, with no sites to check) (multi site stock Drop 1): type one par, or one per site. The numbers
  * are in each item's count pack (6 = 6 bottles of milk, 6 bags of beans) and are saved in base
  * units with stock_save_item_site, one call per item and site, at most 4 at a time. An empty box
  * keeps what the site has. Only sites where the item is stocked get a par.
@@ -10,6 +10,7 @@ import { useStore } from '../../../../store';
 import { stockApi } from '../../../../lib/stock/stockApi';
 import { countPackOf } from '../../../../lib/stock/packPrice';
 import { bulkOutcome, itemsWords, parPlan, runLimited } from '../../../../lib/stock/itemListRules';
+import { useStockScope } from '../../../StockScope';
 import { Btn, Modal, Segmented, SiteChecklist, Field, uiSv as ui } from '../stockUi';
 
 const FIELDS = [['par', 'Par'], ['reorder', 'Reorder at'], ['min', 'Min']];
@@ -17,6 +18,8 @@ const box = { ...ui.input, width: 90 };
 
 export default function SetParModal({ items, sites, groups = [], onDone, onClose }) {
   const showToast = useStore((s) => s.showToast);
+  const sc = useStockScope();
+  const single = !sc.multi;   // 5.12.318: one site: one par, no sites to check
   const [how, setHow] = useState('one');
   const [chosen, setChosen] = useState(() => sites.map((s) => s.id));
   const [one, setOne] = useState({ par: '', reorder: '', min: '' });
@@ -42,23 +45,25 @@ export default function SetParModal({ items, sites, groups = [], onDone, onClose
       if (!out.ok) return;
     }
     try {
-      showToast?.(where === 1 ? `Par saved for ${sites.find((s) => s.id === plan.calls[0].locationId)?.name || 'the site'}.` : `Par saved for ${itemsWords(items)} at ${where} sites.`, out.failed ? 'warning' : 'success');
+      showToast?.(single ? `Par saved for ${itemsWords(items)}.` : where === 1 ? `Par saved for ${sites.find((s) => s.id === plan.calls[0].locationId)?.name || 'the site'}.` : `Par saved for ${itemsWords(items)} at ${where} sites.`, out.failed ? 'warning' : 'success');
     } catch { /* no toast, no harm */ }
     if (!out.failed) onDone?.({ queued });
   };
 
   return (
-    <Modal title="Set par at sites" sub="Type one par, or one per site." onClose={onClose} width={620} dirty={typed && !busy}
+    <Modal title={single ? 'Set par' : 'Set par at sites'} sub={single ? itemsWords(items) : 'Type one par, or one per site.'} onClose={onClose} width={620} dirty={typed && !busy}
       footer={<>
         {busy && <span style={ui.sub}>{done} of {total} saved</span>}
         <span style={{ flex: 1 }} />
         <Btn onClick={onClose}>{error && !busy ? 'Close' : 'Cancel'}</Btn>
         <Btn kind="primary" disabled={busy || !typed} onClick={run}>{busy ? 'Saving…' : 'Save'}</Btn>
       </>}>
-      <div style={{ marginBottom: 12 }}>
+      {!single && <div style={{ marginBottom: 12 }}>
         <Segmented value={how} onChange={setHow} options={[{ value: 'one', label: 'One par for every checked site' }, { value: 'per', label: 'One per site' }]} />
-      </div>
-      <div style={{ ...ui.sub, marginBottom: 12 }}>{itemsWords(items)}. In each item&apos;s count pack (6 means 6 bottles, or 6 bags). Leave a box empty to keep what each site has.</div>
+      </div>}
+      {single
+        ? <div style={{ ...ui.sub, marginBottom: 12 }}>In each item&apos;s count pack (6 means 6 bottles, or 6 bags). Leave a box empty to keep what it has.</div>
+        : <div style={{ ...ui.sub, marginBottom: 12 }}>{itemsWords(items)}. In each item&apos;s count pack (6 means 6 bottles, or 6 bags). Leave a box empty to keep what each site has.</div>}
       {how === 'one' ? (
         <>
           <div style={{ ...ui.row, flexWrap: 'wrap', gap: 12 }}>
@@ -69,9 +74,9 @@ export default function SetParModal({ items, sites, groups = [], onDone, onClose
               </Field>
             ))}
           </div>
-          <Field label="Sites">
+          {!single && <Field label="Sites">
             <SiteChecklist sites={sites} value={chosen} onChange={setChosen} groups={groups} />
-          </Field>
+          </Field>}
         </>
       ) : (
         <div style={{ display: 'grid', gap: 4 }}>

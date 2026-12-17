@@ -39,11 +39,12 @@ const detail = () => ({
   ],
 });
 
-test('recipeTabs: the seven tabs; no Sites tab when not multi; startTabOf falls back to Details', () => {
+test('recipeTabs: the seven tabs for every company, Sites reads Price and GP for one site; startTabOf falls back to Details', () => {
   assert.deepEqual(recipeTabs(true).map((t) => t.label), ['Details', 'Ingredients', 'Steps', 'Sites', 'Allergens and nutrition', 'Recipe card', 'Changes']);
-  assert.deepEqual(recipeTabs(false).map((t) => t.id), ['details', 'ingredients', 'steps', 'allergens', 'card', 'changes']);
+  assert.deepEqual(recipeTabs(false).map((t) => t.id), recipeTabs(true).map((t) => t.id), 'no tab is kept from a one site company');
+  assert.equal(recipeTabs(false).find((t) => t.id === 'sites').label, 'Price and GP');
   assert.equal(startTabOf(recipeTabs(true), 'sites'), 'sites');
-  assert.equal(startTabOf(recipeTabs(false), 'sites'), 'details');
+  assert.equal(startTabOf(recipeTabs(false), 'sites'), 'sites');
   assert.equal(startTabOf(recipeTabs(true), 'nonsense'), 'details');
   for (const t of recipeTabs(true)) { assert.equal(t.id, t.value); assert.equal(t.key, t.value); }
 });
@@ -427,13 +428,14 @@ test('the Head office target stands in on the Recipes screens when a recipe has 
   // 5.12.304: and the database's portions rule (usePortionsRule), so the plate follows what a sale takes
   assert.match(read('RecipeSitesTab.jsx'), /siteRowModel\(s, detail, map, hoRows \? headOfficeGpTarget\(hoRows, s\.id\) : null, yieldLive\)/);
   assert.match(read('RecipeSitesTab.jsx'), /const yieldLive = usePortionsRule\(\);/);
-  assert.match(read('RecipeDetailsTab.jsx'), /Leave empty to use the Head office target/);
+  assert.match(read('RecipeDetailsTab.jsx'), /Leave empty to use the \$\{single \? 'standard' : 'Head office'\} target/);
   assert.match(read('useHeadOfficeTargets.js'), /fetchTargets\(orgId\)/);
 });
 
 test('the Recipes list opens a recipe on Details, and Recipe missing opens it on Sites (5.12.205)', async () => {
   const fsm = await import('node:fs');
   const read = (f) => fsm.readFileSync(new URL(`../../backoffice/sections/produce/${f}`, import.meta.url), 'utf8');
-  assert.match(read('RecipeList.jsx'), /onOpen\?\.\(row\.id, \{ tab: 'details', siteId: oneId \}\)/);
+  // 5.12.318: a one site company's recipe opens on its ingredients, as its older screen did
+  assert.match(read('RecipeList.jsx'), /openIt\(row\.id, \{ tab: single \? 'ingredients' : 'details', siteId: oneId \}\)/);
   assert.match(read('RecipeMissing.jsx'), /onOpen\(rec, \{ tab: 'sites', siteId: row\.location_id \|\| null \}\)/);
 });

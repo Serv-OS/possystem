@@ -6,7 +6,7 @@
 // stock_report_par's.
 
 import { useState } from 'react';
-import { StockReportFrame, SiteTotalsTable, DrillTable, StockLoading, StockError, useStockReport } from './_stockKit';
+import { StockReportFrame, SiteTotalsTable, DrillTable, StockLoading, StockError, useStockReport, useOneSite } from './_stockKit';
 import { TabBar, Btn, EmptyLine } from '../stock/stockUi';
 import { useExportFlow } from './ExportStatus';
 import { col, withSites, siteNameOf, toggleSort, sortLoaded, notesOf, dayWords, rangeDaysCount, initialPick, initialSite } from '../../../lib/stock/reportView.js';
@@ -27,8 +27,9 @@ const STOCKOUT_DAYS = 93;
 const SORT_KEYS = { _on_hand: 'on_hand', _first: 'first_day', _last: 'last_day' };
 
 export default function StockPar({ orgId, sites, siteById, range, compare, layout, initialOpts, onExport, onShare, api }) {
+  const one = useOneSite();
   const [tab, setTab] = useState(() => initialPick(initialOpts, 'level', TABS.map((tb) => tb.id), 'below'));
-  const [site, setSite] = useState(() => initialSite(initialOpts, sites));
+  const [site, setSite] = useState(() => (one ? null : initialSite(initialOpts, sites)));
   const [sort, setSort] = useState(null);
 
   const tooLong = tab === 'stockout' && rangeDaysCount(range.fromDay, range.toDay) > STOCKOUT_DAYS;

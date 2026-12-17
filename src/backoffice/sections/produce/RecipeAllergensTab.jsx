@@ -7,6 +7,7 @@
 // a supplier item changed or an allergen left the recipe; Checked (stock_facts_signoff) stamps who
 // and when at that site. A From expander names each ingredient's supplier item. Print PPDS label
 // prints once the recipe is checked at that site (web-batches' BatchLabels in PPDS mode).
+// 5.12.318: a one site company has one answer, so it reads as a card, with where it comes from shown.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../../../store';
@@ -21,7 +22,7 @@ import { foodLawWords } from '../../../lib/foodLaw';
 import { activeText } from '../../../lib/venueWords.js';   // 5.12.314: UK and US words
 
 // 5.12.57: 'food labels' at a US venue (PPDS is the UK term).
-const note = () => `Rolled up per site from the supplier items each site actually buys. Ingredient declaration in weight order with allergens in bold, ${foodLawWords().recipeAllergenNote} Every channel reads it: POS, kiosk, online, QR, printed menus, HubRise.`;
+const note = (multi) => `${multi ? 'Rolled up per site from the supplier items each site actually buys' : 'Worked out from the supplier items you buy'}. Ingredient declaration in weight order with allergens in bold, ${foodLawWords().recipeAllergenNote} Every channel reads it: POS, kiosk, online, QR, printed menus, HubRise.`;
 const grey = { color: 'var(--t4)' };
 
 /** The declaration with every *word* in bold (the label renderer's marks). */
@@ -83,7 +84,7 @@ export default function RecipeAllergensTab({ detail, editable = false }) {
     setBusy(null);
     if (r.error) { say(r.error.message, 'error'); return; }
     const who = r.data?.checked_by_name || 'you';
-    say(`Checked by ${who} at ${row.site_name || sc.siteName(row.location_id)}. Every channel there shows these allergens.`);
+    say(sc.multi ? `Checked by ${who} at ${row.site_name || sc.siteName(row.location_id)}. Every channel there shows these allergens.` : `Checked by ${who}. Every channel shows these allergens.`);
     await load();
   };
 
@@ -91,8 +92,29 @@ export default function RecipeAllergensTab({ detail, editable = false }) {
     <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12 }}>
       <ErrorLine error={state.error} />
       {state.loading ? <div style={ui.card}><EmptyLine>Loading…</EmptyLine></div> : rows.length === 0 ? (
-        <div style={ui.card}><EmptyLine>No facts yet. Switch on a site on the Sites tab and the recipe's allergens roll up there.</EmptyLine></div>
-      ) : (
+        <div style={ui.card}><EmptyLine>{sc.multi ? "No facts yet. Switch on a site on the Sites tab and the recipe's allergens roll up there." : 'No allergens to show yet. Add the ingredients first.'}</EmptyLine></div>
+      ) : !sc.multi ? rows.map((row) => {
+        const w = factsWords(row, tz);
+        const canCheck = !!row.menu_item_id && sc.canEditSite(row.location_id, 'site_facts');
+        const saving = busy === `${row.location_id}|check`;
+        return (
+          <div key={`${row.location_id}|${row.menu_item_id || ''}`} style={{ ...ui.card, display: 'grid', gap: 16 }} data-testid="recipe-allergens-one-site">
+            <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+              {w.state === 'check_again' ? <Pill tone="warn">{w.words}</Pill> : <span style={{ fontSize: 17, color: 'var(--t2)' }}>{w.words}</span>}
+              <span style={{ flex: 1 }} />
+              {canCheck && (w.state !== 'checked' || editable) && <Btn kind={w.state === 'checked' ? 'ghost' : 'primary'} disabled={!!busy} onClick={() => check(row)}>{saving ? 'Saving…' : w.state === 'checked' ? 'Check again' : 'Checked'}</Btn>}
+              <Btn kind="soft" disabled={!signedOff(row) || !row.menu_item_id} title={signedOff(row) ? undefined : PPDS_NOT_CHECKED} onClick={() => setLabel({ siteId: row.location_id, menuItemId: row.menu_item_id })}>{foodLawWords().printFoodLabel}</Btn>
+            </div>
+            {!row.menu_item_id && <div style={ui.sub}>Pick the POS product on Price and GP, then the allergens can be checked.</div>}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 16, fontSize: 17 }}>
+              <div><div style={ui.label}>Allergens</div><b>{allergenWords(row.allergens) || 'None from the ingredients yet'}</b></div>
+              <div><div style={ui.label}>May contain</div>{allergenWords(row.may_contain) || 'None'}</div>
+              <div><div style={ui.label}>Kcal a portion</div>{row.kcal != null ? Math.round(Number(row.kcal)) : row.kcal_complete === false ? 'Not yet: an ingredient has no calories' : 'Not yet'}</div>
+            </div>
+            <FactsDetail row={row} tz={tz} />
+          </div>
+        );
+      }) : (
         <TableWrap minWidth={900}>
           <thead>
             <tr>
@@ -139,33 +161,7 @@ export default function RecipeAllergensTab({ detail, editable = false }) {
                   {isOpen && (
                     <tr>
                       <td colSpan={6} style={{ padding: '8px 12px 14px', background: 'var(--bg2)', borderBottom: '1px solid var(--bdr)' }}>
-                        <div style={{ display: 'grid', gap: 10 }}>
-                          <div>
-                            <div style={ui.label}>From</div>
-                            {(row.from || []).length === 0 ? <div style={ui.sub}>No supplier items carry facts for these ingredients yet.</div> : (
-                              <table style={{ borderCollapse: 'collapse', fontSize:16 }}>
-                                <thead><tr>{['Ingredient', 'Supplier', 'Allergens', 'May contain', 'Changed'].map((h) => <th key={h} style={{ textAlign: 'left', padding: '4px 10px 4px 0', color: 'var(--t3)', fontSize:15 }}>{h}</th>)}</tr></thead>
-                                <tbody>
-                                  {(row.from || []).map((f, i) => (
-                                    <tr key={`${f.item_name}|${f.supplier_name}|${i}`}>
-                                      <td style={{ padding: '3px 10px 3px 0', color: 'var(--t1)' }}>{f.item_name}</td>
-                                      <td style={{ padding: '3px 10px 3px 0', color: 'var(--t2)' }}>{f.supplier_name || <span style={grey}>Own facts</span>}</td>
-                                      <td style={{ padding: '3px 10px 3px 0' }}>{allergenWords(f.allergens) || <span style={grey}>None</span>}</td>
-                                      <td style={{ padding: '3px 10px 3px 0' }}>{allergenWords(f.may_contain) || <span style={grey}>None</span>}</td>
-                                      <td style={{ padding: '3px 0', color: 'var(--t3)' }}>{f.changed_at ? fmtVenueDate(f.changed_at, tz, { year: false }) : ''}</td>
-                                    </tr>
-                                  ))}
-                                </tbody>
-                              </table>
-                            )}
-                          </div>
-                          <div>
-                            <div style={ui.label}>Ingredient declaration</div>
-                            <div style={{ fontSize:16, lineHeight: 1.5, color: 'var(--t1)' }}><Declaration text={row.ingredients_text} /></div>
-                          </div>
-                          {(row.diets || []).length > 0 && <div style={ui.sub}>Suitable for: {row.diets.map((d) => String(d).replace(/_/g, ' ')).join(', ')}</div>}
-                          {row.nutrition && <Nutrition n={row.nutrition} portionG={row.portion_g} />}
-                        </div>
+                        <FactsDetail row={row} tz={tz} />
                       </td>
                     </tr>
                   )}
@@ -175,8 +171,41 @@ export default function RecipeAllergensTab({ detail, editable = false }) {
           </tbody>
         </TableWrap>
       )}
-      <div style={ui.sub}>{note()}</div>
+      <div style={ui.sub}>{note(sc.multi)}</div>
       {label && <BatchLabels siteId={label.siteId} mode="ppds" menuItemId={label.menuItemId} recipeId={recipe.id} onClose={() => setLabel(null)} />}
+    </div>
+  );
+}
+
+/** Which supplier item each allergen comes from, the ingredient declaration, and nutrition. */
+function FactsDetail({ row, tz }) {
+  return (
+    <div style={{ display: 'grid', gap: 10 }}>
+      <div>
+        <div style={ui.label}>From</div>
+        {(row.from || []).length === 0 ? <div style={ui.sub}>No supplier items carry facts for these ingredients yet.</div> : (
+          <table style={{ borderCollapse: 'collapse', fontSize:16 }}>
+            <thead><tr>{['Ingredient', 'Supplier', 'Allergens', 'May contain', 'Changed'].map((h) => <th key={h} style={{ textAlign: 'left', padding: '4px 10px 4px 0', color: 'var(--t3)', fontSize:15 }}>{h}</th>)}</tr></thead>
+            <tbody>
+              {(row.from || []).map((f, i) => (
+                <tr key={`${f.item_name}|${f.supplier_name}|${i}`}>
+                  <td style={{ padding: '3px 10px 3px 0', color: 'var(--t1)' }}>{f.item_name}</td>
+                  <td style={{ padding: '3px 10px 3px 0', color: 'var(--t2)' }}>{f.supplier_name || <span style={grey}>Own facts</span>}</td>
+                  <td style={{ padding: '3px 10px 3px 0' }}>{allergenWords(f.allergens) || <span style={grey}>None</span>}</td>
+                  <td style={{ padding: '3px 10px 3px 0' }}>{allergenWords(f.may_contain) || <span style={grey}>None</span>}</td>
+                  <td style={{ padding: '3px 0', color: 'var(--t3)' }}>{f.changed_at ? fmtVenueDate(f.changed_at, tz, { year: false }) : ''}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+      <div>
+        <div style={ui.label}>Ingredient declaration</div>
+        <div style={{ fontSize:16, lineHeight: 1.5, color: 'var(--t1)' }}><Declaration text={row.ingredients_text} /></div>
+      </div>
+      {(row.diets || []).length > 0 && <div style={ui.sub}>Suitable for: {row.diets.map((d) => String(d).replace(/_/g, ' ')).join(', ')}</div>}
+      {row.nutrition && <Nutrition n={row.nutrition} portionG={row.portion_g} />}
     </div>
   );
 }

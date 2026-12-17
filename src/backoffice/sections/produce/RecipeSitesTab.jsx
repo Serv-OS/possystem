@@ -14,6 +14,8 @@
 //   How           stock_batch_set_how; 'Made to order' is refused while the site holds the made item
 //                 (the Not yet dialog with the database's words)
 //
+// 5.12.318: a one site company gets RecipeThisSite instead: the same facts and saves as a form, no list.
+//
 // Company editors change all of it; everyone else sees it read only (RecipePage draws the lock
 // line). The database decides (stock_co__guard, need 'company'); the screen only greys.
 
@@ -29,6 +31,7 @@ import { sellableMenuItems, suggestTillProduct } from '../../../lib/stock/recipe
 import { headOfficeGpTarget } from '../../../lib/hq/targets';
 import { useHeadOfficeTargets } from './useHeadOfficeTargets';
 import usePortionsRule from './usePortionsRule';
+import RecipeThisSite from './RecipeThisSite';
 import { Btn, Pill, Modal, Notice, TableWrap, Th, SavedTick, useConfirm, uiSv as ui } from '../stock/stockUi';
 
 const tdStyle = { padding: '9px 10px', borderBottom: '1px solid var(--bdr)', fontSize:16, verticalAlign: 'top' };
@@ -39,11 +42,23 @@ const STRIP = 'How a recipe reaches a site: check it here, or add the product to
 const HO_HINT = 'From Head office, Targets (COGS %). Set Target GP on the Details tab to give this recipe its own.';
 const NOTE = 'Sale price here comes from the menu (read only). Where GP is under target, Price for target GP shows what the price would need to be.';
 
-export default function RecipeSitesTab({ detail, editable = false, reload, focusSiteId = null }) {
+export default function RecipeSitesTab(props) {
+  return useStockScope().multi ? <SitesTable {...props} /> : <RecipeThisSite {...props} />;
+}
+
+function SitesTable({ detail, editable = false, reload, focusSiteId = null }) {
   const sc = useStockScope();
   const showToast = useStore((s) => s.showToast);
   const recipe = useMemo(() => detail?.recipe || {}, [detail]);
   const madeRecipe = (recipe.kind || 'dish') !== 'dish';
+  // 5.12.318: what a site holds is in the made item's own unit (5,000 ml), never the recipe's yield unit (10 l)
+  const [baseUnit, setBaseUnit] = useState('');
+  useEffect(() => {
+    if (!madeRecipe || !recipe.output_item_id) return undefined;
+    let live = true;
+    stockApi.itemDetail(recipe.output_item_id).then((r) => { if (live && !r.error) setBaseUnit(r.data?.item?.base_unit || ''); });
+    return () => { live = false; };
+  }, [madeRecipe, recipe.output_item_id]);
   const sites = useMemo(() => [...(sc.sites || []), ...(sc.showClosed ? (sc.closedSites || []) : [])], [sc.sites, sc.closedSites, sc.showClosed]);
   const hoRows = useHeadOfficeTargets(sc.orgId);
   const yieldLive = usePortionsRule();
@@ -246,7 +261,7 @@ export default function RecipeSitesTab({ detail, editable = false, reload, focus
                       {savedKey === `${m.siteId}|how` && <SavedTick />}
                     </td>
                   )}
-                  {madeRecipe && <td style={{ ...tdStyle, ...num }}>{m.holds != null ? `${Math.round(m.holds * 1000) / 1000} ${recipe.yield_unit || ''}`.trim() : <span style={grey}>0</span>}</td>}
+                  {madeRecipe && <td style={{ ...tdStyle, ...num }}>{m.holds != null ? `${Math.round(m.holds * 1000) / 1000} ${baseUnit}`.trim() : <span style={grey}>0</span>}</td>}
                 </tr>
                 {err && <tr><td colSpan={cols} style={{ ...tdStyle, ...ui.err, paddingTop: 0 }}>{err}</td></tr>}
               </Fragment>

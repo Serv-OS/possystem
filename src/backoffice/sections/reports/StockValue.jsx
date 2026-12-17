@@ -11,14 +11,17 @@
 // markup out (decision 5), site rows keep each site's own cost.
 
 import { useState } from 'react';
-import { StockReportFrame, SiteTotalsTable, DrillTable, StockLoading, StockError, useStockReport } from './_stockKit';
+import { StockReportFrame, SiteTotalsTable, DrillTable, StockLoading, StockError, useStockReport, useOneSite } from './_stockKit';
 import { Btn, Segmented } from '../stock/stockUi';
 import { useExportFlow } from './ExportStatus';
 import { col, withSites, siteNameOf, crumbsFor, toggleSort, sortLoaded, notesOf, dayWords, initialPick, initialSite } from '../../../lib/stock/reportView.js';
 import { money } from '../../../lib/currency';
+import { oneSiteColumns } from '../../../lib/stock/oneSiteReports.js';
 
 const TITLE = 'Stock value';
 const SUB = 'Any past date, by site, category, area or legal company. Ledger value at the end of that day: on hand times the cost on the day.';
+// 5.12.318: one site: no site level, no legal companies, nothing on the road from another site
+const SUB_ONE = 'Any past date, by category or area. Ledger value at the end of that day: on hand times the cost on the day.';
 
 const TOTALS = [
   col('stock_value', 'Stock value', 'money'),
@@ -38,10 +41,15 @@ const LEGAL_COLS = [
   col('internal_margin', 'Kitchen margin taken out', 'money'), col('negative_value', 'Negative stock', 'money'), col('sites', 'Sites', 'int'),
 ];
 const VIEWS = [{ value: 'category', label: 'By category' }, { value: 'area', label: 'By area' }, { value: 'legal', label: 'By legal company' }];
+const VIEWS_ONE = VIEWS.filter((v) => v.value !== 'legal');
+const AREA_COLS_ONE = [col('name', 'Area'), col('value', 'Value', 'money')];
 const SORT_KEYS = { _qty: 'qty', _archived: 'archived' };
 const isDay = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 
 export default function StockValue({ orgId, sites, siteById, range, compare, layout, initialOpts, onExport, onShare, api }) {
+  const one = useOneSite();
+  const views = one ? VIEWS_ONE : VIEWS;
+  const onlySite = one ? (sites || [])[0] || null : null;
   // { key: range.toDay, value }: the picked day resets with the period. A See the report button or a
   // share link may hand the day ('at').
   const [atPick, setAtPick] = useState(() => {
@@ -49,15 +57,16 @@ export default function StockValue({ orgId, sites, siteById, range, compare, lay
     // Any past day (p_from is not used by this report), so a link's day is kept even past the period end.
     return isDay(at) ? { key: range.toDay, value: at } : null;
   });
-  const [view, setView] = useState(() => initialPick(initialOpts, 'view', ['category', 'area', 'legal'], 'category'));
+  const [view, setView] = useState(() => initialPick(initialOpts, 'view', views.map((v) => v.value), 'category'));
   const [drill, setDrill] = useState(() => {
-    const site = initialSite(initialOpts, sites);
+    const site = onlySite || initialSite(initialOpts, sites);
     return { level: site ? 'category' : 'site', site, category_id: null, category_name: null };
   });
   const [sort, setSort] = useState(null);
 
   const atDay = atPick && atPick.key === range.toDay && atPick.value ? atPick.value : range.toDay;
-  const level = drill.level;
+  // one site by area: the site level carries its areas (by_area), listed one a row
+  const level = one && view === 'area' ? 'site' : drill.level;
   const opts = { at_day: atDay, view, level, site: drill.site || undefined, category_id: drill.category_id || undefined };
   const args = { orgId, sites, from: range.fromDay, to: range.toDay, opts, compare };
   const rep = useStockReport(api, 'value', args) || {};
@@ -68,7 +77,7 @@ export default function StockValue({ orgId, sites, siteById, range, compare, lay
   const nameOf = (id) => siteNameOf(meta, siteById, id);
   const shownTotals = totals || [];
   const shownRows = withSites(rows, meta, siteById);
-  const crumbs = crumbsFor(drill, nameOf);
+  const crumbs = crumbsFor(drill, nameOf, {}, { one: one ? (view === 'area' ? 'By area' : 'By category') : null });
   const goTo = (id) => {
     if (id === 'company') setDrill({ level: 'site', site: null, category_id: null, category_name: null });
     else if (id === 'site') setDrill((d) => ({ level: 'category', site: d.site, category_id: null, category_name: null }));
@@ -79,14 +88,15 @@ export default function StockValue({ orgId, sites, siteById, range, compare, lay
 
   // Level 'site': one row per site with its categories across (the mockup's "sites down, categories across").
   // By area the site rows carry by_area (today only); by legal company the rows are one per legal company.
-  const siteMatrix = level === 'site' && view !== 'legal' ? matrixOf(shownRows, view === 'area' ? 'by_area' : 'by_category', view === 'area' ? 'area_id' : 'category_id') : null;
+  const areaRows = one && view === 'area' ? shownRows.flatMap((r) => (r.by_area || []).map((a) => ({ id: a.area_id || a.name, name: a.name || 'No area', value: a.value, currency: r.currency }))) : null;
+  const siteMatrix = !one && level === 'site' && view !== 'legal' ? matrixOf(shownRows, view === 'area' ? 'by_area' : 'by_category', view === 'area' ? 'area_id' : 'category_id') : null;
   const legalRows = level === 'site' && view === 'legal' ? shownRows.filter((r) => r.legal_company != null) : null;
   const itemRows = level === 'item' ? shownRows.map((r) => ({ ...r, _qty: r.unit ? `${r.qty ?? ''} ${r.unit}` : r.qty, _archived: r.archived ? 'Archived' : '' })) : null;
   const nowCompany = shownTotals.filter((t) => t.location_id == null);
   const notes = notesOf(meta);
 
   return (
-    <StockReportFrame title={TITLE} sub={SUB} meta={meta} extraLines={notes} onExport={ex.run} exportLabel={ex.atOnce ? 'Export CSV' : 'Export all rows as a file'} onShare={onShare ? share : undefined}>
+    <StockReportFrame title={TITLE} sub={one ? SUB_ONE : SUB} meta={meta} extraLines={notes} onExport={ex.run} exportLabel={ex.atOnce ? 'Export CSV' : 'Export all rows as a file'} onShare={onShare ? share : undefined}>
       <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
         <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize:16, color: 'var(--t3)' }}>
           At the end of
@@ -94,7 +104,7 @@ export default function StockValue({ orgId, sites, siteById, range, compare, lay
             onChange={(e) => setAtPick({ key: range.toDay, value: e.target.value || null })}
             style={{ padding: '6px 9px', borderRadius: 8, border: '1px solid var(--bdr2)', background: 'var(--bg2)', color: 'var(--t1)', fontFamily: 'inherit', fontSize:16 }} />
         </label>
-        <Segmented small value={view} options={VIEWS} onChange={(v) => { setView(v); goTo('company'); }} />
+        <Segmented small value={view} options={views} onChange={(v) => { setView(v); goTo(one ? 'site' : 'company'); }} />
         {view === 'area' && <span style={{ fontSize:15, color: 'var(--t4)' }}>By area is today only.</span>}
       </div>
 
@@ -103,13 +113,13 @@ export default function StockValue({ orgId, sites, siteById, range, compare, lay
 
       {totals && (
         <>
-          <SiteTotalsTable meta={meta} totals={shownTotals} columns={TOTALS} layout={layout} onSite={openSite} then={then?.totals || null} thenLoaded={thenLoaded} compare={compare} />
+          <SiteTotalsTable meta={meta} totals={shownTotals} columns={one ? oneSiteColumns(TOTALS, ['in_transit', 'total_value']) : TOTALS} layout={layout} onSite={openSite} then={then?.totals || null} thenLoaded={thenLoaded} compare={compare} />
           <div style={{ display: 'grid', gap: 4, fontSize:16, color: 'var(--t3)', margin: '8px 2px 14px' }}>
             {nowCompany.map((t, i) => (
               <div key={t.currency || i}>
                 Negative stock {money(t.negative_value || 0, t.currency)} and archived items still holding stock {money(t.archived_holding_value || 0, t.currency)}
-                {t.currency ? ` (${t.currency})` : ''}: shown apart, never taken off the total.
-                {t.company_value != null && (
+                {t.currency && !one ? ` (${t.currency})` : ''}: shown apart, never taken off the total.
+                {!one && t.company_value != null && (
                   <div>
                     Internal kitchen margin taken out: {money(t.internal_margin || 0, t.currency)}. Company value {money(t.company_value, t.currency)}
                     {' '}(stock and in transit at what it cost the group).
@@ -126,11 +136,15 @@ export default function StockValue({ orgId, sites, siteById, range, compare, lay
                 {i < crumbs.length - 1 ? <Btn kind="link" small onClick={() => goTo(c.id)}>{c.label}</Btn> : <b style={{ fontSize:16 }}>{c.label}</b>}
               </span>
             ))}
-            <span style={{ fontSize:15, color: 'var(--t4)' }}>{level === 'site' ? 'Click a site for its categories' : level === 'category' ? 'Click a category for its items' : 'Items by value'}</span>
+            <span style={{ fontSize:15, color: 'var(--t4)' }}>{areaRows ? 'What each area holds now' : level === 'site' ? 'Click a site for its categories' : level === 'category' ? 'Click a category for its items' : 'Items by value'}</span>
           </div>
 
           {level === 'site' && view !== 'legal' && siteMatrix && (
             <DrillTable columns={siteMatrix.columns} rows={sortLoaded(siteMatrix.rows, sort, SORT_KEYS)} next={next} onMore={more} busy={moreBusy} capped={capped} onRow={(r) => openSite(r.location_id)} sort={sort} onSort={(k) => setSort((s) => toggleSort(s, k))} />
+          )}
+          {areaRows && (
+            <DrillTable columns={AREA_COLS_ONE} rows={sortLoaded(areaRows, sort)} next={null} sort={sort} onSort={(k) => setSort((s) => toggleSort(s, k))}
+              empty="No areas yet. Set them up in Inventory, Stock areas." />
           )}
           {level === 'site' && view === 'legal' && legalRows && (
             <DrillTable columns={LEGAL_COLS} rows={sortLoaded(legalRows, sort, SORT_KEYS)} next={null} sort={sort} onSort={(k) => setSort((s) => toggleSort(s, k))}

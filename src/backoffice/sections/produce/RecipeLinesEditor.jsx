@@ -9,18 +9,20 @@
 // unit code), pack_id, packs, usable_pct, order_types, note }. Unit choices = the item's packs plus
 // the units of the same dimension (recipeRules.lineUnitOptions). itemPicker is { search(text) ->
 // rows of itemsPage, detail(itemId) -> itemDetail } so a new line gets its packs with one read.
-// lineCosts: { [key]: { cost, words } } from stock_recipe_cost, drawn after the '='. Nothing here
+// lineCosts: { [key]: { cost, words, unitWords } } drawn after the '=', from stock_recipe_cost or, 5.12.318,
+// worked out as you type (recipeLiveCost.js); byType then carries each order type's plate and GP. Nothing here
 // saves: the tab sends the lines through stockApi.saveRecipe.
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { RECIPE_ORDER_TYPES, ORDER_TYPE_LABELS, lineAppliesToOrderType } from '../../../lib/stock/costing';
-import { lineUnitOptions, newEditorLine } from '../../../lib/stock/recipeRules';
+import { lineUnitOptions, newEditorLine, pctWords } from '../../../lib/stock/recipeRules';
 import { stockApi } from '../../../lib/stock/stockApi';
 import { pickListPlace, PICK_ROWS } from '../../../lib/stock/pickListPlace';
 import { money } from '../../../lib/currency';
 import { Btn, Pill, uiSv as ui } from '../stock/stockUi';
 import { activeText, activeUsWords } from '../../../lib/venueWords.js';   // 5.12.314: UK and US words
+import { useStockScope } from '../../StockScope';
 
 const field = { ...ui.input };
 const off = (locked) => (locked ? { opacity: 0.55, cursor: 'not-allowed' } : null);
@@ -41,6 +43,7 @@ const EMPTY = Object.freeze([]);
 
 // 5.12.57: currency is the costing site's (RecipeIngredientsTab works it out); none is the active venue's.
 export default function RecipeLinesEditor({ lines, onChange, disabled = false, recipeType = 'MENU', orderTypeView = 'all', onOrderTypeView, lineCosts = {}, itemPicker, currency = null }) {
+  const sc = useStockScope();
   const list = useMemo(() => (Array.isArray(lines) ? lines : EMPTY), [lines]);
   const isDish = recipeType === 'MENU';
   const view = isDish ? (orderTypeView || 'all') : 'all';
@@ -76,7 +79,9 @@ export default function RecipeLinesEditor({ lines, onChange, disabled = false, r
               return (
                 <button key={ot} type="button" onClick={() => onOrderTypeView?.(ot)} style={otCard(view === ot)}>
                   <div style={otCardTop}>{ORDER_TYPE_LABELS[ot]}{extra ? ` · +${extra}` : ''}</div>
-                  <div style={otCardSub}>{c != null ? money(c, currency || undefined) : (extra ? `${extra} of its own` : 'Shared lines only')}</div>
+                  <div style={{ ...otCardSub, ...(c?.gpPct != null ? { color: c.below ? 'var(--red)' : 'var(--grn)' } : {}) }}>
+                    {c?.cost != null ? `${c.gpPct != null ? `GP ${pctWords(c.gpPct)} · ` : ''}${money(c.cost, currency || undefined)}` : (extra ? `${extra} of its own` : 'Shared lines only')}
+                  </div>
                 </button>
               );
             })}
@@ -107,7 +112,7 @@ export default function RecipeLinesEditor({ lines, onChange, disabled = false, r
                 <div style={{ flex: '1 1 160px', minWidth: 0 }}>
                   <div style={{ fontSize:16, color: 'var(--t1)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{l.name || 'Stock item'}</div>
                   <div style={{ fontSize:15, color: lc?.words ? 'var(--red)' : 'var(--t3)', marginTop: 1 }}>
-                    {lc?.words ? lc.words : (l.kind_at_site === 'MADE' ? 'made item' : `base unit ${l.base_unit || 'each'}`)}
+                    {lc?.words ? lc.words : lc?.unitWords ? lc.unitWords : (l.kind_at_site === 'MADE' ? 'made item' : `base unit ${l.base_unit || 'each'}`)}
                   </div>
                 </div>
                 <span style={{ fontSize:15, color: 'var(--t3)' }}>uses</span>
@@ -141,7 +146,7 @@ export default function RecipeLinesEditor({ lines, onChange, disabled = false, r
           );
         })}
       </div>
-      <ItemSearch search={itemPicker?.search} onPick={add} disabled={disabled} placeholder="Add an ingredient (search the company stock items)" />
+      <ItemSearch search={itemPicker?.search} onPick={add} disabled={disabled} placeholder={sc.multi ? 'Add an ingredient (search the company stock items)' : 'Add an ingredient (search your stock items)'} />
     </div>
   );
 }
@@ -226,7 +231,9 @@ export function SearchPick({ label = '', placeholder = 'Search', search, onPick,
       <input value={typing ? q : (label || '')} placeholder={placeholder} disabled={disabled} aria-label={placeholder}
         onFocus={() => { setTyping(true); setQ(''); }}
         onBlur={() => setTimeout(() => setTyping(false), 180)}
-        onChange={(e) => setQ(e.target.value)}
+        // 5.12.318: after a pick the box keeps the cursor, so typing or pressing it again opens the list again
+        onMouseDown={() => setTyping(true)}
+        onChange={(e) => { setTyping(true); setQ(e.target.value); }}
         style={{ ...field, ...off(disabled) }} />
       {open && place && typeof document !== 'undefined' && createPortal(
         <div role="listbox" data-pick-list onMouseDown={(e) => e.preventDefault()}
@@ -252,7 +259,9 @@ export function SearchPick({ label = '', placeholder = 'Search', search, onPick,
 }
 
 /** The company stock items search (stock_items_page), one row per item: name and its base unit. */
-export function ItemSearch({ orgId = null, search = null, onPick, disabled = false, label = '', placeholder = 'Search the company stock items', allowClear = false, style }) {
+export function ItemSearch({ orgId = null, search = null, onPick, disabled = false, label = '', placeholder = null, allowClear = false, style }) {
+  const sc = useStockScope();
+  const box = placeholder || (sc.multi ? 'Search the company stock items' : 'Search your stock items');
   const run = useMemo(() => {
     if (typeof search === 'function') return search;
     return async (text) => {
@@ -260,7 +269,7 @@ export function ItemSearch({ orgId = null, search = null, onPick, disabled = fal
       return (r.data?.rows || []).map((row) => ({ id: row.id, name: row.name + (row.name_suffix ? ` ${row.name_suffix}` : ''), hint: row.base_unit || '', row }));
     };
   }, [orgId, search]);
-  return <SearchPick label={label} placeholder={placeholder} search={run} onPick={(r) => onPick?.(r ? (r.row || r) : null)} disabled={disabled} allowClear={allowClear} style={style} />;
+  return <SearchPick label={label} placeholder={box} search={run} onPick={(r) => onPick?.(r ? (r.row || r) : null)} disabled={disabled} allowClear={allowClear} style={style} />;
 }
 
 /** The tag of a line's order types, for read only tables. */

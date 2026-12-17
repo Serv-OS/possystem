@@ -6,14 +6,16 @@
 // (the Daily trading rule). Red when over. Every figure is stock_report_budget's.
 
 import { useState } from 'react';
-import { StockReportFrame, SiteTotalsTable, DrillTable, StockLoading, StockError, useStockReport } from './_stockKit';
+import { StockReportFrame, SiteTotalsTable, DrillTable, StockLoading, StockError, useStockReport, useOneSite } from './_stockKit';
 import { TabBar, Btn, EmptyLine, Pill } from '../stock/stockUi';
 import { useExportFlow } from './ExportStatus';
 import { col, withSites, siteNameOf, toggleSort, sortLoaded, notesOf, weekWords, groupRows, initialPick, initialSite, fmtPct } from '../../../lib/stock/reportView.js';
 import { money } from '../../../lib/currency';
+import { oneSiteTabs } from '../../../lib/stock/oneSiteReports.js';
 
 const TITLE = 'Purchase budget';
 const SUB = 'Per site and week: the budget, what was ordered, % used and what is left, beside net sales. Red when over.';
+const SUB_ONE = SUB.replace('Per site and week:', 'Per week:');   // 5.12.318
 
 const TOTALS = [
   col('budget', 'Budget', 'money'), col('spent', 'Ordered', 'money', { hint: 'sent orders and delivery fees' }), col('pct_used', 'Used', 'pct'),
@@ -49,8 +51,10 @@ function BudgetBar({ row }) {
 }
 
 export default function StockBudget({ orgId, sites, siteById, range, compare, layout, initialOpts, onExport, onShare, api }) {
-  const [tab, setTab] = useState(() => initialPick(initialOpts, 'level', TABS.map((tb) => tb.id), 'site'));
-  const [site, setSite] = useState(() => initialSite(initialOpts, sites));
+  const one = useOneSite();
+  const tabs = one ? oneSiteTabs(TABS) : TABS;
+  const [tab, setTab] = useState(() => initialPick(initialOpts, 'level', tabs.map((tb) => tb.id), tabs[0].id));
+  const [site, setSite] = useState(() => (one ? null : initialSite(initialOpts, sites)));
   const [sort, setSort] = useState(null);
 
   const opts = { level: tab, site: site || undefined };
@@ -72,9 +76,9 @@ export default function StockBudget({ orgId, sites, siteById, range, compare, la
   const overSites = shownTotals.filter((t) => t.location_id != null && t.over === true);
 
   return (
-    <StockReportFrame title={TITLE} sub={SUB} meta={meta} extraLines={notes} onExport={ex.run} exportLabel={ex.atOnce ? 'Export CSV' : 'Export all rows as a file'} onShare={onShare ? share : undefined}>
+    <StockReportFrame title={TITLE} sub={one ? SUB_ONE : SUB} meta={meta} extraLines={notes} onExport={ex.run} exportLabel={ex.atOnce ? 'Export CSV' : 'Export all rows as a file'} onShare={onShare ? share : undefined}>
       <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
-        <TabBar tabs={TABS} value={tab} onChange={(t) => { setTab(t); setSort(null); }} />
+        {tabs.length > 1 && <TabBar tabs={tabs} value={tab} onChange={(t) => { setTab(t); setSort(null); }} />}
       </div>
 
       {error && <StockError error={error} />}
@@ -88,7 +92,7 @@ export default function StockBudget({ orgId, sites, siteById, range, compare, la
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', margin: '10px 2px' }}>
               <Pill tone="bad">Over budget</Pill>
               <span style={{ fontSize:16, color: 'var(--t2)' }}>
-                {overSites.map((t) => `${t.site || nameOf(t.location_id)} (${fmtPct(t.pct_used, 0) || 'over'})`).join(', ')}
+                {one ? (fmtPct(overSites[0].pct_used, 0) ? `${fmtPct(overSites[0].pct_used, 0)} of the budget used` : '') : overSites.map((t) => `${t.site || nameOf(t.location_id)} (${fmtPct(t.pct_used, 0) || 'over'})`).join(', ')}
               </span>
             </div>
           )}
@@ -103,7 +107,7 @@ export default function StockBudget({ orgId, sites, siteById, range, compare, la
               <div style={{ display: 'grid', gap: 14, marginBottom: 14 }}>
                 {weekGroups.map((g) => (
                   <div key={g.key} style={{ background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 14, padding: 16, display: 'grid', gap: 8 }}>
-                    <b style={{ fontSize:16 }}>{nameOf(g.key)}</b>
+                    <b style={{ fontSize:16 }}>{one ? 'Ordered against the budget' : nameOf(g.key)}</b>
                     {g.rows.map((r) => <BudgetBar key={r.week_start} row={r} />)}
                   </div>
                 ))}

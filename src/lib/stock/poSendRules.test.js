@@ -156,16 +156,17 @@ async function send(tables, opts = {}) {
   return { r, log, sent };
 }
 
-test('a one site company: today\'s email, no CC, no CSV, then the order is marked sent', async () => {
+test('a one site company (5.12.318): the same email as any company, CC and CSV too, then the order is marked sent', async () => {
   const { r, log, sent } = await send(tablesFor());
   assert.equal(r.ok, true);
   assert.equal(sent.length, 1);
   assert.equal(sent[0].url, 'https://ops.test/functions/v1/send-receipt');
-  assert.deepEqual(Object.keys(sent[0].body), ['to', 'subject', 'html', 'location_id']);
+  assert.deepEqual(sent[0].body.cc, ['cc@bakers.test']);
+  assert.equal(sent[0].body.attachments.length, 1);
   assert.equal(sent[0].body.subject, `Purchase order PO-7 ${EM} North`);
   assert.equal(sent[0].body.to, 'orders@bakers.test');
   assert.doesNotMatch(sent[0].body.html, /Delivery fee/);
-  assert.deepEqual(log, [{ table: 'purchase_orders', update: { status: 'SENT', ordered_at: '2026-10-22T10:00:00Z', updated_at: '2026-10-22T10:00:00Z' }, filters: [['location_id', L1, 'eq'], ['id', PO, 'eq']] }]);
+  assert.deepEqual(log.filter((x) => x.table), [{ table: 'purchase_orders', update: { status: 'SENT', ordered_at: '2026-10-22T10:00:00Z', updated_at: '2026-10-22T10:00:00Z' }, filters: [['location_id', L1, 'eq'], ['id', PO, 'eq']] }]);
 });
 
 test('a database before Drop 3 (no approvals, settings or company suppliers tables) still sends as today', async () => {
@@ -173,7 +174,7 @@ test('a database before Drop 3 (no approvals, settings or company suppliers tabl
   delete t.stock_po_approvals; delete t.stock_co_settings; delete t.stock_co_suppliers;
   const { r, sent } = await send(t);
   assert.equal(r.ok, true);
-  assert.deepEqual(Object.keys(sent[0].body), ['to', 'subject', 'html', 'location_id']);
+  assert.equal(sent.length, 1);
 });
 
 test('a multi site company: CC from the supplier row and the CSV attached, the fee line in both', async () => {
@@ -302,7 +303,8 @@ test('a multi site DRAFT goes through the order rule first: over the limit raise
   old.__rpc = () => ({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.stock_po_submit' } });
   assert.equal((await send(old)).r.ok, true, 'a database before Drop 3 sends as today');
   const one = await send(tablesFor());
-  assert.equal(one.log.some((x) => x.rpc), false, 'a one site company never asks the rule');
+  // 5.12.318: every function for every company: one site asks the order rule too (its approval limit)
+  assert.equal(one.log.some((x) => x.rpc === 'stock_po_submit'), true, 'a one site company asks the rule too');
 });
 
 test('the runner sends only a DRAFT: an order the screen sent already, or cancelled, is skipped with no email', async () => {

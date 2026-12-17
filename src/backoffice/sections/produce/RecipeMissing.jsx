@@ -5,7 +5,8 @@
 // (sales_day_sums, never closed_checks). Each row carries the database's suggestion (the same msm
 // product, the same master id, or the name within 15% on price). They never link by themselves:
 // tick and Link matched calls stock_recipe_link_products, which switches the recipe on at that site
-// when it is not and links the till product. A No match row takes a recipe picked by hand.
+// when it is not and links the till product. A No match row takes a recipe picked by hand, or (5.12.318) Make
+// a recipe, which starts one with the product linked. A one site company has no Site column.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../../../store';
@@ -13,7 +14,8 @@ import { money } from '../../../lib/currency';
 import { stockApi } from '../../../lib/stock/stockApi';
 import { siteList, sortSites, pageSites } from '../../../lib/stock/itemListRules';
 import { daysHeldWords } from '../../../lib/stock/recipeRules';
-import { suggestWords, linksOf, rowKey } from '../../../lib/stock/recipeMatch';
+import { suggestWords, linksOf, rowKey, sellableMenuItems } from '../../../lib/stock/recipeMatch';
+import { useSiteStockContext } from '../../../lib/stock/siteContext';
 import { useStockScope } from '../../StockScope';
 import { Btn, Notice, TableWrap, Th, Td, ShowMore, ErrorLine, EmptyLine, uiSv as ui } from '../stock/stockUi';
 import { SearchPick } from './RecipeLinesEditor';
@@ -39,6 +41,11 @@ export default function RecipeMissing({ onOpen = null, orgId: companyOrg = null 
   const siteIds = useMemo(() => sites.map((s) => s.id), [sites]);
   const sitesArg = useMemo(() => pageSites({ isAll: !!sc.isAll && !oneId, showClosed: !!sc.showClosed, scopeIds: siteIds }), [sc.isAll, sc.showClosed, oneId, siteIds]);
   const cur = (oneId ? sites.find((s) => s.id === oneId)?.currency : sites[0]?.currency) || undefined;
+
+  // with one site in view a size reads with its product's name in front ('Latte Large'), as on its menu
+  const { menuItems } = useSiteStockContext(oneId);
+  const names = useMemo(() => new Map(oneId ? sellableMenuItems(menuItems).map((p) => [p.id, p.name]) : []), [oneId, menuItems]);
+  const nameOf = (row) => names.get(String(row.menu_item_id)) || row.name;
 
   const [page, setPage] = useState({ key: null, rows: [], next: null, total: null, daysHeld: null, error: null });
   const [moreBusy, setMoreBusy] = useState(false);
@@ -148,13 +155,13 @@ export default function RecipeMissing({ onOpen = null, orgId: companyOrg = null 
       {!loading && page.daysHeld != null && <div style={{ ...ui.sub, marginBottom: 8 }}>{daysHeldWords(page.daysHeld)}</div>}
       {page.error && !loading && <div style={{ marginBottom: 12 }}><ErrorLine error={page.error} /></div>}
 
-      {!orgId ? <div style={card}><EmptyLine>{NO_COMPANY_WORDS}</EmptyLine></div> : loading ? <div style={card}><EmptyLine>Loading…</EmptyLine></div> : !rows.length ? <div style={card}><EmptyLine>Every POS product that sold here has a recipe. Nothing waits.</EmptyLine></div> : (
+      {!orgId ? <div style={card}><EmptyLine>{NO_COMPANY_WORDS}</EmptyLine></div> : loading ? <div style={card}><EmptyLine>Loading…</EmptyLine></div> : !rows.length ? <div style={card}><EmptyLine>Every POS product that sold{sc.multi ? ' here' : ''} has a recipe. Nothing waits.</EmptyLine></div> : (
         <>
-          <TableWrap minWidth={900}>
+          <TableWrap minWidth={sc.multi ? 900 : undefined}>
             <thead>
               <tr>
                 <Th><span aria-hidden="true" /></Th>
-                <Th>Site</Th>
+                {sc.multi && <Th>Site</Th>}
                 <Th>POS product</Th>
                 <Th right>Sold, 7 days</Th>
                 <Th right>Sales value</Th>
@@ -166,15 +173,15 @@ export default function RecipeMissing({ onOpen = null, orgId: companyOrg = null 
                 const k = rowKey(row);
                 const rec = recipeOf(row);
                 const pickedName = picked[k]?.name || null;
-                const words = pickedName || suggestWords(row, { fromSiteName: row.suggested ? fromSite[row.suggested.recipe_id] || '' : '' });
+                const words = pickedName || suggestWords(row, { fromSiteName: sc.multi && row.suggested ? fromSite[row.suggested.recipe_id] || '' : '' });
                 const bad = refused[k];
                 return (
                   <tr key={k}>
                     <Td>
                       <input type="checkbox" checked={ticked.has(k) && !!rec} disabled={!editor || !rec || busy} aria-label={`Link ${row.name}`} onChange={() => flip(k)} />
                     </Td>
-                    <Td>{row.site_name || sc.siteName(row.location_id) || ''}</Td>
-                    <Td strong>{row.name}</Td>
+                    {sc.multi && <Td>{row.site_name || sc.siteName(row.location_id) || ''}</Td>}
+                    <Td strong>{nameOf(row)}</Td>
                     <Td right num>{row.sold_7d != null ? Number(row.sold_7d).toLocaleString('en-GB') : ''}</Td>
                     <Td right num>{row.sales_7d_net != null ? money(row.sales_7d_net, cur) : ''}</Td>
                     <Td>
@@ -182,6 +189,9 @@ export default function RecipeMissing({ onOpen = null, orgId: companyOrg = null 
                         {rec ? <span>{words}</span> : <span style={grey}>No match</span>}
                         {rec && typeof onOpen === 'function' && (
                           <Btn small kind="link" onClick={() => onOpen(rec, { tab: 'sites', siteId: row.location_id || null })}>Open recipe</Btn>
+                        )}
+                        {!rec && editor && typeof onOpen === 'function' && (
+                          <Btn small kind="soft" onClick={() => onOpen('new', { tab: 'details', siteId: row.location_id || null, start: { menuItem: { id: String(row.menu_item_id), name: nameOf(row) } } })}>Make a recipe</Btn>
                         )}
                         {editor && (
                           <SearchPick label="" placeholder="Pick a recipe" search={searchRecipes} style={{ width: 220 }}
@@ -198,7 +208,7 @@ export default function RecipeMissing({ onOpen = null, orgId: companyOrg = null 
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 12, flexWrap: 'wrap' }}>
             {editor && <Btn kind="primary" disabled={busy || !linkable.length} onClick={linkMatched}>{busy ? 'Linking…' : 'Link matched'}</Btn>}
             {editor && linkable.length > 0 && <span style={ui.sub}>{linkable.length} checked</span>}
-            {!editor && <span style={ui.sub}>Linking a recipe is a company change. Ask {sc.editorsText || 'head office'}.</span>}
+            {!editor && <span style={ui.sub}>{sc.multi ? `Linking a recipe is a company change. Ask ${sc.editorsText || 'head office'}.` : 'Your sign in does not let you link recipes.'}</span>}
           </div>
           <div style={{ marginTop: 6 }}><ShowMore next={page.next} busy={moreBusy} onMore={more} /></div>
         </>

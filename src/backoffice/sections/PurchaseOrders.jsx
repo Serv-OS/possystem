@@ -1,9 +1,10 @@
 /**
  * PurchaseOrders: the Purchasing > Orders router (multi site stock Drop 3, v5.11.96, contract 3.2).
  *
- * A one site company gets today's screen (purchasing/PurchaseOrdersSite.jsx, moved there whole).
- * A multi site company gets the company Orders list with the site column and the approvals waiting
- * on top (purchasing/OrdersCompany.jsx). Loading while the scope loads.
+ * 5.12.318: every company gets the Orders list with the approvals waiting on top (purchasing/OrdersCompany.jsx;
+ * with 2 or more sites it has a Site column). Only a scope that could not be read gets the older one site
+ * screen (purchasing/PurchaseOrdersSite.jsx, whose order form the company list opens too). Loading while the
+ * scope loads.
  */
 
 import { useStockScope } from '../StockScope';

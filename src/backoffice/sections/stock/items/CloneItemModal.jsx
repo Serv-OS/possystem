@@ -9,6 +9,8 @@
 // SKU and barcode are left empty on the copy, so scans and imports still find the first one.
 // Each ticked site keeps how it gets the item (Purchased or made, Sold directly: cloneSiteKinds), so
 // a copy of a made item is made too.
+// 5.12.318: a one site company has no Sites choice (the copy starts at its one site), and the copy's prices
+// and its main supplier are the ones the site pays and orders from (oneSiteItem.js).
 
 import { useMemo, useState } from 'react';
 import { useStore } from '../../../../store';
@@ -16,6 +18,7 @@ import { useStockScope } from '../../../StockScope';
 import { stockApi } from '../../../../lib/stock/stockApi';
 import { cloneSiteKinds } from '../../../../lib/stock/itemPageRules';
 import { agreedCopy } from '../../../../lib/stock/agreedPriceRules';
+import { sitePrice, usedPackId } from '../../../../lib/stock/oneSiteItem';
 import { Btn, Modal, Field, SiteChecklist, Notice, uiSv as ui } from '../stockUi';
 
 /** Packs in an order where a pack's parent is always saved before it. */
@@ -46,7 +49,10 @@ export default function CloneItemModal({ detail, sites, onDone, onClose }) {
     return ids.length ? ids : list.map((s) => s.id);
   }, [list, sc.scopeSites]);
   const [name, setName] = useState(`${item.name || 'Item'} (copy)`);
-  const [ids, setIds] = useState(preTicked);
+  const [picked, setIds] = useState(preTicked);
+  const one = !sc.multi;
+  const oneId = sc.oneSite?.id || null;
+  const ids = one ? [oneId].filter(Boolean) : picked;
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState(null);
   const say = (words, tone = 'success') => { try { showToast?.(words, tone); } catch { /* no toast, no harm */ } };
@@ -98,20 +104,22 @@ export default function CloneItemModal({ detail, sites, onDone, onClose }) {
       if (r.error) { failed.push(`Its unit bridges did not save: ${r.error.message}`); break; }
     }
     const siIds = {};
+    const used = one ? usedPackId(detail, oneId) : null;
     for (const si of (detail?.supplier_items || []).filter((x) => x && !x.archived_at)) {
       const r = await stockApi.saveSupplierItem({
         item_id: newId, supplier_id: si.supplier_id, location_id: loc,
         supplier_sku: si.sku || null, supplier_product_name: si.supplier_product_name || null, pack_description: si.pack_description || null,
         pack_qty: Number(si.pack_qty) || 1, inner_qty: Number(si.inner_qty) || 1, inner_unit: si.inner_unit,
-        pack_price: Number(si.pack_price) || 0, currency: si.currency, purchase_vat_rate: si.purchase_vat_rate ?? null,
+        pack_price: Number(one ? sitePrice(si, oneId).price : si.pack_price) || 0, currency: si.currency, purchase_vat_rate: si.purchase_vat_rate ?? null,
         price_includes_tax: si.price_includes_tax === true,
         // agreed prices: the copy keeps the pack's Agreed until and Allowed difference
         ...agreedCopy(si),
+        ...(one && si.id === used ? { site: { is_preferred: true } } : {}),
       }, null, 'inventory');
       if (r.error) { failed.push(`Its suppliers did not save: ${r.error.message}`); break; }
       siIds[si.id] = r.data?.id || null;
     }
-    const mainNew = item.main_supplier_item_id ? siIds[item.main_supplier_item_id] : null;
+    const mainNew = !one && item.main_supplier_item_id ? siIds[item.main_supplier_item_id] : null;
     if (mainNew) {
       const r = await stockApi.saveItem({ item: { id: newId, location_id: loc, main_supplier_item_id: mainNew }, version });
       if (r.error) failed.push(`Its main supplier did not save: ${r.error.message}`);
@@ -120,20 +128,21 @@ export default function CloneItemModal({ detail, sites, onDone, onClose }) {
     setBusy(false);
     const n = ticked.length;
     if (failed.length) say(`Item saved. ${failed.join(' ')}`, 'error');
+    else if (one) say(`${name.trim()} saved. It is on the count sheet and Order pad now.`);
     else say(`${name.trim()} saved. It is on ${n} site${n === 1 ? "'s" : "s'"} count sheet${n === 1 ? '' : 's'} and Order pad${n === 1 ? '' : 's'} now.`);
     onDone?.(newId);
   };
 
   return (
-    <Modal title={`Clone ${item.name || 'item'}`} sub="A copy of this item with its packs and suppliers. Choose the sites it starts at." onClose={busy ? () => {} : onClose} width={560}
+    <Modal title={`Clone ${item.name || 'item'}`} sub={one ? 'A copy of this item with its packs and suppliers.' : 'A copy of this item with its packs and suppliers. Choose the sites it starts at.'} onClose={busy ? () => {} : onClose} width={560}
       footer={<><span style={{ flex: 1 }} /><Btn onClick={onClose} disabled={busy}>Cancel</Btn><Btn kind="primary" onClick={run} disabled={busy}>{busy ? 'Saving…' : 'Clone'}</Btn></>}>
       <Field label="Name" hint="SKU and barcode are left empty, so scans and imports still find the first one.">
         <input value={name} onChange={(e) => setName(e.target.value)} style={ui.input} />
       </Field>
-      <Field label="Sites" hint="Already checked from the picker.">
+      {!one && <Field label="Sites" hint="Already checked from the picker.">
         <SiteChecklist sites={list} value={ids} onChange={setIds}
           groups={(sc.groups || []).map((g) => ({ id: g.id, name: g.name, location_ids: g.locationIds || g.location_ids || [] }))} />
-      </Field>
+      </Field>}
       {problem && <Notice tone="bad">{problem}</Notice>}
     </Modal>
   );

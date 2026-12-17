@@ -111,6 +111,39 @@ export const fetchPurchaseOrders = async (locationId = null, limit = 100) => {
   return { data: (pos || []).map((r) => ({ ...poFromRow(r), lines: linesByPo[r.id] || [] })), error: null };
 };
 
+/** One order with its lines, whatever its age (the list above reads the newest 100). { data: order | null, error }. */
+export const fetchPurchaseOrder = async (poId, locationId = null) => {
+  if (isMock || !supabase || !poId) return { data: null, error: null };
+  locationId = await ensureLoc(locationId);
+  if (!locationId) return { data: null, error: null };
+  const { data: row, error } = await supabase.from('purchase_orders').select('*').eq('location_id', locationId).eq('id', poId).maybeSingle();
+  if (error || !row) return { data: null, error: error || null };
+  const { data: lines, error: lineErr } = await supabase.from('po_lines').select('*').eq('location_id', locationId).eq('po_id', poId).order('sort_order').order('id').limit(1000);
+  if (lineErr) return { data: null, error: lineErr };
+  return { data: { ...poFromRow(row), lines: (lines || []).map(poLineFromRow) }, error: null };
+};
+
+/**
+ * The comments on a site's own supplier row ({ read: true, notes }), which stock_supplier_detail leaves out.
+ * 5.12.318: with one site they are the supplier's comments (the older one site form wrote them there).
+ */
+export const fetchSupplierNotes = async (siteSupplierId, locationId) => {
+  if (isMock || !supabase || !siteSupplierId || !locationId) return { read: false, notes: null };
+  try {
+    const { data, error } = await supabase.from('suppliers').select('notes').eq('location_id', locationId).eq('id', siteSupplierId).maybeSingle();
+    return error || !data ? { read: false, notes: null } : { read: true, notes: data.notes ?? null };
+  } catch { return { read: false, notes: null }; }
+};
+
+/** How many lines each of these orders has: { orderId: n }. {} when it cannot be read (the list just leaves it out). */
+export const fetchOrderLineCounts = async (poIds) => {
+  const ids = [...new Set((poIds || []).filter(Boolean))].slice(0, 300);
+  if (isMock || !supabase || !ids.length) return {};
+  const { data, error } = await supabase.from('purchase_orders').select('id, po_lines(count)').in('id', ids);
+  if (error) return {};
+  return Object.fromEntries((data || []).filter((r) => r.po_lines?.[0]?.count != null).map((r) => [r.id, Number(r.po_lines[0].count)]));
+};
+
 /** Create or update a PO header + replace its lines. Returns { data: po, error }. */
 export const savePurchaseOrder = async (po, lines, locationId = null) => {
   if (isMock || !supabase) return { data: null, error: null };
@@ -780,6 +813,8 @@ export const postInvoice = async (header, lines, locationId = null, { areaId = n
         supplier_id: header.supplierId || null, invoice_number: header.invoiceNumber || null, invoice_date: header.invoiceDate || null,
         ocr_confidence: header.ocrConfidence ?? null, subtotal: header.subtotal ?? null, tax: header.tax ?? null, total: header.total ?? null,
         raw_json: header.rawJson || null, image_path: header.imagePath || null, po_id: header.poId || null,
+        // 5.12.318: the invoice inbox file this came from, so the inbox says Posted (stock_post_invoice (d))
+        ...(header.inboxId ? { inbox_id: header.inboxId } : {}),
       },
       p_lines: rpcLines, p_receipts: receipts, p_area_id: landIn || null,
     });

@@ -29,12 +29,14 @@ import { activeWord } from '../../../lib/venueWords.js';   // 5.12.314: UK and U
 // v5.11.65: this screen is about what SUPPLIERS charge. A recipe roll up (a made item's cost moving
 // because an ingredient did) topped the list as +100% with no supplier involved, and the source
 // printed as a raw enum. Deliveries, invoices and catalogue prices only, in words.
+const COST_WORDS = "How each product's cost has moved, biggest movers first. Prices per pack, from every priced delivery and invoice.";
 const PRICE_SOURCES = new Set(['PO_RECEIPT', 'INVOICE', 'CATALOG']);
 const SOURCE_LABEL = { PO_RECEIPT: 'Delivery', INVOICE: 'Invoice', get CATALOG() { return activeWord('Catalogue'); } };
 const field = { background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 6, padding: '8px 10px', fontSize:16, outline: 'none', boxSizing: 'border-box' };
 
 // v5.11.89 (multi site stock Drop 1): siteId is the picker's site (the signed in venue for a one site company).
-export default function PriceChangesSite({ siteId = null } = {}) {
+// 5.12.318: inTab: the Cost per unit tab of Price changes (every company), under that page's own title.
+export default function PriceChangesSite({ siteId = null, inTab = false } = {}) {
   const { openReport, canOpenReports } = useStockScope();
   // 5.12.57: this site's money (its own currency, not the signed in venue's), in place of the import.
   const { money } = useSiteMoney(siteId);
@@ -112,15 +114,16 @@ export default function PriceChangesSite({ siteId = null } = {}) {
     .sort((a, b) => Math.abs(b.deltaPct) - Math.abs(a.deltaPct)),
   [rows, itemById, perPack, onlyRises, q]);
 
+  const report = canOpenReports && locId ? (
+    <button type="button" onClick={() => openReport({ report: 'stock_prices', sites: { kind: 'sites', ids: [locId] }, period: 'last-week' })}
+      style={{ background: 'transparent', border: 'none', padding: 0, color: 'var(--acc)', fontSize:17, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>See the report</button>
+  ) : null;
+
   return (
-    <div style={{ padding: '28px 32px 48px' }}>
-      <PageHeader title="Price changes"
-        subtitle="How each product's cost has moved, biggest movers first. Prices per pack, from every priced delivery and invoice.">
-        {canOpenReports && locId && (
-          <button type="button" onClick={() => openReport({ report: 'stock_prices', sites: { kind: 'sites', ids: [locId] }, period: 'last-week' })}
-            style={{ background: 'transparent', border: 'none', padding: 0, color: 'var(--acc)', fontSize:17, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>See the report</button>
-        )}
-      </PageHeader>
+    <div style={inTab ? undefined : { padding: '28px 32px 48px' }}>
+      {inTab
+        ? <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'baseline', fontSize: 17, color: 'var(--t2)' }}><span>{COST_WORDS}</span>{report}</div>
+        : <PageHeader title="Price changes" subtitle={COST_WORDS}>{report}</PageHeader>}
       <div style={{ display: 'flex', gap: 10, margin: '14px 0', alignItems: 'center', flexWrap: 'wrap' }}>
         <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search product…" style={{ ...field, width: 220 }} />
         <select value={days} onChange={e => setDays(Number(e.target.value))} style={{ ...field, cursor: 'pointer' }}>

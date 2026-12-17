@@ -7,14 +7,16 @@
 // stock_report_days_on_hand's.
 
 import { useState } from 'react';
-import { StockReportFrame, SiteTotalsTable, DrillTable, StockLoading, StockError, useStockReport } from './_stockKit';
+import { StockReportFrame, SiteTotalsTable, DrillTable, StockLoading, StockError, useStockReport, useOneSite } from './_stockKit';
 import { TabBar, Btn, Segmented, EmptyLine } from '../stock/stockUi';
 import { useExportFlow } from './ExportStatus';
 import { col, withSites, siteNameOf, currencyOf, toggleSort, sortLoaded, notesOf, dayWords, transferWords, initialPick, initialSite } from '../../../lib/stock/reportView.js';
 import { money } from '../../../lib/currency';
+import { oneSiteColumns, oneSiteTabs } from '../../../lib/stock/oneSiteReports.js';
 
 const TITLE = 'Days on hand, slow and dead stock';
 const SUB = 'Stock value now over the average daily cost of use in the last 28 days, per site and category. Slow and dead stock with where it could go.';
+const SUB_ONE = 'Stock value now over the average daily cost of use in the last 28 days, by category, and the stock that is not moving.';   // 5.12.318
 
 const TOTALS = [
   col('stock_value_now', 'Stock value now', 'money'), col('daily_use', 'Daily use', 'money', { hint: '28 day average' }),
@@ -34,9 +36,11 @@ const dohWords = (v) => (v == null ? 'No use' : Number(v).toLocaleString('en-GB'
 const turnWords = (v) => (v == null ? '' : Number(v).toLocaleString('en-GB', { maximumFractionDigits: 1 }));
 
 export default function StockDaysOnHand({ orgId, sites, siteById, range, compare, layout, initialOpts, onExport, onShare, api }) {
-  const [tab, setTab] = useState(() => initialPick(initialOpts, 'level', TABS.map((tb) => tb.id), 'site'));
+  const one = useOneSite();
+  const tabs = one ? oneSiteTabs(TABS) : TABS;
+  const [tab, setTab] = useState(() => initialPick(initialOpts, 'level', tabs.map((tb) => tb.id), tabs[0].id));
   const [idle, setIdle] = useState(() => initialPick(initialOpts, 'idle_days', [14, 30, 60], 30));
-  const [site, setSite] = useState(() => initialSite(initialOpts, sites));
+  const [site, setSite] = useState(() => (one ? null : initialSite(initialOpts, sites)));
   const [sort, setSort] = useState(null);
 
   const opts = { level: tab, site: site || undefined, idle_days: idle };
@@ -61,9 +65,9 @@ export default function StockDaysOnHand({ orgId, sites, siteById, range, compare
   const notes = notesOf(meta);
 
   return (
-    <StockReportFrame title={TITLE} sub={SUB} meta={meta} extraLines={notes} onExport={ex.run} exportLabel={ex.atOnce ? 'Export CSV' : 'Export all rows as a file'} onShare={onShare ? share : undefined}>
+    <StockReportFrame title={TITLE} sub={one ? SUB_ONE : SUB} meta={meta} extraLines={notes} onExport={ex.run} exportLabel={ex.atOnce ? 'Export CSV' : 'Export all rows as a file'} onShare={onShare ? share : undefined}>
       <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
-        <TabBar tabs={TABS} value={tab} onChange={(t) => { setTab(t); setSort(null); }} />
+        <TabBar tabs={tabs} value={tab} onChange={(t) => { setTab(t); setSort(null); }} />
         {tab === 'slow' && <Segmented small value={idle} options={IDLE} onChange={(v) => { setIdle(v); setSort(null); }} />}
       </div>
 
@@ -82,9 +86,9 @@ export default function StockDaysOnHand({ orgId, sites, siteById, range, compare
               <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', margin: '12px 0 10px' }}>
                 <b style={{ fontSize:17 }}>{tab === 'category' ? 'By category' : `No use in ${idle} days`}{site ? ` at ${nameOf(site)}` : ''}</b>
                 {site && <Btn kind="link" small onClick={() => { setSite(null); setSort(null); }}>Every site</Btn>}
-                {tab === 'slow' && <span style={{ fontSize:15, color: 'var(--t4)' }}>Biggest value tied up first. A Transfer to suggestion names a site in scope that used the item in the last 28 days.</span>}
+                {tab === 'slow' && <span style={{ fontSize:15, color: 'var(--t4)' }}>{one ? 'Biggest value tied up first.' : 'Biggest value tied up first. A Transfer to suggestion names a site in scope that used the item in the last 28 days.'}</span>}
               </div>
-              <DrillTable columns={tab === 'category' ? CATEGORY_COLS : SLOW_COLS} rows={sortLoaded(shownRows, sort, SORT_KEYS)} next={next} onMore={more} busy={moreBusy} capped={capped} sort={sort} onSort={(k) => setSort((s) => toggleSort(s, k))} />
+              <DrillTable columns={tab === 'category' ? CATEGORY_COLS : one ? oneSiteColumns(SLOW_COLS, ['_transfer']) : SLOW_COLS} rows={sortLoaded(shownRows, sort, SORT_KEYS)} next={next} onMore={more} busy={moreBusy} capped={capped} sort={sort} onSort={(k) => setSort((s) => toggleSort(s, k))} />
             </>
           )}
           {tab === 'site' && <EmptyLine>Pick By category or Slow and dead, or click a site.</EmptyLine>}

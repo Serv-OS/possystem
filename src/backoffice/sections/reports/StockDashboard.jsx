@@ -20,14 +20,15 @@ import { useStore } from '../../../store';
 import { CATEGORIES } from './Catalog';
 import { LATER_WORDS } from '../../../lib/stock/reportLink';
 import { SegToggle, Callout } from './reportKit';
-import { StockReportFrame, SiteTotalsTable, CompareDelta, NeedsUpdateLine, useStockReport, exportCsvNow } from './_stockKit';
+import { StockReportFrame, SiteTotalsTable, CompareDelta, NeedsUpdateLine, useStockReport, useOneSite, exportCsvNow } from './_stockKit';
 import { Btn, Pill, TableWrap, Th, Td, ErrorLine, EmptyLine, ui } from '../stock/stockUi';
 import { stockApi } from '../../../lib/stock/stockApi';
 import StockKeyItemTiles from './StockKeyItemTiles';
 import StockSiteLeague from './StockSiteLeague';
 import StockTargetsPanel from './StockTargetsPanel';
+import { oneSiteText, oneSiteTotals } from '../../../lib/stock/oneSiteReports.js';
 import {
-  RULES_LINE, DEMO_LINE, DEMO_SALES_LINE, NOT_SHOWN, PER_CURRENCY_LINE, REPORTS_NOTE, BY_TYPE_ACTUAL_NOTE, GP_MODES,
+  RULES_LINE, RULES_LINE_ONE, REPORTS_NOTE_ONE, DEMO_LINE, DEMO_SALES_LINE, NOT_SHOWN, PER_CURRENCY_LINE, REPORTS_NOTE, BY_TYPE_ACTUAL_NOTE, GP_MODES,
   cardBlocks, compareRowFor, compareTotalsOf, dashboardArgs, subLine, scopeWords, periodWords,
   groupAttention, attentionSitesWords, attentionWhere, byTypeRows, reportGrid, wholeMoney, pctText, siteNameOf,
 } from '../../../lib/stock/dashboardRules';
@@ -64,6 +65,7 @@ export default function StockDashboard({
   onOpenReport, onSites, onShare, api,
 }) {
   const showToast = useStore((s) => s.showToast);
+  const one = useOneSite();   // 5.12.318: the same dashboard for one site
   const [mode, setMode] = useState('gp');
   const [targetsOpen, setTargetsOpen] = useState(false);
   const [fixing, setFixing] = useState({});   // { [location_id]: 'busy' | 'done' }
@@ -88,14 +90,14 @@ export default function StockDashboard({
 
   const canEditTargets = level === 'all';
   const scope = scopeWords(sites, siteById, groups);
-  const sub = subLine({ scope, period: periodWords(range), compare });
+  const sub = subLine({ one, scope: one ? siteNameOf(siteById, (sites || [])[0], '') : scope, period: periodWords(range), compare });
   const blocks = cardBlocks(totals, { mode });
   const thenTotals = compareTotalsOf(report);
   const demo = meta?.demo_left_out === true;
   const mixed = meta?.mixed_currency === true || blocks.length > 1;
-  const grid = useMemo(() => reportGrid(CATEGORIES, LATER_WORDS), []);
+  const grid = useMemo(() => reportGrid(CATEGORIES, LATER_WORDS, { one }), [one]);
   const league = Array.isArray(rows?.league) ? rows.league : [];
-  const attention = groupAttention(rows?.attention);
+  const attention = groupAttention(rows?.attention, { one });
   const byType = byTypeRows(rows?.by_type);
   const oneCurrency = Array.isArray(meta?.currencies) && meta.currencies.length === 1 ? meta.currencies[0] : (blocks.length === 1 ? blocks[0].currency : null);
   const ready = !!totals && !loading;
@@ -108,7 +110,7 @@ export default function StockDashboard({
     if (onSites) onSites([locationId]);
     else open('stock_home', null, [locationId]);
   };
-  const exportNow = ready && Array.isArray(totals) && totals.length ? () => exportCsvNow('dashboard', meta, totals, []) : null;
+  const exportNow = ready && Array.isArray(totals) && totals.length ? () => exportCsvNow('dashboard', meta, one ? oneSiteTotals(totals) : totals, []) : null;
 
   const fix = async (s) => {
     if (!s?.location_id) return;
@@ -116,11 +118,11 @@ export default function StockDashboard({
     const r = await stockApi.resyncSite(s.location_id);
     if (r.error) {
       setFixing((f) => ({ ...f, [s.location_id]: null }));
-      showToast?.(r.error.message || 'It did not start. Try again.', 'error');
+      showToast?.((one ? oneSiteText(r.error.message) : r.error.message) || 'It did not start. Try again.', 'error');
       return;
     }
     setFixing((f) => ({ ...f, [s.location_id]: 'done' }));
-    showToast?.(`${s.site || siteNameOf(siteById, s.location_id)} catching up. The site matches its company records within a minute.`, 'success');
+    showToast?.(one ? 'Catching up. Your items match their records within a minute.' : `${s.site || siteNameOf(siteById, s.location_id)} catching up. The site matches its company records within a minute.`, 'success');
   };
 
   return (
@@ -130,16 +132,16 @@ export default function StockDashboard({
           <SegToggle value={mode} onChange={setMode} options={GP_MODES} />
           <span style={note}>{mode === 'gp' ? 'GP % on the cards' : 'Cost of sales % on the cards'}</span>
           <span style={{ flex: 1 }} />
-          <Btn kind="soft" small onClick={() => setTargetsOpen(true)} title={canEditTargets ? 'Targets and key items' : 'Targets and key items, read only'}>
+          <Btn kind="soft" small onClick={() => setTargetsOpen(true)} title={canEditTargets ? 'Targets and key items' : one ? 'Targets and key items. Only the owner can change them' : 'Targets and key items, read only'}>
             {canEditTargets ? 'Targets' : 'Targets (read only)'}
           </Btn>
         </div>
 
         {needsUpdate && <NeedsUpdateLine />}
         {error && !needsUpdate && <ErrorLine error={error} />}
-        {!totals && loading && <EmptyLine>Loading the dashboard: every site on its own business day{'…'}</EmptyLine>}
-        {!totals && !loading && !error && !needsUpdate && <EmptyLine>Pick the sites and a period to see the dashboard.</EmptyLine>}
-        {ready && !blocks.length && !error && <EmptyLine>No company total came back for these sites.</EmptyLine>}
+        {!totals && loading && <EmptyLine>{one ? 'Loading the dashboard' : 'Loading the dashboard: every site on its own business day'}{'…'}</EmptyLine>}
+        {!totals && !loading && !error && !needsUpdate && <EmptyLine>{one ? 'Pick a period to see the dashboard.' : 'Pick the sites and a period to see the dashboard.'}</EmptyLine>}
+        {ready && !blocks.length && !error && <EmptyLine>{one ? 'Nothing came back for these days.' : 'No company total came back for these sites.'}</EmptyLine>}
 
         {!!totals && (
           <>
@@ -163,7 +165,7 @@ export default function StockDashboard({
 
             <StockKeyItemTiles keyItems={rows?.key_items} onOpenReport={open} onOpenTargets={() => setTargetsOpen(true)} canEdit={canEditTargets} />
 
-            {layout === 'total'
+            {layout === 'total' && !one
               ? (
                 <div style={{ marginBottom: 16 }}>
                   <SiteTotalsTable meta={meta} totals={totals} columns={meta?.columns || []} layout="total" rag={TOTALS_RAG} onSite={openSite}
@@ -179,7 +181,7 @@ export default function StockDashboard({
                   <span style={note}>{attention.length ? `${attention.reduce((a, g) => a + g.count, 0).toLocaleString('en-GB')} things to look at` : 'Nothing waiting'}</span>
                 </div>
                 <div style={{ padding: '6px 16px 12px' }}>
-                  {!attention.length && <EmptyLine>Nothing needs attention in this scope.</EmptyLine>}
+                  {!attention.length && <EmptyLine>{one ? 'Nothing needs attention.' : 'Nothing needs attention in this scope.'}</EmptyLine>}
                   {attention.map((g) => (
                     <div key={g.kind} style={{ padding: '9px 0', borderBottom: '1px solid var(--bdr)' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -187,7 +189,7 @@ export default function StockDashboard({
                           ? <button type="button" onClick={() => open(g.report, g.opts)} style={{ border: 'none', background: 'transparent', padding: 0, font: 'inherit', fontWeight: 700, color: 'var(--acc)', cursor: 'pointer' }}>{g.label}</button>
                           : <span style={{ fontWeight: 700, color: 'var(--t1)' }}>{g.label}</span>}
                         <Pill tone={g.kind === 'demo_history' ? 'neutral' : 'warn'}>{g.count.toLocaleString('en-GB')}</Pill>
-                        <span style={{ ...note, flex: 1 }}>{attentionSitesWords(g.sites)}</span>
+                        <span style={{ ...note, flex: 1 }}>{one ? (attentionWhere(g) ? '' : g.sites[0]?.words || '') : attentionSitesWords(g.sites)}</span>
                       </div>
                       {attentionWhere(g) && <div style={{ ...note, marginTop: 3 }}>{g.sites.length === 1 && g.sites[0].words ? `${g.sites[0].words} ` : ''}{attentionWhere(g)}.</div>}
                       {g.fixable && (
@@ -196,12 +198,12 @@ export default function StockDashboard({
                             const st = fixing[s.location_id];
                             return (
                               <span key={s.location_id || s.site} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize:16 }}>
-                                <span style={{ color: 'var(--t2)' }}>{s.site}</span>
+                                {!one && <span style={{ color: 'var(--t2)' }}>{s.site}</span>}
                                 {st === 'done'
-                                  ? <Pill tone="neutral">{`${s.site} catching up`}</Pill>
+                                  ? <Pill tone="neutral">{one ? 'Catching up' : `${s.site} catching up`}</Pill>
                                   : canFix
                                     ? <Btn kind="soft" small disabled={st === 'busy'} onClick={() => fix(s)}>{st === 'busy' ? 'Starting…' : 'Fix'}</Btn>
-                                    : <span style={ui.grey}>Fix needs Stock control All sites</span>}
+                                    : <span style={ui.grey}>{one ? 'A login that can change Inventory can fix it' : 'Fix needs Stock control All sites'}</span>}
                               </span>
                             );
                           })}
@@ -252,8 +254,8 @@ export default function StockDashboard({
 
             <div style={{ ...card, marginBottom: 16 }} data-testid="stock-all-reports">
               <div style={cardHead}>
-                <h3 style={cardTitle}>All 20 reports</h3>
-                <span style={note}>{REPORTS_NOTE}</span>
+                <h3 style={cardTitle}>{one ? `All ${grid.length} reports` : 'All 20 reports'}</h3>
+                <span style={note}>{one ? REPORTS_NOTE_ONE : REPORTS_NOTE}</span>
               </div>
               <div style={rgrid}>
                 {grid.map((r) => (
@@ -268,7 +270,7 @@ export default function StockDashboard({
             </div>
 
             <Callout>
-              <b style={{ color: 'var(--t1)' }}>The rules behind every number.</b> {RULES_LINE.replace(/^The rules behind every number\. /, '')}
+              <b style={{ color: 'var(--t1)' }}>The rules behind every number.</b> {(one ? RULES_LINE_ONE : RULES_LINE).replace(/^The rules behind every number\. /, '')}
               {demo && <> <b style={{ color: 'var(--t1)' }}>{DEMO_LINE}.</b></>}
             </Callout>
           </>

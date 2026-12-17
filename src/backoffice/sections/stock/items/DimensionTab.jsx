@@ -12,6 +12,7 @@
 
 import { useState } from 'react';
 import { useStore } from '../../../../store';
+import { useStockScope } from '../../../StockScope';
 import { stockApi } from '../../../../lib/stock/stockApi';
 import { reportSave } from '../../../../lib/saveHealth';
 import { unitDimension } from '../../../../lib/stock/units';
@@ -31,6 +32,7 @@ function UnitSelect({ value, onChange, style, disabled, siteId = null }) {
 
 export default function DimensionTab({ detail, homeSiteId, locked = false, reload }) {
   const showToast = useStore(s => s.showToast);
+  const sc = useStockScope();
   const itemId = detail?.item?.id || null;
   const baseUnit = detail?.item?.base_unit || 'each';
   const [row, setRow] = useState({ fromQty: 1, fromUnit: baseUnit, toQty: '', toUnit: 'g' });
@@ -51,8 +53,8 @@ export default function DimensionTab({ detail, homeSiteId, locked = false, reloa
     if (r.error) { showToast?.(r.error.message, 'error'); if (r.conflict) reload?.(); return; }
     // `partial` means the bridge saved but a site's cost recompute did not. Clear the form and
     // reload anyway: treating it as a failure would leave people saving a row that already exists.
-    const partial = r.data?.partial || null;
-    const note = queuedNote(r.queued);
+    const partial = sc.multi ? r.data?.partial || null : null;   // its words count sites; one site reads the note
+    const note = queuedNote(r.queued, { one: !sc.multi });
     if (partial) showToast?.(partial, 'warning');
     else if (note) showToast?.(`Saved. ${note}`, 'success');
     setRow({ fromQty: 1, fromUnit: baseUnit, toQty: '', toUnit: 'g' });

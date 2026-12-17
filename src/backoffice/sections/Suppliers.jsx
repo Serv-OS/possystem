@@ -1,11 +1,11 @@
 /**
- * Suppliers (Purchasing > Suppliers): the router (multi site stock Drop 1, contract 3.4).
+ * Suppliers (Purchasing > Suppliers): the router (multi site stock Drop 1, contract 3.4; 5.12.318: one set of
+ * screens for every company, one site or many).
  *
  *   scope not loaded yet  the Loading line
- *   one site company      SuppliersSplit: today's screen, field for field and word for word
- *                         (src/lib/stock/oneSiteIdentitySuppliers.test.js proves it)
- *   a supplier open       SupplierPage (Details, Sites, Order rules, Items, Changes)
- *   otherwise             SupplierList: the one company list for the sites in the picker
+ *   scope not read        SuppliersSplit: the older one site screen, so suppliers still open
+ *   a supplier open       SupplierPage (with one site: Details, Delivery days, Items, Changes)
+ *   otherwise             SupplierList
  */
 
 import { useEffect, useState } from 'react';
@@ -16,7 +16,7 @@ import SupplierPage from './stock/suppliers/SupplierPage';
 
 /**
  * Another screen asked for one supplier (an item's Suppliers tab, through go('suppliers', { open })):
- * it is taken once and opened, so a later visit starts on the list. Multi site companies only.
+ * it is taken once and opened, so a later visit starts on the list.
  */
 function OpenOnArrival({ take, onOpen }) {
   useEffect(() => { const o = take?.('suppliers'); if (o?.id) onOpen(o); }, [take, onOpen]);

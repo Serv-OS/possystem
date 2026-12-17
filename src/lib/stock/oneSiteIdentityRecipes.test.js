@@ -7,8 +7,8 @@
 //  1. The text proof: produce/RecipesSite.jsx is main 3cde2fbd's src/backoffice/sections/Recipes.jsx
 //     moved whole. Remove the two RecipeFactsLine lines (each exactly once), undo the path and name
 //     edits on the text from its first import line, and the sha256 is main's.
-//  2. The router: Loading while the scope loads, then today's screen for a one site company before
-//     anything else; the company screens only for a multi site company.
+//  2. The router (5.12.318): Loading while the scope loads, RecipesSite only for a scope that could not be
+//     read, then the one set of screens for every company, one site or many.
 //  3. The render proof: main's text (rebuilt by 1), the moved file and the router are each rendered
 //     in node (JSX compiled with rolldown, the database and the store replaced by quiet stand ins,
 //     RecipeFactsLine a stand in that draws nothing, as the real one does while the database answers
@@ -87,20 +87,22 @@ test('the moved file imports nothing new but RecipeFactsLine, and keeps every on
   assert.doesNotMatch(moved.slice(head.length), /stockApi|RecipeList|RecipePage|recipeRules|recipesPage|Recipe missing|All sites/);
 });
 
-test('the router: Loading while the scope loads, then today\'s screen for a one site company before anything else', () => {
+test('the router: Loading, the older screen only for a scope that could not be read, then the same screens for every company', () => {
   const src = fs.readFileSync(ROUTER, 'utf8');
   assert.match(src, /export default function Recipes\(\{ orgCtx = null, siteId = null \} = \{\}\) \{/);
   const body = src.slice(src.indexOf('export default function Recipes('));
-  const lines = body.split('\n').slice(1, 5).map((l) => l.trim());
+  const lines = body.split('\n').slice(1, 8).map((l) => l.trim()).filter((l) => !l.startsWith('//'));
   assert.deepEqual(lines, [
     'const sc = useStockScope();',
-    "const [open, setOpen] = useState(null); // { recipeId, tab, siteId } ('new' for a new recipe)",
+    "const [open, setOpen] = useState(null); // { recipeId, tab, siteId, start } ('new' for a new recipe)",
+    'const [kept, setKept] = useState(null); // the list as it was left',
     "if (!sc.ready) return <div style={{ padding: 16, color: 'var(--t3)', fontSize:16 }}>Loading…</div>;",
-    'if (!sc.multi) return <RecipesSite siteId={siteId} />;',
-  ], 'no other hook or render runs before the one site branch');
+    'if (!sc.company) return <RecipesSite siteId={siteId} />;',
+  ], 'the scope decides, and never by how many sites there are');
+  assert.doesNotMatch(body, /sc\.multi/, 'one site or many: the same screens');
   assert.match(src, /if \(!open && sc\.peekOpen\?\.\('recipes'\)\?\.recipeId\) return <OpenOnArrival take=\{sc\.takeOpen\} onOpen=\{setOpen\} \/>;/);
-  assert.match(src, /if \(open\) return <RecipePage recipeId=\{open\.recipeId\} startTab=\{open\.tab \|\| 'sites'\} focusSiteId=\{open\.siteId \|\| null\} orgCtx=\{orgCtx\} onBack=\{\(\) => setOpen\(null\)\} onOpenRecipe=\{\(recipeId, opts = \{\}\) => setOpen\(\{ recipeId, \.\.\.opts \}\)\} \/>;/);
-  assert.match(src, /return <RecipeList orgCtx=\{orgCtx\} onOpen=\{\(recipeId, opts = \{\}\) => setOpen\(\{ recipeId, \.\.\.opts \}\)\} \/>;/);
+  assert.match(src, /if \(open\) return <RecipePage key=\{open\.recipeId\} recipeId=\{open\.recipeId\} startTab=\{open\.tab \|\| 'sites'\} focusSiteId=\{open\.siteId \|\| null\} start=\{open\.start \|\| null\} orgCtx=\{orgCtx\} onBack=\{\(\) => setOpen\(null\)\} onOpenRecipe=\{\(recipeId, opts = \{\}\) => setOpen\(\{ recipeId, \.\.\.opts \}\)\} \/>;/);
+  assert.match(src, /return <RecipeList orgCtx=\{orgCtx\} kept=\{kept\} onKeep=\{setKept\} onOpen=\{\(recipeId, opts = \{\}\) => setOpen\(\{ recipeId, \.\.\.opts \}\)\} \/>;/);
   assert.match(src, /import RecipesSite from '\.\/produce\/RecipesSite';/);
   assert.match(src, /const o = take\?\.\('recipes'\); if \(o\?\.recipeId\) onOpen\(o\);/, 'taken once, opened only with its id');
   assert.equal(count(body, 'return '), 5, 'five answers: loading, one site, a recipe asked for, a recipe page, the list');

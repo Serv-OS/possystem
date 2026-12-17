@@ -4,7 +4,7 @@
  * (itemPageRules.test.js). The screens in src/backoffice/sections/stock/items/ only draw what these
  * answer and call the save functions.
  *
- *   itemTabs(multi)                        the tabs, in order ('Sites' only in a multi site company)
+ *   itemTabs(multi, { made })              the tabs, in order ('Sites' reads 'Stock and price' for one site)
  *   FIELD_WORDS                            change log field names in plain words
  *   conflictRows(draft, fresh, fieldWords) the fields where two versions differ
  *   onTopRows(loaded, draft, fresh, fieldWords) "someone saved first": the fields THEY changed that
@@ -38,15 +38,22 @@ const TABS = Object.freeze([
   Object.freeze({ id: 'usedin', value: 'usedin', key: 'usedin', label: 'Used in' }),
   Object.freeze({ id: 'changes', value: 'changes', key: 'changes', label: 'Changes' }),
 ]);
+const RECIPE_TAB = Object.freeze({ id: 'recipe', value: 'recipe', key: 'recipe', label: 'Recipe' });
 
 /**
- * Details, Packs, Suppliers, Sites, Used in, Changes. Sites reads This site for a one site company. Each tab is
- * { id, value, key, label }: stockUi TabBar reads id and label.
+ * Details, Packs, Suppliers, Sites, Used in, Changes. Sites reads Stock and price for a one site company. Each tab is
+ * { id, value, key, label }: stockUi TabBar reads id and label. made: the item is made here somewhere, so
+ * its Recipe tab shows too (what goes into it, beside what it goes into).
  */
-export function itemTabs(multi) {
-  // 5.12.318: a one site company has the same tabs; what is set at its site sits under This site
-  return multi ? TABS.slice() : TABS.map((t) => (t.value === 'sites' ? { ...t, label: 'This site' } : t));
+export function itemTabs(multi, { made = false } = {}) {
+  // 5.12.318: a one site company has the same tabs; what is set at its site sits under Stock and price
+  const tabs = multi ? TABS.slice() : TABS.map((t) => (t.value === 'sites' ? { ...t, label: 'Stock and price' } : t));
+  if (made) tabs.splice(tabs.findIndex((t) => t.value === 'usedin'), 0, RECIPE_TAB);
+  return tabs;
 }
+
+/** Is the item made here at any site of the read (a batch or made to order)? */
+export const madeAnywhere = (detail) => (detail?.sites || []).some((s) => !!s?.supply_mode && s.supply_mode !== 'bought');
 
 /** The tab the page opens on: the asked one when it is there, else Details. */
 export function startTabOf(tabs, wanted) {
@@ -105,6 +112,12 @@ export const FIELD_WORDS = Object.freeze({
   facts_checked_at: 'Checked',
   facts_checked_by_name: 'Checked by',
   facts_source: 'Allergens come from',
+});
+
+/** 5.12.318: the change log's words that name a company or a site, for a company with one site. */
+const ONE_FIELD_WORDS = Object.freeze({
+  on_here: 'In use', counted_here: 'Tracked', why_on: 'Why it is here', price_here: 'Price', pack_price: 'Price',
+  supplier_here: 'Supplier', main_supplier_item_id: 'Main supplier', current_cost: 'Cost',
 });
 
 /** Where an item's allergens come from (stock_co_items.facts_source) in words. */
@@ -723,9 +736,10 @@ export function siteDraftOf(detail, siteId) {
   };
 }
 
-/** The tail of a save toast when sites were queued: '3 sites catch up within a minute.'; '' for none. */
-export function queuedNote(queued) {
+/** The tail of a save toast when sites were queued: '3 sites catch up within a minute.'; '' for none. one: no count of sites. */
+export function queuedNote(queued, { one = false } = {}) {
   const list = Array.isArray(queued) ? queued : [];
+  if (one) return list.length ? 'It catches up within a minute.' : '';
   const n = new Set(list.map((q) => q?.location_id).filter(Boolean)).size || list.length;
   if (!n) return '';
   return n === 1 ? '1 site catches up within a minute.' : `${n} sites catch up within a minute.`;
@@ -733,7 +747,7 @@ export function queuedNote(queued) {
 
 // ── Details ──────────────────────────────────────────────────────────────────
 
-const DETAIL_KEYS = Object.freeze(['name', 'category_id', 'type', 'base_unit', 'sku', 'barcode', 'purchase_vat_rate',
+const DETAIL_KEYS = Object.freeze(['name', 'category_id', 'accounting_group', 'type', 'base_unit', 'sku', 'barcode', 'purchase_vat_rate',
   'shelf_life_days', 'notes', 'exclude_from_gp', 'key_item', 'returns_to_shelf', 'allergens']);
 
 /** The Details form from a company item row. */
@@ -742,6 +756,7 @@ export function detailsDraft(item) {
   return {
     name: i.name || '',
     category_id: i.category_id || null,
+    accounting_group: i.accounting_group || '',
     type: i.type || null,
     base_unit: i.base_unit || 'each',
     sku: i.sku || '',
@@ -774,12 +789,12 @@ export function detailsPatch(draft, item) {
     shelf = n;
   }
   const clean = {
-    name: text(d.name), category_id: d.category_id || null, type: d.type || null, base_unit: d.base_unit || before.base_unit,
+    name: text(d.name), category_id: d.category_id || null, accounting_group: text(d.accounting_group), type: d.type || null, base_unit: d.base_unit || before.base_unit,
     sku: text(d.sku), barcode: text(d.barcode), purchase_vat_rate: num(d.purchase_vat_rate), shelf_life_days: shelf,
     notes: text(d.notes), exclude_from_gp: d.exclude_from_gp === true, key_item: d.key_item === true,
     returns_to_shelf: d.returns_to_shelf === true, allergens: Array.isArray(d.allergens) ? d.allergens.slice() : [],
   };
-  const was = { ...before, sku: text(before.sku), barcode: text(before.barcode), notes: text(before.notes),
+  const was = { ...before, accounting_group: text(before.accounting_group), sku: text(before.sku), barcode: text(before.barcode), notes: text(before.notes),
     shelf_life_days: before.shelf_life_days === '' ? null : Number(before.shelf_life_days) };
   for (const k of DETAIL_KEYS) {
     if (k === 'purchase_vat_rate' ? !sameRate(clean[k], was[k]) : !sameValue(clean[k], was[k])) patch[k] = clean[k];
@@ -802,19 +817,21 @@ const human = (field) => { const s = String(field || '').replace(/_/g, ' ').trim
 
 /**
  * One change log row (stock_changes_page) as { who, what, old, new }. opts: { countPack, baseUnit,
- * currency, tz, names } so prices and pars read in the pack people use.
+ * currency, tz, names, one } so prices and pars read in the pack people use. one: a company with one
+ * site, so no row names it and no word says "here" or "company".
  */
 export function changeWords(row, siteById, opts = {}) {
   const r = row || {};
-  const site = siteNameOf(siteById, r.location_id);
+  const one = opts?.one === true;
+  const site = one ? '' : siteNameOf(siteById, r.location_id);
   const field = r.field || '';
   const who = (r.who_name && String(r.who_name).trim()) || SOURCE_WORDS[r.source] || 'ServOS';
   if (r.kind === 'cost' || field === 'current_cost') {
-    return { who, what: withSite('Cost here', site), old: r.before == null ? '' : valueWords('current_cost', r.before, opts), new: valueWords('current_cost', r.after, opts) };
+    return { who, what: withSite(one ? 'Cost' : 'Cost here', site), old: r.before == null ? '' : valueWords('current_cost', r.before, opts), new: valueWords('current_cost', r.after, opts) };
   }
   if (field === 'on_here') {
     const on = r.after === true || r.after === 'true';
-    return { who, what: on ? (site ? `Turned on at ${site}` : 'Turned on') : (site ? `Turned off at ${site}` : 'Turned off'), old: on ? 'Off' : 'On', new: on ? 'On' : 'Off' };
+    return { who, what: on ? (site ? `Turned on at ${site}` : one ? 'In use again' : 'Turned on') : (site ? `Turned off at ${site}` : one ? 'Taken out of use' : 'Turned off'), old: on ? 'Off' : 'On', new: on ? 'On' : 'Off' };
   }
   if (field === 'created') return { who, what: withSite('Made', site), old: '', new: '' };
   if (field === 'suggestion') return { who, what: 'Suggested a change', old: '', new: valueWords('suggestion', r.after, opts) };
@@ -823,7 +840,7 @@ export function changeWords(row, siteById, opts = {}) {
   const linkOnly = (v) => v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length > 0
     && Object.values(v).every((x) => x == null || (typeof x === 'string' && UUID.test(x)));
   if (!field && (linkOnly(r.after) || linkOnly(r.before))) return { who, what: site ? `Set up at ${site}` : 'Set up', old: '', new: '' };
-  const label = itemFieldWords(opts?.currency)[field] || human(field); // 5.12.57: the row's site words
+  const label = (one && ONE_FIELD_WORDS[field]) || itemFieldWords(opts?.currency)[field] || human(field); // 5.12.57: the row's site words
   return { who, what: withSite(label, site), old: valueWords(field, r.before, opts), new: valueWords(field, r.after, opts) };
 }
 

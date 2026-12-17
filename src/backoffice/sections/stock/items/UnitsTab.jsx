@@ -16,6 +16,7 @@
 
 import { useState } from 'react';
 import { useStore } from '../../../../store';
+import { useStockScope } from '../../../StockScope';
 import { stockApi } from '../../../../lib/stock/stockApi';
 import { reportSave } from '../../../../lib/saveHealth';
 import { queuedNote, packsOf } from '../../../../lib/stock/itemPageRules';
@@ -32,6 +33,7 @@ const offLook = (locked) => (locked ? { opacity: 0.55, cursor: 'not-allowed' } :
 export default function UnitsTab({ detail, homeSiteId, locked = false, reload }) {
   const glass = stockPlaceholders(useSiteCurrency(homeSiteId)).glass; // 5.12.57: '6 fl oz glass' at a US site
   const showToast = useStore(s => s.showToast);
+  const sc = useStockScope();
   const itemId = detail?.item?.id || null;
   const baseUnit = detail?.item?.base_unit || 'each';
   const [row, setRow] = useState({ name: '', qty: '', of: baseUnit });
@@ -58,7 +60,7 @@ export default function UnitsTab({ detail, homeSiteId, locked = false, reload })
     setAdding(false);
     reportSave('packaging unit', r.error);
     if (r.error) { showToast?.('Could not add unit: ' + (r.error.message || r.error), 'error'); if (r.conflict) reload?.(); return; }
-    const note = queuedNote(r.queued);
+    const note = queuedNote(r.queued, { one: !sc.multi });
     showToast?.(`Unit added: ${row.name.trim()}${note ? `. ${note}` : ''}`, 'success');
     setRow({ name: '', qty: '', of: baseUnit });
     reload?.();

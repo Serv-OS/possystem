@@ -1,7 +1,7 @@
 // src/lib/stock/goLiveRules.js
 //
-// MULTI SITE STOCK, Drop 1 (migration 20261024a): the pure rules behind Inventory > Overview in a
-// multi site company. No data, no React: the screens hand in what the database answered.
+// MULTI SITE STOCK, Drop 1 (migration 20261024a): the pure rules behind Inventory > Overview. No data,
+// no React: the screens hand in what the database answered.
 //
 //   The go live plan of one site (map 4.21, design 2.4 and A19): five steps in order. 'Copy a site'
 //   and 'Opening count' tick themselves from stock_golive_plan's facts; company editors set the
@@ -9,8 +9,8 @@
 //   The All sites cards (map 4.21, contract 3.5 and 4.4): Needs attention, Set up health, Go live.
 //   The company cost rule card: the company rule and the owner only site override.
 //
-// A one site company never reaches any of this: overviewMode answers 'one_site' and Overview is
-// today's screen. Unit tested in goLiveRules.test.js.
+// 5.12.318: a one site company gets the one site view with all of it but the All sites cards; only a
+// scope that could not be read answers 'one_site' (the older screen). Unit tested in goLiveRules.test.js.
 
 import { normCostRule } from './phase0Rules.js';
 import { getActiveCurrencyCode } from '../currency.js';
@@ -25,6 +25,8 @@ export const GOLIVE_STEPS = Object.freeze([
   Object.freeze({ step: 'side_by_side', label: 'Two weeks side by side', auto: false }),
   Object.freeze({ step: 'switch_off', label: 'Switch the old system off', auto: false }),
 ]);
+/** 5.12.318: the steps that name another site or a trainer, as a one site company reads them. */
+export const ONE_SITE_STEPS = Object.freeze({ copy_site: 'Add your stock items', train_the_trainer: 'Train the team' });
 export const GOLIVE_STEP_KEYS = Object.freeze(GOLIVE_STEPS.map((s) => s.step));
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -119,7 +121,7 @@ export function planLines(plan, todayIso = todayIn(), { one = false } = {}) {
     const state = stepState({ ...(row || {}), step: def.step }, facts, todayIso);
     const line = {
       // 5.12.318: a one site company has no other site to copy from: the same step, the same fact
-      step: def.step, label: one && def.step === 'copy_site' ? 'Add your stock items' : def.label, auto: def.auto, state,
+      step: def.step, label: (one && ONE_SITE_STEPS[def.step]) || def.label, auto: def.auto, state,
       // ticked by the facts, not by a person (the card then shows no tick box to undo it)
       tickedItself: state === 'done' && !row?.done_at,
       dueDay: isoDay(row?.due_day), doneAt: row?.done_at || null, doneByName: row?.done_by_name || null,
@@ -134,9 +136,22 @@ export function stepsLeft(plan, todayIso = todayIn()) {
   return planLines(plan, todayIso).filter((l) => l.state !== 'done').length;
 }
 
-/** Does the site's Overview show the plan? When it has steps, or nothing is on there yet. */
-export function planShows(plan) {
+/**
+ * Does the site's Overview show the plan? When it has steps, or nothing is on there yet.
+ * one (5.12.318): a one site company: while it is going live (nothing on yet, or no count approved yet),
+ * or while a plan somebody started still has a step open. stock_golive_plan answers all five steps with
+ * empty days for a site that never had a plan, so only a saved step counts: a company that has run its
+ * stock for a year never grows a go live card.
+ */
+export function planShows(plan, { one = false } = {}) {
   if (!plan || typeof plan !== 'object') return false;
+  if (one) {
+    const steps = Array.isArray(plan.steps) ? plan.steps : [];
+    const started = steps.some((s) => s && (s.row_version != null || s.due_day || s.done_at));
+    const facts = plan.facts || {};
+    const goingLive = (facts.items_on != null && num(facts.items_on) === 0) || (facts.approved_counts != null && num(facts.approved_counts) === 0);
+    return goingLive || (started && planLines(plan, '', { one }).some((l) => l.state !== 'done'));
+  }
   if (Array.isArray(plan.steps) && plan.steps.length > 0) return true;
   return !!plan.facts && plan.facts.items_on != null && num(plan.facts.items_on) === 0;
 }

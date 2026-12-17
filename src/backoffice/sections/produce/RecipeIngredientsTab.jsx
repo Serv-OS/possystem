@@ -6,6 +6,12 @@
 // equals the drainer and the reports). The cost table reads the saved lines; the editor below
 // changes them and Save lines sends them all in one stock_save_recipe call (the company form).
 // Make sizes (stock_make_sizes) and, for dishes, the option rules (RecipeOptionsEditor) sit under.
+//
+// 5.12.318: with one site in view (a one site company, or one site picked under Cost at) the plate, the GP of
+// every order type and the cost beside each line are worked out as you type (RecipeCostStrip, recipeLiveCost.js),
+// as the older one site screen did, with the allergen line and its Checked button under the lines
+// (RecipeFactsLine). A one site company has no Cost at box; the table of saved costs shows there only when the
+// site's costs could not be read. Lines typed and not saved are never left without asking (onDirty).
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../../../store';
@@ -17,9 +23,16 @@ import {
   editorLinesOf, toCompanyLines, costAtOptions, costSiteOf, missingWords, totalLabel, perYieldLabel, kindToType, sizesMadeWords,
   plateLabel,
 } from '../../../lib/stock/recipeRules';
+import { unusableCompanyLine, costNotWorkedOut, sizesDoneWords } from '../../../lib/stock/oneSiteRecipeTools';
+import { liveCosts } from '../../../lib/stock/recipeLiveCost';
 import { perPortion, salePortions } from '../../../lib/stock/costing';
+import { headOfficeGpTarget } from '../../../lib/hq/targets';
+import { useHeadOfficeTargets } from './useHeadOfficeTargets';
 import usePortionsRule from './usePortionsRule';
-import { Btn, TableWrap, Th, Td, ErrorLine, uiSv as ui } from '../stock/stockUi';
+import useSiteRecipes, { useItemPicker } from './useSiteRecipes';
+import RecipeCostStrip from './RecipeCostStrip';
+import RecipeFactsLine from './RecipeFactsLine';
+import { Btn, Notice, TableWrap, Th, Td, ErrorLine, uiSv as ui } from '../stock/stockUi';
 import RecipeLinesEditor, { OrderTypeTag } from './RecipeLinesEditor';
 import RecipeOptionsEditor from './RecipeOptionsEditor';
 import MakeSizesModal from './MakeSizesModal';
@@ -47,8 +60,9 @@ function lineCostsOf(answer, siteName) {
   return out;
 }
 
-export default function RecipeIngredientsTab({ detail, editable = false, reload, costAt = 'avg', setCostAt, stepsWait = false }) {
+export default function RecipeIngredientsTab({ detail, editable = false, reload, costAt = 'avg', setCostAt, stepsWait = false, onDirty = null, onTab = null }) {
   const sc = useStockScope();
+  const single = !sc.multi;
   const showToast = useStore((s) => s.showToast);
   const say = (words, tone = 'success') => { try { showToast?.(words, tone); } catch { /* no toast, no harm */ } };
   const recipe = useMemo(() => detail?.recipe || {}, [detail]);
@@ -60,7 +74,7 @@ export default function RecipeIngredientsTab({ detail, editable = false, reload,
   const yieldLive = usePortionsRule();
   const portions = isDish ? salePortions(recipe.yield_qty, recipe.yield_unit, yieldLive) : 1;
   const options = useMemo(() => costAtOptions(detail, sc.siteName), [detail, sc.siteName]);
-  const at = options.some((o) => o.value === costAt) ? costAt : 'avg';
+  const at = single ? (sc.oneSite?.id || costSiteOf(detail, sc.homeSite)) : options.some((o) => o.value === costAt) ? costAt : 'avg';
   const costSite = costSiteOf(detail, sc.homeSite);
   const cur = (sc.sites || []).find((s) => s.id === (at === 'avg' ? costSite : at))?.currency || undefined;
 
@@ -85,7 +99,20 @@ export default function RecipeIngredientsTab({ detail, editable = false, reload,
   }, [recipe.id, at, view, isDish, costKey]);
 
   const costReady = cost.key === costKey;
-  const lineCosts = useMemo(() => (costReady ? lineCostsOf(cost.data, sc.siteName) : {}), [costReady, cost.data, sc.siteName]);
+  const savedCosts = useMemo(() => (costReady ? lineCostsOf(cost.data, sc.siteName) : {}), [costReady, cost.data, sc.siteName]);
+  // one site in view: worked out as you type, from that site's own costs and menu price
+  const liveSite = at === 'avg' ? null : at;
+  const site = useSiteRecipes(liveSite);
+  const here = (detail?.sites || []).find((s) => s && s.location_id === liveSite && s.on) || null;
+  const net = site.netOf(here?.menu_item_id) ?? here?.sale_price_net ?? null;
+  const gross = site.grossOf(here?.menu_item_id) ?? here?.sale_price ?? null;
+  const hoRows = useHeadOfficeTargets(sc.orgId);
+  const target = recipe.gp_target_pct ?? (hoRows ? headOfficeGpTarget(hoRows, liveSite) : null);
+  const now = useMemo(() => (liveSite && site.ready && (editable || recipe.restricted !== true)
+    ? liveCosts({ recipe, lines, outputSiteItem: site.siteItemOf(recipe.output_item_id), view, ctx: site.ctx, siteItemOf: site.siteItemOf, netPrice: net, target, live: yieldLive, currency: cur }) : null),
+  [liveSite, site, editable, recipe, lines, view, net, target, yieldLive, cur]);
+  const lineCosts = now ? { ...now.lines, byType: now.byType } : savedCosts;
+  const noTable = single && (now || (!site.error && !site.ready));
   const total = useMemo(() => {
     if (!costReady || !cost.data) return { total: null, perYield: null, plate: null, missing: 0 };
     const rows = cost.data.rows || [];
@@ -102,17 +129,18 @@ export default function RecipeIngredientsTab({ detail, editable = false, reload,
     return { total: avg, perYield: per, plate: plateOf(avg, cost.data.avg_plate), missing: rows.length - ok.length };
   }, [costReady, cost.data, at, recipe.yield_qty, recipe.yield_unit, yieldLive]);
 
-  const dirty = useMemo(() => JSON.stringify(toCompanyLines(lines)) !== JSON.stringify(toCompanyLines(editorLinesOf(detail?.lines))), [lines, detail]);
-  const itemPicker = useMemo(() => ({
-    search: async (text) => {
-      const r = await stockApi.itemsPage({ orgId, sites: null, search: text || null, filters: null, after: null, limit: 50 });
-      return (r.data?.rows || []).map((row) => ({ id: row.id, name: row.name + (row.name_suffix ? ` ${row.name_suffix}` : ''), hint: row.base_unit || '', ...row }));
-    },
-    detail: (itemId) => stockApi.itemDetail(itemId),
-  }), [orgId]);
+  const [savedAs, setSavedAs] = useState(null);   // what the last save sent: not unsaved while the recipe is read again
+  const dirty = useMemo(() => {
+    const typed = JSON.stringify(toCompanyLines(lines));
+    return typed !== JSON.stringify(toCompanyLines(editorLinesOf(detail?.lines))) && typed !== savedAs;
+  }, [lines, detail, savedAs]);
+  useEffect(() => { onDirty?.(dirty && editable); return () => onDirty?.(false); }, [dirty, editable, onDirty]);
+  const itemPicker = useItemPicker(orgId, liveSite ? site : null, cur);
 
   const saveLines = async () => {
     const companyLines = toCompanyLines(lines);
+    const bad = unusableCompanyLine(lines);
+    if (bad) { say(`${bad.error} Check the ${bad.name} line.`, 'error'); return; }
     if (!companyLines.length) { say('A recipe needs at least one ingredient with an amount above 0.', 'error'); return; }
     setSaving(true);
     const r = await stockApi.saveRecipe({ recipe: { id: recipe.id, location_id: costSite || undefined }, lines: companyLines, version: detail?.row_version ?? recipe.row_version ?? null, section: 'produce' });
@@ -120,30 +148,39 @@ export default function RecipeIngredientsTab({ detail, editable = false, reload,
     if (r.conflict) { say(r.error?.message || 'Someone saved this recipe first. It is read again: check the lines, then save.', 'error'); reload?.(); return; }
     if (r.error) { say(r.error.message, 'error'); return; }
     const note = queuedNote(r.queued);
-    say(`Saved. Changed at every site straight away.${note ? ` ${note}` : ''}`);
+    setSavedAs(JSON.stringify(companyLines));
+    const costWords = costNotWorkedOut(r.data);
+    if (costWords) say(`Saved. ${costWords}`, 'warning');
+    else say(single ? 'Saved.' : `Saved. Changed at every site straight away.${note ? ` ${note}` : ''}`);
+    site.reload();
     reload?.();
   };
 
   const savedLines = detail?.lines || [];
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12 }}>
-      <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+      {sc.multi && <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
         <label htmlFor="recipe-cost-at" style={{ ...ui.label, marginBottom: 0 }}>Cost at</label>
         <select id="recipe-cost-at" value={at} onChange={(e) => setCostAt?.(e.target.value)} style={selectStyle}>
           {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
         <span style={ui.sub}>See the same recipe costed at any site.</span>
-      </div>
+      </div>}
+      {single && isDish && editable && !recipe.archived_at && !here?.menu_item_id && (
+        <Notice tone="warn" actions={[{ label: 'Pick the POS product', onClick: () => onTab?.('sites') }]}>Not sold as a POS product yet, so a sale takes no stock and there is no GP.</Notice>
+      )}
+      {now ? <RecipeCostStrip recipe={recipe} costs={now} view={isDish ? view : 'all'} gross={gross} net={net} target={target} currency={cur} />
+        : liveSite && !site.error && !site.ready && <div style={{ ...ui.card, ...ui.sub }}>Working out the cost…</div>}
 
       {cost.error && costReady && <ErrorLine error={cost.error} />}
-      <TableWrap minWidth={620}>
+      {!noTable && <TableWrap minWidth={620}>
         <thead>
           <tr><Th>Ingredient</Th><Th>Amount</Th><Th>Tag</Th><Th right>Cost</Th></tr>
         </thead>
         <tbody>
-          {savedLines.length === 0 && <tr><Td grey>No ingredients saved yet. Add them below and press Save lines.</Td><Td /><Td /><Td /></tr>}
+          {savedLines.length === 0 && <tr><Td grey>No ingredients saved yet. Add them below, then save.</Td><Td /><Td /><Td /></tr>}
           {savedLines.map((l) => {
-            const lc = lineCosts[l.id] || null;
+            const lc = savedCosts[l.id] || null;
             return (
               <tr key={l.id}>
                 <Td strong>{l.name}{l.kind_at_site === 'MADE' && <span style={{ ...grey, fontWeight: 400 }}> (batch)</span>}</Td>
@@ -176,7 +213,7 @@ export default function RecipeIngredientsTab({ detail, editable = false, reload,
             </tr>
           )}
         </tbody>
-      </TableWrap>
+      </TableWrap>}
       {recipe.wastage_pct != null && Number(recipe.wastage_pct) > 0 && <div style={ui.sub}>{activeWord('Wastage')} of {recipe.wastage_pct}% is in the total.</div>}
 
       <div style={ui.card}>
@@ -184,20 +221,21 @@ export default function RecipeIngredientsTab({ detail, editable = false, reload,
           orderTypeView={view} onOrderTypeView={setView} lineCosts={lineCosts} itemPicker={itemPicker} currency={cur} />
         {editable && (
           <div style={{ ...ui.row, marginTop: 14, flexWrap: 'wrap' }}>
-            <Btn kind="primary" onClick={saveLines} disabled={saving || !dirty}>{saving ? 'Saving…' : 'Save lines'}</Btn>
+            <Btn kind="primary" onClick={saveLines} disabled={saving || !dirty}>{saving ? 'Saving…' : single ? 'Save' : 'Save lines'}</Btn>
             {dirty && <Btn onClick={() => setLines(editorLinesOf(detail?.lines))} disabled={saving}>Undo changes</Btn>}
             <span style={{ flex: 1 }} />
-            <Btn kind="soft" onClick={() => setSizes(true)} disabled={saving || stepsWait || !savedLines.length} title={stepsWait ? 'Save the steps first: the sizes copy what is saved' : undefined}>Make sizes</Btn>
+            <Btn kind="soft" onClick={() => setSizes(true)} disabled={saving || stepsWait || dirty || !savedLines.length} title={stepsWait || dirty ? `Save the ${dirty ? 'ingredients' : 'steps'} first: the sizes copy what is saved` : undefined}>Make sizes</Btn>
           </div>
         )}
       </div>
 
+      {single && here && <RecipeFactsLine key={`facts:${detail?.row_version ?? 0}`} siteId={liveSite} recipeId={recipe.id} menuItemId={here.menu_item_id || null} />}
       {isDish && <RecipeOptionsEditor detail={detail} editable={editable} reload={reload} />}
       <div style={ui.sub}>Options set here: "Oat milk replaces Whole milk", "No cheese removes Cheddar". Make sizes from this recipe by a factor.</div>
 
       {sizes && (
-        <MakeSizesModal detail={detail} onClose={() => setSizes(false)}
-          onDone={(res) => { setSizes(false); const n = (res?.recipes || []).length; say(sizesMadeWords(n)); reload?.(); }} />
+        <MakeSizesModal detail={detail} oneSite={single} onClose={() => setSizes(false)}
+          onDone={(res) => { setSizes(false); const n = (res?.recipes || []).length; say(single ? sizesDoneWords(n, recipe.kind || 'dish') : sizesMadeWords(n), single && !isDish ? 'warning' : 'success'); site.reload(); reload?.(); }} />
       )}
     </div>
   );

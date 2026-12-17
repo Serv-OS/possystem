@@ -1,7 +1,8 @@
 // boSections.stock.test.js: the Back Office sidebar and titles with the stock site scope
 // (v5.11.89, multi site stock Drop 1, map 2.2, 2.4 and 9.2; v5.11.92, Drop 4a, contract 2.2).
 //
-// Rule 2: a one site company sees EXACTLY today's sidebar and titles, loading or not. A multi site
+// 5.12.318 (Peter, 16 Dec 2026: every function for every company): a one site company whose scope was read
+// sees every stock route but the central kitchen, Stock and GP beside Inventory > Reports. A multi site
 // company sees one relabel (Batches reads "Batch and prep"); Drop 1 adds no route and no gate.
 // v5.11.96 (Drop 3, contract 3.1): six routes join, each gated to a multi site company whose scope is
 // read: Due to order, Forecast, Deliveries, Credits, Budgets, and Central kitchen (only with a
@@ -54,17 +55,18 @@ const STOCK = {
 const allowsStock = (p) => { const a = allowedKeys(p); return a === null || ['inventory', 'produce', 'purchasing'].some((k) => a.includes(k)); };
 
 test('stockAccessOf: null while loading (ready false, multi false); the scope\'s facts once read', () => {
-  assert.deepEqual(STOCK.loading, { ready: false, companyKnown: false, multi: false, level: 'sites', hasKitchen: false, reachesKitchen: false, sections: null });
+  assert.deepEqual(STOCK.loading, { ready: false, companyKnown: false, multi: false, company: false, level: 'sites', hasKitchen: false, reachesKitchen: false, sections: null });
   assert.equal(STOCK.failed.ready, true); assert.equal(STOCK.failed.multi, false);
   // 14 Dec 2026: a failed or timed out read is ready (today's one site screens) but names no company
   assert.equal(STOCK.failed.companyKnown, false, 'failed read: no company');
   assert.equal(STOCK.oneSite.companyKnown, true, 'a one site scope read from the database: its company is known');
+  assert.deepEqual([STOCK.oneSite.company, STOCK.failed.company], [true, false], '5.12.318: which screens: every company that was read');
   assert.equal(stockAccessOf({ ...oneSiteScope('a', { failed: false }) }).companyKnown, false, 'no orgId (demo mode): no company');
   assert.deepEqual(stockAccessOf({ orgId: 'o', multi: true, level: 'sites_full', kitchens: ['k1'], sites: [{ id: 'k1' }], sections: ['inventory'] }),
-    { ready: true, companyKnown: true, multi: true, level: 'sites_full', hasKitchen: true, reachesKitchen: true, sections: ['inventory'] });
+    { ready: true, companyKnown: true, multi: true, company: true, level: 'sites_full', hasKitchen: true, reachesKitchen: true, sections: ['inventory'] });
   // Drop 3: reachesKitchen is a kitchen among the login's own sites, not any kitchen in the company
   assert.deepEqual(stockAccessOf({ orgId: 'o', multi: true, level: 'sites', kitchens: ['k1'], sites: [{ id: 'a' }], sections: null }),
-    { ready: true, companyKnown: true, multi: true, level: 'sites', hasKitchen: true, reachesKitchen: false, sections: null });
+    { ready: true, companyKnown: true, multi: true, company: true, level: 'sites', hasKitchen: true, reachesKitchen: false, sections: null });
   assert.equal(stockAccessOf({ multi: true, kitchens: ['k1'] }).reachesKitchen, false, 'no sites: reaches no kitchen');
 });
 
@@ -77,20 +79,22 @@ const FORECAST_ROW = ['forecast', 'Forecast'];
 const COMPANY_OPEN = ['due-to-order', 'stock-deliveries', 'credits', 'budgets'];
 const ONE_SITE_OPEN = ['forecast', ...COMPANY_OPEN];
 const withOpen = (nav, ids) => nav.map((r) => {
-  if (r.label !== 'Purchasing' || !r.children) return r;
+  if (!['Purchasing', 'Reports'].includes(r.label) || !r.children) return r;
   const have = new Set(r.children.map((c) => c[0]));
-  const order = NAV_IA.find((x) => x.label === 'Purchasing').children;
+  const order = NAV_IA.find((x) => x.label === r.label).children;
   return { ...r, children: order.filter((c) => have.has(c[0]) || ids.includes(c[0])) };
 });
 
-test('one site company (and while the scope loads or fails): the filtered sidebar is today\'s plus Forecast, Due to order, Deliveries, Credits and Budgets, row for row', () => {
+test('one site company (and while the scope loads or fails): the filtered sidebar is today\'s plus Forecast, Due to order, Deliveries, Credits, Budgets and Stock and GP, row for row', () => {
   for (const [who, profile] of Object.entries(PEOPLE)) {
     const today = filterNav(NAV_IA, profile);
     for (const [state, stock] of [['loading', STOCK.loading], ['failed', STOCK.failed], ['one site', STOCK.oneSite]]) {
       const withStock = { ...profile, stock };
       const loaded = state !== 'loading';
       const known = state === 'one site';   // a failed read names no company: the company screens stay closed
-      const opens = known ? ONE_SITE_OPEN : loaded ? ['forecast'] : [];
+      // 5.12.318: Stock and GP for a login with Reports and a stock section, beside Inventory > Reports
+      const gp = known && canOpenRoute('reports', profile) && allowsStock(profile);
+      const opens = known ? [...ONE_SITE_OPEN, ...(gp ? [STOCK_GP_ROUTE] : [])] : loaded ? ['forecast'] : [];
       assert.deepEqual(filterNav(NAV_IA, withStock), withOpen(today, opens), `${who}, ${state}`);
       assert.equal(firstAllowedRoute(withStock), firstAllowedRoute(profile), `${who}, ${state}: the same landing page`);
       for (const id of allRoutes) {
@@ -102,16 +106,17 @@ test('one site company (and while the scope loads or fails): the filtered sideba
       const a = allowedKeys(profile);
       const buyer = a === null || a.includes('purchasing');
       assert.equal(canOpenRoute('forecast', withStock), loaded && buyer, `${who}, ${state}: forecast`);
+      assert.equal(canOpenRoute(STOCK_GP_ROUTE, withStock), gp, `${who}, ${state}: Stock and GP`);
       for (const id of COMPANY_OPEN) assert.equal(canOpenRoute(id, withStock), known && buyer, `${who}, ${state}: ${id}`);
       assert.equal(STOCK_REPORTS_ALIAS(STOCK_REPORTS_ROUTE, withStock), STOCK_REPORTS_ROUTE, `${who}, ${state}: Inventory > Reports stays itself`);
     }
   }
-  // the owner's sidebar is NAV_IA less the Multi site menu, the other Drop 3 stock routes and Stock and
-  // GP; added by name, less only those stock routes (Stock and GP still hidden)
+  // the owner's sidebar is NAV_IA less the Multi site menu and the central kitchen (it needs a second site)
   const STILL_GATED = STOCK_GATED.filter((id) => !ONE_SITE_OPEN.includes(id));
-  assert.deepEqual(filterNav(NAV_IA, { ...PEOPLE.owner, stock: STOCK.oneSite }), without(NAV_IA, [MSM_ROUTE, ...STILL_GATED, STOCK_GP_ROUTE, 'ops-prep']));   // 5.12.308: an owner opens Prep, so the old Prep schedule row is hidden
+  assert.deepEqual(filterNav(NAV_IA, { ...PEOPLE.owner, stock: STOCK.oneSite }), without(NAV_IA, [MSM_ROUTE, ...STILL_GATED, 'ops-prep']));   // 5.12.308: an owner opens Prep, so the old Prep schedule row is hidden
   const named = { ...PEOPLE.owner, multiSiteMenu: { canOpen: true }, stock: STOCK.oneSite };
-  assert.deepEqual(filterNav(NAV_IA, named), without(NAV_IA, [...STILL_GATED, STOCK_GP_ROUTE, 'ops-prep']), 'added by name: today\'s sidebar plus Forecast, Stock and GP still hidden');
+  assert.deepEqual(filterNav(NAV_IA, named), without(NAV_IA, [...STILL_GATED, 'ops-prep']), 'added by name: everything but the central kitchen');
+  assert.deepEqual(STILL_GATED, ['central-kitchen'], 'the one stock route that needs a second site');
   for (const id of STILL_GATED) for (const stock of [STOCK.loading, STOCK.failed, STOCK.oneSite]) assert.equal(canOpenRoute(id, { ...PEOPLE.owner, stock }), false, id);
   // a failed read (timeout, error): the company screens stay closed for one site AND many sites (the fallback is one site)
   for (const id of COMPANY_OPEN) assert.equal(canOpenRoute(id, { ...PEOPLE.owner, stock: STOCK.failed }), false, `${id}: failed read`);
@@ -126,8 +131,8 @@ test('one site company (and while the scope loads or fails): the filtered sideba
   // and the labels stay today's
   const produce = filterNav(NAV_IA, { ...PEOPLE.owner, stock: STOCK.oneSite }).find((r) => r.label === 'Produce');
   assert.deepEqual(produce.children, [['recipes', 'Recipes'], ['prep', 'Prep'], ['batches', 'Batches']]);
-  // a one site company never sees Stock and GP and keeps Inventory > Reports
-  assert.equal(canOpenRoute(STOCK_GP_ROUTE, { ...PEOPLE.owner, stock: STOCK.oneSite }), false);
+  // 5.12.318: a one site company opens Stock and GP and keeps Inventory > Reports
+  assert.equal(canOpenRoute(STOCK_GP_ROUTE, { ...PEOPLE.owner, stock: STOCK.oneSite }), true);
   assert.equal(canOpenRoute(STOCK_REPORTS_ROUTE, { ...PEOPLE.owner, stock: STOCK.oneSite }), true);
 });
 
@@ -185,9 +190,14 @@ test('routeLabel: the multi site name only for a multi site company, else the ca
   assert.equal(routeLabel(null, '', { stock: STOCK.multi }), '');
 });
 
-test('the alias opens Stock and GP only when the company is multi site AND the scope is ready', () => {
+test('Stock and GP opens for every company whose scope was read; Inventory > Reports forwards there only for two or more sites', () => {
   const owner = PEOPLE.owner;
-  for (const stock of [STOCK.loading, STOCK.failed, STOCK.oneSite, undefined, null]) {
+  // one site: both screens open, and the old one is never taken away
+  assert.equal(routeGateOk(STOCK_GP_ROUTE, { ...owner, stock: STOCK.oneSite }), true);
+  assert.equal(routeGateOk(STOCK_REPORTS_ROUTE, { ...owner, stock: STOCK.oneSite }), true);
+  assert.equal(STOCK_REPORTS_ALIAS(STOCK_REPORTS_ROUTE, { ...owner, stock: STOCK.oneSite }), STOCK_REPORTS_ROUTE);
+  assert.equal(canOpenRoute(STOCK_GP_ROUTE, { ...PEOPLE.mo, stock: STOCK.oneSite }), false, 'no stock section: no Stock and GP');
+  for (const stock of [STOCK.loading, STOCK.failed, undefined, null]) {
     assert.equal(STOCK_REPORTS_ALIAS(STOCK_REPORTS_ROUTE, { ...owner, stock }), STOCK_REPORTS_ROUTE, JSON.stringify(stock));
     assert.equal(routeGateOk(STOCK_GP_ROUTE, { ...owner, stock }), false, JSON.stringify(stock));
     assert.equal(routeGateOk(STOCK_REPORTS_ROUTE, { ...owner, stock }), true, JSON.stringify(stock));

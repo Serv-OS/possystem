@@ -14,6 +14,8 @@ import { recipeChangeWords } from '../../../lib/stock/recipeRules';
 import { TableWrap, Th, Td, ShowMore, ErrorLine, EmptyLine, uiSv as ui } from '../stock/stockUi';
 
 const NOTE = 'Who changed what and when. Line changes, sites switched on or off, and price changes that moved the cost.';
+const NOTE_ONE = 'Who changed what and when: the ingredients, the POS product, and price changes that moved the cost.';
+const NO_NAMES = new Map();   // 5.12.318: one site, so no line names it
 // the ids logged beside their names in the same save are noise on screen
 const HIDDEN_FIELDS = new Set(['updated_by', 'row_version', 'updated_at', 'company_ref']);
 
@@ -68,13 +70,13 @@ export default function RecipeChangesTab({ recipeId }) {
     <div>
       <ErrorLine error={error} />
       {!error && !busy && shown.length === 0 ? <div style={ui.card}><EmptyLine>No changes yet.</EmptyLine></div> : (
-        <TableWrap minWidth={760}>
+        <TableWrap minWidth={sc.multi ? 760 : undefined}>
           <thead>
             <tr><Th>When</Th><Th>Who</Th><Th>What</Th><Th>Old</Th><Th>New</Th></tr>
           </thead>
           <tbody>
             {shown.map((r) => {
-              const w = recipeChangeWords(r, sc.siteById, { ...opts, currency: (r.location_id && sc.siteById?.get?.(r.location_id)?.currency) || opts.currency });
+              const w = recipeChangeWords(r, sc.multi ? sc.siteById : NO_NAMES, { ...opts, currency: (r.location_id && sc.siteById?.get?.(r.location_id)?.currency) || opts.currency });
               return (
                 <tr key={r.key}>
                   <Td grey>{whenWords(r.at, tz)}</Td>
@@ -90,7 +92,7 @@ export default function RecipeChangesTab({ recipeId }) {
       )}
       {busy && rows.length === 0 && !error && <div style={{ ...ui.sub, marginTop: 8 }}>Loading…</div>}
       <ShowMore next={next} busy={busy} onMore={() => load(next)} />
-      <div style={{ ...ui.sub, marginTop: 10 }}>{NOTE}</div>
+      <div style={{ ...ui.sub, marginTop: 10 }}>{sc.multi ? NOTE : NOTE_ONE}</div>
     </div>
   );
 }

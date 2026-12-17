@@ -60,7 +60,7 @@ export default function OneSiteRecipeTools({ draft, detail, state = 'ready', why
             <RecipeStepsTab key={detail.recipe.id} detail={detail} editable={!locked} waits={waits} siteId={siteId} onSaved={onChanged} onDirty={dirtySteps} onSaving={onStepsSaving} />
           </div>
         )}
-        {panel === 'options' && tools.options && <RecipeOptionsEditor detail={detail} editable={!locked} reload={onDetailChanged} oneSite />}
+        {panel === 'options' && tools.options && <RecipeOptionsEditor detail={detail} editable={!locked} reload={onDetailChanged} />}
         {panel === 'card' && <RecipeCardTab detail={detail} focusSiteId={siteId} onSteps={() => toggle('steps')} />}
         {panel === 'changes' && <RecipeChangesTab recipeId={detail.recipe.id} />}
       </div>

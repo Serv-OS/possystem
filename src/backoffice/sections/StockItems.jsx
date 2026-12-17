@@ -1,14 +1,13 @@
 /**
- * Inventory > Stock items (multi site stock Drop 1): which screen a company sees.
+ * Inventory > Stock items: one set of screens for every company, one site or many (5.12.318).
  *
- *  - One site company (the scope says not multi): today's screen, in stock/items/StockItemsSplit.jsx
- *    (the list on the left, the tabbed editor on the right), with Import on top for a login that may
- *    change stock items (stock/items/OneSiteStockItems.jsx).
- *  - Multi site company: the company list (stock/items/CompanyItemList.jsx: All sites, a group,
- *    or one site) and, once an item is opened, its page (stock/items/ItemPage.jsx).
+ *  - Every company whose scope was read: the list (stock/items/CompanyItemList.jsx: all sites, a group
+ *    or one site; a one site company is always on its one site) and, once an item is opened, its page
+ *    (stock/items/ItemPage.jsx).
+ *  - Only a scope that could NOT be read (no company to ask about): the older screen, in
+ *    stock/items/OneSiteStockItems.jsx (the list on the left, the tabbed editor on the right).
  *
- * While the site scope is still loading the screen says Loading… (the scope answers within 6 s, or
- * falls back to one site, so a one site company always ends on today's screen).
+ * While the site scope is still loading the screen says Loading… (the scope answers within 6 s).
  */
 
 import { useEffect, useState } from 'react';
@@ -19,7 +18,7 @@ import ItemPage from './stock/items/ItemPage';
 
 /**
  * Another screen asked for one item (a supplier's Items tab, through go('stock-items', { open })):
- * it is taken once and opened, so a later visit starts on the list. Multi site companies only.
+ * it is taken once and opened, so a later visit starts on the list.
  */
 function OpenOnArrival({ take, onOpen }) {
   useEffect(() => { const o = take?.('stock-items'); if (o?.itemId) onOpen(o); }, [take, onOpen]);

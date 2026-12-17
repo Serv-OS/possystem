@@ -1,34 +1,26 @@
 // src/lib/stock/oneSiteIdentityPurchasing.test.js
 //
-// Multi site stock Drop 3 (v5.11.96, contract 3.2): a ONE SITE company keeps exactly today's
-// Purchasing screens. Four proofs, each against the sha256 of main's file from its first import line
-// (contract section 0):
+// Purchasing: which screen opens, and that each one draws.
 //
-//  1. OrderPad.jsx: every multi site line carries the marker comment `// d3 multi`. Remove those
-//     lines, put back the changed lines through RESTORE ([newText, oldText], the PR shows each one:
-//     the import line, the two delivery rule lines, and at most 6 more) and the sha256 is main's.
-//     The one behaviour change for every company is the delivery rule (an order after the cut off is
-//     dated for the next delivery); the render below shows nothing else changed.
-//  2. purchasing/PurchaseOrdersSite.jsx is main's PurchaseOrders.jsx moved whole: undo the paths, the
-//     name, the delivery rule lines and the kitchen order refusal, and the sha256 is main's.
-//  3. purchasing/InvoicesSite.jsx and 4. purchasing/PriceChangesSite.jsx: moved whole (paths, name).
-//  Then the routers (Loading, then today's screen for a one site company before anything else) and
-//  the render proof: main's texts (rebuilt here) and the new files render the same HTML for a one site
-//  company (JSX compiled with rolldown, the database and the store replaced by quiet stand ins).
+// Until 5.12.317 this file proved that a ONE SITE company kept main's older Purchasing screens, line for line.
+// 5.12.318 (Peter, 16 Dec 2026: "we need all functions available across all companies even if it's a single
+// site") ended that: every company gets the company screens, and the Order pad has one path. So it now proves
+// the new rule: the routers open the company screens for one site and for many, the older screens stand only
+// for a scope that could not be read, the Order pad has no half of its own for one site, and every Purchasing
+// screen draws its first frame for a company with one site as it does for one with many, in words for one
+// site. What each older screen had, and where it is now, is in oneSetOfScreens.purchasing.test.js.
+// (JSX is compiled with rolldown; the database and the store are replaced by quiet stand ins.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import crypto from 'node:crypto';
 import { createRequire, registerHooks } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { undoSiteMoney } from '../fixtures/siteMoneyEdits.js';
 
 const SRC = new URL('../../', import.meta.url);
 const at = (p) => new URL(p, SRC);
 const read = (u) => fs.readFileSync(u, 'utf8');
-const sha = (t) => crypto.createHash('sha256').update(t).digest('hex');
 const count = (text, part) => text.split(part).length - 1;
 const fromFirstImport = (text) => { const i = text.search(/^import /m); assert.ok(i >= 0, 'the file has an import line'); return text.slice(i); };
 
@@ -39,153 +31,59 @@ const PC_SITE = at('backoffice/sections/purchasing/PriceChangesSite.jsx');
 const PO_ROUTER = at('backoffice/sections/PurchaseOrders.jsx');
 const INV_ROUTER = at('backoffice/sections/Invoices.jsx');
 const PC_ROUTER = at('backoffice/sections/PriceChanges.jsx');
-const PIN = {
-  pad: '66030e23ffeab9ffd165d34ecfd79c49612abb63d02d84b108e61a1c705f8a53', // 5.12.43: line icons for emoji (main 4f15e759 was d4d5573525e8feac1068245f1be18365e7810c9269c4ce5ed2bdf00426b15559)
-  // 5.12.43: line icons for emoji (main 4f15e759 was bd6e0a75e18971b5bb69ce12473e6fde813558cff7dfcf94c29a077caa7cdf2b)
-  po: '1b02fa8ccd5d5171685ea76625a8568a852a0299cccf5d5831fd08eb7c67b575',
-  inv: '49eb3e3caae726097628e0d46381500e9244d3af920097ab02d228148f237bfb', // 5.12.73: Xero marks for bills the 15 minute job sent (every company)
-  pc: '6c7310a6184daaf69f06a9667675fe56f1c7f63662e726308b7ec9f34616ce2d',
-};
 
-// ── 1. OrderPad ───────────────────────────────────────────────────────────────────────────────────
-const MARK = '// d3 multi';
-// [newText, oldText]: every changed line of OrderPad.jsx outside the marked lines.
-const RESTORE = [
-  // the three the contract names: the import line and the two delivery rule lines
-  ["import { coverFromRules, nextDelivery, rulesFromDeliveryDays, daysAfter, normDeliveryDays, packContent, packContentInBase, suggestPacks, oneSiteParExtras, createOrdersToast, DAY_LABEL } from '../../lib/stock/purchasingRules';",
-    "import { coverDaysFromSchedule, nextDeliveryYmd, normDeliveryDays, packContent, packContentInBase, suggestPacks, createOrdersToast, DAY_LABEL } from '../../lib/stock/purchasingRules';"],
-  ['    const sched = sp ? coverFromRules({ rules: rulesFromDeliveryDays(supById[sp.supplierId]?.deliveryDays, supById[sp.supplierId]?.cutoffTime), nowVenue: buildScheduleCtx(venueTz), ...multiRules(sp.supplierId) }) : null;',
-    '    const sched = sp ? coverDaysFromSchedule(supById[sp.supplierId]?.deliveryDays, todayDow) : null;'],
-  ['    Object.keys(basket).forEach(sid => { expectedDateBySupplier[sid] = nextDelivery({ rules: rulesFromDeliveryDays(supById[sid]?.deliveryDays, supById[sid]?.cutoffTime), nowVenue: buildScheduleCtx(venueTz) })?.deliveryYmd || daysAfter(todayYmd, 1)[0]; });',
-    '    Object.keys(basket).forEach(sid => { expectedDateBySupplier[sid] = nextDeliveryYmd(supById[sid]?.deliveryDays, todayYmd); });'],
-  // the more (at most 6): each only adds a multi site branch that answers today's value on one site
-  ['function OrderPadScreen({ siteId = null } = {}) {', 'export default function OrderPad({ siteId = null } = {}) {'],
-  ['      : suggestPacks({ onHand, onOrder: oo, avgDaily, profile: prof, todayDow, coverDays, safetyDays, par, perPack: sp ? perPack : null, ...multiSug(it, sp) });',
-    '      : suggestPacks({ onHand, onOrder: oo, avgDaily, profile: prof, todayDow, coverDays, safetyDays, par, perPack: sp ? perPack : null });'],
-  ['  }); }, [items, usage, weekday, pars, onOrder, days, safetyDays, supplierOverride, supById, venueTz, paused, multiRules, multiSug]);',
-    '  }); }, [items, usage, weekday, pars, onOrder, days, safetyDays, supplierOverride, supById, venueTz, paused]);'],
-  ["          title={multi ? `Order pad · ${siteName(locId)}` : 'Order pad'}", '          title="Order pad"'],
-];
-
-// 5.12.57: the site money edits are put back first (fixtures/siteMoneyEdits.js): for a one site company
-// the site's currency is the signed in venue's, so they change nothing it sees.
-function padMainText(text) {
-  const lines = fromFirstImport(undoSiteMoney(PAD, text)).split('\n').filter((l) => !l.includes(MARK));
-  let body = lines.join('\n');
-  for (const [now, was] of RESTORE) {
-    assert.equal(count(body, `${now}\n`), 1, `the changed line appears once: ${now.slice(0, 80)}`);
-    body = body.replace(`${now}\n`, `${was}\n`);
-  }
-  return body;
-}
-
-test('OrderPad: take out the d3 multi lines, put back the RESTORE lines, and the sha256 is main\'s', { skip: 'v5.12.251: the Purchasing new look changes this screen on purpose (design language sizes, full width, no dashes)' }, () => {
-  assert.ok(RESTORE.length <= 3 + 6, 'the import line, the two rule lines and at most 6 more');
-  assert.equal(sha(padMainText(read(PAD))), PIN.pad);
-});
-
-test('OrderPad: every multi site piece is marked; the one site words and calls are today\'s', () => {
-  const src = read(PAD);
-  const body = fromFirstImport(src);
-  const marked = body.split('\n').filter((l) => l.includes(MARK));
-  assert.ok(marked.length > 40, 'the multi site pieces are there, each line marked');
-  for (const l of marked) assert.doesNotMatch(l, /[\u2013\u2014]/, `no long dash in a new line: ${l.slice(0, 60)}`);
-  // nothing unmarked calls a multi only thing
-  const unmarked = body.split('\n').filter((l) => !l.includes(MARK)).join('\n');
-  // v5.12.299: the one site pad reads its pars by day through orderPadContext too, on ONE unmarked line.
-  // 14 Dec 2026 (owner's rule: no feature only for many sites): the same read gives the one site its
-  // budget, so a budget set on Purchasing > Budgets shows in the budget bar as it does for many sites.
-  assert.equal(count(unmarked, 'orderPadContext'), 1, 'one unmarked read: the one site pars by day and budget');
-  assert.match(unmarked, /if \(!multi && loc\) stockApi\.orderPadContext\(loc\)\.then\(\(cx\) => \{ setDayPars\(/);
-  assert.match(unmarked, /setOneBudget\(cx\.error \? null : \(cx\.data\?\.budget \|\| null\)\);/, 'one site: the budget of the same read');
-  assert.match(unmarked, /<BudgetBar budget=\{multi \? ctx\?\.budget : oneBudget\} basketTotal=\{basketTotal\} symbol=\{symbol\} \/>/, 'the budget bar: one site and many sites');
+test('OrderPad: one path for every company: the number of sites only picks words and the Which site card', () => {
+  const body = fromFirstImport(read(PAD));
+  // the whole pad is one path: the context, the pauses, the lists, the basket rules and the submit are behind
+  // no condition on the kind of company
+  assert.match(body, /const \{ multi: many, siteName \} = useStockScope\(\);/);
+  assert.equal(count(body, 'orderPadContext('), 1, 'one read of the context');
+  assert.match(body, /if \(loc && !isMock\) \{\n {6}const pr = await stockApi\.pausedItems\(loc\);/);
   assert.equal(count(body, '<BudgetBar '), 1, 'one budget bar');
-  assert.match(unmarked, /const oneSug = useCallback\(\(it, sp\) => \{\n {4}if \(multi \|\| !sp\) return \{\};/, 'multi site: the one site par by day adds nothing');
-  for (const name of ['submitOrder', 'OrderPadWhichSite', 'BasketRulesLine', 'SavedListsMenu', 'OrderManySites', 'padScale', 'sendMulti', 'HEADERS_MULTI_OF']) {
-    assert.ok(!unmarked.includes(name), `${name} is only on marked lines`);
-  }
-  // the one site path never calls the database's submit or the order pad context
-  assert.match(src, /if \(multi\) return sendMulti\(\); \/\/ d3 multi/);
-  assert.match(src, /const multiRules = useCallback\(\(sid\) => \{ const sup = multi \? padSupplierOf\(ctx, sid\) : null;/, 'one site: no rows, so the two columns decide');
-  assert.match(src, /const multiSug = useCallback\(\(it, sp\) => \{ if \(!multi \|\| !sp\) return \{\};/, 'one site: suggestPacks gets nothing new');
-  assert.match(src, /if \(sc\.multi && !siteId\) return \(<>/, 'only a multi site company sees Which site');
-  assert.match(src, /return <OrderPadScreen key=\{siteId \|\| 'home'\} siteId=\{siteId\} \/>; \/\/ d3 multi/);
-  assert.doesNotMatch(src, /\bnextDeliveryYmd\(|\bcoverDaysFromSchedule\(/, 'no old rule call');
-  assert.doesNotMatch(src, /window\.confirm/);
+  assert.equal(count(body, 'await stockApi.submitOrder('), 1, 'one send, through the database\'s submit');
+  assert.equal(count(body, 'onClick={createOrders}'), 1, 'one send button');
+  for (const gone of ['sendMulti', 'oneSug', 'multiSug', 'dayPars', 'oneBudget', 'headersOne', 'minWarnings', 'd3 multi']) assert.ok(!body.includes(gone), `${gone}: the half for one site is gone`);
+  // every use of `many` is a choice of words, the approval notice or the name of a site
+  const uses = body.split('\n').filter((l) => /\bmany\b/.test(l.replace(/\/\/.*$/, '')) && !/setMany|const \[many|many && <OrderManySites/.test(l)).map((l) => l.trim());
+  const okay = [/^const \{ multi: many/, /^function MultiBasket/, /^const rules = !many && s\?\.approval_limit == null/, /const pauseHere = \(p\) => \(many \? p/, /showToast\?\.\(/, /oneSiteSaid\(/, /^const waitWords = many/,
+    /title=\{many \? `Order pad/, /pauseWords\(/, /ONE_SITE_WORDS\.approvalsNoticeBold/, /<MultiBasket /, /PAD_WORDS\.sendOrder/];
+  for (const l of uses) assert.ok(okay.some((re) => re.test(l)), `only words may ask how many sites: ${l.slice(0, 120)}`);
+  assert.match(body, /if \(sc\.multi && !siteId\) return \(<>/, 'only 2 or more sites have a site to pick');
+  // a supplier with only delivery days and an order by time still has its next delivery and its cover
+  assert.match(body, /return padNext\(sup, now, tz\) \|\| \(sup\?\.rules\?\.length \? null : nextDelivery\(\{ rules: daysRules\(sid\), nowVenue: now, tz \}\)\);/);
+  assert.match(body, /coverFromRules\(\{ rules: daysRules\(sp\.supplierId\), nowVenue: buildScheduleCtx\(venueTz\), \.\.\.ctxRules\(sp\.supplierId\) \}\)/);
+  assert.doesNotMatch(body, /\bnextDeliveryYmd\(|\bcoverDaysFromSchedule\(/, 'no old rule call');
+  assert.doesNotMatch(body, /window\.confirm/);
 });
 
-// ── 2 to 4. the moved files ────────────────────────────────────────────────────────────────────────
-// Undo the path edits of a file moved one folder deeper (contract 3.2 edit 2).
-function undoPaths(text) {
-  return text.replace(/from '([^']+)'/g, (m, p) => {
-    if (p.startsWith('../../../')) return `from '../../${p.slice('../../../'.length)}'`;
-    if (p === '../../StockScope') return "from '../StockScope'";
-    if (p.startsWith('../') && !p.startsWith('../../')) return `from './${p.slice(3)}'`;
-    return m;
-  });
-}
-function undo(text, edits, file = null) {
-  let body = fromFirstImport(file ? undoSiteMoney(file, text) : text);
-  for (const e of edits) {
-    assert.equal(count(body, e.moved), e.times ?? 1, `${e.moved.trim().slice(0, 80)} appears ${e.times ?? 1} time(s)`);
-    body = body.split(e.moved).join(e.was);
-  }
-  return undoPaths(body);
-}
-const PO_EDITS = [
-  { moved: "    if (await supplierIsInternal(draft.supplierId)) { showToast?.(KITCHEN_RECEIVE_WORDS, 'error'); return; } // Drop 3: a kitchen order is received in Transfers\n", was: '' },
-  { moved: ', fnErrorText, supplierIsInternal, KITCHEN_RECEIVE_WORDS } from', was: ', fnErrorText } from' },
-  { moved: "import { nextDelivery, rulesFromDeliveryDays } from '../../../lib/stock/purchasingRules';", was: "import { nextDeliveryYmd } from '../../../lib/stock/purchasingRules';" },
-  { moved: '(supplierId ? nextDelivery({ rules: rulesFromDeliveryDays(supById[supplierId]?.deliveryDays, supById[supplierId]?.cutoffTime), nowVenue: buildScheduleCtx(venueTz) })?.deliveryYmd || \'\' : \'\')',
-    was: '(supplierId ? nextDeliveryYmd(supById[supplierId]?.deliveryDays, buildScheduleCtx(venueTz).ymd) || \'\' : \'\')' },
-  { moved: 'export default function PurchaseOrdersSite(', was: 'export default function PurchaseOrders(' },
-];
-const INV_EDITS = [{ moved: 'export default function InvoicesSite(', was: 'export default function Invoices(' }];
-const PC_EDITS = [
-  { moved: 'export default function PriceChangesSite(', was: 'export default function PriceChanges(' },
-  // Multi site stock Drop 4a (v5.11.98, contract 2.4): "See the report" on the Cost per unit screen renders
-  // nothing for a one site company (canOpenReports is false there): undone here, so the text is main's again
-  { moved: "import { PageHeader, Tag } from '../reports/reportKit';\n// v5.11.92 (multi site stock Drop 4a, contract 2.4): \"See the report\" opens Reports > Stock and GP > Price paid and price changes.\nimport { useStockScope } from '../../StockScope';\n",
-    was: "import { PageHeader, Tag } from '../reports/reportKit';\n" },
-  { moved: '  const { openReport, canOpenReports } = useStockScope();\n', was: '' },
-  { moved: 'delivery and invoice.">\n        {canOpenReports && locId && (\n          <button type="button" onClick={() => openReport({ report: \'stock_prices\', sites: { kind: \'sites\', ids: [locId] }, period: \'last-week\' })}\n            style={{ background: \'transparent\', border: \'none\', padding: 0, color: \'var(--acc)\', fontSize: 13, fontWeight: 700, cursor: \'pointer\', fontFamily: \'inherit\' }}>See the report</button>\n        )}\n      </PageHeader>',
-    was: 'delivery and invoice." />' },
-];
-
-test('PurchaseOrdersSite is main\'s PurchaseOrders.jsx moved whole: undo the five edits and the sha256 is main\'s', { skip: 'v5.12.251: the Purchasing new look changes this screen on purpose (design language sizes, full width, no dashes)' }, () => {
-  assert.equal(sha(undo(read(PO_SITE), PO_EDITS, PO_SITE)), PIN.po);
-});
-test('InvoicesSite is main\'s Invoices.jsx moved whole', { skip: 'v5.12.251: the Purchasing new look changes this screen on purpose (design language sizes, full width, no dashes)' }, () => { assert.equal(sha(undo(read(INV_SITE), INV_EDITS, INV_SITE)), PIN.inv); });
-test('PriceChangesSite is main\'s PriceChanges.jsx moved whole', { skip: 'v5.12.251: the Purchasing new look changes this screen on purpose (design language sizes, full width, no dashes)' }, () => { assert.equal(sha(undo(read(PC_SITE), PC_EDITS, PC_SITE)), PIN.pc); });
-
-test('the moved files change no other path, and their new top comments have no long dash', () => {
+test('the older screens import nothing from a place of their own', () => {
   for (const f of [PO_SITE, INV_SITE, PC_SITE]) {
     const t = read(f);
     const head = t.slice(0, t.search(/^import /m));
     assert.doesNotMatch(head, /[\u2013\u2014]/, `${f.pathname} comment`);
     for (const m of fromFirstImport(t).matchAll(/from '([^']+)'/g)) {
       const p = m[1];
-      // 14 Dec 2026 (the one way to receive): Orders opens the same receive panel and no order buttons as Deliveries
-      const sibling = f === PO_SITE && (p === './ReceivePanel' || p === './ReceiveNoOrder');
+      // the one receive panel, the two no order buttons, the basket rules and the one send step
+      const sibling = f === PO_SITE && ['./ReceivePanel', './ReceiveNoOrder', './BasketRulesLine', './orderActions'].includes(p);
       assert.ok(sibling || p === 'react' || p.startsWith('../../../') || p === '../../StockScope' || /^\.\.\/[A-Za-z]/.test(p), `${f.pathname}: ${p}`);
     }
   }
 });
 
-test('the three routers: Loading, then today\'s screen for a one site company before anything else', () => {
+test('the three routers: Loading, the company screen for every company, the older screen only when the scope could not be read', () => {
   for (const [u, name, site, company] of [[PO_ROUTER, 'PurchaseOrders', 'PurchaseOrdersSite', 'OrdersCompany'], [INV_ROUTER, 'Invoices', 'InvoicesSite', 'InvoicesCompany'], [PC_ROUTER, 'PriceChanges', 'PriceChangesSite', 'PriceChangesCompany']]) {
     const src = read(u);
     const body = src.slice(src.indexOf(`export default function ${name}(`));
-    assert.deepEqual(body.split('\n').slice(0, 6).map((l) => l.trim()), [
+    assert.deepEqual(body.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('//')), [
       `export default function ${name}({ orgCtx = null, siteId = null } = {}) {`,
       'const sc = useStockScope();',
       "if (!sc.ready) return <div style={{ padding: 16, color: 'var(--t3)', fontSize:16 }}>Loading…</div>;",
-      `if (!sc.multi) return <${site} siteId={siteId} />;`,
+      `if (!sc.company) return <${site} siteId={siteId} />;`,
       `return <${company} orgCtx={orgCtx} />;`,
       '}',
-    ], `${name} is exactly the contract's router`);
+    ], `${name}`);
     assert.match(src, new RegExp(`import ${site} from '\\./purchasing/${site}';`));
-    assert.doesNotMatch(src, /[\u2013\u2014]|nextDeliveryYmd|coverDaysFromSchedule/);
+    assert.doesNotMatch(src, /sc\.multi|[\u2013\u2014]|nextDeliveryYmd|coverDaysFromSchedule/);
   }
 });
 
@@ -219,13 +117,6 @@ const MARKERS = {
   'stub:scope-multi': "export const useStockScope = () => ({ ready: true, multi: true, siteName: () => 'Site A', sites: [{ id: 'a', name: 'Site A' }, { id: 'k', name: 'Kitchen', kind: 'central_kitchen' }], canEditCompany: () => true, setChoice: () => {} });",
   'stub:company': "export default function Company(p) { return globalThis.__h('company-screen', { 'data-props': JSON.stringify(p) }); }",
 };
-const VIRTUAL = new Map();
-const MAIN_URLS = {
-  pad: at('backoffice/sections/__main_OrderPad.jsx').href,
-  po: at('backoffice/sections/__main_PurchaseOrders.jsx').href,
-  inv: at('backoffice/sections/__main_Invoices.jsx').href,
-  pc: at('backoffice/sections/__main_PriceChanges.jsx').href,
-};
 const inSrc = (url) => typeof url === 'string' && url.startsWith(SRC.href);
 const isFile = (u) => { try { return fs.statSync(fileURLToPath(u)).isFile(); } catch { return false; } };
 const compile = (url, text) => {
@@ -239,9 +130,9 @@ const compile = (url, text) => {
 if (transformSync) {
   registerHooks({
     resolve(specifier, context, next) {
-      if (MARKERS[specifier] || VIRTUAL.has(specifier)) return { url: specifier, shortCircuit: true };
+      if (MARKERS[specifier]) return { url: specifier, shortCircuit: true };
       const parent = context.parentURL;
-      if ((specifier.startsWith('./') || specifier.startsWith('../')) && (inSrc(parent) || VIRTUAL.has(parent))) {
+      if ((specifier.startsWith('./') || specifier.startsWith('../')) && inSrc(parent)) {
         const variant = parent.includes('?scope=') ? parent.slice(parent.indexOf('?scope=') + 7) : 'one';
         const base = new URL(specifier, parent.split('?')[0]);
         const rel = base.href.slice(SRC.href.length);
@@ -256,7 +147,6 @@ if (transformSync) {
     },
     load(url, context, next) {
       if (MARKERS[url]) return { format: 'module', source: MARKERS[url], shortCircuit: true };
-      if (VIRTUAL.has(url)) return { format: 'module', source: compile(url, VIRTUAL.get(url)), shortCircuit: true };
       if (inSrc(url)) {
         const path = fileURLToPath(url.split('?')[0]);
         const rel = url.split('?')[0].slice(SRC.href.length);
@@ -268,44 +158,26 @@ if (transformSync) {
   });
 }
 const html = (Comp, props) => renderToStaticMarkup(createElement(Comp, props));
-// The committed snapshot of today's first render of the Order pad (synthetic venue, before any data).
-const PAD_SNAPSHOT = '<div style="padding:26px;color:var(--t3)">Loading…</div>';
-
-test('rendered: the Order pad, the moved screens and the routers give main\'s HTML for a one site company', { skip: 'v5.12.251: the Purchasing new look changes this screen on purpose (design language sizes, full width, no dashes)' }, async () => {
+// Every new multi site Purchasing screen draws its first frame (before any answer) without throwing.
+const SKIP = transformSync ? false : 'rolldown is not installed here';
+test('rendered: the routers: the company screen for one site and for many, the older one when the scope failed', { skip: SKIP }, async () => {
   globalThis.__h = createElement;
-  VIRTUAL.set(MAIN_URLS.pad, padMainText(read(PAD)));
-  VIRTUAL.set(MAIN_URLS.po, undo(read(PO_SITE), PO_EDITS, PO_SITE));
-  VIRTUAL.set(MAIN_URLS.inv, undo(read(INV_SITE), INV_EDITS, INV_SITE));
-  VIRTUAL.set(MAIN_URLS.pc, undo(read(PC_SITE), PC_EDITS, PC_SITE));
-  const MainPad = (await import(MAIN_URLS.pad)).default;
-  const Pad = (await import(PAD.href)).default;
-  const today = html(MainPad, {});
-  assert.equal(today, PAD_SNAPSHOT, 'main\'s first render is the committed snapshot');
-  assert.equal(html(Pad, {}), today, 'the new Order pad, no site');
-  assert.equal(html(Pad, { siteId: HOME, orgCtx: { userName: 'Test Person' } }), html(MainPad, { siteId: HOME }), 'the new Order pad given the venue');
-  for (const [key, siteUrl, routerUrl] of [['po', PO_SITE, PO_ROUTER], ['inv', INV_SITE, INV_ROUTER], ['pc', PC_SITE, PC_ROUTER]]) {
-    const Main = (await import(MAIN_URLS[key])).default;
-    const Site = (await import(siteUrl.href)).default;
-    const Router = (await import(routerUrl.href)).default;
-    const want = html(Main, { siteId: HOME });
-    assert.equal(html(Site, { siteId: HOME }), want, `${key}: the moved file`);
-    assert.equal(html(Router, { orgCtx: null, siteId: HOME }), want, `${key}: the router for a one site company`);
-    assert.equal(html(Router, { orgCtx: { userName: 'Test Person' }, siteId: HOME }), want, `${key}: orgCtx changes nothing`);
-    const Loading = (await import(`${routerUrl.href}?scope=loading`)).default;
-    assert.equal(html(Loading, {}), '<div style="padding:16px;color:var(--t3);font-size:13px">Loading…</div>');
-    const Multi = (await import(`${routerUrl.href}?scope=multi`)).default;
-    assert.match(html(Multi, { orgCtx: { userName: 'Test Person' } }), /^<company-screen /, `${key}: a multi site company gets the company screen`);
+  MARKERS['stub:scope-single'] = "export const useStockScope = () => ({ ready: true, company: true, multi: false, siteName: () => 'Site A', oneSite: { id: 'a', name: 'Site A' }, sites: [{ id: 'a', name: 'Site A' }], canEditCompany: () => true, setChoice: () => {} });";
+  MARKERS['stub:scope-several'] = "export const useStockScope = () => ({ ready: true, company: true, multi: true, siteName: () => 'Site A', sites: [{ id: 'a', name: 'Site A' }, { id: 'k', name: 'Kitchen', kind: 'central_kitchen' }], canEditCompany: () => true, setChoice: () => {} });";
+  for (const [name, u] of [['Orders', PO_ROUTER], ['Invoices', INV_ROUTER], ['Price changes', PC_ROUTER]]) {
+    for (const scope of ['single', 'several']) assert.match(html((await import(`${u.href}?scope=${scope}`)).default, { siteId: HOME }), /^<company-screen /, `${name}: ${scope}`);
+    assert.doesNotMatch(html((await import(u.href)).default, { siteId: HOME }), /company-screen/, `${name}: a scope that could not be read`);
+    assert.equal(html((await import(`${u.href}?scope=loading`)).default, {}), '<div style="padding:16px;color:var(--t3);font-size:16px">Loading…</div>');
   }
-  const PadMulti = (await import(`${PAD.href}?scope=multi`)).default;
-  const which = html(PadMulti, { siteId: null, orgCtx: null });
-  assert.match(which, /Which site\?/, 'a multi site company on All sites gets the Which site card');
+  const which = html((await import(`${PAD.href}?scope=several`)).default, { siteId: null, orgCtx: null });
+  assert.match(which, /Which site\?/, '2 or more sites on All sites: the Which site card');
   assert.match(which, /Site A/);
   assert.doesNotMatch(which, /Kitchen/, 'kitchens are left out');
   assert.match(which, /Order for many sites/);
+  assert.doesNotMatch(html((await import(`${PAD.href}?scope=single`)).default, { siteId: 'a' }), /Which site/, 'one site: straight to the pad');
 });
 
-// Every new multi site Purchasing screen draws its first frame (before any answer) without throwing.
-test('rendered: each new multi site Purchasing screen draws its first frame', { skip: transformSync ? false : 'rolldown is not installed here' }, async () => {
+test('rendered: each Purchasing screen draws its first frame, many sites', { skip: SKIP }, async () => {
   globalThis.__h = createElement;
   MARKERS['stub:scope-wide'] = "export const useStockScope = () => ({ ready: true, multi: true, isAll: true, orgId: 'org-1', scopeSites: [], groups: [], oneSite: null, sites: [{ id: 'a', name: 'Site A' }, { id: 'b', name: 'Site B' }], siteName: (id) => ({ a: 'Site A', b: 'Site B' })[id] || '', canEditCompany: () => true, setChoice: () => {}, go: () => {}, peekOpen: () => null, takeOpen: () => null });";
   const dir = 'backoffice/sections/purchasing/';
@@ -339,4 +211,47 @@ test('rendered: each new multi site Purchasing screen draws its first frame', { 
     const C = (await import(`${at(file).href}?scope=wide`)).default;
     assert.match(html(C, props), want, file);
   }
+});
+
+// The same screens for a company with one site: every one draws, and none of them talks about other sites.
+test('rendered: each Purchasing screen draws its first frame for one site, in words for one site', { skip: SKIP }, async () => {
+  globalThis.__h = createElement;
+  MARKERS['stub:scope-narrow'] = "export const useStockScope = () => ({ ready: true, company: true, multi: false, isAll: false, isGroup: false, level: 'all', orgId: 'org-1', homeSite: 'a', scopeSites: [{ id: 'a', name: 'Site A' }], groups: [], oneSite: { id: 'a', name: 'Site A' }, sites: [{ id: 'a', name: 'Site A' }], siteName: () => 'Site A', canEditCompany: () => true, canEditSite: () => true, setChoice: () => {}, go: () => {}, peekOpen: () => null, takeOpen: () => null, canOpen: () => true });";
+  const NOT_HERE = /head office|area manager|all sites|every site|other sites|company price|company supplier|which site|pick a site|local to|local supplier|at this site|these sites|Site A|>Sites?<|\bsites\b|[\u2013\u2014]|\btick(s|ed)?\b|\btill\b/i;
+  const P = 'backoffice/sections/purchasing/';
+  const S = 'backoffice/sections/stock/suppliers/';
+  const order = (status, approval) => ({ id: 'po1', location_id: 'a', site_name: 'Site A', supplier_name: 'Fresh Co', reference: 'PO-1', status, subtotal: 100, delivery_fee: 10, approval });
+  const waiting = { status: 'waiting', step: 2, can_decide: true, raised_by_name: 'Sam' };
+  const detail = { row_version: 1, supplier: { id: 's1', name: 'Fresh Co', email: 'old@example.com', order_method: 'email', accepts_price_changes: false, delivery_time: null },
+    sites: [{ location_id: 'a', name: 'Site A', site_supplier_id: 'ss1', can_order: true, link_row_version: 1, account_number: 'AC9', email: 'orders@example.com', cc_emails: ['chef@example.com'], min_order_value: 50, delivery_fee: 5, approval_limit: 250, notes: 'Ring the bell', rules: [{ delivery_dow: 1, order_by_dow: 0, order_by_time: '16:00' }] }] };
+  const screens = [
+    [`${P}DueToOrder.jsx`, {}, /Due to order/], [`${P}OrdersCompany.jsx`, {}, /\+ New order.*Awaiting/], [`${P}StockDeliveries.jsx`, {}, /Deliveries/],
+    [`${P}InvoicesCompany.jsx`, {}, /Scan or upload an invoice/], [`${P}InvoiceInbox.jsx`, {}, /Waiting<.*Posted<.*Ignored</], [`${P}Credits.jsx`, {}, /Credits/],
+    [`${P}PriceChangesCompany.jsx`, {}, /Supplier prices.*Cost per unit/], [`${P}CreditRequestModal.jsx`, {}, /New credit request/],
+    [`${P}ReceivePanel.jsx`, { po: { po_id: 'po1', location_id: 'a', reference: 'PO-1', supplier_name: 'Fresh Co' } }, /Receive PO-1/],
+    [`${P}OrderDetailPane.jsx`, { order: order('DRAFT', waiting), onChange: () => {}, onReceive: () => {} }, /The people who can approve it were reminded.*Approve<.*Send back<.*Change order</],
+    [`${P}OrderDetailPane.jsx`, { order: order('DRAFT', { ...waiting, can_decide: false }), onChange: () => {} }, /Nobody can approve their own order.*Change order<.*Cancel order</],
+    [`${P}OrderDetailPane.jsx`, { order: order('DRAFT', null), onChange: () => {} }, /Send to supplier<.*Mark sent<.*Change order<.*Cancel order</],
+    [`${P}OrderDetailPane.jsx`, { order: order('SENT', null), onReceive: () => {} }, /aria-label="Expected date".*Accept delivery<.*Resend to supplier<.*Cancel order</],
+    [`${P}OrderDetailPane.jsx`, { order: order('RECEIVED', null) }, /Attach the supplier&#x27;s invoice/],
+    [`${P}PurchaseOrdersSite.jsx`, { siteId: 'a', start: {} }, /‹ Orders/],
+    [`${P}InvoicesSite.jsx`, { siteId: 'a', inTab: true }, /Scan \/ upload invoice/],
+    [`${P}PriceChangesSite.jsx`, { siteId: 'a', inTab: true }, /Rises only/],
+    [`${S}SupplierList.jsx`, {}, /\+ Add supplier/], [`${S}AddSupplierOneSite.jsx`, { siteId: 'a' }, /Account number\/name.*Delivery days.*Order by, the day before.*Accept price changes/],
+    [`${S}SupplierDetailsTab.jsx`, { detail, editable: true, reload: () => {} }, /value="orders@example.com".*CC emails.*value="chef@example.com".*value="AC9".*Approval limit.*value="250".*Ring the bell/],
+    [`${S}SupplierDeliveryDaysTab.jsx`, { detail, siteId: 'a', reload: () => {} }, /Use for every delivery day.*Monday.*order by.*value="16:00".*Standing orders/],
+    [`${S}SupplierItemsTab.jsx`, { detail, reload: () => {} }, /Change prices<.*Import price list<.*>Pause<.*Set agreed terms<.*Export</],
+    [`${S}DeliveryExceptionsPanel.jsx`, { orgId: 'org-1', supplier: { id: 's1', name: 'Fresh Co' } }, /days off.*Add a day off/],
+    [`${S}StandingOrdersPanel.jsx`, { detail }, /Add a standing order/], [`${S}SupplierChangesTab.jsx`, { supplierId: 's1' }, /Every change to this supplier/],
+  ];
+  for (const [file, props, want] of screens) {
+    const C = (await import(`${at(file).href}?scope=narrow`)).default;
+    const out = html(C, props);
+    assert.match(out, want, file);
+    const said = out.replace(/<style[\s\S]*?<\/style>/g, '').replace(/ style="[^"]*"/g, '');
+    assert.doesNotMatch(said, NOT_HERE, `${file}: words for one site`);
+  }
+  // the old email on the company's own row never shows in place of the one orders go to
+  const D = (await import(`${at(`${S}SupplierDetailsTab.jsx`).href}?scope=narrow`)).default;
+  assert.doesNotMatch(html(D, { detail, editable: true, reload: () => {} }), /old@example\.com/);
 });

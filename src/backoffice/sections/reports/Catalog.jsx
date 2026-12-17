@@ -26,6 +26,8 @@ import { useState, useEffect, useRef, useMemo } from 'react';
 import { getActiveLocationSync } from '../../../lib/supabase';
 // v5.11.92 (multi site stock Drop 4a): the words on a Stock and GP tile that waits for a later Drop.
 import { LATER_WORDS } from '../../../lib/stock/reportLink';
+import { ONE_SITE_CATEGORY, ONE_SITE_REPORTS, reportWords } from '../../../lib/stock/oneSiteReports';
+import { useStockScope } from '../../StockScope';
 // 4 Nov 2026: a tile may carry `descUs`, the words a US venue reads instead of `desc` (the UK delivery
 // apps are not named at a US venue); UK venues read `desc` byte for byte as before.
 import { activeRegionPack } from '../../../lib/regionPack';
@@ -141,9 +143,9 @@ export const CATEGORIES = [
   },
   {
     // v5.11.92 (multi site stock Drop 4a, contract 2.3): the head office reports, in the shell. Every
-    // tile is gated on stock-gp (a multi site company whose stock scope has loaded, in a login with
-    // Inventory, Produce or Purchasing), so one site companies and Reports only franchisees never see
-    // the category. A tile with `later` waits for a later Drop: greyed, with its line, and never opens.
+    // tile is gated on stock-gp (a company whose stock scope was read, one site or many (5.12.318), in a
+    // login with Inventory, Produce or Purchasing), so Reports only franchisees never see the category.
+    // A one site company reads its own words (oneSiteReports.js reportWords). A tile with `later` waits for a later Drop: greyed, with its line, and never opens.
     id: 'stock', label: 'Stock and GP', short: 'Stock and GP', icon: 'package', glyph: 'inventory',
     description: 'Head office stock reports: every site side by side and the company total, on each venue\'s own business day.',
     reports: [
@@ -215,11 +217,12 @@ const GLYPH_BY_CAT = Object.fromEntries(CATEGORIES.map(c => [c.id, c.glyph]));
 
 /**
  * v5.11.92 (Drop 4a): the Back Office section a tile opens. A tile with a `multiSection` opens it
- * when this login may (the Inventory reports tile opens Stock and GP for a multi site company), else
- * its `section`; a tile with neither renders in the shell (null). Not exported (fast refresh).
+ * when this login may and its own `section` is closed (the Inventory reports tile opens Stock and GP
+ * for a multi site company; a one site company keeps both, so its tile still opens Inventory > Reports,
+ * 5.12.318), else its `section`; a tile with neither renders in the shell (null). Not exported.
  */
 function sectionOf(r, canOpen) {
-  return r?.multiSection && typeof canOpen === 'function' && canOpen(r.multiSection) ? r.multiSection : (r?.section || null);
+  return r?.multiSection && typeof canOpen === 'function' && !canOpen(r.section) && canOpen(r.multiSection) ? r.multiSection : (r?.section || null);
 }
 
 /* ── Pins + recents (per venue, localStorage; UI preference only) ─────────── */
@@ -372,6 +375,8 @@ export default function Catalog({ onOpen, counts = {}, canOpen }) {
   // v5.11.92 (Drop 4a): a tile may carry a `gate` too (the Stock and GP category: stock-gp), asked
   // with the same canOpen and failing closed when there is none to ask; a tile whose section depends
   // on the login (multiSection) is resolved here, once, so opening it goes to the right place.
+  const sc = useStockScope();
+  const one = sc.company === true && !sc.multi;   // 5.12.318: the Stock and GP tiles in words for one site
   const { CATS, ALL, BY_ID } = useMemo(() => {
     const shown = (r) => {
       const s = sectionOf(r, canOpen);
@@ -379,16 +384,17 @@ export default function Catalog({ onOpen, counts = {}, canOpen }) {
     };
     const usVenue = activeRegionPack().country === 'US';
     const resolved = (r) => {
+      if (one && ONE_SITE_REPORTS[r.id]) return { ...r, ...reportWords(r, true) };
       const out = r.multiSection ? { ...r, section: sectionOf(r, canOpen) } : r;
       return usVenue && out.descUs ? { ...out, desc: out.descUs } : out;
     };
     const all = ALL_REPORTS.filter(shown).map(resolved);
     return {
-      CATS: CATEGORIES.map(c => ({ ...c, reports: c.reports.filter(shown).map(resolved) })).filter(c => c.reports.length > 0),
+      CATS: CATEGORIES.map(c => ({ ...c, ...(one && c.id === 'stock' ? { description: ONE_SITE_CATEGORY } : {}), reports: c.reports.filter(shown).map(resolved) })).filter(c => c.reports.length > 0),
       ALL: all,
       BY_ID: Object.fromEntries(all.map(r => [r.id, r])),
     };
-  }, [canOpen]);
+  }, [canOpen, one]);
   const [query, setQuery]   = useState('');
   const [active, setActive] = useState('all');
   const [pinned, setPinned] = useState(() => lsRead('pins'));

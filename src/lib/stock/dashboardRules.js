@@ -10,12 +10,14 @@
 
 import { currencySymbol, signedMoney, getActiveCurrencyCode } from '../currency.js';
 import { localeDateString } from '../../../supabase/functions/_shared/venueDates.js';
-import { RULES_LINE as REPORT_RULES_LINE } from './reportRules.js';
+import { RULES_LINE as REPORT_RULES_LINE, RULES_LINE_ONE as REPORT_RULES_LINE_ONE } from './reportRules.js';
+import { reportWords, oneSiteText } from './oneSiteReports.js';
 
 // ── the fixed words (the mockup scrReport, word for word) ────────────────────────────────────────
 
 /** The rules line: the one copy in reportRules.js, so the dashboard and every report say the same. */
 export const RULES_LINE = REPORT_RULES_LINE;
+export const RULES_LINE_ONE = REPORT_RULES_LINE_ONE;   // 5.12.318: a one site company
 export const DEMO_LINE = 'Demo history left out';
 // A site (or the company row of its currency) whose days hold a check the demo files wrote: the stored
 // sales totals keep no demo flag, so its sales and GP are not shown (the database answers null).
@@ -33,6 +35,9 @@ export const BY_TYPE_ACTUAL_NOTE = 'Actual cost by type comes with counts by typ
 // v5.11.100 (Drop 4b): budgets are set in Purchasing, Budgets; a site or window with none says so.
 export const BUDGET_LATER = 'no budget set';
 export const READ_ONLY_TARGETS = 'Only a Stock control All sites login can change targets and key items. You can read them.';
+// 5.12.318: one site has no Stock control levels to name: the owner changes them.
+export const READ_ONLY_TARGETS_ONE = 'Only the owner can change targets and key items. You can read them. Ask the owner to change one.';
+export const REPORTS_NOTE_ONE = 'Same controls on every one: period, compare, drill down, export';
 export const KEY_ITEMS_FULL = 'That is 20 key items. Archive one first.';
 export const MAX_KEY_ITEMS = 20;
 
@@ -402,6 +407,13 @@ export function leagueCell(row, col) {
   }
 }
 
+/**
+ * 5.12.318: the league figures a one site dashboard adds under its cards: the ones the cards do not
+ * already say (a league of one row is no league). Same words, colours and reports behind them.
+ */
+const ON_THE_CARDS = new Set(['site', 'sales_net', 'gp_pct_actual', 'gap_pct', 'stock_value_now', 'purchases']);
+export const ONE_SITE_FIGURES = Object.freeze(LEAGUE_COLUMNS.filter((c) => !ON_THE_CARDS.has(c.key)));
+
 /** The value a league column sorts on: text for Site and Last full count, numbers elsewhere. */
 export function leagueSortValue(row, key) {
   const r = row || {};
@@ -484,6 +496,9 @@ export function attentionRoute(group) {
   return fromRow || ATTENTION_ROUTES[g.kind] || null;
 }
 
+/** 5.12.318: the attention labels that name sites, for a one site company. */
+const ONE_SITE_LABELS = Object.freeze({ out_of_step: 'Items out of step', clock_disagrees: 'Clock that disagrees' });
+
 const kindLabel = (kind) => {
   const k = String(kind || '').trim().replace(/_/g, ' ');
   return k ? k.charAt(0).toUpperCase() + k.slice(1) : 'Other';
@@ -493,18 +508,19 @@ const kindLabel = (kind) => {
  * The attention rows grouped by kind: [{ kind, label, count, report, opts, fixable, sites: [{ location_id,
  * site, count, words, ref }] }], known kinds first in their order, a kind the server adds later after
  * them with its own words. A kind with no rows is left out; a row with count 0 is left out.
+ * one: a one site company: the labels and the database's lines without site words.
  */
-export function groupAttention(rows) {
+export function groupAttention(rows, { one = false } = {}) {
   const list = asList(rows).filter((r) => r && r.kind && (num(r.count) || 0) > 0);
   const known = new Map(ATTENTION_KINDS.map((k) => [k.kind, k]));
   const groups = new Map();
   for (const r of list) {
     const def = known.get(r.kind) || { kind: r.kind, label: kindLabel(r.kind), report: null, fixable: false };
-    if (!groups.has(r.kind)) groups.set(r.kind, { kind: r.kind, label: def.label, count: 0, report: def.report || null, opts: def.opts ? { ...def.opts } : null, fixable: def.fixable === true, sites: [] });
+    if (!groups.has(r.kind)) groups.set(r.kind, { kind: r.kind, label: (one && ONE_SITE_LABELS[r.kind]) || (one && r.kind === 'invoice_unplaced' ? 'Invoices waiting in the inbox' : def.label), count: 0, report: def.report || null, opts: def.opts ? { ...def.opts } : null, fixable: def.fixable === true, sites: [] });
     const g = groups.get(r.kind);
     const n = Math.trunc(num(r.count) || 0);
     g.count += n;
-    g.sites.push({ location_id: r.location_id ?? null, site: r.site || 'A site', count: n, words: r.words || '', ref: r.ref ?? null });
+    g.sites.push({ location_id: r.location_id ?? null, site: r.site || 'A site', count: n, words: one ? oneSiteText(r.words || '', r.site) : (r.words || ''), ref: r.ref ?? null });
   }
   const order = ATTENTION_KINDS.map((k) => k.kind);
   return [...groups.values()].sort((a, b) => {
@@ -581,14 +597,14 @@ export function compareWords(compare) {
   return `compared with ${label.replace(/^vs\.?\s+/i, '')}`;
 }
 
-/** The dashboard's sub line, the mockup's words, pieces joined with a middle dot. */
-export function subLine({ scope, period, compare } = {}) {
-  const parts = ['Head office dashboard'];
+/** The dashboard's sub line, the mockup's words, pieces joined with a middle dot. one: a one site company. */
+export function subLine({ scope, period, compare, one = false } = {}) {
+  const parts = [one ? 'Stock dashboard' : 'Head office dashboard'];
   if (scope) parts.push(scope);
   if (period) parts.push(period);
   const c = compareWords(compare);
   if (c) parts.push(c);
-  parts.push('each venue on its own business day');
+  parts.push(one ? 'by business day' : 'each venue on its own business day');
   return parts.join(' · ');
 }
 
@@ -622,13 +638,13 @@ export function compareTotalsOf(report) {
 
 /**
  * The Catalog's stock category as grid buttons, the dashboard itself left out: [{ id, label, desc,
- * later: 'recipes' | 'purchasing' | null, laterWords }].
+ * later: 'recipes' | 'purchasing' | null, laterWords }]. one: the words for a one site company.
  */
-export function reportGrid(categories, laterWords = {}) {
+export function reportGrid(categories, laterWords = {}, { one = false } = {}) {
   const cat = asList(categories).find((c) => c && c.id === 'stock');
   return asList(cat?.reports)
     .filter((r) => r && r.id && r.id !== 'stock_home')
-    .map((r) => ({ id: r.id, label: r.label || r.id, desc: r.desc || '', later: r.later || null, laterWords: r.later ? (laterWords[r.later] || 'Comes with a later update') : null }));
+    .map((r) => ({ id: r.id, ...reportWords(r, one), later: r.later || null, laterWords: r.later ? (laterWords[r.later] || 'Comes with a later update') : null }));
 }
 
 // ── targets: the panel's grid and its save rows ──────────────────────────────────────────────────
@@ -770,15 +786,16 @@ export function targetCellWords(cell) {
 
 /**
  * The Someone saved first rows for the targets panel: for each row we tried to save, what the fresh
- * read says and what we typed, labelled '<metric> at <site>' ('<metric>, company default').
+ * read says and what we typed, labelled '<metric> at <site>' ('<metric>, company default'; just
+ * '<metric>' for a one site company).
  */
-export function targetConflictRows(saveRows, fresh, metrics, siteName = () => 'a site') {
+export function targetConflictRows(saveRows, fresh, metrics, siteName = () => 'a site', { one = false } = {}) {
   const labels = Object.fromEntries(metricList(metrics).map((m) => [m.key, m.label]));
   return asList(saveRows).map((r) => {
     const theirs = savedTarget(fresh, r.location_id, r.metric);
     const where = r.location_id ? `at ${siteName(r.location_id) || 'a site'}` : 'company default';
     return {
-      label: `${labels[r.metric] || r.metric}, ${where}`,
+      label: one ? (labels[r.metric] || r.metric) : `${labels[r.metric] || r.metric}, ${where}`,
       theirs: targetCellWords(theirs),
       mine: r.delete ? '(cleared)' : targetCellWords(r),
     };

@@ -149,6 +149,17 @@ export function unusablePctLine(draft) {
   return null;
 }
 
+/** 5.12.318: the same check on the company editor's lines: { name, error } of the first one, or null. */
+export function unusableCompanyLine(lines) {
+  const bad = unusablePctLine({ lines: (lines || []).map((l) => ({ qty: l?.qty, usablePct: l?.usable_pct })) });
+  return bad ? { name: lines[bad.index]?.name || 'the ingredient', error: bad.error } : null;
+}
+
+/** The warning when a save kept the old cost of the made item (the database's cost.ok false); '' when it is fine. */
+export function costNotWorkedOut(saved) {
+  return saved?.cost && saved.cost.ok === false ? 'The item cost was not worked out again: check every ingredient has a price and a unit it understands.' : '';
+}
+
 /**
  * Which tools show under a saved recipe. detail is the company read (stock_recipe_detail), null while
  * it loads or when the recipe has no company record.

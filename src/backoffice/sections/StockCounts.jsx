@@ -45,6 +45,7 @@ import CountPlansPanel from './stock/CountPlansPanel'; // d3 multi
 import CountTemplatesPanel from './stock/CountTemplatesPanel'; // d3 multi
 import SecondApprovalLine from './stock/SecondApprovalLine'; // d3 multi
 import LockPeriodModal from './stock/LockPeriodModal'; // d3 multi
+import { oneSiteText } from '../../lib/stock/oneSiteReports'; // d3 multi
 
 // v5.11.65 (15 Oct 2026 audit): the quantity boxes are the shared NumberField (wide enough for
 // "12.55", unit inside the box, no spinner); every date is the venue's, in words; a reopened
@@ -69,6 +70,7 @@ export default function StockCounts({ orgCtx = null, siteId = null }) {
   // periods. 5.12.318: for every company, one site or many. // d3 multi
   const sc = useStockScope(); // d3 multi
   const editor = sc.company && !!sc.canEditCompany?.('inventory'); // d3 multi
+  const said = (text) => (sc.multi ? text : oneSiteText(text)); // d3 multi: one site: 'Ask the owner', never head office
   const [tab, setTab] = useState('counts'); // d3 multi
   const [lockOpen, setLockOpen] = useState(false); // d3 multi
   const [plans, setPlans] = useState([]); // d3 multi
@@ -426,7 +428,7 @@ export default function StockCounts({ orgCtx = null, siteId = null }) {
       return;
     }
     reportSave('stock count approval', error);
-    if (error) { showToast?.(error.message, 'error'); await refreshActive(); return; }
+    if (error) { showToast?.(said(error.message), 'error'); await refreshActive(); return; }
     setReview(null);
     const words = outcome?.oneCall ? outcome.text : approvalOutcomeText({ posted: outcome?.posted ?? 0, total: outcome?.total ?? 0 });
     showToast?.(words + (movedCount ? ` ${movedCount} transfer${movedCount === 1 ? '' : 's'} recorded.` : ''), 'success');
@@ -680,7 +682,7 @@ export default function StockCounts({ orgCtx = null, siteId = null }) {
       {items.length === 0 && <div style={{ fontSize:16, color: 'var(--t3)' }}>Add some stock items first (Inventory, Stock items).</div>}
       {starting && areasOn && (
         <NewCountPanel areas={areas} suppliers={suppliers} items={items.filter(i => !i.archivedAt)} holdings={holdings} venueTz={venueTz} busy={busy}
-          loginName={loginName} onStart={startWithScope} onCancel={() => setStarting(false)} templates={sc.company ? templates : null} onTemplate={startFromTemplate} />
+          one={!sc.multi} loginName={loginName} onStart={startWithScope} onCancel={() => setStarting(false)} templates={sc.company ? templates : null} onTemplate={startFromTemplate} />
       )}
       {counts.length === 0 && items.length > 0 && <div style={{ fontSize:16, color: 'var(--t3)' }}>No counts yet. Press “New count” to walk the shelves.</div>}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -721,7 +723,7 @@ export default function StockCounts({ orgCtx = null, siteId = null }) {
 }
 
 /** The New count flow: type, scope, name, Start. */
-function NewCountPanel({ areas, suppliers, items, holdings, venueTz, busy, loginName, onStart, onCancel, templates = null, onTemplate = null }) {
+function NewCountPanel({ one = false, areas, suppliers, items, holdings, venueTz, busy, loginName, onStart, onCancel, templates = null, onTemplate = null }) {
   const [type, setType] = useState('FULL');
   const [areaIds, setAreaIds] = useState([]);
   const [supplierId, setSupplierId] = useState('');
@@ -754,7 +756,7 @@ function NewCountPanel({ areas, suppliers, items, holdings, venueTz, busy, login
           );
         })}
       </div>
-      {templates && templates.length > 0 && <div style={{ marginBottom: 14 }}><div style={{ fontSize:15, fontWeight: 700, color: 'var(--t3)', marginBottom: 6 }}>From a template</div><div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }}>{templates.map(t => <button key={t.id} onClick={() => onTemplate?.(t, by.trim() || loginName || null)} disabled={busy} style={cardStyle(false, busy)}><div style={{ fontSize:17, fontWeight: 700, color: 'var(--t1)' }}>{t.name}</div><div style={{ fontSize:15, color: 'var(--t3)', marginTop: 2 }}>In this site's shelf order</div></button>)}</div></div>}{/* d3 multi */}
+      {templates && templates.length > 0 && <div style={{ marginBottom: 14 }}><div style={{ fontSize:15, fontWeight: 700, color: 'var(--t3)', marginBottom: 6 }}>From a template</div><div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }}>{templates.map(t => <button key={t.id} onClick={() => onTemplate?.(t, by.trim() || loginName || null)} disabled={busy} style={cardStyle(false, busy)}><div style={{ fontSize:17, fontWeight: 700, color: 'var(--t1)' }}>{t.name}</div><div style={{ fontSize:15, color: 'var(--t3)', marginTop: 2 }}>{one ? 'In your shelf order' : "In this site's shelf order"}</div></button>)}</div></div>}{/* d3 multi */}
       {type === 'AREA' && (
         <div style={{ marginBottom: 14 }}>
           <div style={{ fontSize:15, fontWeight: 700, color: 'var(--t3)', marginBottom: 6 }}>Which areas</div>

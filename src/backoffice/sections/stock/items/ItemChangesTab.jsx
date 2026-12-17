@@ -53,8 +53,8 @@ export default function ItemChangesTab({ detail, tz = null }) {
     for (const s of detail?.sites || []) if (s?.area_id && s.area_name) names[s.area_id] = s.area_name;
     for (const s of [...(sc.sites || []), ...(sc.closedSites || [])]) if (s?.id) names[s.id] = s.name;
     const homeCurrency = (sc.sites || [])[0]?.currency || null;
-    return { countPack: countPackOf(detail), baseUnit: detail?.item?.base_unit, currency: homeCurrency, tz, names };
-  }, [detail, sc.sites, sc.closedSites, tz]);
+    return { countPack: countPackOf(detail), baseUnit: detail?.item?.base_unit, currency: homeCurrency, tz, names, one: !sc.multi };
+  }, [detail, sc.multi, sc.sites, sc.closedSites, tz]);
 
   const shown = rows.filter((r) => !HIDDEN_FIELDS.has(r.field));
   return (

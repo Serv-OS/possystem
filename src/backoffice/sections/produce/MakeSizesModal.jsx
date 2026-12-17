@@ -5,7 +5,7 @@
 // company recipe per size ('<name> (<size name>)'), every line scaled by its factor, the same
 // type, target and method, on the same sites with no till link (the Sites tab links each later).
 // At most 10 sizes at a time.
-// 5.12.304: oneSite (the one site Recipes screen) has no Sites tab, so its words say where each size
+// 5.12.304: oneSite (a one site company) has no Sites tab, so its words say where each size
 // waits and what it needs: a dish size a POS product, a prep or batch size its made item.
 
 import { useState } from 'react';

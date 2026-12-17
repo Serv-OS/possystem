@@ -63,7 +63,7 @@ test('SuppliersSplit keeps every one site field, word and save of today', () => 
   }
 });
 
-test('the router sends a one site company straight to SuppliersSplit and nothing else', () => {
+test('the router: every company gets the company screens; SuppliersSplit only when the scope could not be read (5.12.318)', () => {
   const r = read(ROUTER);
   assert.match(r, /export default function Suppliers\(\{ siteId = null \} = \{\}\) \{/);
   assert.match(r, /import SuppliersSplit from '\.\/stock\/suppliers\/SuppliersSplit';/);
@@ -71,8 +71,8 @@ test('the router sends a one site company straight to SuppliersSplit and nothing
   const body = r.slice(r.indexOf('export default function Suppliers('));
   const lines = ['const sc = useStockScope();',
     "if (!sc.ready) return <div style={{ padding: 16, color: 'var(--t3)', fontSize:16 }}>Loading…</div>;",
-    'if (!sc.multi) return <SuppliersSplit siteId={siteId} />;',
-    // integrator (Drop 1): a supplier another screen asked for opens on arrival, multi site only
+    'if (!sc.company) return <SuppliersSplit siteId={siteId} />;',
+    // integrator (Drop 1): a supplier another screen asked for opens on arrival
     "if (!open && sc.peekOpen?.('suppliers')?.id) return <OpenOnArrival take={sc.takeOpen} onOpen={setOpen} />;",
     "if (open) return <SupplierPage supplierId={open.id} startTab={open.tab || 'sites'} onBack={() => setOpen(null)} />;",
     'return <SupplierList onOpen={(id, opts = {}) => setOpen({ id, ...opts })} />;'];
@@ -82,8 +82,8 @@ test('the router sends a one site company straight to SuppliersSplit and nothing
     assert.ok(next > at, `in order: ${line}`);
     at = next;
   }
-  // nothing is drawn around the one site screen: no wrapper, no picker, no extra words
-  assert.equal(count(body, 'return '), 5, 'five answers: loading, one site, a supplier asked for, a supplier page, the list');
+  assert.doesNotMatch(r, /sc\.multi/, 'the number of sites never picks the screen');
+  assert.equal(count(body, 'return '), 5, 'five answers: loading, no scope, a supplier asked for, a supplier page, the list');
   assert.ok(!/<SuppliersSplit[^/]*\/>\s*<\//.test(body), 'SuppliersSplit is never inside another element');
 });
 
@@ -108,10 +108,11 @@ test('no em or en dash in the new Suppliers files (the moved file keeps its own 
   assert.ok(!/[\u2013\u2014]/.test(split.slice(0, split.search(/^import /m))), 'the SuppliersSplit comment has no dash');
 });
 
-// ── the company supplier screens (multi site only): what they call, read from the source ────────
+// ── the company supplier screens: what they call, read from the source ────────
 const DIR = '../../backoffice/sections/stock/suppliers/';
 const SCREENS = ['SupplierList.jsx', 'AddSupplierModal.jsx', 'SupplierPage.jsx', 'SupplierDetailsTab.jsx', 'SupplierSitesTab.jsx',
-  'SupplierOrderRulesTab.jsx', 'SupplierItemsTab.jsx', 'SupplierItemSitesPopover.jsx', 'SupplierChangesTab.jsx'];
+  'SupplierOrderRulesTab.jsx', 'SupplierItemsTab.jsx', 'SupplierItemSitesPopover.jsx', 'SupplierChangesTab.jsx',
+  'AddSupplierOneSite.jsx', 'SupplierDeliveryDaysTab.jsx', 'DayPicker.jsx'];
 
 test('the company supplier screens talk to the database only through stockApi, never a table write', () => {
   for (const f of SCREENS) {
@@ -131,14 +132,20 @@ test('each save names Purchasing and carries the version the screen read', () =>
   assert.match(add, /if \(!local && !ticked\.length\)/, 'a company supplier needs a site ticked (none would make it local to one site)');
   const details = read(DIR + 'SupplierDetailsTab.jsx');
   // 5.12.174: the body is built first so Delivery time is only sent once the database has it
-  assert.match(details, /const body = \{ id: s\.id, \.\.\.where, \.\.\.supplier \};/);
+  // 5.12.318: with one site, the site's own values that changed go in the same save
+  assert.match(details, /const body = \{ id: s\.id, \.\.\.where, \.\.\.supplier, \.\.\.\(site && Object\.keys\(site\)\.length \? \{ site \} : \{\}\) \};/);
+  assert.match(details, /stockApi\.saveSupplierSite\(s\.id, siteId, \{ approval_limit: approval \}, link\.link_row_version \?\? null\)/, 'the approval limit through the only save that takes it');
   assert.match(details, /stockApi\.saveSupplier\(\{ supplier: body, sites: null, version: v, section: 'purchasing' \}\)/);
   assert.match(details, /const placeOf = s\.local_location_id \|\| \(detail\?\.sites \|\| \[\]\)\.find\(\(d\) => d && d\.site_supplier_id\)\?\.location_id \|\| null;/,
     'named at its own site, or a site that has its row (never a site with no row: "This supplier is not set up at that site.")');
   assert.match(details, /if \(r\.error\) \{ setError\(r\.error\); return \{ error: r\.error \}; \}/, 'Save mine on top answers the refusal, so the modal says no "Saved" toast');
   assert.ok(!/showToast\?\.\(`Saved on top/.test(details), 'the modal says Saved on top itself: never twice');
-  assert.match(details, /send\(checked\.supplier, version\)/, 'the company row_version it read');
+  assert.match(details, /send\(checked\.supplier, version, checked\.site\)/, 'the company row_version it read');
   assert.match(details, /<SavedFirstModal /, 'someone saved first opens the modal');
+  const addOne = read(DIR + 'AddSupplierOneSite.jsx');
+  assert.match(addOne, /stockApi\.saveSupplier\(\{ supplier: checked\.supplier, sites: \[\{ location_id: siteId, on: true \}\], version: null, section: 'purchasing' \}\)/, 'one site: its one site, without asking');
+  const days = read(DIR + 'SupplierDeliveryDaysTab.jsx');
+  assert.match(days, /stockApi\.saveOrderRules\(s\.id, siteId, checked\.rules, link\?\.link_row_version \?\? null\)/, 'the same save as the grid');
   const sites = read(DIR + 'SupplierSitesTab.jsx');
   assert.match(sites, /stockApi\.saveSupplier\(\{ supplier: \{ id: s\.id \}, sites: \[\{ location_id: row\.site\.id, on \}\], version: detail\?\.row_version \?\? null, section: 'purchasing' \}\)/, 'Can order: only sites, with the version');
   assert.match(sites, /stockApi\.saveSupplierSite\(s\.id, row\.site\.id, \{ \[key\]: v\.value \}, link\.link_row_version \?\? null\)/, 'one value per save, the link version');

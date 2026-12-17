@@ -1,7 +1,8 @@
 /**
  * stock/countPlanRules.js: the words and small rules of count plans, templates, the due strip,
  * second approval and locked periods (v5.11.96, multi site stock Drop 3, contract 3.3 and 4.3).
- * Pure: no database, no React. One site companies never reach any of it.
+ * Pure: no database, no React. For every company, one site or many (5.12.318: `one` gives the words for
+ * a company with one site).
  */
 
 // 5.12.57: no symbol given is the active venue's, never a typed pound sign. The same read as
@@ -97,9 +98,9 @@ export function everyWords(plan) {
 
 /**
  * The one line under a plan's name: 'Full count · Every week on Mon by 10:00 · 3 sites · Use the
- * estimate'. siteName(id) names a site; groups(id) names a group.
+ * estimate'. siteName(id) names a site; groups(id) names a group. one: a one site company: no sites part.
  */
-export function planSummary(plan, { siteName = () => '', groupName = () => '' } = {}) {
+export function planSummary(plan, { siteName = () => '', groupName = () => '', one = false } = {}) {
   const type = PLAN_COUNT_TYPES.find((t) => t.id === plan?.count_type)?.label || 'Count';
   const sites = Array.isArray(plan?.sites) ? plan.sites.filter(Boolean) : null;
   const groups = Array.isArray(plan?.group_ids) ? plan.group_ids.filter(Boolean) : [];
@@ -112,7 +113,7 @@ export function planSummary(plan, { siteName = () => '', groupName = () => '' } 
     where = parts.join(' and ');
   }
   const ifNot = IF_NOT_COUNTED.find((x) => x.id === plan?.if_not_counted)?.label || 'Use the estimate';
-  return [type, everyWords(plan), where, ifNot].join(' · ');
+  return (one ? [type, everyWords(plan), ifNot] : [type, everyWords(plan), where, ifNot]).join(' · ');
 }
 
 /** A new plan's form. */
@@ -204,14 +205,14 @@ export function templateItemsForCount(answer) {
  *   who:   { userId, companyEditor (level 'all' in inventory), linkedHere (a login of that site) }
  * { waiting, canGive, why } where why is the reason in words when canGive is false.
  */
-export function secondApprovalState(count, { userId = null, companyEditor = false, linkedHere = false } = {}) {
+export function secondApprovalState(count, { userId = null, companyEditor = false, linkedHere = false, one = false } = {}) {
   const waiting = !!count && count.status !== 'APPROVED' && !!count.secondApprovalNeededAt && !count.secondApprovedAt;
   if (!waiting) return { waiting: false, canGive: false, why: null };
   if (userId && count.firstApprovedBy && String(count.firstApprovedBy) === String(userId)) {
     return { waiting, canGive: false, why: 'You gave the first approval. Someone else gives the second.' };
   }
   if (companyEditor || linkedHere) return { waiting, canGive: true, why: null };
-  return { waiting, canGive: false, why: 'Head office or another manager of this site gives the second approval.' };
+  return { waiting, canGive: false, why: one ? 'The owner or another login gives the second approval.' : 'Head office or another manager of this site gives the second approval.' };
 }
 
 /**

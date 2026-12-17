@@ -3,7 +3,8 @@
 // site (% of forecast or Fixed, the figure, this week's forecast, spent, left). Company editors edit;
 // everyone else reads. Standing orders still go out when a site is over budget (decision 8).
 // 14 Dec 2026 (owner's rule: no feature only for many sites): a one site company opens it too. It has one
-// row, its own budget (no Company default row: with one site that would be the same thing twice).
+// row, its own budget (no Company default row: with one site that would be the same thing twice). 5.12.318: and
+// no Site column.
 
 import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../../../store';
@@ -69,8 +70,8 @@ export default function Budgets({ orgCtx = null }) {
       <PageHead title="Budgets" sub={one ? 'A weekly purchase budget for this site.' : 'A weekly purchase budget per site.'} />
       <ErrorLine error={error} />
       {!board && !error ? <EmptyLine>Loading…</EmptyLine> : board && (
-        <TableWrap minWidth={900}>
-          <thead><tr><Th>Site</Th><Th>Rule</Th><Th right>Budget</Th><Th right>Forecast</Th><Th right>Spent</Th><Th right>Left</Th></tr></thead>
+        <TableWrap minWidth={one ? 740 : 900}>
+          <thead><tr>{!one && <Th>Site</Th>}<Th>Rule</Th><Th right>Budget</Th><Th right>Forecast</Th><Th right>Spent</Th><Th right>Left</Th></tr></thead>
           <tbody>
             {!one && <tr>
               <Td strong>Company default</Td>
@@ -79,9 +80,9 @@ export default function Budgets({ orgCtx = null }) {
             </tr>}
             {rows.map((b) => (
               <tr key={b.location_id}>
-                <Td strong>{sc.siteName(b.location_id) || b.site_name || ''}{b.over && <> <Pill tone={PILLS.overBudget.tone}>{PILLS.overBudget.text}</Pill></>}</Td>
+                {!one && <Td strong>{sc.siteName(b.location_id) || b.site_name || ''}{b.over && <> <Pill tone={PILLS.overBudget.tone}>{PILLS.overBudget.text}</Pill></>}</Td>}
                 <Td><RuleEditor key={`${b.location_id}:${b.rule}:${b.pct}:${b.amount}`} row={b.own ? { ...b.own, budget_row: true } : null} disabled={!editor} onSave={(x) => save(b.location_id, x, b.own?.row_version)} /></Td>
-                <Td num>{b.budget != null ? moneyWords(b.budget, symbolOf(b.location_id)) : 'No budget'}</Td>
+                <Td num>{b.budget != null ? moneyWords(b.budget, symbolOf(b.location_id)) : 'No budget'}{one && b.over && <> <Pill tone={PILLS.overBudget.tone}>{PILLS.overBudget.text}</Pill></>}</Td>
                 <Td num grey>{moneyWords(b.forecast, symbolOf(b.location_id))}</Td>
                 <Td num>{moneyWords(b.spent, symbolOf(b.location_id))}</Td>
                 <Td num>{b.budget != null ? moneyWords(b.left, symbolOf(b.location_id)) : ''}</Td>

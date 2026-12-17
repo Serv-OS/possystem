@@ -7,15 +7,17 @@
 // the reason and the person exist; the database says in meta.notes when the ledger WASTE total differs).
 
 import { useState } from 'react';
-import { StockReportFrame, SiteTotalsTable, DrillTable, StockLoading, StockError, useStockReport } from './_stockKit';
+import { StockReportFrame, SiteTotalsTable, DrillTable, StockLoading, StockError, useStockReport, useOneSite } from './_stockKit';
 import { TabBar, Btn, EmptyLine } from '../stock/stockUi';
 import { useExportFlow } from './ExportStatus';
 import { col, withSites, siteNameOf, toggleSort, sortLoaded, notesOf, dayWords, initialPick, initialSite, LATER_WORDS } from '../../../lib/stock/reportView.js';
 import { money } from '../../../lib/currency';
+import { oneSiteTabs } from '../../../lib/stock/oneSiteReports.js';
 import { spokenUnit } from '../../../lib/stock/wasteUnits';
 
 const TITLE = 'Waste';
 const SUB = 'Logged waste per site, as money and as a share of sales and of purchases. By reason, category, item, person and day.';
+const SUB_ONE = SUB.replace('Logged waste per site, as money', 'Logged waste, as money');   // 5.12.318
 
 const TOTALS = [
   col('waste_value', 'Waste', 'money'), col('waste_pct_sales', '% of sales', 'pct'), col('waste_pct_purchases', '% of purchases', 'pct'),
@@ -36,8 +38,10 @@ const RAG = { waste_pct_sales: 'waste_pct' };
 const SORT_KEYS = { _qty: 'qty', _day: '_day_key' };
 
 export default function StockWaste({ orgId, sites, siteById, range, compare, layout, initialOpts, onExport, onShare, api }) {
-  const [tab, setTab] = useState(() => initialPick(initialOpts, 'level', TABS.map((tb) => tb.id), 'site'));
-  const [site, setSite] = useState(() => initialSite(initialOpts, sites));
+  const one = useOneSite();
+  const tabs = one ? oneSiteTabs(TABS) : TABS;
+  const [tab, setTab] = useState(() => initialPick(initialOpts, 'level', tabs.map((tb) => tb.id), tabs[0].id));
+  const [site, setSite] = useState(() => (one ? null : initialSite(initialOpts, sites)));
   const [sort, setSort] = useState(null);
 
   const level = tab;
@@ -63,9 +67,9 @@ export default function StockWaste({ orgId, sites, siteById, range, compare, lay
   const notes = notesOf(meta);
 
   return (
-    <StockReportFrame title={TITLE} sub={SUB} meta={meta} extraLines={notes} onExport={ex.run} exportLabel={ex.atOnce ? 'Export CSV' : 'Export all rows as a file'} onShare={onShare ? share : undefined}>
+    <StockReportFrame title={TITLE} sub={one ? SUB_ONE : SUB} meta={meta} extraLines={notes} onExport={ex.run} exportLabel={ex.atOnce ? 'Export CSV' : 'Export all rows as a file'} onShare={onShare ? share : undefined}>
       <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
-        <TabBar tabs={TABS} value={tab} onChange={(t) => { setTab(t); setSort(null); }} />
+        <TabBar tabs={tabs} value={tab} onChange={(t) => { setTab(t); setSort(null); }} />
       </div>
 
       {error && <StockError error={error} />}
@@ -77,8 +81,8 @@ export default function StockWaste({ orgId, sites, siteById, range, compare, lay
           <div style={{ display: 'grid', gap: 4, fontSize:16, color: 'var(--t3)', margin: '8px 2px' }}>
             {nowCompany.map((t, i) => (
               <div key={t.currency || i}>
-                Refunded food {money(t.refund_waste || 0, t.currency)}{t.currency ? ` (${t.currency})` : ''}: booked as waste on the refund day, never put back in stock.
-                End of day close down: {LATER_WORDS.purchasing.toLowerCase()}.
+                Refunded food {money(t.refund_waste || 0, t.currency)}{t.currency && !one ? ` (${t.currency})` : ''}: booked as waste on the refund day, never put back in stock.
+                {one && t.closedown_waste != null ? '' : `End of day close down: ${LATER_WORDS.purchasing.toLowerCase()}.`}
               </div>
             ))}
           </div>

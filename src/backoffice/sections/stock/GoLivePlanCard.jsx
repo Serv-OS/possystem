@@ -1,8 +1,8 @@
 // src/backoffice/sections/stock/GoLivePlanCard.jsx
 //
 // MULTI SITE STOCK, Drop 1 (map 4.21, design 2.4 and A19, contract 3.5 and 4.4): the go live plan of
-// one site, on that site's Overview in a multi site company. Five steps in order: Copy a site,
-// Opening count, Train the trainer, Two weeks side by side, Switch the old system off. The first two
+// one site, on that site's Overview (5.12.318: a one site company too, in its own words). Five steps in
+// order: Copy a site, Opening count, Train the trainer, Two weeks side by side, Switch the old system off. The first two
 // tick themselves (stock_golive_plan facts: an item is on there, a count is approved); company
 // editors set each step's day and tick the other three (stock_save_golive_step, with the step's
 // row_version once it has a row). Everyone else sees the plan read only.
@@ -27,6 +27,7 @@ export default function GoLivePlanCard({ siteId }) {
   const sc = useStockScope();
   const showToast = useStore((s) => s.showToast);
   const editable = sc.canEditCompany('inventory');
+  const title = sc.multi ? `Go live plan for ${sc.siteName(siteId) || 'this site'}` : 'Go live plan';
   const [plan, setPlan] = useState(null);
   const [error, setError] = useState(null);
   const [today, setToday] = useState(() => todayIn());
@@ -75,19 +76,19 @@ export default function GoLivePlanCard({ siteId }) {
   if (error) {
     return (
       <div style={card} data-testid="stock-golive-plan">
-        <div style={ui.h2}>Go live plan for {sc.siteName(siteId) || 'this site'}</div>
+        <div style={ui.h2}>{title}</div>
         <ErrorLine error={error} />
       </div>
     );
   }
-  if (!plan || !planShows(plan)) return null;
+  if (!plan || !planShows(plan, { one: !sc.multi })) return null;
   const lines = planLines(plan, today, { one: !sc.multi });
   const left = lines.filter((l) => l.state !== 'done').length;
 
   return (
     <div style={card} data-testid="stock-golive-plan">
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 10 }}>
-        <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--t1)' }}>Go live plan for {sc.siteName(siteId) || 'this site'}</div>
+        <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--t1)' }}>{title}</div>
         <div style={{ fontSize:15, color: 'var(--t3)' }}>{lines.length - left}/{lines.length} done</div>
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>

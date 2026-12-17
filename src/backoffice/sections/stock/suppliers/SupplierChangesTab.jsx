@@ -2,7 +2,8 @@
  * SupplierChangesTab: every change to this supplier, who, when, old and new (mockup scrSupplier
  * Changes, Drop 1 contract 3.4 and 4.3): stock_changes_page('supplier', id), 100 a page, newest
  * first, Show more. A site value (account number, order email, price here) names its site, and the
- * database shows a login only the site values of sites it reaches. Times are on the venue's clock.
+ * database shows a login only the site values of sites it reaches. Times are on the venue's clock. With one
+ * site no site is named (5.12.318).
  */
 
 import { useEffect, useState } from 'react';
@@ -72,7 +73,7 @@ export default function SupplierChangesTab({ supplierId }) {
                 <tr key={r.key}>
                   <Td grey>{when(r)}</Td>
                   <Td>{r.who_name || ''}</Td>
-                  <Td strong>{changeWhat(r, sc.siteName)}</Td>
+                  <Td strong>{changeWhat(r, sc.siteName, { one: !sc.multi })}</Td>
                   <Td grey>{changeValueText(r.before, r.field)}</Td>
                   <Td>{changeValueText(r.after, r.field)}</Td>
                 </tr>

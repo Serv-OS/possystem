@@ -2,6 +2,9 @@
 // v5.11.96, contract 3.2 and 4.2, map C17). The company calendar (bank holidays, Christmas week), this
 // supplier's own holidays, and one site's closures: No delivery, or Deliver on another day. The
 // Order pad, the order by reminders and the standing order runner all read them (nextDelivery).
+// 5.12.318: with one site a day off is for this supplier or for every supplier (the site's own closures are the
+// second). The company is sent with every save: a day for every supplier names no site and no supplier, so
+// without it the database could not tell whose day it was and refused it.
 
 import { useCallback, useEffect, useState } from 'react';
 import { useStore } from '../../../../store';
@@ -21,6 +24,7 @@ export default function DeliveryExceptionsPanel({ orgId, supplier, onClose }) {
   const [form, setForm] = useState(null);
   const [busy, setBusy] = useState(false);
   const editor = sc.canEditCompany('purchasing');
+  const one = !sc.multi;
   const apply = useCallback((r) => {
     setError(r.error || null);
     setRows(r.error ? [] : (r.data || []).filter((x) => x.scope === 'company' || x.company_supplier_id === supplier?.id || (x.scope === 'site' && !x.company_supplier_id)));
@@ -40,7 +44,7 @@ export default function DeliveryExceptionsPanel({ orgId, supplier, onClose }) {
     if (f.scope === 'site' && !f.location_id) { setError(new Error('Pick the site.')); return; }
     setBusy(true); setError(null);
     const r = await stockApi.saveDeliveryException({
-      ...(f.id ? { id: f.id } : {}), scope: f.scope, company_supplier_id: f.scope === 'supplier' ? supplier.id : null, location_id: f.scope === 'site' ? f.location_id : null,
+      ...(f.id ? { id: f.id } : {}), org_id: orgId, scope: f.scope, company_supplier_id: f.scope === 'supplier' ? supplier.id : null, location_id: f.scope === 'site' ? f.location_id : null,
       name: f.name.trim(), from_day: f.from_day, to_day: f.to_day, kind: f.kind, deliver_on: f.kind === 'deliver_instead' ? f.deliver_on : null,
     }, f.row_version ?? null);
     setBusy(false);
@@ -53,12 +57,12 @@ export default function DeliveryExceptionsPanel({ orgId, supplier, onClose }) {
     if (r.error) { showToast?.(r.error.message, 'error'); return; }
     load();
   };
-  const scopeWords = (x) => (x.scope === 'company' ? 'Every supplier' : x.scope === 'supplier' ? (supplier?.name || 'This supplier') : sc.siteName(x.location_id) || 'A site');
+  const scopeWords = (x) => (x.scope === 'company' || (one && x.scope === 'site' && !x.company_supplier_id) ? 'Every supplier' : x.scope === 'supplier' || one ? (supplier?.name || 'This supplier') : sc.siteName(x.location_id) || 'A site');
   return (
-    <Sheet title="Exceptions and holidays" sub={activeText("Company calendar: [[bank holidays]], Christmas week, and the supplier's own holiday rules.")} onClose={onClose} width={720}
-      footer={editor && !form ? <Btn kind="primary" onClick={startNew}>Add an exception</Btn> : null}>
+    <Sheet title={one ? activeText('[[Bank holidays]] and days off') : 'Exceptions and holidays'} sub={activeText(one ? "Days with no delivery, or a delivery moved to another day." : "Company calendar: [[bank holidays]], Christmas week, and the supplier's own holiday rules.")} onClose={onClose} width={720}
+      footer={editor && !form ? <Btn kind="primary" onClick={startNew}>{one ? 'Add a day off' : 'Add an exception'}</Btn> : null}>
       <ErrorLine error={error} />
-      {rows === null ? <EmptyLine>Loading…</EmptyLine> : !rows.length ? <EmptyLine>No exceptions coming up.</EmptyLine> : (
+      {rows === null ? <EmptyLine>Loading…</EmptyLine> : !rows.length ? <EmptyLine>{one ? activeText('No [[bank holidays]] or days off coming up.') : 'No exceptions coming up.'}</EmptyLine> : (
         <TableWrap>
           <thead><tr><Th>Name</Th><Th>Who</Th><Th>Days</Th><Th>What happens</Th><Th> </Th></tr></thead>
           <tbody>
@@ -77,9 +81,9 @@ export default function DeliveryExceptionsPanel({ orgId, supplier, onClose }) {
       {form && (
         <div style={{ ...ui.card, padding: 14, borderRadius: 14, marginTop: 14 }}>
           <Field label="For">
-            <Segmented small value={form.scope} onChange={(v) => setForm((f) => ({ ...f, scope: v }))} options={[{ value: 'company', label: 'Every supplier' }, { value: 'supplier', label: supplier?.name || 'This supplier' }, { value: 'site', label: 'One site' }]} />
+            <Segmented small value={form.scope} onChange={(v) => setForm((f) => ({ ...f, scope: v }))} options={[{ value: 'company', label: 'Every supplier' }, { value: 'supplier', label: supplier?.name || 'This supplier' }].concat(one ? [] : [{ value: 'site', label: 'One site' }])} />
           </Field>
-          {form.scope === 'site' && (
+          {form.scope === 'site' && !one && (
             <Field label="Site">
               <select value={form.location_id} onChange={(e) => setForm((f) => ({ ...f, location_id: e.target.value }))} style={{ ...ui.input, width: 220 }} aria-label="Site">
                 <option value="">Pick a site</option>
