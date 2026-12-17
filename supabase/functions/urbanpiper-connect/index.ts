@@ -10,6 +10,9 @@
 //   save_store         { name, address, city, zip, phone, email, timings: [{ day, slots: [{ start,
 //                      end }] }], min_pickup_minutes, min_delivery_minutes, platforms } -> sends the
 //                      store to UrbanPiper (confirmed later by callback: store.up_state)
+//   save_stores        { stores: [{ ops_location_id, ...the save_store fields }] } ServOS staff only:
+//                      several stores of one UrbanPiper business in ONE request (the certification
+//                      exercise); the card saves one store at a time
 //   set_policy         { platform_accepts?, auto_accept?, default_prep_minutes?, auto_print_receipt?,
 //                      menu_ids?, alcohol_category_ids?, auto_menu? }
 //   menu_refs          {} -> { ok, rows: [{ kind, name, ref, local_id }] } what the last menu push sent
@@ -25,7 +28,7 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { secondStepRefusal } from '../_shared/second-step.ts';
-import { storePayload, CHANNEL_NAMES } from '../_shared/urbanpiper-map.ts';
+import { storePayload, CHANNEL_NAMES, UP_PREP_MINUTES, clampPrepMinutes } from '../_shared/urbanpiper-map.ts';
 import { requireUpAccess, registerWebhooks, connectionStatus, deviceAlerts, turnOffSite, UpUserError } from '../_shared/urbanpiper-sync.ts';
 import { connectionFor, patchConnection, upClientFor, nowIso } from '../_shared/urbanpiper-ingest.ts';
 import { cors, json, env, bodyLocation, errorAnswer } from '../_shared/urbanpiper-http.ts';
@@ -57,6 +60,40 @@ function weeklyOf(timings: unknown) {
 
 const platformList = (v: unknown) => [...new Set((Array.isArray(v) ? v : []).map((p) => String(p || '').trim().toLowerCase()).filter((p) => /^[a-z0-9_]{2,40}$/.test(p)))];
 
+/** One store from a save_store body: the settings kept on the connection, the UrbanPiper store, the
+ *  warnings, and the first sentence that stops it being sent (or null). */
+function storeFromBody(conn: any, body: any) {
+  const settings = {
+    name: trim(body?.name, 120), address: trim(body?.address, 300), city: trim(body?.city, 80), zip: trim(body?.zip, 20),
+    phone: trim(body?.phone, 40), email: trim(body?.email, 200),
+    timings: Array.isArray(body?.timings) ? body.timings : [],
+    min_pickup_minutes: Number.isFinite(Number(body?.min_pickup_minutes)) ? Math.max(0, Math.round(Number(body.min_pickup_minutes))) : null,
+    min_delivery_minutes: Number.isFinite(Number(body?.min_delivery_minutes)) ? Math.max(0, Math.round(Number(body.min_delivery_minutes))) : null,
+    platforms: platformList(body?.platforms),
+  };
+  const unknown = settings.platforms.filter((p) => !CHANNEL_NAMES[p]);
+  const { store, warnings } = storePayload(
+    { id: conn.store_ref, name: settings.name, city: settings.city, address: { line1: settings.address, postcode: settings.zip }, phone: settings.phone || null, opening_hours: { weekly: weeklyOf(settings.timings) } },
+    {
+      platforms: settings.platforms,
+      ...(settings.min_pickup_minutes != null ? { minPickupMinutes: settings.min_pickup_minutes } : {}),
+      ...(settings.min_delivery_minutes != null ? { minDeliveryMinutes: settings.min_delivery_minutes } : {}),
+      notificationEmails: settings.email ? [settings.email] : [],
+    },
+  );
+  const blocking: any[] = warnings.filter((w: any) => ['store_ref', 'store_details', 'store_platforms'].includes(w.code));
+  if (unknown.length) blocking.push({ code: 'store_platforms', message: `UrbanPiper does not know ${unknown.join(', ')}.` });
+  return { settings, store, warnings, blocking: blocking.length ? String(blocking[0].message) : null };
+}
+
+/** ServOS staff: the service role, or a super admin. */
+async function isAdmin(access: any): Promise<boolean> {
+  if (access.kind === 'service') return true;
+  if (access.kind !== 'staff' || !access.userId) return false;
+  const { data } = await sb.from('user_profiles').select('role').eq('id', access.userId).maybeSingle();
+  return data?.role === 'super_admin';
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   const secondStepBlock = await secondStepRefusal(req); if (secondStepBlock) return secondStepBlock; // docs/SECOND_STEP.md
@@ -86,7 +123,7 @@ Deno.serve(async (req: Request) => {
           ok: true,
           connected: !!conn && conn.status === 'connected',
           auto_print_receipt: conn ? conn.auto_print_receipt !== false : false,
-          default_prep_minutes: conn ? Number(conn.default_prep_minutes) || 0 : null,
+          default_prep_minutes: clampPrepMinutes(conn?.default_prep_minutes),
           paused: conn?.paused || null,
           alerts: conn ? await deviceAlerts(sb, conn) : [],
         });
@@ -136,34 +173,41 @@ Deno.serve(async (req: Request) => {
       case 'save_store': {
         const conn = await connectionFor(sb, loc);
         if (!conn) throw new UpUserError('Connect this site to UrbanPiper first.');
-        const settings = {
-          name: trim(body?.name, 120), address: trim(body?.address, 300), city: trim(body?.city, 80), zip: trim(body?.zip, 20),
-          phone: trim(body?.phone, 40), email: trim(body?.email, 200),
-          timings: Array.isArray(body?.timings) ? body.timings : [],
-          min_pickup_minutes: Number.isFinite(Number(body?.min_pickup_minutes)) ? Math.max(0, Math.round(Number(body.min_pickup_minutes))) : null,
-          min_delivery_minutes: Number.isFinite(Number(body?.min_delivery_minutes)) ? Math.max(0, Math.round(Number(body.min_delivery_minutes))) : null,
-          platforms: platformList(body?.platforms),
-        };
-        const unknown = settings.platforms.filter((p) => !CHANNEL_NAMES[p]);
-        const { store, warnings } = storePayload(
-          { id: conn.store_ref, name: settings.name, city: settings.city, address: { line1: settings.address, postcode: settings.zip }, phone: settings.phone || null, opening_hours: { weekly: weeklyOf(settings.timings) } },
-          {
-            platforms: settings.platforms,
-            ...(settings.min_pickup_minutes != null ? { minPickupMinutes: settings.min_pickup_minutes } : {}),
-            ...(settings.min_delivery_minutes != null ? { minDeliveryMinutes: settings.min_delivery_minutes } : {}),
-            notificationEmails: settings.email ? [settings.email] : [],
-          },
-        );
+        const one = storeFromBody(conn, body);
         // what was typed is kept, sent or not, so the form shows it again
-        await patchConnection(sb, loc, { store: { ...(conn.store || {}), ...settings } });
-        const blocking = warnings.filter((w: any) => ['store_ref', 'store_details', 'store_platforms'].includes(w.code));
-        if (unknown.length) blocking.push({ code: 'store_platforms', message: `UrbanPiper does not know ${unknown.join(', ')}.` });
-        if (blocking.length) return json({ ok: false, error: blocking[0].message, warnings }, 400);
-        const res = await upClientFor(conn, env).upsertStores([store]);
+        await patchConnection(sb, loc, { store: { ...(conn.store || {}), ...one.settings } });
+        if (one.blocking) return json({ ok: false, error: one.blocking, warnings: one.warnings }, 400);
+        const res = await upClientFor(conn, env).upsertStores([one.store]);
         const ref = String(res?.reference || res?.reference_id || '') || null;
-        if (ref) await sb.from('urbanpiper_requests').insert({ reference_id: ref, location_id: loc, biz_id: conn.biz_id, kind: 'store', status: 'waiting', payload: { stores: [store] }, sent_at: nowIso() });
+        if (ref) await sb.from('urbanpiper_requests').insert({ reference_id: ref, location_id: loc, biz_id: conn.biz_id, kind: 'store', status: 'waiting', payload: { stores: [one.store] }, sent_at: nowIso() });
         await patchConnection(sb, loc, { store_state: 'sending', store_error: null, store_pushed_at: nowIso() });
-        return json({ ok: true, request_id: ref, warnings });
+        return json({ ok: true, request_id: ref, warnings: one.warnings });
+      }
+
+      case 'save_stores': {
+        // Several stores of ONE UrbanPiper business in one request (the certification exercise asks for
+        // three). For ServOS staff only (super admin or the service role); the card saves one store.
+        if (!(await isAdmin(access))) throw new UpUserError('Only ServOS staff can send several stores at once.', 403);
+        const list = Array.isArray(body?.stores) ? body.stores : [];
+        if (!list.length || list.length > 50) throw new UpUserError('Send 1 to 50 stores.');
+        const built: Array<{ loc: string; conn: any; one: ReturnType<typeof storeFromBody> }> = [];
+        for (const item of list) {
+          const id = String(item?.ops_location_id || '').trim();
+          const conn = id ? await connectionFor(sb, id) : null;
+          if (!conn) throw new UpUserError(`Connect ${item?.name || id || 'every site'} to UrbanPiper first.`);
+          if (built.length && String(conn.biz_id) !== String(built[0].conn.biz_id)) throw new UpUserError('Every store in one send must be in the same UrbanPiper business.');
+          built.push({ loc: id, conn, one: storeFromBody(conn, item) });
+        }
+        for (const x of built) await patchConnection(sb, x.loc, { store: { ...(x.conn.store || {}), ...x.one.settings } });
+        const bad = built.find((x) => x.one.blocking);
+        if (bad) return json({ ok: false, error: `${bad.one.settings.name || bad.loc}: ${bad.one.blocking}` }, 400);
+        const stores = built.map((x) => x.one.store);
+        const res = await upClientFor(built[0].conn, env).upsertStores(stores);
+        const ref = String(res?.reference || res?.reference_id || '') || null;
+        // location_id null: the callback finds each store by its ref
+        if (ref) await sb.from('urbanpiper_requests').insert({ reference_id: ref, location_id: null, biz_id: built[0].conn.biz_id, kind: 'store', status: 'waiting', payload: { stores }, sent_at: nowIso() });
+        for (const x of built) await patchConnection(sb, x.loc, { store_state: 'sending', store_error: null, store_pushed_at: nowIso() });
+        return json({ ok: true, request_id: ref, stores: stores.length });
       }
 
       case 'set_policy': {
@@ -177,7 +221,7 @@ Deno.serve(async (req: Request) => {
         }
         if (body?.default_prep_minutes != null) {
           const n = Math.round(Number(body.default_prep_minutes));
-          if (!Number.isFinite(n) || n < 0 || n > 240) throw new UpUserError('Prep time must be 0 to 240 minutes.');
+          if (!Number.isFinite(n) || n < UP_PREP_MINUTES.min || n > UP_PREP_MINUTES.max) throw new UpUserError(`Prep time must be ${UP_PREP_MINUTES.min} to ${UP_PREP_MINUTES.max} minutes.`);
           patch.default_prep_minutes = n;
         }
         if (body?.auto_accept && typeof body.auto_accept === 'object' && !Array.isArray(body.auto_accept)) {

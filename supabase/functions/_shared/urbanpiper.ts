@@ -174,7 +174,9 @@ export function createUrbanPiperClient(creds: UpCredentials, options: UpClientOp
     // Orders. A repeat of a status the order already has is a success.
     async updateOrderStatus(upOrderId: string | number, body: any): Promise<any> {
       try {
-        return await call('PUT', `/external/api/v1/orders/${id(upOrderId)}/status/`, body, 'orderStatus');
+        // ONE try per call: the reconcile run makes the others, PUSH_MAX_ATTEMPTS in all (urbanpiper-status.ts),
+        // so a status push is never tried more than the docs' 3 times
+        return await call('PUT', `/external/api/v1/orders/${id(upOrderId)}/status/`, body, 'orderStatus', { retryServer: false, retry429: false });
       } catch (e) {
         if (isAlreadyInStatus(e)) return { status: 'success', already: true, message: (e as Error).message };
         if (e instanceof UrbanPiperError && e.status === 400 && /state updated ignored/i.test(e.message)) return { status: 'success', ignored: true, message: e.message };
@@ -185,7 +187,7 @@ export function createUrbanPiperClient(creds: UpCredentials, options: UpClientOp
     updatePrepTime: async (upOrderId: string | number, deltaMins: number) => {
       const n = Math.round(Number(deltaMins));
       if (!Number.isFinite(n) || n === 0) throw new Error('The prep time change must be a number of minutes, not 0.');
-      return call('PUT', `/external/api/v1/orders/${id(upOrderId)}/prep-time/`, { prep_time_mins: n }, 'prepTime');
+      return call('PUT', `/external/api/v1/orders/${id(upOrderId)}/prep-time/`, { prep_time_mins: n }, 'prepTime', { retryServer: false, retry429: false });
     },
     /** Register our order id on UrbanPiper's order (External Order Reference Update). */
     setOrderReference: (upOrderId: string | number, referenceId: string) =>

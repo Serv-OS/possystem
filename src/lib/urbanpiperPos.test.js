@@ -257,7 +257,7 @@ test('wiring: the popup, the Orders cards and realtime ask the one rule', () => 
   assert.ok(rt.includes('platformAccepted: isPlatformAccepted(row),'));
   assert.ok(rt.includes('try { _upDeviceWatchStop = startDeviceStatusWatch(locationId); } catch { _upDeviceWatchStop = null; }'), 'every POS reads device_status on start');
   assert.ok(rt.includes('if (_upDeviceWatchStop) { try { _upDeviceWatchStop(); } catch { /* already stopped */ } _upDeviceWatchStop = null; }'));
-  assert.ok(rt.includes("const hubriseAuto = isDeliveryAppSource(src) && (row.status === 'prep' || isPlatformAccepted(row));"), 'straight to the kitchen');
+  assert.ok(rt.includes('const hubriseAuto = routeOnArrival(row);'), 'straight to the kitchen');
 });
 
 test('wiring: a blocked sentence is a toast, and a blocked reject keeps the order', () => {

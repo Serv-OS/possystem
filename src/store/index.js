@@ -76,7 +76,7 @@ import { printService } from '../lib/printer';
 // push router: the order goes back through the pipe it came in on; stock goes to every connected pipe.
 import { pushOrderStatus, pushStock as deliveryAppPushStock, isDeliveryAppConnected, isDeliveryAutoReceipt, setDeliveryAppBlockedHandler } from '../lib/deliveryAppPush';
 import { isDeliveryAppSource, channelCheckId, deliveryAppName, deliveryProvider } from '../../supabase/functions/_shared/deliveryApp.js';
-import { blockedSentence, collectedAction, deliveryKitchenNote, deliveryInfoLines, scheduledFireAt } from '../lib/urbanpiperPos.js';
+import { blockedSentence, collectedAction, deliveryKitchenNote, deliveryInfoLines, scheduledFireAt, receiptAtKitchenTime, isUrbanpiperOrder, TRAINING_DELIVERY_WORDS } from '../lib/urbanpiperPos.js';
 import { getUrbanpiperDefaultPrep } from '../lib/deliveryAppPush';
 import { buildChannelCloseFields } from '../lib/channelMoney';
 import { tillLineTaxRefs, tillLineTaxFields, tillLineCat, tillLineCats, tillLineUnitPrice } from '../lib/tillLine';
@@ -8968,9 +8968,21 @@ export const useStore = create((set, get) => ({
   // to see it, so every Orders screen stops serving it. Money already taken (a prepaid kiosk or
   // online order) is NOT touched here: that sale stays booked and is refunded from Back Office,
   // Transactions, the same as any other refund. The toast says so.
-  voidQueueOrder: (ref, { manager, reason }) => {
+  voidQueueOrder: (ref, { manager, reason, _upAsked = false }) => {
     const o = (get().orderQueue || []).find(x => x.ref === ref);
     if (!o) return null;
+    // Round 3 (review): a training POS never voids a real delivery app order (HubRise too).
+    if (isDeliveryAppSource(o.source) && isTrainingMode()) { get().showToast?.(TRAINING_DELIVERY_WORDS, 'info', 5000); return null; }
+    // Round 3 (guide 10): an UrbanPiper order is asked about first. When the platform will not take
+    // the cancel (it answers `blocked`, the sentence is shown by the blocked handler), the order
+    // STAYS here: it is still live on the app. Any other answer, or no answer, voids it as before.
+    if (isUrbanpiperOrder(o) && !_upAsked) {
+      const action = o.status === 'received' ? 'reject' : 'cancel';
+      const goOn = () => get().voidQueueOrder(ref, { manager, reason, _upAsked: true });
+      Promise.resolve(pushOrderStatus(o, action, { locationId: getActiveLocationSync(), reason: `Voided: ${reason}` }))
+        .then((r) => { if (!blockedSentence(r)) goOn(); }, goOn);
+      return null;
+    }
     const lines = voidableLines(o.items);
     get()._restoreDailyCounts(lines);
     const label = orderVoidLabel({ orderType: o.type, customer: o.customer, ref: o.ref });
@@ -8989,7 +9001,7 @@ export const useStore = create((set, get) => ({
       // 'reject' is a refusal before acceptance; an order the venue already accepted is
       // cancelled (hubrise-map.ts maps both), or the channel treats it as a late refusal.
       const action = o.status === 'received' ? 'reject' : 'cancel';
-      pushOrderStatus(o, action, { locationId: getActiveLocationSync(), reason: `Voided: ${reason}` }).catch(() => {});
+      if (!_upAsked) pushOrderStatus(o, action, { locationId: getActiveLocationSync(), reason: `Voided: ${reason}` }).catch(() => {});
     }
     get().updateQueueStatus(o.ref, 'cancelled');   // hidden on every Orders screen (DONE_STATUSES)
     if (supabase && !isTrainingMode()) {
@@ -9406,6 +9418,11 @@ export const useStore = create((set, get) => ({
         markRouted(order.ref);   // v5.5.860: claim won — remember locally too, so a later claim-reset can never re-print here
       }
       const claimedRow = r.data?.[0] || null;
+      // Round 3: a scheduled UrbanPiper order reaches here at its kitchen time (the deferral above);
+      // its dispatch receipt prints now, not on arrival. manual: the age gate must not stop it.
+      if (!opts?.force && receiptAtKitchenTime(order) && isDeliveryAutoReceipt(order, locId)) {
+        get().printHubriseReceipt?.({ ...order, created_at: order.createdAt || null }, { manual: true });
+      }
       // v5.11.52 (the quiet till): we are now COMMITTED to sending this order on this device,
       // and from here on the till speaks only when something needs attention. The "Routing"
       // message that was raised at this point for every order is gone.
@@ -9559,7 +9576,7 @@ export const useStore = create((set, get) => ({
       if (isDeliveryAppSource(order.source)) {
         const unknown = order.items.filter(i => !allMenuItems.find(m => m.id === (i.itemId || i.id)));
         if (unknown.length) {
-          showToast?.(`${srcLabel} ${order.ref}: ${unknown.length} item(s) not in our menu (${unknown.map(i => i.name).join(', ')}) — sent to default ${activeWord('centre')}. ${order.source === 'hubrise' ? 'Re-push the HubRise catalog.' : 'Push the menu to the delivery apps again.'}`, 'warning');
+          showToast?.(`${srcLabel} ${order.ref}: ${unknown.length} item(s) not in our menu (${unknown.map(i => i.name).join(', ')}), sent to the default ${activeWord('centre')}. ${order.source === 'hubrise' ? 'Re-push the HubRise catalog.' : 'Send the menu again from the Back Office.'}`, 'warning');
         }
       }
       const sentAt = order.sentAt || Date.now();
@@ -10146,7 +10163,8 @@ export const useStore = create((set, get) => ({
     if (isDeliveryAppSource(o.source)) {
       // manual: staff pressed Accept. Accepting a channel order placed days ahead is a
       // deliberate act, so its receipt is not subject to the auto-print age gate.
-      if (isDeliveryAutoReceipt(o, locId)) get().printHubriseReceipt?.(o, { manual: true });
+      // Round 3: a scheduled order's dispatch receipt prints at its kitchen time (routeKioskOrderPrints).
+      if (isDeliveryAutoReceipt(o, locId) && !receiptAtKitchenTime(o)) get().printHubriseReceipt?.(o, { manual: true });
       get().updateQueueStatus(o.ref, 'prep');
       pushOrderStatus(o, 'accept', { locationId: locId, ...(delayMinutes ? { delay_minutes: delayMinutes } : {}) }).catch(() => {});
       // v5.5.854: a FULLY-PAID channel order is revenue the moment the venue accepts
@@ -10161,7 +10179,7 @@ export const useStore = create((set, get) => ({
     const who = o.customer?.channel || o.customer?.name || 'order';
     get().showToast?.(
       delayMinutes
-        ? `Accepted ${who} ${o.ref} — kitchen running +${delayMinutes}m (channel notified)`
+        ? (isDeliveryAppSource(o.source) ? `Accepted, kitchen running ${delayMinutes} min late. The delivery app has been told.` : `Accepted ${who} ${o.ref}, kitchen running ${delayMinutes} min late`)
         : `Accepted ${who} ${o.ref}`,
       'success',
     );
@@ -10185,7 +10203,7 @@ export const useStore = create((set, get) => ({
       // queue, staff are told, and the 'collected' safety net books it once the rates have loaded.
       const gate = get().vatGate();
       if (gate) {
-        get().showToast?.(`Channel order ${o.ref} is not booked to sales yet. ${gate.message}`, 'error', 8000);
+        get().showToast?.(`Delivery app order ${o.ref} is not booked to sales yet. ${gate.message}`, 'error', 8000);
         return;
       }
       const locId = getActiveLocationSync();
@@ -10217,7 +10235,7 @@ export const useStore = create((set, get) => ({
         // A refusal by the save time guard (no VAT the till could book) is not a database fault:
         // the guard has told staff; the order stays in the queue for the next accept or 'collected'.
         if (!isSaleVatError(error)) reportSave('channel sale', error);
-        get().showToast?.(`Channel order ${o.ref} was NOT booked to sales — ${error.message}`, 'error');
+        get().showToast?.(`Delivery app order ${o.ref} was not booked to sales: ${error.message}`, 'error');
       } else if (!error) {
         reportSave('channel sale', null);
         // v5.11.81: a delivery partner order earns like a till sale when it carries the customer's
@@ -10238,6 +10256,8 @@ export const useStore = create((set, get) => ({
   rejectOrderByRef: (ref, reasonCode = null) => {
     const o = (get().orderQueue || []).find(x => x.ref === ref);
     if (!o) return;
+    // Round 3 (review): a training POS never removes a real delivery app order (HubRise too).
+    if (isDeliveryAppSource(o.source) && isTrainingMode()) { get().showToast?.(TRAINING_DELIVERY_WORDS, 'info', 5000); return; }
     const locId = getActiveLocationSync();
     const drop = () => { get().removeFromQueue(o.ref); get().showToast?.(`Rejected ${o.ref}`, 'info'); };
     if (isDeliveryAppSource(o.source)) {

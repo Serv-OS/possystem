@@ -11,7 +11,7 @@ import {
   platformStateWords, platformRows, countsWords, menuStateWords, warningSentence, errorSentence, sentenceList,
   timingsToForm, timingsFromForm, storeFormFrom, storeFormProblems, storeBodyFrom, copyMondayToAll,
   connectProblem, acceptsFor, settingsPlatforms, prepMinutesProblem, refsCsv, whenWords, DAYS,
-  PLATFORM_STATE_WORDS, refsCsvFromRows, autoAcceptFor, menuStepWords, publishLines, splitAlcoholWarnings, alcoholSentence, stockErrorSentence, keyWords,
+  PLATFORM_STATE_WORDS, refsCsvFromRows, autoAcceptFor, isTabletOnly, tabletOnlyReason, storePlatformChoices, menuStepWords, publishLines, splitAlcoholWarnings, alcoholSentence, stockErrorSentence, keyWords,
 } from './urbanpiperCardModel.js';
 import { CHANNEL_NAMES, TABLET_ACCEPTED_PLATFORMS, buildUpMenu } from '../../../supabase/functions/_shared/urbanpiper-map.ts';
 import { menuInput } from '../../lib/urbanpiper/menuFixture.js';
@@ -167,7 +167,7 @@ test('connect: the business id is needed, the key pair is both or neither', () =
 
 test('settings: tablet or ServOS per app, prep minutes', () => {
   assert.deepEqual(acceptsFor({}, ['deliveroo', 'ubereats', 'justeat']), { deliveroo: true, ubereats: false, justeat: true });
-  assert.deepEqual(acceptsFor({ platform_accepts: { deliveroo: false } }, ['deliveroo', 'doordash']), { deliveroo: false, doordash: false });
+  assert.deepEqual(acceptsFor({ platform_accepts: { deliveroo: false } }, ['deliveroo', 'doordash']), { deliveroo: true, doordash: false }, 'Deliveroo is always on its tablet (round 3)');
   assert.deepEqual(settingsPlatforms({ store: { platforms: ['deliveroo'] }, platforms: [{ code: 'ubereats' }] }, 'GB'), ['deliveroo', 'ubereats']);
   assert.deepEqual(settingsPlatforms({}, 'US'), ['doordash', 'ubereats', 'grubhub']);
   assert.equal(prepMinutesProblem('20'), null);
@@ -278,6 +278,29 @@ test('round 2: refs CSV from what was last sent (menu_refs), auto accept per app
     'onClick={() => setConfirmFlush(true)}>Replace the whole menu</button>',
     'urbanpiperSendMenu(locationId, { flush: true })',
     'urbanpiperSetPolicy(locationId, { auto_accept: { ...autoAccept, [code]: e.target.checked } })',
-    '{accepts[code] === false && (',
+    '{!isTabletOnly(code) && accepts[code] === false && (',
   ]) assert.ok(src.includes(s), s);
+});
+
+test('round 3: Deliveroo and Just Eat are always on their tablet, with the reason; the country apps; Collection or Pickup words; the pill words', () => {
+  assert.equal(isTabletOnly('deliveroo'), true);
+  assert.equal(isTabletOnly('JustEat'), true);
+  assert.equal(isTabletOnly('ubereats'), false);
+  assert.equal(tabletOnlyReason('deliveroo'), 'Deliveroo does not take Accept or Reject from the POS, so Deliveroo orders are accepted on the Deliveroo tablet.');
+  assert.doesNotMatch(tabletOnlyReason('justeat'), NO_DASH);
+  assert.deepEqual(acceptsFor({ platform_accepts: { justeat: false, ubereats: true } }, ['justeat', 'ubereats']), { justeat: true, ubereats: true });
+  assert.deepEqual(storePlatformChoices('GB', ['deliveroo']), ['deliveroo', 'ubereats', 'justeat']);
+  assert.deepEqual(storePlatformChoices('US', []), ['doordash', 'ubereats', 'grubhub']);
+  assert.deepEqual(storePlatformChoices('US', ['deliveroo']), ['doordash', 'ubereats', 'grubhub', 'deliveroo'], 'one already picked stays visible');
+  const src = read('src/backoffice/sections/UrbanPiperCard.jsx');
+  for (const s of [
+    '{isTabletOnly(code) ? (',
+    '<span style={S.pill(\'good\')}>On the {name} tablet</span>',
+    '{tabletOnlyReason(code)}',
+    '{!isTabletOnly(code) && accepts[code] === false && (',
+    "{storePlatformChoices(country, f.platforms).map((code) => (",
+    "{venueWord('Collection', { country })} ready in (minutes)",
+    'A new delivery app reads &quot;Waiting for UrbanPiper to link it&quot; until UrbanPiper links it to your listing.',
+  ]) assert.ok(src.includes(s), s);
+  assert.ok(!src.includes('Pickup ready in (minutes)'));
 });

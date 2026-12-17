@@ -140,3 +140,23 @@ test('contract: master resets item and option group links; pickup prices; no her
   const us = buildUpMenu(menuInput(), { scope: 'master', platforms: ['doordash'], usSalesTax: { rate: 7.25 } }).payload;
   assert.deepEqual(us.taxes, [{ code: 'ST_P', title: 'Sales Tax', active: true, structure: { value: 7.25 }, item_ref_ids: ['all'] }]);
 });
+
+test('guide 9: ONE rule for an order for later: not asap, or wanted later than prep time plus 15 minutes', () => {
+  const at = (minsAhead, prepEst, asap) => {
+    const p = fixture('hand_doordash_us_pickup.json');
+    p.order.details.expected_pickup_time = p.order.details.created + minsAhead * 60_000;
+    p.order.details.prep_time = prepEst == null ? null : { estimated: prepEst, min: 0, max: 60, adjustable: true };
+    if (asap != null) p.order.details.ext_platforms[0].extras = { deliver_asap: asap };
+    const { row } = upOrderToQueueRow(p, { locationId: 'l', timeZone: 'America/Denver' });
+    return { later: !!row.customer.scheduledFor, asap: row.is_asap, label: row.collection_time };
+  };
+  assert.deepEqual(at(20, 10, null), { later: false, asap: true, label: null }, '20 min ahead, 10 prep: within prep + 15');
+  assert.equal(at(30, 10, null).later, true, '30 min ahead, 10 prep: for later (the old 60 minute rule said asap)');
+  assert.equal(at(30, 10, null).asap, false, 'is_asap follows the same rule');
+  assert.equal(at(25, null, null).later, false, 'no prep sent: 15 + 15');
+  assert.equal(at(31, null, null).later, true);
+  assert.equal(at(180, 10, true).later, true, 'the one rule: 3 hours ahead is for later whatever the flag');
+  assert.equal(at(5, 10, false).later, true, 'the platform says not asap');
+  const src = fs.readFileSync(new URL('../../../supabase/functions/_shared/urbanpiper-map.ts', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /FUTURE_ORDER_AFTER_MINUTES/);
+});

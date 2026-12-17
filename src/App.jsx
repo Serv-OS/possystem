@@ -1154,7 +1154,7 @@ function ValidatedPOSApp({ pairedDevice, staff, surface, setSurface, toast, shif
       {/* First till sign-in of the day: "Start your shift?" (venue opt-in). */}
       <ShiftStartPrompt />
       <ChangeDueOverlay />
-      {orderAlert && surface !== 'kds' && <OrderAlert alert={orderAlert} onDismiss={dismissOrderAlert} setSurface={setSurface} />}
+      {orderAlert && surface !== 'kds' && <OrderAlert key={orderAlert.key} alert={orderAlert} onDismiss={dismissOrderAlert} setSurface={setSurface} />}
       {showWhatsNew && <Suspense fallback={null}><WhatsNewModal onClose={()=>setShowWhatsNew(false)} /></Suspense>}
       {/* 5 Oct 2026 (Peter: "a POP UP from the admin"): a message from ServOS, until someone taps
           Got it. ONLY here, inside the till shell with a member of staff signed in: never on the
@@ -1535,7 +1535,7 @@ function OrderAlert({ alert, onDismiss, setSurface }) {
   const acceptDelay = (mins) => { acceptOrderByRefWithDelay?.(alert.ref, mins); onDismiss(); };
   const reject = () => {
     if (order && isUrbanpiperOrder(order)) { setAskReason(true); return; }
-    if (!confirm(`Reject ${alert.who || 'this'} order ${alert.ref}? The channel will be notified.`)) return;
+    if (!confirm(`Reject ${alert.who || 'this'} order ${alert.ref}? The delivery app will be told.`)) return;
     rejectOrderByRef?.(alert.ref); onDismiss();
   };
   const rejectWith = (code) => { setAskReason(false); rejectOrderByRef?.(alert.ref, code); onDismiss(); };
@@ -1601,14 +1601,14 @@ function OrderAlert({ alert, onDismiss, setSurface }) {
         )}
         {isCancel && (
           <div style={{ padding: '16px 20px', fontSize: 13.5, color: 'var(--t2)', borderBottom: '1px solid var(--bdr)' }}>
-            This order was {activeWord('cancelled')} on the channel. If the kitchen has started it, stop and reconcile.
+            This order was {activeWord('cancelled')} on {alert.who || 'the app'}. If the kitchen has started it, stop and check it.
           </div>
         )}
 
         {/* Actions */}
         {needsDecision && delayOpen && (
           <div style={{ padding: '12px 16px 0', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--t2)' }}>Kitchen running behind — accept for:</span>
+            <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--t2)' }}>Kitchen running behind: accept for</span>
             {[10, 15, 20, 30].map(mins => (
               <button key={mins} onClick={() => acceptDelay(mins)}
                 style={{ padding: '8px 14px', borderRadius: 999, cursor: 'pointer', fontFamily: 'inherit',

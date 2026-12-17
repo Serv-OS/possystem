@@ -34,7 +34,8 @@ export const MOCK_REFS = Object.freeze({
 });
 
 const OTHER_WARNINGS = [
-  { code: 'deliveroo_nutrition', ref: 'item-bacon-roll', name: 'Bacon roll', message: 'Deliveroo needs calories and servings for Bacon roll.' },
+  // one summary line for the whole menu, like the server (not one line per item)
+  { code: 'deliveroo_nutrition', platform: 'deliveroo', count: 3, message: 'Deliveroo needs calories and servings on every item. 3 items have none, for example Bacon roll.' },
   { code: 'one_size', ref: 'item-flat-white', name: 'Flat white', message: 'Flat white has only one size. The delivery apps need at least two sizes in a size choice.' },
 ];
 // Until the alcohol categories are picked, the menu builder asks about every item.
@@ -64,7 +65,7 @@ export function createUrbanpiperMock({ now = () => Date.now(), wait = 250, start
     platforms: {},
     menu: { state: 'none', step: null, last_push_at: null, done_at: null, error: null, counts: {}, errors: [], warnings: [], publish: {}, auto: true },
     stock: { last_push_at: null, errors: [], waiting_to_resend: false },
-    policy: { platform_accepts: { deliveroo: true, justeat: true, ubereats: false }, default_prep_minutes: 20, auto_print_receipt: true, menu_ids: [], alcohol_category_ids: null, auto_accept: {} },
+    policy: { platform_accepts: { deliveroo: true, justeat: true, ubereats: false }, default_prep_minutes: 15, auto_print_receipt: true, menu_ids: [], alcohol_category_ids: null, auto_accept: {} },
     paused: null,
     webhooks: { ok: false, registered_at: null, missing: [], error: null },
     last_order_at: null,

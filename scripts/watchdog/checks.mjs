@@ -192,7 +192,7 @@ export const SIGNALS = Object.freeze({
     severity: WARN,
     say: (f) => `The last menu sent to the delivery apps for ${f.venue} did not go through.`,
     title: 'A delivery app menu failed',
-    fix: 'Back Office, 3rd Party orders, UrbanPiper card: read the sentence under Menu, fix it, then Push menu.',
+    fix: 'Back Office, 3rd Party orders, UrbanPiper card: read the sentence under Menu, fix it, then Send menu.',
   },
   up_webhooks_missing: {
     severity: WARN,

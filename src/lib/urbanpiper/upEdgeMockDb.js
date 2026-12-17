@@ -24,9 +24,10 @@ const UNIQUE = {
 let seq = 0;
 const now = () => new Date(Date.now()).toISOString();
 const DEFAULTS = {
-  urbanpiper_events: () => ({ id: ++seq, status: 'received', attempts: 0, error: null, processed_at: null, received_at: now(), location_id: null, ref: null }),
+  urbanpiper_events: () => ({ id: ++seq, status: 'received', attempts: 0, error: null, processed_at: null, received_at: now(), location_id: null, ref: null, failed_final: false }),
   urbanpiper_requests: () => ({ id: `req-${++seq}`, status: 'waiting', errors: [], result: null, reference_id: null, created_at: now(), updated_at: now() }),
-  urbanpiper_order_links: () => ({ created_at: now(), updated_at: now(), platform_accepted: false, prep_adjustable: false, pushed_status: null, push_action: null, push_error: null }),
+  urbanpiper_order_links: () => ({ created_at: now(), updated_at: now(), platform_accepted: false, prep_adjustable: false, pushed_status: null, push_action: null, push_error: null, push_attempts: 0, push_error_final: false }),
+  order_queue: () => ({ created_at: now(), updated_at: now() }),
   urbanpiper_connections: () => ({
     status: 'connected', store: {}, store_state: 'none', platforms: {}, menu_state: 'none', menu_errors: [], menu_warnings: [], menu_counts: {},
     menu_publish: {}, stock_errors: [], stock_dirty: false, platform_accepts: {}, default_prep_minutes: 15, auto_print_receipt: true,
@@ -113,6 +114,7 @@ class Query {
           if (hit) {
             if (this.ignore) continue;
             Object.assign(hit, clone(raw));
+            if (t === 'order_queue') hit.updated_at = now();
             added.push(hit);
             continue;
           }
@@ -130,6 +132,7 @@ class Query {
         const next = { ...r, ...clone(this.payload) };
         if (clash(t, next, r)) return dup(t);
         Object.assign(r, clone(this.payload));
+        if (t === 'order_queue') r.updated_at = now();   // trg_order_queue_updated_at
       }
       writes.push({ table: t, op: 'update', patch: clone(this.payload), n: hit.length });
       return { data: this._ret ? clone(hit) : null, error: null };

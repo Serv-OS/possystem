@@ -117,7 +117,7 @@ create table if not exists public.urbanpiper_connections (
   stock_dirty            boolean not null default false,
   platform_accepts       jsonb not null default '{}'::jsonb, -- { code: true } = accepted on the platform's own tablet
   auto_accept            jsonb not null default '{}'::jsonb, -- { code: true } = ServOS accepts that platform's orders by itself
-  default_prep_minutes   integer not null default 15 check (default_prep_minutes between 0 and 240),
+  default_prep_minutes   integer not null default 15 check (default_prep_minutes between 1 and 180), -- urbanpiper-map.ts UP_PREP_MINUTES
   auto_print_receipt     boolean not null default true,
   menu_ids               text[] not null default '{}',
   alcohol_category_ids   text[],                           -- null = not set (a warning on every item)
@@ -210,6 +210,10 @@ alter table public.urbanpiper_connections add column if not exists auto_accept j
 alter table public.urbanpiper_events add column if not exists failed_final boolean not null default false;
 alter table public.urbanpiper_order_links add column if not exists push_attempts integer not null default 0;
 alter table public.urbanpiper_order_links add column if not exists push_error_final boolean not null default false;
+-- Round 3: prep minutes are 1 to 180 everywhere (urbanpiper-map.ts UP_PREP_MINUTES); an earlier copy allowed 0 to 240.
+alter table public.urbanpiper_connections drop constraint if exists urbanpiper_connections_default_prep_minutes_check;
+alter table public.urbanpiper_connections add constraint urbanpiper_connections_default_prep_minutes_check
+  check (default_prep_minutes between 1 and 180) not valid;
 create index if not exists urbanpiper_events_failed_idx on public.urbanpiper_events (received_at desc) where failed_final;
 
 create index if not exists urbanpiper_requests_loc_idx on public.urbanpiper_requests (location_id, created_at desc);

@@ -21,12 +21,14 @@ import {
 } from '../../lib/deliveryAppPush';
 import { PAUSE_CHOICES, pausedWords, activePause } from '../../lib/urbanpiperPos.js';
 import {
-  UP_PLATFORMS, platformName, introSentence, platformRows, menuStateWords, countsWords,
+  platformName, introSentence, platformRows, menuStateWords, countsWords,
   warningSentence, errorSentence, sentenceList, DAYS, storeFormFrom, storeFormProblems, storeBodyFrom,
   copyMondayToAll, connectProblem, acceptsFor, settingsPlatforms, prepMinutesProblem, refsCsv, whenWords,
   menuStepWords, publishLines, splitAlcoholWarnings, alcoholSentence, stockErrorSentence, keyWords,
-  refsCsvFromRows, autoAcceptFor,
+  refsCsvFromRows, autoAcceptFor, isTabletOnly, tabletOnlyReason, storePlatformChoices,
 } from './urbanpiperCardModel.js';
+import { venueWord } from '../../lib/venueWords.js';
+import { DEFAULT_PREP_MINUTES } from '../../lib/urbanpiperPos.js';
 import { svBtn, svBtnGo, svBtnSmall, svField, svLabel } from '../kit/svKit.js';
 import { Icon } from '../../components/ServOSIcons';
 
@@ -251,7 +253,7 @@ function AppsTab({ status, busy, run, locationId, when, nowMs }) {
             </div>
           ))}
       </div>
-      <p style={S.quiet}>A new delivery app shows Waiting until UrbanPiper links it to your listing. This usually takes 2 to 3 working days.</p>
+      <p style={S.quiet}>A new delivery app reads &quot;Waiting for UrbanPiper to link it&quot; until UrbanPiper links it to your listing. This usually takes 2 to 3 working days.</p>
       <p style={S.quiet}>Last order: {when(status.last_order_at)}.</p>
       {Number(status.events_waiting) > 0 && <p style={S.quiet}>ServOS is still reading {status.events_waiting} {Number(status.events_waiting) === 1 ? 'message' : 'messages'} from UrbanPiper.</p>}
     </div>
@@ -296,10 +298,11 @@ function StoreTab({ status, country, busy, run, locationId, when }) {
       <div style={S.section}>
         <h3 style={S.h3}>Delivery apps</h3>
         <div style={S.row}>
-          {UP_PLATFORMS.map((p) => (
-            <label key={p.code} style={{ ...S.check, paddingRight: 8 }}>
-              <input type="checkbox" style={S.box18} checked={f.platforms.includes(p.code)} onChange={() => togglePlatform(p.code)} />
-              {p.name}
+          {/* Round 3: only this country's apps (and any already picked) */}
+          {storePlatformChoices(country, f.platforms).map((code) => (
+            <label key={code} style={{ ...S.check, paddingRight: 8 }}>
+              <input type="checkbox" style={S.box18} checked={f.platforms.includes(code)} onChange={() => togglePlatform(code)} />
+              {platformName(code)}
             </label>
           ))}
         </div>
@@ -336,7 +339,7 @@ function StoreTab({ status, country, busy, run, locationId, when }) {
       <div style={S.section}>
         <div style={S.grid2}>
           <div>
-            <label style={svLabel} htmlFor="upc-pick">Pickup ready in (minutes)</label>
+            <label style={svLabel} htmlFor="upc-pick">{venueWord('Collection', { country })} ready in (minutes)</label>
             <input id="upc-pick" type="number" min="0" style={S.num} value={f.min_pickup_minutes} onChange={(e) => set('min_pickup_minutes', e.target.value)} />
           </div>
           <div>
@@ -555,7 +558,7 @@ function SettingsTab({ status, country, busy, run, locationId }) {
   const platforms = settingsPlatforms(status, country);
   const accepts = useMemo(() => acceptsFor(status.policy, platforms), [status.policy, platforms]);
   const autoAccept = autoAcceptFor(status.policy, platforms);
-  const [prep, setPrep] = useState(String(status.policy?.default_prep_minutes ?? 20));
+  const [prep, setPrep] = useState(String(status.policy?.default_prep_minutes ?? DEFAULT_PREP_MINUTES));
   const [prepProblem, setPrepProblem] = useState(null);
   const [confirmOff, setConfirmOff] = useState(false);
   const setAccept = (code, onTablet) => run('accepts', () => urbanpiperSetPolicy(locationId, { platform_accepts: { ...accepts, [code]: onTablet } }), 'Saved.');
@@ -573,11 +576,18 @@ function SettingsTab({ status, country, busy, run, locationId }) {
           return (
             <div key={code} style={S.appRow}>
               <div style={{ fontWeight: 700 }}>{name}</div>
+              {isTabletOnly(code) ? (
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4, maxWidth: 420 }} data-tablet-only={code}>
+                  <span style={S.pill('good')}>On the {name} tablet</span>
+                  <span style={{ fontSize: 15, color: 'var(--t3)', textAlign: 'right' }}>{tabletOnlyReason(code)}</span>
+                </div>
+              ) : (
               <div style={S.row} role="radiogroup" aria-label={`${name} orders are accepted`}>
                 <button type="button" role="radio" aria-checked={accepts[code] === true} style={chip(accepts[code] === true)} disabled={busy === 'accepts'} onClick={() => setAccept(code, true)}>On the {name} tablet</button>
                 <button type="button" role="radio" aria-checked={accepts[code] === false} style={chip(accepts[code] === false)} disabled={busy === 'accepts'} onClick={() => setAccept(code, false)}>In ServOS</button>
               </div>
-              {accepts[code] === false && (
+              )}
+              {!isTabletOnly(code) && accepts[code] === false && (
                 <label style={{ ...S.check, width: '100%', minHeight: 40 }}>
                   <input type="checkbox" style={S.box18} checked={autoAccept[code] === true} disabled={busy === 'auto_accept'}
                     onChange={(e) => run('auto_accept', () => urbanpiperSetPolicy(locationId, { auto_accept: { ...autoAccept, [code]: e.target.checked } }), 'Saved.')} />

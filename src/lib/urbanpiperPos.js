@@ -121,7 +121,7 @@ export function pausedWords(paused, { nowMs, nameOf = (c) => c, timeOf = (t) => 
 
 // ── Round 2 (review fixes, 17 Dec) ──────────────────────────────────────────
 
-import * as upMap from '../../supabase/functions/_shared/urbanpiper-map.ts';
+import { UP_CANCEL_REASONS } from '../../supabase/functions/_shared/urbanpiper-map.ts';
 import { deliveryProvider } from '../../supabase/functions/_shared/deliveryApp.js';
 
 /** An order that came through UrbanPiper (not HubRise: HubRise behaves exactly as before). */
@@ -129,21 +129,9 @@ export function isUrbanpiperOrder(order) {
   return !!order && isDeliveryAppSource(order.source) && deliveryProvider(order) === 'urbanpiper';
 }
 
-// Used only until the server exports UP_CANCEL_REASONS (the round 2 contract name).
-const FALLBACK_CANCEL_REASONS = Object.freeze([
-  { code: 'item_out_of_stock', label: 'An item has run out' },
-  { code: 'option_out_of_stock', label: 'A choice has run out' },
-  { code: 'store_busy', label: 'Kitchen too busy' },
-  { code: 'store_closed', label: 'We are closed' },
-  { code: 'rider_not_available', label: 'No rider' },
-  { code: 'out_of_delivery_radius', label: 'Too far to deliver' },
-  { code: 'unspecified', label: 'Another reason' },
-]);
-
-/** The reasons staff pick from on Reject / Cancel: [{ code, label }], from urbanpiper-map.ts. */
+/** The reasons staff pick from on Reject / Cancel: [{ code, label }], the server's own list. */
 export function cancelReasons() {
-  const list = upMap.UP_CANCEL_REASONS;
-  return Array.isArray(list) && list.length ? list : FALLBACK_CANCEL_REASONS;
+  return UP_CANCEL_REASONS;
 }
 
 /** Our own driver takes it (customer.deliveryType 'self'). */
@@ -156,12 +144,23 @@ export function collectedAction(order) {
   return isSelfDelivery(order) ? 'delivered' : 'collected';
 }
 
+// UrbanPiper's rider states (docs: Rider Status Update, current_state) in staff words. Matched on
+// letters only, so 'At store', 'at-store' and 'AT_STORE' are one.
 const RIDER_WORDS = {
-  assigned: 'on the way to us', 'rider-assigned': 'on the way to us',
-  'at-store': 'here', at_store: 'here', arrived: 'here', reached_store: 'here',
-  'out-for-delivery': 'on the way to the customer', out_for_delivery: 'on the way to the customer', picked_up: 'on the way to the customer',
-  delivered: 'delivered', completed: 'delivered',
+  unassigned: 'no rider yet',
+  assigned: 'on the way to us',
+  reassigned: 'a new rider is on the way to us',
+  additionalriderassigned: 'a second rider is on the way to us',
+  atstore: 'here',
+  arrived: 'here',
+  outfordelivery: 'on the way to the customer',
+  pickedup: 'on the way to the customer',
+  delivered: 'delivered',
+  orderreturnstart: 'bringing the order back',
+  orderreturnfailed: 'could not bring the order back',
+  orderreturncompleted: 'brought the order back',
 };
+const riderKey = (v) => String(v || '').toLowerCase().replace(/[^a-z]/g, '');
 const UP_STATE_WORDS = {
   Placed: 'new', Acknowledged: 'accepted', Confirmed: 'accepted', 'Food Ready': 'ready',
   Dispatched: 'out for delivery', Completed: 'done', Cancelled: 'cancelled',
@@ -187,6 +186,7 @@ export function deliveryInfoLines(order, { timeOf = (t) => String(t), forKitchen
   const app = String(c.channel || '').trim() || 'The delivery app';
   const out = [];
   if (c.replacedBy) out.push({ key: 'replacedBy', text: `Replaced by order ${shortNo(c.replacedBy)}`, tone: 'quiet' });
+  else if (c.modified === true) out.push({ key: 'replacedBy', text: 'This order was changed on the app', tone: 'quiet' });
   const replaces = c.replaces || c.modifiedFrom;   // the server writes both names for the same order
   if (replaces) out.push({ key: 'replaces', text: `Replaces order ${shortNo(replaces)}`, tone: 'warn' });
   if (c.scheduledFor) out.push({ key: 'scheduled', text: `For ${timeOf(c.scheduledFor)}`, tone: 'warn' });
@@ -196,14 +196,16 @@ export function deliveryInfoLines(order, { timeOf = (t) => String(t), forKitchen
   else if (dt === 'pickup') out.push({ key: 'deliveryType', text: 'Customer picks it up', tone: 'info' });
   const r = c.rider && typeof c.rider === 'object' ? c.rider : null;
   if (r && (r.name || r.phone || r.state)) {
-    const st = RIDER_WORDS[String(r.state || '').toLowerCase()] || words(r.state);
+    const st = RIDER_WORDS[riderKey(r.state)] || words(r.state);
     out.push({ key: 'rider', text: `Rider: ${[r.name, r.phone, st].filter(Boolean).join(', ')}`, tone: 'info' });
   }
   const code = c.accessCode || c.phoneAccessCode;
   if (code) out.push({ key: 'accessCode', text: `Access code ${code}`, tone: 'info' });
   if (c.cutlery === true) out.push({ key: 'cutlery', text: 'Cutlery wanted', tone: 'info' });
   if (c.cutlery === false) out.push({ key: 'cutlery', text: 'No cutlery', tone: 'info' });
-  if (!forKitchen && c.upState && !c.replacedBy) {
+  // "new" on a card that is already accepted here (a tablet order arrives Placed) says nothing useful.
+  const staleNew = c.upState === 'Placed' && !NEW_STATUSES.includes(order.status == null ? '' : String(order.status));
+  if (!forKitchen && c.upState && !c.replacedBy && c.modified !== true && !staleNew) {
     out.push({ key: 'upState', text: `${app}: ${UP_STATE_WORDS[c.upState] || words(c.upState)}`, tone: 'quiet' });
   }
   return out;
@@ -238,9 +240,11 @@ export function finalFailureSentence(answer) {
 
 /**
  * When a scheduled order goes to the kitchen: scheduledFor minus prep minutes (the order's own
- * estimate, else the venue default, else 20). null for an order that is not scheduled.
+ * estimate, else the venue default, else 15). null for an order that is not scheduled.
  */
-export const SCHEDULED_PREP_FALLBACK = 20;
+/** One default prep time everywhere (15 minutes), until the server's constant name is known. */
+export const DEFAULT_PREP_MINUTES = 15;
+export const SCHEDULED_PREP_FALLBACK = DEFAULT_PREP_MINUTES;
 export function scheduledFireAt(order, defaultPrep) {
   const t = order?.customer?.scheduledFor ? new Date(order.customer.scheduledFor).getTime() : NaN;
   if (!Number.isFinite(t)) return null;
@@ -251,10 +255,12 @@ export function scheduledFireAt(order, defaultPrep) {
 // ── realtime rules (master POS) ──────────────────────────────────────────────
 
 /** A paid UrbanPiper order that arrived already accepted (platform tablet or ServOS auto accept). */
+export const BOOKABLE_STATUSES = Object.freeze(['prep', 'ready', 'collected']);
 export function bookOnArrival(row) {
   if (!isUrbanpiperOrder(row)) return false;
+  if (!BOOKABLE_STATUSES.includes(row.status)) return false;   // never a cancelled (replayed) row
   const c = row.customer || {};
-  if (c.paid !== true || c.replacedBy) return false;
+  if (c.paid !== true || c.replacedBy || isEdited(row)) return false;
   return isPlatformAccepted(row) || c.autoAccepted === true;
 }
 
@@ -276,7 +282,7 @@ export function bookOnServerCollected(payload) {
 /** A cancel that is really an edit (customer.replacedBy): no red alert, no chime. */
 export function isReplacedCancel(payload) {
   const n = payload?.new;
-  return !!n && n.status === 'cancelled' && isUrbanpiperOrder(n) && !!n.customer?.replacedBy;
+  return !!n && n.status === 'cancelled' && isUrbanpiperOrder(n) && isEdited(n);
 }
 
 // ── device_status alerts (POS banner) ────────────────────────────────────────
@@ -291,3 +297,49 @@ export function alertsToShow(alerts, dismissed, nowMs) {
     .filter((a) => a && String(a.message || '').trim())
     .filter((a) => { const at = Number(d[alertKey(a)]); return !(Number.isFinite(at) && nowMs - at < ALERT_SNOOZE_MS); });
 }
+
+// ── Round 3 ──────────────────────────────────────────────────────────────────
+
+/**
+ * An order cancelled because it was changed on the app: customer.replacedBy (the new order is
+ * known), or customer.modified === true (is_modified with no modified_to: the new order is not
+ * known yet). Never a red alert or a chime.
+ */
+export function isEdited(order) {
+  const c = order?.customer || {};
+  return !!c.replacedBy || c.modified === true;
+}
+
+/** Route a delivery app order on arrival (the INSERT): at prep, or accepted on the tablet while still new. Never one already ready, collected or cancelled. */
+export function routeOnArrival(row) {
+  if (!row || !isDeliveryAppSource(row.source)) return false;
+  if (row.status === 'prep') return true;
+  return isPlatformAccepted(row) && NEW_STATUSES.includes(row.status == null ? '' : String(row.status));
+}
+
+/**
+ * A scheduled UrbanPiper order's dispatch receipt prints when the order goes to the kitchen (the
+ * store's route, at its kitchen time, once: the route's claim), never on arrival or on Accept.
+ */
+export function receiptAtKitchenTime(order) {
+  return isUrbanpiperOrder(order) && !!order.customer?.scheduledFor;
+}
+
+/** The catch up book: a paid UrbanPiper row at prep, ready or collected, from the last 24 hours. */
+export const CATCH_UP_BOOK_HOURS = 24;
+export function bookOnCatchUp(row, nowMs) {
+  if (!bookableRow(row)) return false;
+  const t = row.created_at ? new Date(row.created_at).getTime() : NaN;
+  return Number.isFinite(t) && Number.isFinite(nowMs) && nowMs - t <= CATCH_UP_BOOK_HOURS * 3_600_000;
+}
+function bookableRow(row) {
+  if (!isUrbanpiperOrder(row) || !BOOKABLE_STATUSES.includes(row.status)) return false;
+  const c = row.customer || {};
+  return c.paid === true && !isEdited(row);
+}
+
+/** The training POS answer for a delivery app order (reject, void): nothing changes. */
+export const TRAINING_DELIVERY_WORDS = 'Training mode: use a live POS for real delivery orders.';
+
+/** The grey line on an edited order's old card when the new order is not known yet. */
+export const CHANGED_ON_APP_WORDS = 'This order was changed on the app';

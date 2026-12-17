@@ -352,12 +352,30 @@ export function connectProblem({ biz_id, api_username, api_key } = {}, { configu
 
 // ── Settings ─────────────────────────────────────────────────────────────────
 
-/** Accepted on the platform's own tablet (true) or in ServOS (false), per platform. */
+/**
+ * Round 3 (guide 11): Deliveroo and Just Eat ignore our Accept and refuse our Reject (urbanpiper-map
+ * PLATFORM_IGNORES), so their orders are always accepted on their own tablet: not a choice.
+ */
+export const TABLET_ONLY = TABLET_DEFAULT;
+export const isTabletOnly = (code) => TABLET_ONLY.includes(String(code || '').toLowerCase());
+export function tabletOnlyReason(code) {
+  const name = platformName(code);
+  return `${name} does not take Accept or Reject from the POS, so ${name} orders are accepted on the ${name} tablet.`;
+}
+
+/** Accepted on the platform's own tablet (true) or in ServOS (false), per platform. Tablet only apps are always true. */
 export function acceptsFor(policy, codes) {
   const saved = policy?.platform_accepts && typeof policy.platform_accepts === 'object' ? policy.platform_accepts : {};
   const out = {};
-  for (const c of codes || []) out[c] = c in saved ? !!saved[c] : TABLET_DEFAULT.includes(c);
+  for (const c of codes || []) out[c] = isTabletOnly(c) ? true : (c in saved ? !!saved[c] : false);
   return out;
+}
+
+/** Store details offers the country's apps, plus any already picked. */
+export function storePlatformChoices(country, picked) {
+  const list = platformsForCountry(country);
+  for (const p of picked || []) if (!list.includes(p)) list.push(p);
+  return list;
 }
 
 /** Which platforms the Settings tab lists: the store's, else the country's. */

@@ -294,7 +294,7 @@ test('wiring: every swapped site asks the one rule, and no delivery app branch s
     "|| isDeliveryAppSource(order.source);",
     'appCode: isDeliveryAppSource(order.source) ? order.customer?.collectionCode',
     'source: isDeliveryAppSource(order.source) ? (order.customer?.channel || srcLabel)',
-    'if (isDeliveryAutoReceipt(o, locId)) get().printHubriseReceipt?.(o, { manual: true });',
+    'if (isDeliveryAutoReceipt(o, locId) && !receiptAtKitchenTime(o)) get().printHubriseReceipt?.(o, { manual: true });',
     "pushOrderStatus(o, 'accept', { locationId: locId, ...(delayMinutes ? { delay_minutes: delayMinutes } : {}) }).catch(() => {});",
     'if (!o || !isDeliveryAppSource(o.source) || !supabase || isTrainingMode()) return;',
     'id: channelCheckId(o), ref: o.ref, location_id: locId,',

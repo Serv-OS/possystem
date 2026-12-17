@@ -14,7 +14,7 @@
 //      d. order statuses that did not reach UrbanPiper, sent again (5 tries at most, never a refusal),
 //         and what the POS did that UrbanPiper never heard (the POS call was lost)
 //      e. sold out items: a failed instant push is a full resync; otherwise only the difference
-//      f. the menu follows ServOS by itself (the HubRise rules: only once Push menu was pressed, not
+//      f. the menu follows ServOS by itself (the HubRise rules: only once Send menu was pressed, not
 //         switched off, a still menu for 90 seconds, nothing sent when nothing changed)
 // Auth: Bearer service role, or x-run-secret = URBANPIPER_RECONCILE_SECRET.
 

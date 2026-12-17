@@ -132,8 +132,15 @@ export const CANCEL_REASON_CODES = Object.freeze(UP_CANCEL_REASONS.map((r) => r.
 export const UP_ACCEPT_LIMIT_MINUTES: Record<string, number> = { foodora: 5, lieferando: 4, default: 8 };
 /** An order is for later (customer.scheduledFor) when it is wanted more than prep time plus this. */
 export const SCHEDULED_MARGIN_MINUTES = 15;
-/** Prep time assumed when the platform sends none. */
-export const DEFAULT_PREP_MINUTES = 15;
+/** Prep minutes, one range everywhere on the server (the site's default prep time, an accept's prep
+ *  time, the time a POS accept sends): 1 to 180, default 15 (also the platform sends none). */
+export const UP_PREP_MINUTES = Object.freeze({ min: 1, max: 180, default: 15 });
+/** A prep time in UP_PREP_MINUTES: a whole number in range; anything not a positive number is the default. */
+export function clampPrepMinutes(v: unknown): number {
+  const n = Math.round(Number(v));
+  if (!Number.isFinite(n) || n <= 0) return UP_PREP_MINUTES.default;
+  return Math.min(UP_PREP_MINUTES.max, Math.max(UP_PREP_MINUTES.min, n));
+}
 /** Store toggle reason_code values (docs: Store Toggle, Reason Codes). */
 export const STORE_REASON_CODES = Object.freeze([
   'connectivity_issue', 'staff_unavailable', 'low_inventory', 'high_order_volume', 'electricity_issue',
@@ -188,9 +195,6 @@ export const STORE_CALL_CARRIES_STRUCTURE = false;
  *  caller asks for it (open question 5). */
 export const SEND_US_SALES_TAX_DEFAULT = false;
 
-/** An order whose ready time is more than this after it was placed is a scheduled order (docs:
- *  Future/Scheduled Order leaves the threshold to the POS). extras.deliver_asap wins when sent. */
-export const FUTURE_ORDER_AFTER_MINUTES = 60;
 /** How a platform funded discount is booked: 'discount' (the order total is what the customer paid,
  *  every discount listed, each marked merchant or platform) or 'payment' (only the merchant's
  *  discount is a discount; the platform's share is a payment by the platform, so the check total is
@@ -898,7 +902,8 @@ export function upMoneyCheck(row: any): { ok: boolean; lines: number; discounts:
  * is the ref of the order this one replaces (an edited order), or null.
  *
  * ctx: { locationId, timeZone, phoneRegion, platformAccepts (code -> bool, overrides
- *   TABLET_ACCEPTED_PLATFORMS), futureAfterMinutes, platformDiscountAs ('discount' | 'payment') }
+ *   TABLET_ACCEPTED_PLATFORMS), autoAccept (code -> bool), defaultPrepMinutes, platformDiscountAs
+ *   ('discount' | 'payment') }
  */
 export function upOrderToQueueRow(payload: any, ctx: any = {}): { row: any; link: any; voidRef: string | null } {
   const order = payload?.order || {};
@@ -1098,12 +1103,6 @@ export function upOrderToQueueRow(payload: any, ctx: any = {}): { row: any; link
   const pickupMs = num(d.expected_pickup_time) || null;
   const deliveryMs = num(d.delivery_datetime) || null;
   const readyMs = pickupMs || deliveryMs;
-  let isAsap: boolean;
-  if (typeof extras.deliver_asap === 'boolean') isAsap = extras.deliver_asap;
-  else {
-    const after = (Number(ctx.futureAfterMinutes) || FUTURE_ORDER_AFTER_MINUTES) * 60_000;
-    isAsap = !(readyMs && created && readyMs - created > after);
-  }
 
   // ── customer ──
   const a = c.address || {};
@@ -1114,9 +1113,12 @@ export function upOrderToQueueRow(payload: any, ctx: any = {}): { row: any; link
   const platformAccepted = code in accepts ? !!accepts[code] : TABLET_ACCEPTED_PLATFORMS.includes(code);
   const collectionCode = nonEmpty(extras.deliveroo_order_ref) || nonEmpty(ext.id) || nonEmpty(extras.talabat_shortcode) || str(d.id);
   const prep = d.prep_time || null;
-  // for later: wanted more than prep time plus a margin after it was placed (or the platform says not asap)
-  const prepMins = num(prep?.estimated) > 0 ? num(prep.estimated) : (num(ctx.defaultPrepMinutes) > 0 ? num(ctx.defaultPrepMinutes) : DEFAULT_PREP_MINUTES);
+  // THE one rule for an order for later (docs: Future/Scheduled Order leaves it to the POS): the
+  // platform says it is not asap, or it is wanted more than prep time plus SCHEDULED_MARGIN_MINUTES
+  // after it was placed. customer.scheduledFor and is_asap both come from it.
+  const prepMins = num(prep?.estimated) > 0 ? num(prep.estimated) : clampPrepMinutes(ctx.defaultPrepMinutes);
   const scheduledFor = readyMs && created && (extras.deliver_asap === false || readyMs - created > (prepMins + SCHEDULED_MARGIN_MINUTES) * 60_000) ? isoOf(readyMs) : null;
+  const isAsap = !scheduledFor;
   // the time a ServOS accept is needed by (only an order the platform did not accept already)
   const autoAccepted = !platformAccepted && !!(ctx.autoAccept && ctx.autoAccept[code]);
   const acceptBy = !platformAccepted && !autoAccepted && created

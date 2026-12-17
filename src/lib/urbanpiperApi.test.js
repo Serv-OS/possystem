@@ -137,7 +137,7 @@ test('demo backend: the same answers as the functions, step by step', async () =
   assert.equal(s.policy.alcohol_category_ids, null);
   assert.equal(s.menu.auto, true);
   const ds = await api.deviceStatus('l');
-  assert.deepEqual({ ...ds, alerts: undefined }, { ok: true, connected: true, auto_print_receipt: true, default_prep_minutes: 20, paused: null, alerts: undefined });
+  assert.deepEqual({ ...ds, alerts: undefined }, { ok: true, connected: true, auto_print_receipt: true, default_prep_minutes: 15, paused: null, alerts: undefined });
   assert.deepEqual(ds.alerts.map((a) => [a.kind, a.message]), [['platform_off', 'Uber Eats has switched your store off. Check it in UrbanPiper.']], 'plain sentences naming the platform');
 
   // stock before any menu: the function's skip sentence

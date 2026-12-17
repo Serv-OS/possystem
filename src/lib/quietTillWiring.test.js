@@ -75,7 +75,7 @@ test('every message the action can raise, listed: seven, each one a problem, and
   // After the claim, each with its words and its type as written.
   const kept = [
     // One of the two toasts on a line that had no kitchen screen: a delivery app item that is not in our menu.
-    "showToast?.(`${srcLabel} ${order.ref}: ${unknown.length} item(s) not in our menu (${unknown.map(i => i.name).join(', ')}) \u2014 sent to default ${activeWord('centre')}. ${order.source === 'hubrise' ? 'Re-push the HubRise catalog.' : 'Push the menu to the delivery apps again.'}`, 'warning');",
+    "showToast?.(`${srcLabel} ${order.ref}: ${unknown.length} item(s) not in our menu (${unknown.map(i => i.name).join(', ')}), sent to the default ${activeWord('centre')}. ${order.source === 'hubrise' ? 'Re-push the HubRise catalog.' : 'Send the menu again from the Back Office.'}`, 'warning');",
     "useStore.getState().showToast?.(`${order.ref} did NOT reach the kitchen screen \u2014 ${kdsErr.message}`, 'error');",
     "showToast?.(`${srcLabel} ${order.ref} did not print: ${reason}`, 'error');",
     // The order type fallback warning.

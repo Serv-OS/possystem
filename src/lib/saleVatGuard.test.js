@@ -355,7 +355,7 @@ test('PIN: bookChannelSale asks the till VAT gate before it books a prepaid chan
   const store = read('../store/index.js');
   const fn = store.slice(store.indexOf('bookChannelSale: async (o) => {'), store.indexOf('rejectOrderByRef:'));
   assert.ok(fn.indexOf('const gate = get().vatGate();') > 0 && fn.indexOf('const gate = get().vatGate();') < fn.indexOf('buildChannelCloseFields('), 'the gate is asked before the money fields are built');
-  assert.match(fn, /if \(gate\) \{\n\s*get\(\)\.showToast\?\.\(`Channel order \$\{o\.ref\} is not booked to sales yet\. \$\{gate\.message\}`, 'error', 8000\);\n\s*return;/);
+  assert.match(fn, /if \(gate\) \{\n\s*get\(\)\.showToast\?\.\(`Delivery app order \$\{o\.ref\} is not booked to sales yet\. \$\{gate\.message\}`, 'error', 8000\);\n\s*return;/);
   assert.match(fn, /if \(!isSaleVatError\(error\)\) reportSave\('channel sale', error\);/);
   assert.match(store, /import \{ setVenueTaxSource, venueTaxFromStore, onSaleVatEvent, isSaleVatError \} from '\.\.\/lib\/saleVatGuard';/);
 });

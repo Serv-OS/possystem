@@ -23,7 +23,7 @@
 import { createUrbanPiperClient, UP_STAGING_URL } from './urbanpiper.ts';
 import {
   upOrderToQueueRow, upRef, isUpPlaceholderName, nextQueueStatus, upStateToQueue,
-  STATUS_RANK, UP_SOURCE, UP_PROVIDER, TABLET_ACCEPTED_PLATFORMS,
+  STATUS_RANK, UP_SOURCE, UP_PROVIDER, TABLET_ACCEPTED_PLATFORMS, clampPrepMinutes,
 } from './urbanpiper-map.ts';
 import { channelCheckId } from './deliveryApp.js';
 import { phoneMatchKey, phoneRegionFromCurrency } from './phoneKey.js';
@@ -203,14 +203,30 @@ export async function venueFacts(sb: any, loc: string): Promise<{ timeZone: stri
 
 // Only columns guaranteed on every venue's order_queue (QueueSync's safe set). Everything else rides
 // in customer. The same set hubrise-ingest writes.
-function queuePayload(row: any, isNew: boolean) {
+function queuePayload(row: any, isNew: boolean, sentAt?: string | null) {
   const p: any = {
     ref: row.ref, location_id: row.location_id, type: row.type, customer: row.customer,
     items: row.items, total: row.total, status: row.status, source: UP_SOURCE,
     is_asap: row.is_asap, collection_time: row.collection_time,
   };
-  if (isNew) { p.created_at = row.created_at; p.sent_at = nowIso(); }
+  if (isNew) { p.created_at = row.created_at; p.sent_at = sentAt || nowIso(); }
   return p;
+}
+
+/**
+ * order_queue.sent_at is the KITCHEN FIRE MOMENT everywhere in the app (lib/prepTime.js: a row whose
+ * sent_at is ahead is not work yet; the store's pre-order tick routes a row once its sent_at passes;
+ * OrdersHub shows "Fires HH:MM" and holds it; order_status_feed shows it on the order screens only
+ * from then). An order for later (customer.scheduledFor) fires its prep time before it is wanted:
+ * the order's own estimate, else the site's default (clampPrepMinutes), never before now. An asap
+ * order fires now.
+ */
+export function upFireAt(customer: any, conn: any): string | null {
+  const want = Date.parse(customer?.scheduledFor || '');
+  if (!Number.isFinite(want)) return null;
+  const est = Number(customer?.prepTime?.estimated);
+  const mins = clampPrepMinutes(est > 0 ? est : conn?.default_prep_minutes);
+  return new Date(Math.max(nowMs(), want - mins * 60_000)).toISOString();
 }
 
 const rank = (s: unknown) => (str(s) in STATUS_RANK ? STATUS_RANK[str(s)] : -1);
@@ -248,7 +264,7 @@ export async function ingestUpOrder(sb: any, conn: any, payload: any): Promise<{
     locationId: loc, timeZone: facts.timeZone, phoneRegion: phoneRegionFromCurrency(facts.currency),
     platformAccepts: platformAcceptsFor(conn),
     autoAccept: autoAcceptFor(conn),
-    defaultPrepMinutes: Number(conn.default_prep_minutes) || null,
+    defaultPrepMinutes: conn.default_prep_minutes,
   });
   const row = rowToVenueIds(mapped.row, maps);
   const link = mapped.link;
@@ -281,7 +297,7 @@ export async function ingestUpOrder(sb: any, conn: any, payload: any): Promise<{
     ? { ...existingRow.customer, ...row.customer }
     : row.customer;
 
-  const { error: qErr } = await sb.from('order_queue').upsert(queuePayload({ ...row, customer, status }, !existingRow), { onConflict: 'location_id,ref' });
+  const { error: qErr } = await sb.from('order_queue').upsert(queuePayload({ ...row, customer, status }, !existingRow, existingRow ? null : upFireAt(customer, conn)), { onConflict: 'location_id,ref' });
   if (qErr) throw new Error(`order_queue could not be written: ${qErr.message || qErr}`);
 
   const keepState = existingLink && rank(existingLink.up_state) > rank(link.up_state) ? existingLink.up_state : link.up_state;
@@ -357,6 +373,11 @@ export async function applyUpStatus(sb: any, parsed: any): Promise<{ ref: string
     if (parsed.modifiedTo) {
       // the new ref first, then the cancel: the POS shows "Replaced by order X", never a red cancel
       await sb.from('order_queue').update({ customer: { ...customer, replacedBy: parsed.modifiedTo } }).eq('location_id', loc).eq('ref', ref);
+      await sb.from('order_queue').update({ status: 'cancelled' }).eq('location_id', loc).eq('ref', ref);
+    } else if (parsed.isModified) {
+      // changed on the app with no new order named: customer.modified first, then the cancel, so the
+      // POS says "This order was changed on the app", never a red cancel alert
+      await sb.from('order_queue').update({ customer: { ...customer, modified: true } }).eq('location_id', loc).eq('ref', ref);
       await sb.from('order_queue').update({ status: 'cancelled' }).eq('location_id', loc).eq('ref', ref);
     } else {
       await sb.from('order_queue').update({ status: 'cancelled', customer }).eq('location_id', loc).eq('ref', ref);

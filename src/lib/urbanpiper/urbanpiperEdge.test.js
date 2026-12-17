@@ -214,7 +214,7 @@ test('BUILD.md worked example: Deliveroo order in, Ready, Collected, the sale bo
   assert.deepEqual(row.items.map((i) => [i.itemId, i.qty, i.mods.map((m) => m.label)]), [['item-flat-white', 1, []], ['item-flat-white', 1, ['Oat milk']], ['item-bacon-roll', 1, []]]);
   assert.ok(row.sent_at, 'a new row is stamped as sent');
   // only the QueueSync safe columns are written
-  assert.deepEqual(Object.keys(row).filter((k) => !['ref', 'location_id', 'type', 'customer', 'items', 'total', 'status', 'source', 'is_asap', 'collection_time', 'created_at', 'sent_at'].includes(k)), []);
+  assert.deepEqual(Object.keys(row).filter((k) => !['ref', 'location_id', 'type', 'customer', 'items', 'total', 'status', 'source', 'is_asap', 'collection_time', 'created_at', 'sent_at', 'updated_at' /* the database's own */].includes(k)), []);
   const l = link('UP-7700001');
   assert.equal(l.up_order_id, '7700001');
   assert.equal(l.channel, 'deliveroo');
@@ -514,7 +514,7 @@ test('reconcile: a lost event is processed, a failed status push is sent again, 
   advance(6 * 60_000);
   await call('urbanpiper-reconcile', {});
   assert.equal(conn(L1).menu_state, 'failed');
-  assert.equal(conn(L1).menu_error, 'UrbanPiper did not confirm the menu within 10 minutes. Press Push menu to try again.');
+  assert.equal(conn(L1).menu_error, 'UrbanPiper did not confirm the menu within 10 minutes. Press Send menu to try again.');
 
   // a wrong caller
   const no = await call('urbanpiper-reconcile', {}, { token: STAFF });
@@ -899,8 +899,219 @@ test('contract: menu_refs, US sales tax on the master, flush from the card, devi
   assert.equal(disable.body.action, 'disable');
   assert.deepEqual(disable.body.platforms, ['deliveroo', 'ubereats']);
   assert.equal(conn(L1), undefined);
-  // the org wipe turns the store off before it deletes anything
+  // the org wipe: see 'review 3, 10' below
+});
+
+// ── 11. review 3 and the guide writer's findings (17 Dec 2026) ───────────────
+import { UP_PREP_MINUTES, clampPrepMinutes } from '../../../supabase/functions/_shared/urbanpiper-map.ts';
+
+const ago = (ms) => new Date(Date.now() - ms).toISOString();
+function seedLink(ref, over = {}) {
+  rows('urbanpiper_order_links').push({ ref, location_id: L1, up_order_id: ref.slice(3), channel: 'ubereats', channel_name: 'Uber Eats', delivery_type: 'partner', up_state: 'Placed', pushed_status: null, push_action: null, push_error: null, push_attempts: 0, push_error_final: false, platform_accepted: false, prep_adjustable: false, created_at: ago(10 * 60_000), updated_at: ago(10 * 60_000), ...over });
+}
+function seedRow(ref, status, over = {}) {
+  rows('order_queue').push({ ref, location_id: L1, status, source: 'delivery_app', type: 'delivery', items: [], total: 10, customer: { provider: 'urbanpiper', channel: 'Uber Eats' }, created_at: ago(10 * 60_000), updated_at: ago(10 * 60_000), ...over });
+}
+const statusCallsFor = (id) => upCalls.filter((c) => c.path === `/external/api/v1/orders/${id}/status/`).map((c) => c.body.new_status);
+
+test('review 3, 4: given up pushes never fill the retry read', async () => {
+  for (let i = 0; i < 40; i++) seedLink(`UP-91${String(i).padStart(4, '0')}`, { push_error: 'refused', push_action: 'ready', push_error_final: true, updated_at: ago(60 * 60_000) });
+  seedLink('UP-9200001', { push_error: 'UrbanPiper 503', push_action: 'ready', push_attempts: 1, updated_at: ago(5 * 60_000) });
+  seedRow('UP-9200001', 'ready');
+  await call('urbanpiper-reconcile', {});
+  assert.deepEqual(statusCallsFor('9200001'), ['Acknowledged', 'Food Ready']);
+  assert.equal(upCalls.filter((c) => /\/orders\/91\d+\/status\//.test(c.path)).length, 0);
+});
+
+test('review 3, 5 and 6: the resend waits for a fresh POS change, uses Delivered for our own rider, and only links that send count', async () => {
+  // 5: the POS just moved the row (order_queue.updated_at now): its own call may be on its way
+  seedLink('UP-9300001'); seedRow('UP-9300001', 'received');
+  const sb = (await import('./upEdgeMockDb.js')).createClient();
+  await sb.from('order_queue').update({ status: 'ready' }).eq('location_id', L1).eq('ref', 'UP-9300001');
+  await call('urbanpiper-reconcile', {});
+  assert.deepEqual(statusCallsFor('9300001'), [], 'inside the grace from the row\'s own change');
+  advance(2 * 60_000);
+  await call('urbanpiper-reconcile', {});
+  assert.deepEqual(statusCallsFor('9300001'), ['Acknowledged', 'Food Ready']);
+  // 6: our own rider delivered: Dispatched and Completed, never Collected alone
+  seedLink('UP-9300002', { delivery_type: 'self', pushed_status: 'Food Ready' }); seedRow('UP-9300002', 'collected');
+  // 6: 30 newer links that need nothing do not use up the 25 a run
+  for (let i = 0; i < 30; i++) { const r = `UP-94${String(i).padStart(4, '0')}`; seedLink(r, { created_at: ago(60_000 * 3) }); seedRow(r, 'received'); }
+  upCalls.length = 0;
+  await call('urbanpiper-reconcile', {});
+  assert.deepEqual(statusCallsFor('9300002'), ['Dispatched', 'Completed']);
+  assert.equal(upCalls.filter((c) => /\/orders\/94\d+\/status\//.test(c.path)).length, 0);
+  // closed links are left out in the query
+  const src = fs.readFileSync(new URL('../../../supabase/functions/_shared/urbanpiper-status.ts', import.meta.url), 'utf8');
+  assert.match(src, /\.not\('up_state', 'in', '\(Cancelled,Completed\)'\)\.is\('push_action', null\)\.eq\('push_error_final', false\)/);
+  assert.match(src, /\.order\('created_at', \{ ascending: false \}\)/);
+  assert.match(src, /\.in\('ref', open\.map/);
+});
+
+test('review 3, 9: an order failed alert goes once the order is collected or cancelled, or a later push went', async () => {
+  seedLink('UP-9500001', { push_error: 'refused', push_action: 'ready', push_error_final: true, updated_at: ago(60_000) });
+  seedRow('UP-9500001', 'ready');
+  const alerts = async () => (await call('urbanpiper-connect', { ops_location_id: L1, action: 'device_status' }, { token: DEVICE_L1 })).body.alerts.filter((a) => a.kind === 'order_failed');
+  assert.equal((await alerts()).length, 1);
+  queueRow('UP-9500001').status = 'collected';
+  assert.equal((await alerts()).length, 0, 'collected: gone');
+  // a later push that went clears it too
+  seedLink('UP-9500002', { push_error: 'refused', push_action: 'accept', push_error_final: true, updated_at: ago(60_000) });
+  seedRow('UP-9500002', 'prep');
+  assert.equal((await alerts()).length, 1);
+  await call('urbanpiper-order-status', { ops_location_id: L1, ref: 'UP-9500002', action: 'ready' }, { token: DEVICE_L1 });
+  assert.equal((await alerts()).length, 0);
+  // an order not taken, later made by hand and cancelled on the POS
+  rows('urbanpiper_events').push({ id: 9501, dedupe_key: 'order_placed:9500003', event_type: 'order_placed', location_id: L1, ref: 'UP-9500003', payload: { order: { details: { id: 9500003, channel: 'ubereats' } } }, failed_final: true, processed_at: null, received_at: ago(60_000), attempts: 4 });
+  assert.equal((await alerts()).length, 1);
+  seedRow('UP-9500003', 'cancelled');
+  assert.equal((await alerts()).length, 0);
+});
+
+test('review 3, 10: the org wipe turns the delivery apps off only after the wipe went, and says plainly when it could not', () => {
   const wipe = fs.readFileSync(new URL('../../../supabase/functions/org-admin/index.ts', import.meta.url), 'utf8');
-  assert.ok(wipe.indexOf('await deliveryAppsOff(loc.id)') < wipe.indexOf("rpc(admin, 'admin_wipe_locations', { p_location_ids: [loc.id], p_dry_run: false })"));
-  assert.ok(wipe.indexOf('await deliveryAppsOff(locId)') < wipe.indexOf("rpc(admin, 'admin_wipe_locations', { p_location_ids: [locId], p_dry_run: false })"));
+  for (const id of ['loc.id', 'locId']) {
+    const read = wipe.indexOf(`const upConn = await deliveryAppsConn(${id});`);
+    const rpc = wipe.indexOf(`rpc(admin, 'admin_wipe_locations', { p_location_ids: [${id}], p_dry_run: false })`);
+    const refused = wipe.indexOf("if (ops.error) return refusal(ops.error, 'ops');", rpc);
+    const off = wipe.indexOf('await deliveryAppsOff(upConn,', rpc);
+    assert.ok(read > 0 && read < rpc && rpc < refused && refused < off, `${id}: read, wipe, refused answer, then off`);
+  }
+  assert.match(wipe, /was deleted, but UrbanPiper could not be told to stop sending its delivery app orders/);
+  assert.match(wipe, /delivery_apps: deliveryApps/);
+  assert.match(wipe, /delivery_apps: \[upSentence\]/);
+});
+
+test('guide 1: every server sentence says Send menu, never Push menu', () => {
+  const dir = new URL('../../../supabase/functions/', import.meta.url);
+  const files = ['_shared/urbanpiper-sync.ts', '_shared/urbanpiper-ingest.ts', '_shared/urbanpiper-status.ts', '_shared/urbanpiper-map.ts', 'urbanpiper-connect/index.ts', 'urbanpiper-menu-push/index.ts', 'urbanpiper-reconcile/index.ts'];
+  for (const f of files) assert.doesNotMatch(fs.readFileSync(new URL(f, dir), 'utf8'), /push menu|push the menu/i, f);
+  assert.doesNotMatch(fs.readFileSync(new URL('../../../scripts/watchdog/checks.mjs', import.meta.url), 'utf8'), /Push menu/);
+});
+
+test('guide 3: prep minutes are one range, 1 to 180, default 15, everywhere on the server', async () => {
+  assert.deepEqual({ ...UP_PREP_MINUTES }, { min: 1, max: 180, default: 15 });
+  assert.equal(clampPrepMinutes(0), 15); assert.equal(clampPrepMinutes(null), 15); assert.equal(clampPrepMinutes(500), 180); assert.equal(clampPrepMinutes(7.4), 7);
+  for (const bad of [0, 181, 240]) {
+    const r = await call('urbanpiper-connect', { ops_location_id: L1, action: 'set_policy', default_prep_minutes: bad }, { token: STAFF });
+    assert.equal(r.status, 400);
+    assert.equal(r.body.error, 'Prep time must be 1 to 180 minutes.');
+  }
+  assert.equal((await call('urbanpiper-connect', { ops_location_id: L1, action: 'set_policy', default_prep_minutes: 180 }, { token: STAFF })).status, 200);
+  // an accept never sends more than 180
+  await hook(18, dd());
+  conn(L1).default_prep_minutes = 175;
+  await call('urbanpiper-order-status', { ops_location_id: L1, ref: 'UP-7700002', action: 'accept', delay_minutes: 20 }, { token: DEVICE_L1 });
+  assert.deepEqual(upCalls.filter((c) => /7700002\/status\//.test(c.path)).pop().body.extra, { prep_time_mins: 180 });
+  const sql = fs.readFileSync(new URL('../../../supabase/migrations/20270205b_OPS_urbanpiper.sql', import.meta.url), 'utf8');
+  assert.match(sql, /default_prep_minutes   integer not null default 15 check \(default_prep_minutes between 1 and 180\)/);
+  assert.match(sql, /add constraint urbanpiper_connections_default_prep_minutes_check\s+check \(default_prep_minutes between 1 and 180\)/);
+});
+
+test('guide 12: a status push is tried 3 times in all; several stores go in one request for ServOS staff', async () => {
+  await hook(18, ue());
+  upFail['PUT /external/api/v1/orders/7700003/status/'] = { status: 503 };
+  const first = await call('urbanpiper-order-status', { ops_location_id: L1, ref: 'UP-7700003', action: 'accept' }, { token: STAFF });
+  assert.equal(statusCallsFor('7700003').length, 1, 'one try per call: no retries inside the client');
+  assert.equal(first.body.final, false);
+  for (let i = 0; i < 4; i++) await call('urbanpiper-reconcile', {});
+  assert.equal(statusCallsFor('7700003').length, 3, '3 in all');
+  assert.equal(link('UP-7700003').push_error_final, true);
+  // save_stores
+  const L4 = '44444444-4444-4444-8444-444444444444', L5 = '55555555-5555-4555-8555-555555555555';
+  for (const [id, ref] of [[L4, 'loc-0004'], [L5, 'loc-0005']]) {
+    rows('locations').push({ id, timezone: 'Europe/London', currency: 'GBP', org_id: 'org-1' });
+    rows('urbanpiper_connections').push({ ...connDefaults(), location_id: id, biz_id: '1463290724', store_ref: ref, store: {} });
+  }
+  const store = (id, name) => ({ ops_location_id: id, name, city: 'Sampletown', address: '1 Sample Street', platforms: ['deliveroo'] });
+  const body = { ops_location_id: L1, action: 'save_stores', stores: [store(L1, 'Site One'), store(L4, 'Site Four'), store(L5, 'Site Five')] };
+  const notAdmin = await call('urbanpiper-connect', body, { token: STAFF });
+  assert.equal(notAdmin.status, 403);
+  users['tok-admin'] = { id: 'uid-admin', is_anonymous: false };
+  rows('user_profiles').push({ id: 'uid-admin', role: 'super_admin' });
+  upCalls.length = 0;
+  const r = await call('urbanpiper-connect', body, { token: 'tok-admin' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const sent = upCalls.filter((c) => c.path === '/external/api/v1/stores/');
+  assert.equal(sent.length, 1, 'one request');
+  assert.deepEqual(sent[0].body.stores.map((x) => x.ref_id), ['loc-0001', 'loc-0004', 'loc-0005']);
+  for (const id of [L1, L4, L5]) assert.equal(conn(id).store_state, 'sending');
+  // the callback finds each store by its ref
+  const ref = rows('urbanpiper_requests').find((q) => q.kind === 'store').reference_id;
+  await hook(60014, { reference: ref, stores: [{ ref_id: 'loc-0001', upipr_status: { id: 1, error: false } }, { ref_id: 'loc-0004', upipr_status: { id: 4, error: false } }, { ref_id: 'loc-0005', upipr_status: { id: 5, error: true, err_msg: 'Bad city' } }] });
+  assert.equal(conn(L4).store_state, 'done');
+  assert.equal(conn(L5).store_state, 'failed');
+  assert.equal(conn(L5).store_error, 'Bad city');
+  // another business in the same send is refused
+  rows('urbanpiper_connections').find((c) => c.location_id === L5).biz_id = 'other';
+  const mixed = await call('urbanpiper-connect', body, { token: 'tok-admin' });
+  assert.equal(mixed.status, 400);
+  assert.equal(mixed.body.error, 'Every store in one send must be in the same UrbanPiper business.');
+});
+
+test('guide 14: a stock error names the item, not only its ref', async () => {
+  seedMenu(L1);
+  await pushMenuThrough(L1);
+  await hook(12004, { action: 'stock-out', platform: 'deliveroo', reference_id: 'ref-x', status: [{ location: { ref_id: 'loc-0001' }, items: [{ ref_id: 'item-flat-white', id: 1, status: 'failure', reason: 'Item not found' }] }] });
+  const e = conn(L1).stock_errors[0];
+  assert.equal(e.name, 'Flat White');
+  assert.equal(e.message, 'Deliveroo did not change Flat White: Item not found');
+});
+
+// ── 12. round 3 extras (17 Dec 2026) ─────────────────────────────────────────
+
+test('a cancel for an order changed on the app (is_modified, no new order named) marks it modified before cancelling, with no red alert', async () => {
+  await hook(18, ue());
+  const at = (await import('./upEdgeMockDb.js')).writes.length;
+  await hook(60008, { order_id: 7700003, new_state: 'Cancelled', from_aggregator: true, additional_info: { is_modified: true }, timestamp_unix: 7 });
+  const w = (await import('./upEdgeMockDb.js')).writes.slice(at).filter((x) => x.table === 'order_queue' && x.op === 'update');
+  const iMod = w.findIndex((x) => x.patch?.customer?.modified === true);
+  const iCancel = w.findIndex((x) => x.patch?.status === 'cancelled');
+  assert.ok(iMod >= 0 && iCancel > iMod, 'modified first, then the cancel');
+  assert.equal(queueRow('UP-7700003').status, 'cancelled');
+  assert.equal(queueRow('UP-7700003').customer.modified, true);
+  assert.equal(rows('activity_events').length, 0, 'no cancel alert');
+});
+
+test('an order for later fires its prep time before it is wanted (sent_at), an asap one now', async () => {
+  // DoorDash, wanted 3 hours after it was placed, prep estimate 20 minutes
+  const later = dd();
+  later.order.details.created = Date.now();
+  later.order.details.expected_pickup_time = Date.now() + 3 * 60 * 60_000;
+  await hook(18, later);
+  const row = queueRow('UP-7700002');
+  assert.ok(row.customer.scheduledFor);
+  assert.equal(row.is_asap, false);
+  assert.equal(row.sent_at, new Date(Date.parse(row.customer.scheduledFor) - 20 * 60_000).toISOString(), 'wanted at, less the order\'s own prep estimate');
+  // no estimate from the platform: the site's default prep time
+  const p = dd(); p.order.details.id = 7700201; p.order.details.prep_time = null;
+  p.order.details.created = Date.now(); p.order.details.expected_pickup_time = Date.now() + 2 * 60 * 60_000;
+  conn(L1).default_prep_minutes = 25;
+  await hook(18, p);
+  const r2 = queueRow('UP-7700201');
+  assert.equal(r2.sent_at, new Date(Date.parse(r2.customer.scheduledFor) - 25 * 60_000).toISOString());
+  // a relay again later never moves it
+  const before = r2.sent_at;
+  advance(60_000);
+  await hook(18, p);
+  assert.equal(queueRow('UP-7700201').sent_at, before);
+  // asap: now
+  await hook(18, fixture('hand_deliveroo_worked_example.json'));
+  const asap = queueRow('UP-7700001');
+  assert.equal(asap.customer.scheduledFor, undefined);
+  assert.ok(Math.abs(Date.parse(asap.sent_at) - Date.now()) < 5_000);
+});
+
+test('customer.rider is always { state, name, phone, at }: the only writer is the rider webhook (the order relay carries no rider)', async () => {
+  await hook(18, fixture('hand_deliveroo_worked_example.json'));
+  assert.equal(queueRow('UP-7700001').customer.rider, undefined, 'the relay writes none');
+  await hook(60012, { order_id: 7700001, delivery_info: { current_state: 'assigned', delivery_person_details: { name: 'Sam' }, status_updates: [] } });
+  assert.deepEqual(Object.keys(queueRow('UP-7700001').customer.rider).sort(), ['at', 'name', 'phone', 'state']);
+  assert.equal(queueRow('UP-7700001').customer.rider.phone, null);
+  const dir = new URL('../../../supabase/functions/', import.meta.url);
+  for (const f of ['_shared/urbanpiper-map.ts', '_shared/urbanpiper-ingest.ts', '_shared/urbanpiper-sync.ts', '_shared/urbanpiper-status.ts']) {
+    const src = fs.readFileSync(new URL(f, dir), 'utf8');
+    const writes = src.match(/customer: \{[^}]*\brider\b[^}]*\}/g) || [];
+    for (const w of writes) assert.match(w, /\brider \}/, `${f}: customer.rider is the whole rider object: ${w}`);
+  }
 });

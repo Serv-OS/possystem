@@ -33,7 +33,7 @@ import { dispatchDelivery, sendDeliveryTrackingSMS } from '../lib/delivery/dispa
 import { statusLabel, statusColor, statusIcon } from '../lib/delivery/status';
 import { Icon, hasIcon } from '../components/ServOSIcons';
 import { courierPhase, courierLegs, courierLateness } from '../lib/delivery/courierTimes';
-import { buildChannelCloseFields, foldLineMods } from '../lib/channelMoney';
+import { buildChannelCloseFields, foldLineMods, lineGross } from '../lib/channelMoney';
 import { placedOrderForTill } from '../lib/orderPlacedFrom';
 import { cardLegTenders, singleTender } from '../lib/accounting/tenders';
 import { writeClosedCheckRow } from '../lib/closedCheckWrite';
@@ -494,7 +494,7 @@ export default function OrdersHub() {
   const acceptHubriseDelay = (o, mins) => acceptOrderByRefWithDelay(o.ref, mins);
   const rejectHubrise = (o) => {
     if (isUrbanpiperOrder(o)) { setReasonOrder(o); return; }
-    if (!confirm(`Reject ${o.customer?.channel || 'this'} order ${shortOrderRef(o.ref)}? The channel will be notified.`)) return;
+    if (!confirm(`Reject ${o.customer?.channel || 'this'} order ${shortOrderRef(o.ref)}? The delivery app will be told.`)) return;
     rejectOrderByRef(o.ref);
   };
 
@@ -1730,7 +1730,7 @@ function OrderCardInner({ order, onAdvance, onAccept, onAcceptDelay, onReject, o
                   {isDeliveryAppSource(order.source) && knownIds && !knownIds.has(item.itemId || item.id) && (
                     <span style={{ fontSize:9, fontWeight:700, padding:'1px 5px', borderRadius:8, background:'#f59e0b18', border:'1px solid #f59e0b44', color:'#f59e0b', flexShrink:0 }}>not in menu</span>
                   )}
-                  <span style={{ fontSize:11, color:'var(--t3)', fontFamily:'var(--font-mono)', flexShrink:0 }}>{money(item.price * item.qty)}</span>
+                  <span style={{ fontSize:11, color:'var(--t3)', fontFamily:'var(--font-mono)', flexShrink:0 }}>{money(isDeliveryAppSource(order.source) && !item._modsFolded ? lineGross(item) : item.price * item.qty)}</span>
                 </div>
                 {/* v5.5.850: options visible BEFORE Accept/Reject — display keys only on the decoded label, never an id lookup */}
                 {(item.mods || []).length > 0 && (

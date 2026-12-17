@@ -64,7 +64,7 @@ export const REPLAY_AFTER_GAP_MS = 10 * 60_000;
 /** Webhook Order Retry: 2 calls an hour per business. One every 31 minutes at most. */
 export const REPLAY_MIN_GAP_MS = 31 * 60_000;
 
-export const MENU_TIMEOUT_SENTENCE = 'UrbanPiper did not confirm the menu within 10 minutes. Press Push menu to try again.';
+export const MENU_TIMEOUT_SENTENCE = 'UrbanPiper did not confirm the menu within 10 minutes. Press Send menu to try again.';
 export const MENU_BUSY_SENTENCE = 'A menu is on its way to UrbanPiper already. Wait for it to finish.';
 
 /** An error whose message is a plain sentence for the screen, with the HTTP status to answer. */
@@ -392,7 +392,7 @@ export async function startMenuPush(sb: any, conn: any, env: EnvGet, opts: { pre
   // The automatic push never drops more than half the items last sent; a person can, from the card.
   const lastSent = Array.isArray(conn.menu_refs?.itemRefs) ? conn.menu_refs.itemRefs.length : 0;
   if (opts.auto && lastSent && storeItems < lastSent * AUTO_MENU_MIN_SHARE) {
-    const sentence = `The menu would go from ${lastSent} items to ${storeItems}, so it was not sent by itself. If that is right, press Push menu.`;
+    const sentence = `The menu would go from ${lastSent} items to ${storeItems}, so it was not sent by itself. If that is right, press Send menu.`;
     await failMenu(sb, loc, sentence);
     return { ok: false, held: true, error: sentence, request_ids: [], warnings: plan.warnings };
   }
@@ -454,7 +454,7 @@ async function sendQueuedStore(sb: any, conn: any, client: any): Promise<string 
   const loc = String(conn.location_id);
   const { data: rows } = await sb.from('urbanpiper_requests').select('*').eq('location_id', loc).eq('kind', 'menu_store').eq('status', 'queued').order('created_at', { ascending: false }).limit(1);
   const q = (rows || [])[0];
-  if (!q) { await failMenu(sb, loc, 'The menu push lost its place. Press Push menu again.'); return null; }
+  if (!q) { await failMenu(sb, loc, 'The menu did not finish sending. Press Send menu again.'); return null; }
   await menuGap(sb, conn.biz_id);
   const res = await client.pushMenu(String(conn.store_ref), q.payload);
   await markMenuCall(sb, conn.biz_id);
@@ -487,7 +487,7 @@ async function finishStore(sb: any, conn: any, client: any, storeReq: any) {
       patch.menu_error = `The menu reached UrbanPiper but could not be published to the delivery apps: ${errText(e)}`;
     }
   } else {
-    patch.menu_warnings = [...(Array.isArray(conn.menu_warnings) ? conn.menu_warnings : []), { code: 'no_platforms', ref: null, name: null, message: 'Pick the delivery apps for this site, then push the menu again to publish it.' }];
+    patch.menu_warnings = [...(Array.isArray(conn.menu_warnings) ? conn.menu_warnings : []), { code: 'no_platforms', ref: null, name: null, message: 'Pick the delivery apps for this site, then press Send menu again to publish it.' }];
   }
   await patchConnection(sb, loc, patch);
 }
@@ -560,7 +560,7 @@ export async function checkMenuPush(sb: any, conn: any, env: EnvGet): Promise<st
 }
 
 /** The automatic menu push (the HubRise rules, hubriseAutoSync.js catalogSyncStep): only a site whose
- *  menu went once by Push menu, never switched off, once the menu has been still for 90 seconds. */
+ *  menu went once by Send menu, never switched off, once the menu has been still for 90 seconds. */
 export async function autoMenu(sb: any, conn: any, env: EnvGet, budget: { pushes: number }): Promise<string> {
   if (conn.auto_menu === false || !conn.menu_done_at) return 'off';
   if (conn.menu_state === 'sending' || conn.menu_state === 'waiting') return 'busy';
@@ -794,7 +794,12 @@ export async function handleEvent(sb: any, env: EnvGet, row: any): Promise<strin
         await sb.from('urbanpiper_requests').update({ status: 'done', done_at: nowIso(), result, errors: [...(req.errors || []), ...parsed.failed.map((f: any) => ({ ref: f.refId, platform: parsed.platform, message: f.reason || 'not changed' }))].slice(0, 100), updated_at: nowIso() }).eq('id', req.id);
       }
       if (conn && parsed.failed.length) {
-        const add = parsed.failed.map((f: any) => ({ ref: f.refId, platform: parsed.platform, platform_name: channelName(parsed.platform), message: `${channelName(parsed.platform)} did not change ${f.refId}: ${f.reason || 'no reason given'}`, at: nowIso() }));
+        // the item's own name (from what the last menu push sent), never only its ref
+        const names = new Map<string, string>(((conn.menu_refs?.rows || []) as any[]).filter((r) => r && (r.kind === 'item' || r.kind === 'option')).map((r) => [String(r.ref), String(r.name)]));
+        const add = parsed.failed.map((f: any) => {
+          const name = names.get(String(f.refId)) || null;
+          return { ref: f.refId, name, platform: parsed.platform, platform_name: channelName(parsed.platform), message: `${channelName(parsed.platform)} did not change ${name || `the item with ref ${f.refId}`}: ${f.reason || 'no reason given'}`, at: nowIso() };
+        });
         await patchConnection(sb, conn.location_id, { stock_errors: [...add, ...(conn.stock_errors || [])].slice(0, 50) });
       }
       return `stock callback ${parsed.platform || ''}`;
@@ -1048,19 +1053,29 @@ export async function deviceAlerts(sb: any, conn: any) {
   }
   const since = new Date(nowMs() - 24 * 60 * 60_000).toISOString();
   try {
-    const { data: lost } = await sb.from('urbanpiper_events').select('payload, received_at').eq('location_id', conn.location_id).eq('failed_final', true).is('processed_at', null).gte('received_at', since).limit(20);
+    const { data: lost } = await sb.from('urbanpiper_events').select('ref, payload, received_at').eq('location_id', conn.location_id).eq('failed_final', true).is('processed_at', null).gte('received_at', since).limit(20);
+    // a push that later succeeded clears push_error_final itself (sendOrderAction)
+    const { data: refused } = await sb.from('urbanpiper_order_links').select('ref, channel_name, push_action, updated_at').eq('location_id', conn.location_id).eq('push_error_final', true).gte('updated_at', since).limit(20);
+    // an alert goes once the order is done with: collected or cancelled on the POS (review 3, 9)
+    const refs = [...new Set([...(lost || []).map((e: any) => e.ref), ...(refused || []).map((l: any) => l.ref)].filter(Boolean).map(String))];
+    const done = new Set<string>();
+    if (refs.length) {
+      const { data: rows } = await sb.from('order_queue').select('ref, status').eq('location_id', conn.location_id).in('ref', refs);
+      for (const r of (rows || [])) if (r.status === 'collected' || r.status === 'cancelled') done.add(String(r.ref));
+    }
     for (const e of (lost || [])) {
+      if (e.ref && done.has(String(e.ref))) continue;
       const parsed: any = parseUpWebhook('order_placed', e.payload || {});
       const name = parsed.channel ? channelName(parsed.channel) : 'A delivery app';
       alerts.push({ kind: 'order_failed', at: e.received_at || null, message: `A ${name} order could not be taken. Check the order on the ${name} tablet.` });
     }
-    const { data: refused } = await sb.from('urbanpiper_order_links').select('ref, channel_name, push_action, updated_at').eq('location_id', conn.location_id).eq('push_error_final', true).gte('updated_at', since).limit(20);
     for (const l of (refused || [])) {
+      if (done.has(String(l.ref))) continue;
       const name = l.channel_name || 'The delivery app';
       alerts.push({ kind: 'order_failed', at: l.updated_at || null, message: `${name} did not take the change to order ${l.ref}. Check the order on the ${name} tablet.` });
     }
   } catch { /* the banner is a help, never a failure */ }
-  if (conn.menu_state === 'failed') alerts.push({ kind: 'menu_failed', at: conn.menu_step_at || conn.menu_last_push_at || null, message: `The menu did not reach the delivery apps. ${conn.menu_error || 'Push the menu again from the Back Office.'}` });
+  if (conn.menu_state === 'failed') alerts.push({ kind: 'menu_failed', at: conn.menu_step_at || conn.menu_last_push_at || null, message: `The menu did not reach the delivery apps. ${conn.menu_error || 'Press Send menu again in the Back Office.'}` });
   return alerts;
 }
 
