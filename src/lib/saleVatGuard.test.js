@@ -331,7 +331,7 @@ test('PIN: the call sites the audit found all write through writeClosedCheckRow'
     'src/sync/OfflineQueue.js': /writeClosedCheckRow\(supabase, item\.payload, \{ upsert: item\.type === 'upsert', tag: 'OfflineQueue' \}\)/,   // MPOS recovery row
     'src/surfaces/KioskApp.jsx': /writeClosedCheckRow\(supabase, checkRow, \{ tag: 'kiosk', vat: kioskVenueTaxCtx \}\)/,   // was KioskApp.jsx:1070,1077
     'src/surfaces/OrdersHub.jsx': /writeClosedCheckRow\(supabase, check, \{ tag: 'OrdersHub short close' \}\)/,   // was OrdersHub.jsx:547
-    'src/store/index.js': /writeClosedCheckRow\(supabase, \{\n\s*id: `chk-hr-\$\{o\.ref\}`/,          // bookChannelSale
+    'src/store/index.js': /writeClosedCheckRow\(supabase, \{\n\s*id: channelCheckId\(o\),/,          // bookChannelSale (chk-hr- / chk-up-)
     'src/surfaces/qr/TabResumeScreen.jsx': /writeClosedCheckRow\(supabase, \{/,
     'src/surfaces/qr/QrCheckout.jsx': /writeClosedCheckRow\(supabase, closedCheckRow, \{ tag: 'QrCheckout' \}\)/,
     'src/surfaces/online/OnlineCheckout.jsx': /writeClosedCheckRow\(supabase, closedCheck, \{ tag: 'OnlineCheckout' \}\)/,

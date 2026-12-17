@@ -129,6 +129,7 @@ import { money, currencySymbol } from './lib/currency';
 import { ServOSIcon } from './components/ServOSBrand';
 import { Icon } from './components/ServOSIcons';
 import { activeText, activeWord } from './lib/venueWords.js';   // 5.12.313: UK and US words
+import { isDeliveryAppSource } from '../supabase/functions/_shared/deliveryApp.js';
 import { localeString } from './lib/venueDates.js';   // 5.12.313: the venue's way
 
 // v5.5.890: the CHANGELOG array (~1MB of source, 9,300 lines) moved to src/lib/changelog.js
@@ -1500,6 +1501,7 @@ function OrderAlert({ alert, onDismiss, setSurface }) {
     online: { icon: 'globe', label: 'Online',   bg: '#10b981' },  // emerald-500
     qr:     { icon: 'phone', label: 'QR Code',  bg: '#a855f7' },  // purple-500
     hubrise:{ icon: 'scooter', label: 'Delivery', bg: '#e8a020' },  // amber
+    delivery_app: { icon: 'scooter', label: 'Delivery', bg: '#e8a020' },  // the same card as hubrise
   };
   const isCancel = alert.kind === 'cancel';
   const m = isCancel
@@ -1509,7 +1511,7 @@ function OrderAlert({ alert, onDismiss, setSurface }) {
 
   // A channel order that the operator still has to accept/reject (auto-accept off
   // → it arrives 'received'/'new', not yet 'prep').
-  const needsDecision = !isCancel && alert.source === 'hubrise'
+  const needsDecision = !isCancel && isDeliveryAppSource(alert.source)
     && !['prep', 'ready', 'collected', 'cancelled'].includes(alert.status);
 
   const accept = () => { acceptOrderByRef?.(alert.ref); onDismiss(); };

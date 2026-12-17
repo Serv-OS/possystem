@@ -1,0 +1,64 @@
+{
+  "_note": "UrbanPiper docs, Order Status Update webhook. customer_cancelled is the docs sample (updater names made up). The others are built from the attribute table of the same page.",
+  "customer_cancelled": {
+    "additional_info": {
+      "customer_cancellation": true,
+      "external_channel": { "name": "Zomato", "order_id": "1189391362" },
+      "timeout_secs": 180
+    },
+    "new_state": "customer_cancelled",
+    "order_id": 1005226,
+    "reference_id": "<REFERENCE_ID>",
+    "store_upipr_id": 9876,
+    "prev_state": "Placed",
+    "timestamp": "30/05/2018 10:32:34",
+    "store_id": "STR1",
+    "timestamp_unix": 1542889106611,
+    "message": "Selected wrong delivery address",
+    "updater": { "username": "<UPDATER_UPIPR_USERNAME>", "name": "<UPDATER_NAME>" }
+  },
+  "platform_cancelled": {
+    "additional_info": { "external_channel": { "name": "Deliveroo", "order_id": "dr-55001" } },
+    "new_state": "Cancelled",
+    "order_id": 7700123,
+    "store_upipr_id": 9876,
+    "prev_state": "Acknowledged",
+    "timestamp": "17/12/2026 12:32:34",
+    "store_id": "loc-0001",
+    "timestamp_unix": 1797510754000,
+    "message": "Customer did not answer",
+    "from_aggregator": true,
+    "reason_code": null,
+    "merchant_ref_id": "dr-55001",
+    "biz_id": 1463290724,
+    "updater": { "username": "biz_adm_sample", "name": "Sample Updater" }
+  },
+  "edited": {
+    "additional_info": { "is_modified": true, "modified_to": 7700124, "external_channel": { "name": "Swiggy", "order_id": "s-1" } },
+    "new_state": "Cancelled",
+    "order_id": 7700120,
+    "store_upipr_id": 9876,
+    "prev_state": "Acknowledged",
+    "store_id": "loc-0001",
+    "timestamp_unix": 1797510754000,
+    "message": "Swiggy Order Modification",
+    "from_aggregator": false,
+    "reason_code": null,
+    "merchant_ref_id": null,
+    "biz_id": 1463290724
+  },
+  "completed_from_atlas": {
+    "new_state": "Completed",
+    "order_id": 7700125,
+    "store_upipr_id": 9876,
+    "prev_state": "Dispatched",
+    "store_id": "loc-0001",
+    "timestamp_unix": 1797510754000,
+    "message": "",
+    "from_aggregator": false,
+    "reason_code": null,
+    "merchant_ref_id": null,
+    "biz_id": 1463290724,
+    "is_test_order": true
+  }
+}

@@ -10,6 +10,8 @@
 // LOCAL FIRST (Peter, 12 Oct 2026: "if it reads from the data base each time we are moving away
 // from offline mode not towards"): nothing here, and nothing built on it, reads the network.
 
+import { isDeliveryAppSource } from '../../supabase/functions/_shared/deliveryApp.js';
+
 // How long the master till waits for its menu, counted ONCE per page from the moment its till
 // session became valid, never per order. Far under the 3 minute catering cron
 // (supabase/functions/catering-release GRACE_MIN), which would otherwise take a waiting catering
@@ -84,7 +86,7 @@ export function queueRowToRouteOrder(row, now = Date.now()) {
 
 /** A delivery app order on manual accept ('received') waits for staff. Everything else may auto route. */
 export function autoRoutable(row) {
-  return !(row?.source === 'hubrise' && row?.status !== 'prep');
+  return !(isDeliveryAppSource(row?.source) && row?.status !== 'prep');
 }
 
 // ── The stamp on the ticket (kds_tickets.meta.routedBy) ──────────────────────
@@ -137,7 +139,7 @@ export function buildRouteStamp({ deviceId, deviceName, mode, version, trigger, 
  */
 export function noticeLines({ unrouted, source, menuItems } = {}) {
   const list = Array.isArray(unrouted) ? unrouted.filter(Boolean) : [];
-  if (source !== 'hubrise') return list;
+  if (!isDeliveryAppSource(source)) return list;
   const ids = new Set((Array.isArray(menuItems) ? menuItems : []).map((m) => m && m.id));
   return list.filter((it) => ids.has(it.itemId || it.id));
 }

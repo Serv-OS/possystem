@@ -13,6 +13,7 @@ import { toCsv, downloadCsv } from './_csv';
 import { aggregate, StackedBarChart, MixSites } from './OrderTypes';
 import { isSplit } from '../../../lib/reportSplit.js';
 import { Icon, hasIcon } from '../../../components/ServOSIcons';
+import { isDeliveryAppSource } from '../../../../supabase/functions/_shared/deliveryApp.js';
 
 const SOURCE_STYLE = {
   pos:      { label:'POS',      color:'#e8a020', icon:'monitor' },
@@ -30,7 +31,7 @@ const PLATFORM_COLORS = ['#ef4444', '#3b82f6', '#84cc16', '#ec4899', '#14b8a6', 
 // flows) — those are ordinary POS sales and must never appear as their own "source".
 // Only genuine customer surfaces keep their own bucket; everything else is POS.
 const CUSTOMER_SOURCES = new Set(['kiosk', 'online', 'qr', 'catering']);
-export const srcKey = (c) => c.source === 'hubrise'
+export const srcKey = (c) => isDeliveryAppSource(c.source)
   ? (c.customer?.channel || 'Delivery channel')
   : (CUSTOMER_SOURCES.has(c.source) ? c.source : 'pos');
 

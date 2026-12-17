@@ -1,0 +1,155 @@
+{
+  "_note": "Built by hand from the Order Relay attribute table: a US DoorDash pickup, prices without sales tax, tax lines added on top (7.25%). 2 Pepperoni Pizza Large (size group from our size product) with Extra cheese, 1 Garlic Knots. Names made up.",
+  "customer": {
+    "address": null,
+    "email": "",
+    "name": "Jordan P",
+    "phone": "(801) 555-0134"
+  },
+  "order": {
+    "details": {
+      "biz_id": 1463290725,
+      "biz_name": "Sample Pizza",
+      "channel": "doordash",
+      "charges": [],
+      "coupon": null,
+      "created": 1797508800000,
+      "delivery_datetime": 1797510300000,
+      "expected_pickup_time": 1797510000000,
+      "discount": 0,
+      "total_external_discount": 0,
+      "ext_platforms": [
+        {
+          "id": "dd-8f31c2",
+          "kind": "food_aggregator",
+          "name": "doordash",
+          "delivery_type": "pickup",
+          "extras": {},
+          "discounts": []
+        }
+      ],
+      "id": 7700002,
+      "instructions": "",
+      "merchant_ref_id": null,
+      "modified_from": null,
+      "modified_to": null,
+      "order_state": "Placed",
+      "state": "Placed",
+      "order_subtotal": 45,
+      "order_total": 48.27,
+      "payable_amount": 48.27,
+      "order_type": "pickup",
+      "taxes": [],
+      "prep_time": {
+        "max": 60,
+        "adjustable": true,
+        "estimated": 20,
+        "min": 10
+      },
+      "total_charges": 0,
+      "total_taxes": 3.27
+    },
+    "items": [
+      {
+        "charges": [],
+        "discount": 0,
+        "id": 9101,
+        "merchant_id": "item-pizza",
+        "title": "Pepperoni Pizza",
+        "instructions": "Well done",
+        "options_to_add": [
+          {
+            "group": {
+              "default": false,
+              "id": 701,
+              "is_variant": true,
+              "merchant_id": "var-item-pizza",
+              "sort_order": 0,
+              "title": "Choose one"
+            },
+            "id": 801,
+            "merchant_id": "item-pizza-lg",
+            "price": 18,
+            "quantity": 2,
+            "sort_order": 1,
+            "title": "Large",
+            "total_price": 36
+          },
+          {
+            "group": {
+              "default": false,
+              "id": 702,
+              "is_variant": false,
+              "merchant_id": "grp-toppings",
+              "sort_order": 1,
+              "title": "Toppings"
+            },
+            "id": 802,
+            "merchant_id": "opt-xcheese",
+            "price": 1.5,
+            "quantity": 2,
+            "sort_order": 0,
+            "title": "Extra cheese",
+            "total_price": 3
+          }
+        ],
+        "options_to_remove": [],
+        "price": 0,
+        "quantity": 2,
+        "taxes": [
+          {
+            "rate": 7.25,
+            "title": "Sales Tax",
+            "value": 2.83,
+            "liability_on": "merchant"
+          }
+        ],
+        "total": 39,
+        "total_with_tax": 41.83
+      },
+      {
+        "charges": [],
+        "discount": 0,
+        "id": 9102,
+        "merchant_id": "item-knots",
+        "title": "Garlic Knots",
+        "instructions": "",
+        "options_to_add": [],
+        "options_to_remove": [],
+        "price": 6,
+        "quantity": 1,
+        "taxes": [
+          {
+            "rate": 7.25,
+            "title": "Sales Tax",
+            "value": 0.44,
+            "liability_on": "merchant"
+          }
+        ],
+        "total": 6,
+        "total_with_tax": 6.44
+      }
+    ],
+    "next_state": "Acknowledged",
+    "next_states": [
+      "Acknowledged",
+      "Food Ready",
+      "Completed",
+      "Cancelled"
+    ],
+    "payment": [
+      {
+        "amount": 48.27,
+        "option": "aggregator"
+      }
+    ],
+    "store": {
+      "address": "10 Sample Ave",
+      "id": 4101,
+      "latitude": 40.76,
+      "longitude": -111.89,
+      "merchant_ref_id": "loc-us-0001",
+      "name": "Sample Pizza Main St"
+    }
+  }
+}

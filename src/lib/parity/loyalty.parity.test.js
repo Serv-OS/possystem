@@ -127,6 +127,7 @@ test('earn: every till surface earns as pos, each customer surface as itself; th
   for (const ot of ['dine-in', 'takeaway', 'delivery', 'drive-thru', 'bar-tab', 'collection']) assert.equal(earnChannelFor({ orderType: ot }), 'pos', ot);
   assert.equal(earnChannelFor({ source: 'kiosk' }), 'kiosk');
   assert.equal(earnChannelFor({ source: 'hubrise', orderType: 'delivery' }), 'hubrise');
+  assert.equal(earnChannelFor({ source: 'delivery_app', orderType: 'delivery' }), 'delivery_app', 'a neutral delivery app order earns as its own surface, like HubRise');
   assert.equal(earnChannelFor({ channel: 'qr' }), 'qr');
   assert.equal(earnChannelFor({ channel: 'catering', source: 'catering' }), 'catering');
   const store = readRepo('src/store/index.js');
@@ -289,7 +290,8 @@ test('CRM: HubRise and QR tab earns at the till earn only (no second visit, reve
   assert.ok(guards[0] < locAt && guards[1] < ordAt && guards[1] > locAt, 'the visit bump and the order row sit inside the guards');
   assert.ok(fn.indexOf("table: 'closed_checks', type: 'update', payload: { customer_id: customerId }") > ordAt, 'the check is still stamped');
   assert.match(store, /get\(\)\.attributeOrderToCustomer\(\{ customer: hrEarner, orderRecord: record, countOrder: false \}\)/);
-  assert.match(store, /source: 'hubrise' \}, countOrder: false \}\)/);
+  // The delivery app sale earns under its own id and source (HubRise or the neutral 'delivery_app').
+  assert.match(store, /orderRecord: \{ id: channelCheckId\(o\), ref: o\.ref, items: f\.items, total: f\.total, source: o\.source \}, countOrder: false \}\)/);
   const hub = readRepo('src/surfaces/OrdersHub.jsx');
   assert.match(between(hub, 'const earnQrSale = (record) => {', 'const closeShortQrTab'), /countOrder: false,/);
 });

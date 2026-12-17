@@ -1,0 +1,54 @@
+{
+  "_note": "UrbanPiper docs, Add/Update Menu request sample. Every attribute the sample uses is kept; repeated entities of the same shape are trimmed, translations shortened, image URLs replaced with example.com.",
+  "flush_categories": false,
+  "categories": [
+    { "ref_id": "C-1", "name": "Biryanis", "description": "famous veg and nonveg hyderabadi biryanis", "sort_order": 1, "active": true, "img_url": "https://example.com/c1.png", "translations": [ { "language": "es", "name": "Biryanis", "description": "famosos biryanis" } ] },
+    { "ref_id": "C-2", "name": "Desserts and Beverages", "description": "Refreshing ice creams and drinks of summer", "sort_order": 2, "active": true, "img_url": "https://example.com/c2.png", "translations": [] },
+    { "ref_id": "C-3", "name": "Desserts", "description": "Refreshing ice creams summer", "sort_order": 1, "active": true, "img_url": "https://example.com/c3.png", "parent_ref_id": "C-2", "translations": [] }
+  ],
+  "flush_items": false,
+  "items": [
+    {
+      "ref_id": "I-1", "title": "Veg Biryani", "available": true, "description": "Authentic Hyderabadi Biryanis available in small and large sizes",
+      "weight": 100.0, "sold_at_store": true, "sort_order": 0, "serves": 1, "external_price": 140.0, "price": 125.45, "markup_price": 150.50,
+      "current_stock": -1, "recommended": true, "food_type": "1", "category_ref_ids": ["C-1"], "fulfillment_modes": ["pickup", "delivery"],
+      "fulfillment_mode_prices": [ { "fulfillment_mode": "delivery", "price": 135.00 }, { "fulfillment_mode": "pickup", "price": 125.45 } ],
+      "images": [ { "tag": "default", "url": "https://example.com/i1.png" } ],
+      "img_url": "https://example.com/i1.png",
+      "translations": [ { "language": "es", "title": "Biryani vegetal", "description": "El autentico biryani" } ],
+      "tags": { "default": ["packaged-good"], "zomato": ["dietary-egg", "miscellaneous-gluten-free"], "deliveroo": ["alcohol-absent"], "amazon": ["cuisine-Japanese"] },
+      "included_platforms": ["zomato", "swiggy", "amazon", "talabat", "deliveroo"],
+      "platform_pricing": [ { "platform": "talabat", "price": 140.00 }, { "platform": "deliveroo", "price": 120.50 } ],
+      "key_value_groups": [
+        { "group": "Servings", "key_value_data": [ { "key": "serve_range_max", "value": "3" }, { "key": "serve_range_min", "value": "1" } ] },
+        { "group": "Deposit", "key_value_data": [ { "key": "deposit_charge", "value": "0.15" } ] },
+        { "group": "Nutrition", "key_value_data": [ { "key": "kcal_range_min", "value": "100" }, { "key": "kcal_range_max", "value": "200" } ] },
+        { "group": "NutritionalInfo", "key_value_data": [ { "key": "caffeine_mg", "value": "10" }, { "key": "protein_mg", "value": "30" } ] }
+      ],
+      "clear_option_groups": false
+    },
+    { "ref_id": "I-4", "title": "Chicken BBQ Pizza", "available": true, "description": "Italian handmade spl chicken bbq pizza with added toppings", "sold_at_store": true, "sort_order": 3, "price": 0, "current_stock": -1, "recommended": true, "food_type": "2", "category_ref_ids": ["C-5"], "img_url": "https://example.com/i4.png", "translations": [] }
+  ],
+  "flush_option_groups": false,
+  "option_groups": [
+    { "ref_id": "OG-1", "title": "Choose Your Biryani size", "ref_title": "size choice - veg biryani", "min_selectable": 1, "max_selectable": 1, "clear_item_ref_ids": false, "clear_items": false, "clear_options": false, "display_inline": false, "active": true, "multi_options_enabled": false, "item_ref_ids": ["I-1"], "sort_order": 0 },
+    { "ref_id": "OG-2", "title": "Choose Your Pizza", "ref_title": "size choice - pizza", "min_selectable": 1, "max_selectable": 1, "clear_item_ref_ids": false, "active": true, "multi_options_enabled": false, "item_ref_ids": ["I-4"], "translations": [], "sort_order": 1 },
+    { "ref_id": "OG-3", "title": "Choose Your Toppings - Regular", "ref_title": "topping choices - pizza", "min_selectable": 0, "max_selectable": -1, "active": true, "multi_options_enabled": false, "item_ref_ids": [], "translations": [], "sort_order": 1 }
+  ],
+  "flush_options": false,
+  "options": [
+    {
+      "ref_id": "opt-1", "title": "Small", "ref_title": "small choice - For Veg Biryani", "description": "For Veg Biryani", "weight": 200, "available": true, "recommended": true,
+      "price": 150.0, "sold_at_store": true, "sort_order": 0, "clear_opt_grp_ref_ids": false, "clear_opt_grps": false, "clear_nested_opt_grps": false,
+      "opt_grp_ref_ids": ["OG-1"], "nested_opt_grps": [],
+      "key_value_groups": [ { "group": "Servings", "key_value_data": [ { "key": "serve_range_max", "value": "3" }, { "key": "serve_range_min", "value": "1" } ] } ],
+      "images": [ { "tag": "default", "url": "https://example.com/o1.png" } ], "food_type": "1", "translations": []
+    },
+    { "ref_id": "opt-5", "title": "Regular", "description": "For Chicken bbq pizza size", "weight": 0, "available": true, "price": 250, "sold_at_store": true, "opt_grp_ref_ids": ["OG-2"], "nested_opt_grps": ["OG-3"] },
+    { "ref_id": "opt-10", "title": "Cheese", "ref_title": "for Regular Toppings", "description": "For Chicken bbq pizza topping", "weight": 0, "available": true, "price": 20, "sold_at_store": true, "opt_grp_ref_ids": ["OG-3"] }
+  ],
+  "flush_taxes": false,
+  "taxes": [ { "code": "CGST_P", "title": "CGST", "description": "2.5% CGST on all items", "active": true, "structure": { "value": 2.5 }, "item_ref_ids": ["I-1", "I-4"] } ],
+  "flush_charges": false,
+  "charges": [ { "code": "DC_F", "title": "Delivery Charge", "description": "Fixed Delivery Charge on order", "active": true, "structure": { "value": 20.0 }, "fulfillment_modes": ["delivery"], "excluded_platforms": [], "item_ref_ids": ["all"] } ]
+}

@@ -1,0 +1,21 @@
+{
+  "_note": "UrbanPiper docs, Rider Status Update webhook sample. Rider name made up.",
+  "additional_info": {
+    "external_channel": { "name": "Zomato", "order_id": "5017430" },
+    "bag_return_otp": "345345",
+    "order_return_otp": "9348"
+  },
+  "delivery_info": {
+    "current_state": "Delivered",
+    "delivery_person_details": { "alt_phone": "8888888888", "name": "Sam Rider", "channel": "swiggy", "phone": "9999999999", "user_id": 12677255 },
+    "mode": "aggregator",
+    "status_updates": [
+      { "comments": null, "created": 1567065885000, "status": "assigned" },
+      { "comments": null, "created": 1567066413000, "status": "at-store" },
+      { "comments": null, "created": 1567066446000, "status": "out-for-delivery" },
+      { "comments": null, "created": 1567068210000, "status": "delivered" }
+    ]
+  },
+  "order_id": 1731,
+  "store": { "id": 3509, "ref_id": "101BEKO" }
+}

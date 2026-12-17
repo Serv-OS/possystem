@@ -1,0 +1,16 @@
+{
+  "_note": "UrbanPiper docs, Menu Toggle webhook payload, Item Toggle sample, unchanged.",
+  "action": "stock-in",
+  "platform": "zomato",
+  "reference_id": "5555dfef08f8af8b8c230955dfef81",
+  "status": [
+    {
+      "items": [
+        { "id": 229158, "ilpa_id": 5927319, "reason": "", "ref_id": "843", "status": "success" },
+        { "id": 463395, "ilpa_id": 5927319, "reason": "", "ref_id": "18", "status": "failed" }
+      ],
+      "location": { "id": 1882, "ref_id": "53" }
+    }
+  ],
+  "ts_utc": 1569319074609
+}

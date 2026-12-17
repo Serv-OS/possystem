@@ -48,7 +48,8 @@ import { liveRow } from '../../lib/liveRow';
 import { updateDeviceHeartbeat } from '../../lib/db';
 import { playOrderChime } from '../../lib/orderChime';
 import { withTimeout } from '../../lib/withTimeout';
-import { hubrisePushStatus } from '../../lib/hubrise';
+import { pushOrderStatus } from '../../lib/deliveryAppPush';
+import { isDeliveryAppSource } from '../../../supabase/functions/_shared/deliveryApp.js';
 import { isDeviceLinkUncertain } from '../../lib/deviceLink';
 import { trustSharedRead } from '../../lib/deviceFence';
 import { mustChangeRow, writeErrorOf } from '../../lib/rowWrites';
@@ -789,8 +790,8 @@ export function KDSSurface({ billingNotice = false } = {}) {
             signal: ctl ? ctl.signal : undefined,
           }), LOAD_TIMEOUT_MS, 'Order status').catch((e) => { try { ctl?.abort(); } catch { /* already ended */ } throw e; });
           if (r.outcome !== 'applied') return;   // another screen got there first, or the order moved on
-          // Channel orders mirror each step to HubRise, as Orders Hub does.
-          if (oq.data?.source === 'hubrise') hubrisePushStatus(locationId, key.ref, step.to).catch(() => {});
+          // Delivery app orders mirror each step to the pipe they came in on, as Orders Hub does.
+          if (isDeliveryAppSource(oq.data?.source)) pushOrderStatus({ ...oq.data, ref: key.ref }, step.to, { locationId }).catch(() => {});
         }
       } catch { /* best effort: the order is still on Orders Hub for staff */ }
     }, UNDO_MS);

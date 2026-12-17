@@ -29,6 +29,7 @@ import {
 import { compareRange, dayWindow, serviceWindow } from '../../../lib/reportCompare.js';
 import { localeDateString, localeTimeString, uses12h } from '../../../../supabase/functions/_shared/venueDates.js';
 import { getActiveCurrencyCode } from '../../../lib/currency.js';
+import { isDeliveryAppSource } from '../../../../supabase/functions/_shared/deliveryApp.js';
 
 export const PERIODS = [
   { id:'today',      label:'Today'        },
@@ -271,7 +272,7 @@ export function applyFilters(checks, filters) {
   return (checks||[]).filter(c => {
     if (filters?.server    && filters.server    !== 'all' && (c.server || '') !== filters.server)        return false;
     if (filters?.orderType && filters.orderType !== 'all' && (c.orderType || 'dine-in') !== filters.orderType) return false;
-    if (filters?.source    && filters.source    !== 'all' && (c.source || 'pos') !== filters.source)     return false;
+    if (filters?.source    && filters.source    !== 'all' && sourceFilterKey(c.source) !== filters.source) return false;
     return true;
   });
 }
@@ -297,9 +298,16 @@ export function uniqueOrderTypes(checks) {
 // v5.5.140: collect distinct order sources present in the data so the BO
 // reports filter dropdown only shows options that exist (e.g. don't render
 // "Online" if the venue has never had an online order). Returns sorted.
+// The source filter's key for a check. Every delivery app order (HubRise history and the neutral
+// 'delivery_app') shares the one 'hubrise' key, labelled "Delivery apps", so the list never shows two
+// pills for the same thing and a saved filter keeps working. Every other source is itself.
+export function sourceFilterKey(source) {
+  return isDeliveryAppSource(source) ? 'hubrise' : (source || 'pos');
+}
+
 export function uniqueSources(checks) {
   const set = new Set();
-  (checks||[]).forEach(c => set.add(c.source || 'pos'));
+  (checks||[]).forEach(c => set.add(sourceFilterKey(c.source)));
   return [...set].sort();
 }
 

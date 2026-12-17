@@ -145,6 +145,9 @@ test('v5.11.77: a tombstone keeps each line\'s kitchen state (sent), so a drink 
 test('closed_checks.source CHECK constraint: an unknown channel books as pos', () => {
   assert.equal(checkSourceFor('kiosk'), 'kiosk');
   assert.equal(checkSourceFor('QR'), 'qr');
+  // Both delivery app sources keep their own source on a tombstone (20270205a allows delivery_app).
+  assert.equal(checkSourceFor('hubrise'), 'hubrise');
+  assert.equal(checkSourceFor('delivery_app'), 'delivery_app');
   assert.equal(checkSourceFor('deliveroo'), 'pos');
   assert.equal(checkSourceFor(null), 'pos');
 });

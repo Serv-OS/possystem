@@ -282,13 +282,13 @@ export function withGroupRules(visibility, from) {
 const OPTION_SCREEN = {
   pos: 'pos', till: 'pos', bar: 'pos', 'bar-tab': 'pos', mpos: 'pos', handheld: 'pos',
   kiosk: 'kiosk',
-  online: 'online', qr: 'online', catering: 'catering', hubrise: 'online', delivery: 'online',
+  online: 'online', qr: 'online', catering: 'catering', hubrise: 'online', delivery_app: 'online', delivery: 'online',
 };
 
 /**
  * Is an option linked to this product hidden on this screen?
  *   linked      the menu row the option points at (null = a plain option: never hidden)
- *   screen      'pos' | 'bar' | 'mpos' | 'kiosk' | 'online' | 'qr' | 'catering' | 'hubrise'
+ *   screen      'pos' | 'bar' | 'mpos' | 'kiosk' | 'online' | 'qr' | 'catering' | 'hubrise' | 'delivery_app'
  *   fulfilment  the order type on an online page ('delivery' also reads the Delivery tick)
  */
 export function optionHiddenOn(linked, screen, fulfilment = null) {
@@ -297,7 +297,7 @@ export function optionHiddenOn(linked, screen, fulfilment = null) {
   const key = OPTION_SCREEN[screen];
   if (!key) return false;
   if (no.includes(key)) return true;
-  const delivery = key === 'online' && (screen === 'hubrise' || screen === 'delivery' || fulfilment === 'delivery' || soldAsKey(fulfilment) === 'delivery');
+  const delivery = key === 'online' && (screen === 'hubrise' || screen === 'delivery_app' || screen === 'delivery' || fulfilment === 'delivery' || soldAsKey(fulfilment) === 'delivery');
   return delivery && no.includes('onlineDelivery');
 }
 

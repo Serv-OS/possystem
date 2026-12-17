@@ -102,6 +102,7 @@ test('channelKeyOf maps delivery apps through HubRise', () => {
   for (const c of ['Uber Eats', 'UberEats', 'uber_eats']) assert.equal(channelKeyOf('hubrise', c), 'ubereats', c);
   for (const c of ['Just Eat', 'JUST-EAT']) assert.equal(channelKeyOf('hubrise', c), 'justeat', c);
   for (const c of ['HubRise', null, 'Takeaway.com']) assert.equal(channelKeyOf('hubrise', c), 'other_app', String(c));
+  for (const c of ['Deliveroo', 'Uber Eats', 'Just Eat', 'DoorDash', null]) assert.equal(channelKeyOf('delivery_app', c), channelKeyOf('hubrise', c), `delivery_app ${c}`);
 });
 
 test('channelKeyOf maps venue channels and the till', () => {
@@ -203,6 +204,8 @@ test('orderNumberOf uses the delivery app code', () => {
   assert.equal(orderNumberOf({ ref: 'HR-abcdef123', source: 'hubrise', customer: { collectionCode: 'A7F3' } }), 'A7F3');
   assert.equal(orderNumberOf({ ref: 'HR-abcdef123', source: 'hubrise', customer: { collectionCode: '123456789012345' } }), '012345');
   assert.equal(orderNumberOf({ ref: 'HR-abcdef123', source: 'hubrise', customer: {} }), 'f123');
+  assert.equal(orderNumberOf({ ref: 'UP-abcdef123', source: 'delivery_app', customer: { collectionCode: 'A7F3' } }), 'A7F3');
+  assert.equal(orderNumberOf({ ref: 'UP-abcdef123', source: 'delivery_app', customer: {} }), 'f123');
   assert.equal(orderNumberOf({ ref: 'EZ-1234-5678-abcd', source: 'ezcater', customer: { ezcater_order_number: '9XK22M' } }), '9XK22M');
   assert.equal(orderNumberOf({ ref: 'EZ-1234-5678-abcd', source: 'ezcater', customer: {} }), '8-abcd');
 });
@@ -271,6 +274,9 @@ test('evaluateOrder: delivery apps hide until accepted unless the setting is on'
   assert.equal(on.visible, true);
   assert.equal(on.row.bucket, 'received');
   assert.equal(ev({ ...hr, source: 'ezcater' }).reason, 'unaccepted');
+  // The neutral delivery app source (20270205a) hides and shows exactly like HubRise.
+  assert.equal(ev({ ...hr, source: 'delivery_app' }).reason, 'unaccepted');
+  assert.equal(ev({ ...hr, source: 'delivery_app' }, allDisplay({ showUnacceptedPlatform: true })).row.bucket, 'received');
 });
 
 test('evaluateOrder: live collected lingers from the status change', () => {

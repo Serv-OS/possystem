@@ -26,6 +26,7 @@
 import { resolveLocalDateTime } from '../openingHours.js';
 import { cleanAllergy } from '../allergyDeclared.js';
 import { activeWord } from '../venueWords.js';   // 5.12.313: UK and US words
+import { isDeliveryAppSource } from '../../../supabase/functions/_shared/deliveryApp.js';
 
 /**
  * Order type colours and labels. Delivery is Peter's fifth type (14 Sep 2026), drive thru
@@ -49,9 +50,9 @@ export const KDS_STATUS = {
 };
 
 /** Channel refs that the legacy label carries after a word: "Kiosk R17". */
-const CHANNEL_WORDS = { kiosk: 'kiosk', online: 'online', qr: 'qr', hubrise: 'hubrise', catering: 'catering' };
+const CHANNEL_WORDS = { kiosk: 'kiosk', online: 'online', qr: 'qr', hubrise: 'hubrise', 'delivery app': 'delivery_app', catering: 'catering' };
 /** The till name shown for orders that did not come from a till. */
-export const CHANNEL_SOURCE = { kiosk: 'Kiosk', online: 'Online', qr: 'QR', hubrise: 'HubRise', catering: 'Catering' };
+export const CHANNEL_SOURCE = { kiosk: 'Kiosk', online: 'Online', qr: 'QR', hubrise: 'HubRise', delivery_app: 'Delivery app', catering: 'Catering' };
 
 const clean = (v) => {
   const s = v == null ? '' : String(v).replace(/\s+/g, ' ').trim();
@@ -93,7 +94,7 @@ export function shortRef(ref) {
 
 /**
  * What a writer stamps into kds_tickets.meta. Every field is optional.
- *   channel     'table' | 'till' | 'bar' | 'kiosk' | 'online' | 'qr' | 'hubrise' | 'catering'
+ *   channel     'table' | 'till' | 'bar' | 'kiosk' | 'online' | 'qr' | 'hubrise' | 'delivery_app' | 'catering'
  *   orderType   raw order type, normalised here
  *   isTable     true when the ticket belongs to a table (table orders, QR at a table)
  *   customerName, orderRef (full ref, shortened here for display), appCode (delivery app
@@ -178,7 +179,7 @@ export function parseLegacyTicket(row) {
   if (m) {
     return { ...buildTicketMeta({ channel: 'bar', customerName: m[1], staff: server }), legacy: true };
   }
-  m = /^(Kiosk|Online|QR|HubRise|Catering)\s+(\S+)$/i.exec(label);
+  m = /^(Kiosk|Online|QR|HubRise|Delivery app|Catering)\s+(\S+)$/i.exec(label);
   if (m) {
     const channel = CHANNEL_WORDS[m[1].toLowerCase()];
     // routeKioskOrderPrints wrote the customer name into `server`, or the label again
@@ -213,7 +214,7 @@ export function needsTypeLookup(meta) {
 
 /** Used only when order_queue has no row for a legacy channel ticket. */
 export function fallbackTypeForChannel(channel) {
-  if (channel === 'hubrise') return 'delivery';
+  if (isDeliveryAppSource(channel)) return 'delivery';
   if (channel === 'online' || channel === 'catering') return 'collection';
   return 'dine-in';
 }
@@ -418,7 +419,7 @@ export function rollUp(tickets) {
 export function applyQueueLookup(meta, queueRow) {
   if (!needsTypeLookup(meta) || !queueRow) return meta;
   const c = queueRow.customer && typeof queueRow.customer === 'object' ? queueRow.customer : {};
-  const hub = meta.channel === 'hubrise';
+  const hub = isDeliveryAppSource(meta.channel);
   return {
     ...meta,
     orderType: normaliseOrderType(queueRow.type) || normaliseOrderType(c.serviceType) || null,

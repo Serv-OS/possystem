@@ -1,0 +1,10 @@
+{
+  "_note": "UrbanPiper docs, Add/Update Stores webhook callback sample. The docs show each store as '...'; filled with made up ref_id and name.",
+  "reference": "48e262cdcca04a07b4ef3a6914a23cbe",
+  "stats": { "updated": 1, "errors": 1, "created": 1 },
+  "stores": [
+    { "ref_id": "loc-0001", "name": "Bean Corner Central", "upipr_status": { "action": "A", "id": 3922, "error": false } },
+    { "ref_id": "loc-0002", "name": "Bean Corner North", "upipr_status": { "action": "U", "id": 3923, "error": false } },
+    { "ref_id": "loc-0003", "name": "Bean Corner South", "upipr_status": { "err_msg": "Required store attribute(s) missing: ['city']", "error": true } }
+  ]
+}

@@ -16,7 +16,8 @@ import { isSessionClosed } from '../sync/sessionClosure';
 import { decideOnDelete } from './bookings/standSessionSync.js';
 import { playOrderChime } from './orderChime';
 import { receiveKioskAlertRow, kioskAlertsRealtimeStarted, kioskAlertsRealtimeStopped, restoreKioskAlerts } from './kioskStaffAlerts';
-import { isHubriseAutoReceipt } from './hubrise';
+import { isDeliveryAutoReceipt } from './deliveryAppPush';
+import { isDeliveryAppSource, DELIVERY_APP_SOURCES } from '../../supabase/functions/_shared/deliveryApp.js';
 import { channelCancelAlert } from './ezcaterCatering';
 import { closedCheckRefundFields, closedCheckTaxFields, serverTipFields } from './closedCheckRefundFields';
 import { resolvePushSnapshot, isNewerPush } from './configPushReceive';
@@ -690,7 +691,7 @@ export function startRealtime(store, locationId = LOCATION_ID) {
       // banner that stays for 5s and is dismissable. Online orders are
       // written to order_queue ONLY after the card payment succeeds, so the
       // INSERT itself is the moment of truth.
-      if (payload.eventType === 'INSERT' && ['kiosk','online','qr','hubrise'].includes(payload.new?.source)) {
+      if (payload.eventType === 'INSERT' && (['kiosk','online','qr'].includes(payload.new?.source) || isDeliveryAppSource(payload.new?.source))) {
         const row = payload.new;
         const src = row.source;
         const ref = row.ref || '';
@@ -698,7 +699,7 @@ export function startRealtime(store, locationId = LOCATION_ID) {
         const tableLabel = row.customer?.tableLabel || row.customer?.tableId;
         const who = src === 'qr'
           ? (tableLabel ? `Table ${tableLabel}` : (row.customer?.name || 'QR order'))
-          : src === 'hubrise'
+          : isDeliveryAppSource(src)
           ? (row.customer?.channel || 'Delivery order')
           : (row.customer?.name || (src === 'online' ? 'Online customer' : 'Walk-in'));
         // v5.5.561: per-terminal "Order notifications" toggle (device profile).
@@ -732,17 +733,17 @@ export function startRealtime(store, locationId = LOCATION_ID) {
         // HubRise/channel orders aren't auto-printed on receipt when manual-accept is on —
         // staff Accept them in the Orders Hub (which prints + confirms a prep time back to the
         // channel). When the venue AUTO-accepts, the row arrives already 'prep', so it prints.
-        const hubriseAuto = src === 'hubrise' && row.status === 'prep';
-        if (isMaster && !row.kitchen_routed_at && (src !== 'hubrise' || hubriseAuto)) {
+        const hubriseAuto = isDeliveryAppSource(src) && row.status === 'prep';
+        if (isMaster && !row.kitchen_routed_at && (!isDeliveryAppSource(src) || hubriseAuto)) {
           // 12 Oct 2026: offered to the gate, not routed blind. With the venue's menu held it
           // goes in this same tick, as before. Without it nothing is claimed and nothing is
           // dropped: the order waits in order_queue and the catch up scan sends it the moment
           // the menu lands (or after the short wait runs out). The order is the same shape.
           offerLiveOrder(queueRowToRouteOrder(row));
           // Auto-accepted HubRise order → also auto-print the dispatch receipt (if enabled).
-          if (hubriseAuto && isHubriseAutoReceipt(locationId)) {
+          if (hubriseAuto && isDeliveryAutoReceipt(row, locationId)) {
             store.getState().printHubriseReceipt?.({
-              ref: row.ref, customer: row.customer || null, items: row.items || [],
+              ref: row.ref, source: row.source, customer: row.customer || null, items: row.items || [],
               total: row.total, collectionTime: row.collection_time || null, isASAP: !!row.is_asap,
               // created_at is what printHubriseReceipt's age gate reads. This is the ONLY
               // automatic caller, so without it the gate silently never fires and a two-week-old
@@ -841,7 +842,7 @@ export function startRealtime(store, locationId = LOCATION_ID) {
       .from('order_queue')
       .select('ref, type, source, items, customer, sent_at, status, collection_time, is_asap')
       .eq('location_id', locationId)
-      .in('source', ['kiosk', 'online', 'qr', 'hubrise'])
+      .in('source', ['kiosk', 'online', 'qr', ...DELIVERY_APP_SOURCES])
       .is('kitchen_routed_at', null)
       .neq('status', 'collected')
       .limit(100); // bounded: a bigger backlog signals a kitchen issue, not a sync job

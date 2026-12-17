@@ -157,6 +157,7 @@ import BetaTag from '../components/BetaTag';
 // the Back Office placeholder is dropped; a real pairing and its config are left alone.
 import { dropAdminPlaceholder } from '../lib/masterTillDevice';
 import { activeText, activeWord } from '../lib/venueWords.js';   // 5.12.313: UK and US words
+import { isDeliveryAppSource } from '../../supabase/functions/_shared/deliveryApp.js';
 
 // Open-group height for the sidebar's collapse animation: rows are ~34px (8px padding, 12.8px
 // text, 1px gap) plus the list's own padding. Generous per row so nothing is ever clipped; the
@@ -1888,7 +1889,8 @@ function BOOverview({ setSection, canOpen = () => true, orgCtx, aiItems = null, 
       // v5.5.862: whitelist, not passthrough — `source` can carry internal payment-path
       // stamps (pos_send_to_terminal, pax_table_pay); those are POS sales.
       const _raw = (c.source || 'pos').toLowerCase();
-      const _src = ['kiosk', 'online', 'qr', 'catering', 'hubrise'].includes(_raw) ? _raw : 'pos';
+      // A neutral 'delivery_app' order buckets exactly like a HubRise one (same hr: key, kept for history).
+      const _src = isDeliveryAppSource(_raw) ? 'hubrise' : ['kiosk', 'online', 'qr', 'catering'].includes(_raw) ? _raw : 'pos';
       const _bucket = _src === 'hubrise' ? `hr:${c.customer?.channel || 'Delivery apps'}` : _src;
       sources[_bucket] = (sources[_bucket] || 0) + (c.total || 0);
       const u = c.server || 'Unknown';

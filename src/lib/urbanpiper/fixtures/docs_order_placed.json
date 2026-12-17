@@ -1,0 +1,221 @@
+{
+  "_note": "UrbanPiper docs, Order Relay webhook sample (export 25 Nov 2026). Business, brand, store and person names replaced with made up ones; every field kept.",
+  "customer": {
+    "address": {
+      "city": "Sample City",
+      "is_guest_mode": false,
+      "line_1": "line 1",
+      "line_2": null,
+      "landmark": "landmark",
+      "latitude": 13.05339,
+      "longitude": 80.2494,
+      "sub_locality": "Sample Area",
+      "pin": "221005",
+      "tag": "hub_zomato"
+    },
+    "email": "testuser@example.com",
+    "name": "testuser",
+    "phone": "9999999999"
+  },
+  "order": {
+    "details": {
+      "biz_id": 324255235,
+      "biz_name": "Sample Kitchen",
+      "brand": { "logo_url": null, "id": 106, "name": "Sample Brand" },
+      "channel": "zomato",
+      "charges": [
+        {
+          "taxes": [
+            { "liability_on": "merchant", "rate": 2.5, "title": "SGST on Delivery Charge", "value": 0.25 },
+            { "liability_on": "merchant", "rate": 2.5, "title": "CGST on Delivery Charge", "value": 0.25 }
+          ],
+          "title": "Restaurant Packaging Charges",
+          "value": 10.0
+        },
+        { "taxes": [], "title": "Delivery Charge", "value": 10.0 },
+        { "taxes": [], "title": "Surcharge", "value": 10.0 }
+      ],
+      "coupon": "WELCOMEBACK",
+      "created": 1524666683480,
+      "dash_config": { "auto_assign": false, "enabled": false },
+      "delivery_datetime": 1524669383480,
+      "expected_pickup_time": 1524669383480,
+      "discount": 100.0,
+      "total_external_discount": 20.0,
+      "ext_platforms": [
+        {
+          "id": "1218004251",
+          "kind": "food_aggregator",
+          "name": "zomato",
+          "delivery_type": "partner",
+          "extras": {
+            "complaints": [],
+            "is_delivery_charge_discounted": false,
+            "order_otp": "9337",
+            "swiggy_min_cart_value": "500.0",
+            "zomato_customer_id": "059e271f8d3a2c4f891041a4c9837e7be3129196288442c9112aa7654017d6e4",
+            "tab_pickup_code": "2",
+            "talabat_shortcode": "123457899",
+            "tab_square_table_number": "2",
+            "is_bulk_order": true,
+            "swiggy_parent_id": "11295443324520",
+            "deliver_asap": true,
+            "order_type": "regular",
+            "deliveroo_order_ref": "1761488418",
+            "send_cutlery": false,
+            "contact_access_code": "958518819",
+            "thirty_minutes_delivery": true,
+            "cash_to_be_collected": 252.0,
+            "swiggy_customer_id": "4825957",
+            "swiggy_prep_time_max_increase_threshold_secs": "600.0",
+            "swiggy_prep_time_max_decrease_threshold_secs": "300.0",
+            "can_reject_order": true,
+            "swiggy_prep_time_secs": 918,
+            "amazon_reference_id": "d705ab2e-5f04-4754-a835-568d85245877",
+            "order_uuid": "ne:ee42ce6e-565e-46ae-a7b8-a60a97de8a8d",
+            "talabat_code": "576872719",
+            "talabat_token": "VEJfQUUtODlkYWM3OTkt-_-oma_eb16daa1-8659-50c3-8a2c-03401bab8f8d-_-me-ae",
+            "talabat_address": {
+              "number": "Sample Tower A", "street": "Sample Street", "postcode": ",", "city": "Sample City",
+              "district": "", "floor": "13", "line5": "", "line4": "", "line3": "", "line2": "", "line1": "",
+              "other": "", "deliveryArea": "", "latitude": 24.499823, "building": "", "entrance": "",
+              "intercom": "", "company": "", "deliveryInstructions": "Other, 1306; ", "deliveryMainArea": "16,Sample Area",
+              "structure": "", "flatNumber": "1306", "room": "", "longitude": 54.409668,
+              "deliveryMainAreaPostcode": "", "deliveryAreaPostcode": ","
+            },
+            "is_instant_order": true
+          },
+          "discounts": [
+            { "is_merchant_discount": true, "rate": 0.0, "title": "Restaurant Promo", "value": 80.0, "code": "GOLD" },
+            { "is_merchant_discount": false, "rate": 0.0, "title": "Restaurant Promo", "value": 20.0 }
+          ]
+        }
+      ],
+      "id": 3444567,
+      "instructions": "اجعلها حارة ::: Address Instructions: Make it spicy",
+      "item_level_total_charges": 20,
+      "item_level_total_taxes": 29.25,
+      "item_taxes": 0,
+      "merchant_ref_id": "1218004251",
+      "modified_from": null,
+      "modified_to": null,
+      "order_level_total_charges": 30,
+      "order_level_total_taxes": 1,
+      "order_state": "Placed",
+      "order_subtotal": 645.0,
+      "order_total": 625.25,
+      "payable_amount": 625.25,
+      "time_slot_end": "23:59:00",
+      "time_slot_start": "08:00:00",
+      "order_type": "delivery",
+      "state": "Placed",
+      "taxes": [ { "liability_on": "aggregator", "rate": 5, "title": "Packaging Charge GST", "value": 0.5 } ],
+      "prep_time": { "max": 70.0, "adjustable": true, "estimated": 10.0, "min": 0.0 },
+      "total_charges": 50.0,
+      "total_taxes": 30.25
+    },
+    "items": [
+      {
+        "charges": [
+          {
+            "title": "Restaurant Packaging Charges",
+            "value": 10,
+            "taxes": [
+              { "liability_on": "aggregator", "rate": 2.5, "title": "CGST on Packaging Charge", "value": 0.25 },
+              { "liability_on": "aggregator", "rate": 2.5, "title": "SGST on Packaging Charge", "value": 0.25 }
+            ]
+          }
+        ],
+        "category": { "id": 177851, "name": "American Pizza - Serves 1-2" },
+        "discounts": [],
+        "discount": 37.21,
+        "discount_code": null,
+        "food_type": "1",
+        "id": 46898,
+        "image_landscape_url": null,
+        "image_url": null,
+        "merchant_id": "13",
+        "instructions": "extra spicy",
+        "options_to_add": [
+          {
+            "group": { "default": false, "id": 233149, "is_variant": true, "merchant_id": "195", "sort_order": 1, "title": "Choose Size", "translations": null },
+            "id": 11262,
+            "merchant_id": "394",
+            "price": 200,
+            "quantity": 1,
+            "sort_order": 2,
+            "title": "Small",
+            "total_price": 200.0,
+            "translations": { "language": "ar", "title": "صغير" },
+            "unit_weight": 0.0
+          },
+          {
+            "group": { "default": false, "id": 235149, "is_variant": false, "merchant_id": "152", "sort_order": 2, "title": "Choose Topping", "translations": null },
+            "id": 11263,
+            "merchant_id": "295",
+            "price": 50,
+            "quantity": 2,
+            "sort_order": 2,
+            "title": "Cheese",
+            "total_price": 100.0,
+            "translations": null,
+            "unit_weight": 0.0
+          }
+        ],
+        "options_to_remove": [],
+        "price": 0,
+        "quantity": 1,
+        "tags": [ { "group": "deliveroo", "is_system": true, "tags": [ { "id": 123660, "is_system": true, "title": "alcohol-absent" } ] } ],
+        "taxes": [ { "rate": 5.0, "title": "GST", "value": 13.14, "liability_on": "aggregator" } ],
+        "title": "Margherita Pizza",
+        "total": 300,
+        "total_with_tax": 323.64,
+        "translations": [ { "language": "ar", "title": "مارغريتا بيتزا" } ],
+        "unit_weight": 0.0
+      },
+      {
+        "charges": [ { "title": "Deposit Charge", "value": 10 } ],
+        "category": { "id": 177851, "name": "Biryani Box - Serves 1-2" },
+        "discounts": [],
+        "discount": 42.79,
+        "discount_code": null,
+        "food_type": "1",
+        "id": 134415,
+        "image_landscape_url": "",
+        "image_url": "",
+        "merchant_id": "27",
+        "instructions": "avoid adding too much oil",
+        "options_to_add": [],
+        "options_to_remove": [],
+        "price": 345,
+        "quantity": 1,
+        "tags": [ { "group": "amazon", "is_system": true, "tags": [ { "id": 132832, "is_system": true, "title": "cuisine-Indian" }, { "id": 132754, "is_system": true, "title": "cuisine-Dessert" } ] } ],
+        "taxes": [
+          { "rate": 2.5, "title": "CGST", "value": 7.55, "liability_on": "aggregator" },
+          { "rate": 2.5, "title": "SGST", "value": 7.55, "liability_on": "aggregator" },
+          { "rate": 2.5, "title": "CGST on Packaging Charge", "value": 0.25, "liability_on": "merchant" },
+          { "rate": 2.5, "title": "SGST on Packaging Charge", "value": 0.25, "liability_on": "merchant" }
+        ],
+        "title": "Veg Hyderabadi Dum Biryani [1/2 Kg]",
+        "total": 345.0,
+        "total_with_tax": 370.6,
+        "translations": null,
+        "unit_weight": 0.0
+      }
+    ],
+    "next_state": "Acknowledged",
+    "next_states": [ "Acknowledged", "Food Ready", "Dispatched", "Completed", "Cancelled" ],
+    "payment": [
+      { "amount": 600.0, "option": "cash", "srvr_trx_id": null },
+      { "amount": 26.25, "option": "wallet_credit" }
+    ],
+    "store": {
+      "address": "Sample Road 7",
+      "id": 1712,
+      "latitude": 12.908136,
+      "longitude": 77.647608,
+      "merchant_ref_id": "S1-4901dgh#",
+      "name": "Sample Store"
+    }
+  }
+}

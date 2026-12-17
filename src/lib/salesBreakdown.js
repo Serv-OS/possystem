@@ -305,7 +305,7 @@ const PLACE_OF = {
   '': 'till', pos: 'till', till: 'till', mpos: 'till', bar: 'till', handheld: 'till', pos_send_to_terminal: 'till', terminal: 'till',
   online: 'online', app: 'online', web: 'online', gift: 'online', booking: 'online', catering: 'online',
   kiosk: 'kiosk', qr: 'qr',
-  hubrise: 'partner', delivery: 'partner', deliveroo: 'partner', ubereats: 'partner', justeat: 'partner', doordash: 'partner', ezcater: 'partner',
+  hubrise: 'partner', delivery_app: 'partner', delivery: 'partner', deliveroo: 'partner', ubereats: 'partner', justeat: 'partner', doordash: 'partner', ezcater: 'partner',
 };
 /** The place a check was taken: its source word, read the same from a till check or a database row. */
 export function placeOf(check) {

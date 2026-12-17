@@ -5,7 +5,8 @@
 //
 // This file MIRRORS supabase/migrations/20260911_OPS_order_status_displays.sql, with the
 // feed as 20260911c_OPS_order_screen_names_follow_the_section.sql replaces it, and the type
-// key and name helpers as 20260917_OPS_drive_thru_order_screens.sql replaces them:
+// key and name helpers as 20260917_OPS_drive_thru_order_screens.sql replaces them, and the
+// delivery app branches as 20270205a_OPS_delivery_app_source.sql widens them:
 //   channelKeyOf      = _osd_channel_key
 //   orderTypeKey      = _osd_type_key   (20260917 adds drive thru)
 //   formatOrderName   = _osd_name       (20260917 adds drive thru to the placeholder names)
@@ -20,6 +21,9 @@
 // ── Constants ────────────────────────────────────────────────────────────────
 
 import { activeText, venueText, activeWord } from '../venueWords.js';
+// 'hubrise' and 'delivery_app' are both a delivery app order (20270205a_OPS_delivery_app_source.sql
+// makes _osd_channel_key, _osd_number and order_status_feed say the same).
+import { isDeliveryAppSource } from '../../../supabase/functions/_shared/deliveryApp.js';
 
 export const CHANNELS = [
   { key: 'till', label: 'POS', group: 'venue' },
@@ -30,7 +34,7 @@ export const CHANNELS = [
   { key: 'deliveroo', label: 'Deliveroo', group: 'apps' },
   { key: 'ubereats', label: 'Uber Eats', group: 'apps' },
   { key: 'justeat', label: 'Just Eat', group: 'apps' },
-  { key: 'other_app', label: 'Other apps through HubRise', group: 'apps' },
+  { key: 'other_app', label: 'Other delivery apps', group: 'apps' },
   { key: 'ezcater', label: 'ezCater', group: 'apps' },
 ];
 
@@ -167,7 +171,7 @@ function pickKeys(list, allowed) {
 
 /** Mirrors _osd_channel_key. */
 export function channelKeyOf(source, customerChannel) {
-  if (source === 'hubrise') {
+  if (isDeliveryAppSource(source)) {
     const c = lettersOnly(customerChannel);
     if (c.includes('deliveroo')) return 'deliveroo';
     if (c.includes('ubereats')) return 'ubereats';
@@ -213,7 +217,7 @@ export function formatOrderName(name, format) {
 export function orderNumberOf({ ref, source, customer, courierBackend } = {}) {
   const r = ref == null ? '' : String(ref);
   const cust = isObj(customer) ? customer : {};
-  if (source === 'hubrise') {
+  if (isDeliveryAppSource(source)) {
     const v = trimSpaces(textOf(cust.collectionCode));
     if (!v) return rightCp(r, 4);
     if (cpLen(v) > 10) return rightCp(v, 6);
@@ -444,6 +448,8 @@ export function evaluateOrder(order, display, nowMs) {
   // judged: the first matching rule wins, even when its time is missing.
   const courierDone = !!courier && (toMs(courier.pickedAt) != null || courier.status === 'dropoff' || courier.status === 'delivered');
   const courierAt = courierDone ? (toMs(courier.pickedAt) ?? toMs(courier.updatedAt)) : null;
+  // HubRise's own "completed" (hubrise_order_links in the feed). A 'delivery_app' order has no such
+  // link in the feed: it counts as collected from its own queue status, like every other order.
   const platformDone = o.source === 'hubrise' && isObj(o.hubrise) && o.hubrise.hrStatus === 'completed';
   const platformAt = platformDone ? toMs(o.hubrise.updatedAt) : null;
   let collectedAt = null;
@@ -459,7 +465,7 @@ export function evaluateOrder(order, display, nowMs) {
   if (collectedAt != null) bucket = 'collected';
   else if (departed || status === 'collected') reason = 'removed';
   else if (status === 'received' || status === 'scheduled') {
-    if ((o.source === 'hubrise' || o.source === 'ezcater') && !showUnacceptedPlatform) reason = 'unaccepted';
+    if ((isDeliveryAppSource(o.source) || o.source === 'ezcater') && !showUnacceptedPlatform) reason = 'unaccepted';
     else bucket = 'received';
   } else if (status === 'prep') bucket = 'preparing';
   else if (status === 'ready') bucket = 'ready';

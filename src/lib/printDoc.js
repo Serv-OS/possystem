@@ -445,7 +445,7 @@ export function buildKitchenTicketDoc({ table, server, covers, centreName, items
     // Drive thru (16 Sep 2026): a bare 'drive-thru' label (no customer name) is a lane, not a table.
     const isNonTableLabel = / . /.test(table)
       || /^(takeaway|collection|delivery|counter|drive-thru)$/i.test(table)
-      || /^(online|kiosk|qr|table|hubrise)\s/i.test(table);
+      || /^(online|kiosk|qr|table|hubrise|delivery app)\s/i.test(table);
     // 5.12.313: "To go . Sam" at a US venue. Tested on the stored label above, so a table stays a table.
     b.center().line(isNonTableLabel ? ticketLabel(table, venueOf()) : `TABLE ${table}`).left();
   } else {

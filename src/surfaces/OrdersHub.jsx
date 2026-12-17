@@ -22,7 +22,8 @@ import { money, currencySymbol } from '../lib/currency';
 import { displayOrder, lineShow } from '../lib/combo.js';   // 5.12.123: a Combo's picks show under it, never as 0.00 lines
 import { shortOrderRef } from '../lib/db';
 import { getActiveLocationSync } from '../lib/supabase';
-import { hubrisePushStatus } from '../lib/hubrise';
+import { pushOrderStatus } from '../lib/deliveryAppPush';
+import { isDeliveryAppSource } from '../../supabase/functions/_shared/deliveryApp.js';
 import { getDeliveryDetail } from '../lib/delivery/deliveryConfig';
 import { dispatchDelivery, sendDeliveryTrackingSMS } from '../lib/delivery/dispatch';
 import { statusLabel, statusColor, statusIcon } from '../lib/delivery/status';
@@ -465,13 +466,13 @@ export default function OrdersHub() {
     const training = isTrainingMode();
     // HubRise channel orders: mirror each advance to HubRise (server-side PATCH).
     // Suppressed in training so a training till never pushes a real channel status.
-    if (o.source === 'hubrise' && !training) {
+    if (isDeliveryAppSource(o.source) && !training) {
       const action = next === 'prep' ? 'prep' : next === 'ready' ? 'ready' : next === 'collected' ? 'collected' : null;
-      if (action) hubrisePushStatus(getActiveLocationSync(), o.ref, action).catch(() => {});
+      if (action) pushOrderStatus(o, action, { locationId: getActiveLocationSync() }).catch(() => {});
     }
     if (next === 'ready')     showToast(`${o.displayName} — ready!`, 'success');
     if (next === 'collected') {
-      if (o.source === 'hubrise' && !training) bookHubriseSale(o);   // record the sale in history/reports
+      if (isDeliveryAppSource(o.source) && !training) bookHubriseSale(o);   // record the sale in history/reports
       showToast(`${shortOrderRef(o.ref)} ${activeWord('collected')}`, 'info');
       setTimeout(() => removeFromQueue(o.ref), 8000);
     }
@@ -1006,7 +1007,7 @@ export default function OrdersHub() {
       // Booking does NOT read this copy: recordWalkInClosed intercepts _channelRef and
       // books from the queue row via buildChannelCloseFields (same figures as the
       // prepaid path), then pushes 'collected' to HubRise.
-      if (o.source === 'hubrise') {
+      if (isDeliveryAppSource(o.source)) {
         const f = buildChannelCloseFields(o, { menuItems: [], taxRates: [] });
         const lock = { itemId: null, status: 'sent', fired: true, voided: false };
         const payItems = [
@@ -1621,7 +1622,7 @@ function OrderCardInner({ order, onAdvance, onAccept, onAcceptDelay, onReject, o
   const NEXT = NEXT_STEP_LABEL;   // the same words the QR card uses (lib/orderNextStep.js)
   // HubRise channel orders start at 'received' and must be Accepted/Rejected first
   // (which sends a confirmed prep time back to the channel) before the prep flow.
-  const isHubriseNew = order.source === 'hubrise' && order.status === 'received';
+  const isHubriseNew = isDeliveryAppSource(order.source) && order.status === 'received';
   const canAdvance = order._kind === 'queue' && !!NEXT[order.status] && !isHubriseNew;
   // 30 Sep 2026 (Peter, Coffee Boy): every live queue order (kiosk, online, QR, a till order)
   // can be voided here with the till's own VoidModal. Tables void on the till, bar tabs on the
@@ -1663,7 +1664,7 @@ function OrderCardInner({ order, onAdvance, onAccept, onAcceptDelay, onReject, o
             {/* 30 Sep 2026 (Peter, Coffee Boy): the flag number staff typed on a till dine in order (lib/tillOrderType.js) */}
             {order.customer?.tableFlag && <span style={{ fontSize:11, fontWeight:800, padding:'1px 7px', borderRadius:8, background:'var(--acc-d)', border:'1px solid var(--acc-b)', color:'var(--acc)' }}>Table {order.customer.tableFlag}</span>}
             {order.source === 'kiosk' && order.customer?.idCheck && <span style={{ fontSize:11, fontWeight:800, padding:'1px 7px', borderRadius:8, background:'#ef444418', border:'1px solid #ef444466', color:'#ef4444', letterSpacing:'.03em' }}>CHECK ID</span>}
-            {order.source === 'hubrise' && <span style={{ fontSize:9, fontWeight:800, padding:'1px 6px', borderRadius:8, background:'#ef444418', border:'1px solid #ef444455', color:'#ef4444', letterSpacing:'.03em' }}>{(order.customer?.channel || 'HUBRISE').toUpperCase()}</span>}
+            {isDeliveryAppSource(order.source) && <span style={{ fontSize:9, fontWeight:800, padding:'1px 6px', borderRadius:8, background:'#ef444418', border:'1px solid #ef444455', color:'#ef4444', letterSpacing:'.03em' }}>{(order.customer?.channel || (order.source === 'hubrise' ? 'HUBRISE' : 'DELIVERY APP')).toUpperCase()}</span>}
             {/* An ezCater order is a catering order: the channel and ezCater's own number, plus the hold */}
             {ezcaterBadge(order) && <span style={{ fontSize:9, fontWeight:800, padding:'1px 6px', borderRadius:8, background:'#f9731618', border:'1px solid #f9731655', color:'#f97316', letterSpacing:'.03em' }}>{ezcaterBadge(order).toUpperCase()}</span>}
             {isAwaitingEzcaterAcceptance(order) && <span style={{ fontSize:9, fontWeight:800, padding:'1px 6px', borderRadius:8, background:'#f59e0b18', border:'1px solid #f59e0b55', color:'#f59e0b' }}>{AWAITING_LABEL.toUpperCase()}</span>}
@@ -1699,7 +1700,7 @@ function OrderCardInner({ order, onAdvance, onAccept, onAcceptDelay, onReject, o
                     {(!isSizeOnlyKitchenName(item) && item.kitchenName) || item.receiptName || item.name}
                   </span>
                   {/* v5.5.850: channel line whose sku_ref isn't in our catalog — flag it (it still prints via the default-centre fallback) */}
-                  {order.source === 'hubrise' && knownIds && !knownIds.has(item.itemId || item.id) && (
+                  {isDeliveryAppSource(order.source) && knownIds && !knownIds.has(item.itemId || item.id) && (
                     <span style={{ fontSize:9, fontWeight:700, padding:'1px 5px', borderRadius:8, background:'#f59e0b18', border:'1px solid #f59e0b44', color:'#f59e0b', flexShrink:0 }}>not in menu</span>
                   )}
                   <span style={{ fontSize:11, color:'var(--t3)', fontFamily:'var(--font-mono)', flexShrink:0 }}>{money(item.price * item.qty)}</span>

@@ -167,6 +167,7 @@ test('legacy channel tickets: name from server, number from label, type looked u
   assert.equal(catering.source, 'Catering');
 
   assert.equal(fallbackTypeForChannel('hubrise'), 'delivery');
+  assert.equal(fallbackTypeForChannel('delivery_app'), 'delivery', 'the neutral delivery app source, like HubRise');
   assert.equal(fallbackTypeForChannel('online'), 'collection');
   assert.equal(fallbackTypeForChannel('kiosk'), 'dine-in');
 });

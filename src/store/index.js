@@ -72,7 +72,10 @@ import { patchPendingCheck, isPendingCheck } from '../sync/DataSafe';
 import { markJobReconciled, closeTerminalSession, recallJob, forgetJob, cancelTerminalJob, buildCheckKey, fetchJob, fetchJobCapture } from '../lib/payments/terminalJobs';
 import { usableOrderRef, bookingLegsMinor, giftLegsMinor, closerGrandMinor, closerMethod, closerCardIntents, closerCreditsMinor, withBookingIntents } from '../lib/payments/terminalJobCloser';
 import { printService } from '../lib/printer';
-import { hubrisePushStock, isHubriseConnected, hubrisePushStatus, isHubriseAutoReceipt } from '../lib/hubrise';
+// Delivery app orders (HubRise history and the neutral 'delivery_app' source) share one rule and one
+// push router: the order goes back through the pipe it came in on; stock goes to every connected pipe.
+import { pushOrderStatus, pushStock as deliveryAppPushStock, isDeliveryAppConnected, isDeliveryAutoReceipt } from '../lib/deliveryAppPush';
+import { isDeliveryAppSource, channelCheckId, deliveryAppName } from '../../supabase/functions/_shared/deliveryApp.js';
 import { buildChannelCloseFields } from '../lib/channelMoney';
 import { tillLineTaxRefs, tillLineTaxFields, tillLineCat, tillLineCats, tillLineUnitPrice } from '../lib/tillLine';
 import { isSoldAs, notSoldAsWords } from '../lib/soldAs.js';
@@ -5491,11 +5494,11 @@ export const useStore = create((set, get) => ({
         get().clearDailyCount(id);
       }
     }
-    // Best-effort: mirror the new 86 state to HubRise channels (instant out-of-stock).
-    // The reconcile cron also resyncs, so a missed push self-heals. !is86 = now 86'd.
+    // Best-effort: mirror the new 86 state to every delivery app pipe the venue is connected to
+    // (instant out-of-stock). The reconcile crons also resync, so a missed push self-heals. !is86 = now 86'd.
     try {
       const locId = getActiveLocationSync();
-      if (locId && isHubriseConnected(locId)) hubrisePushStock(locId, [{ itemId: id, is86: !is86 }]).catch(() => {});
+      if (locId && isDeliveryAppConnected(locId)) deliveryAppPushStock(locId, [{ itemId: id, is86: !is86 }]).catch(() => {});
     } catch { /* non-fatal */ }
     // v5.5.735: record the 86 change on the activity timeline so it shows in the feed AND the AI
     // assistant can answer "when/who marked the donut 86". is86 = state BEFORE the toggle.
@@ -7776,12 +7779,12 @@ export const useStore = create((set, get) => ({
         const { staff, menuItems, taxRates } = get();
         const f = buildChannelCloseFields(o, { menuItems: menuItems || [], taxRates: taxRates || [], taxCtx: get().getTaxContext() });
         const record = {
-          id: `chk-hr-${o.ref}`,            // deterministic — same id as the prepaid booking path
+          id: channelCheckId(o) || `chk-hr-${o.ref}`,   // deterministic — same id as the prepaid booking path
           ref: o.ref,
           tableId: null,
-          tableLabel: `${o.customer?.channel || 'HubRise'} ${o.customer?.collectionCode || o.ref}`,
+          tableLabel: `${deliveryAppName(o)} ${o.customer?.collectionCode || o.ref}`,
           locationId: getActiveLocationSync() || null,
-          server: staff?.name || o.customer?.channel || 'HubRise',
+          server: staff?.name || deliveryAppName(o),
           staffId: staff?.id || null,
           covers: 1,
           orderType: o._raw?.type || o.type || 'delivery',
@@ -7816,7 +7819,7 @@ export const useStore = create((set, get) => ({
           closedAt: Date.now(),
           status: 'paid',
           refunds: [],
-          source: 'hubrise',
+          source: isDeliveryAppSource(o.source) ? o.source : 'hubrise',
         };
         set(s => ({ closedChecks: capClosedChecks([record, ...s.closedChecks]) }));
         get().removeFromQueue(o.ref);      // local + DB delete
@@ -7836,7 +7839,7 @@ export const useStore = create((set, get) => ({
           });
         }
         if (!isTrainingMode()) {
-          hubrisePushStatus(record.locationId, o.ref, 'collected').catch(() => {});
+          pushOrderStatus(o, 'collected', { locationId: record.locationId }).catch(() => {});
         }
         get().maybeAutoSignout('pay');
         return record;
@@ -8974,11 +8977,11 @@ export const useStore = create((set, get) => ({
     try { insertClosedCheck(tomb); } catch (e) { console.warn('[voidQueueOrder] tombstone not written:', e?.message || e); }
     get().voidKitchenLines({ label, lines, reason, manager });
     get()._logVoidActivity({ label, lines, reason, manager, ref: o.ref });
-    if (o.source === 'hubrise') {
+    if (isDeliveryAppSource(o.source)) {
       // 'reject' is a refusal before acceptance; an order the venue already accepted is
       // cancelled (hubrise-map.ts maps both), or the channel treats it as a late refusal.
       const action = o.status === 'received' ? 'reject' : 'cancel';
-      hubrisePushStatus(getActiveLocationSync(), o.ref, action, { reason: `Voided: ${reason}` }).catch(() => {});
+      pushOrderStatus(o, action, { locationId: getActiveLocationSync(), reason: `Voided: ${reason}` }).catch(() => {});
     }
     get().updateQueueStatus(o.ref, 'cancelled');   // hidden on every Orders screen (DONE_STATUSES)
     if (supabase && !isTrainingMode()) {
@@ -9482,7 +9485,7 @@ export const useStore = create((set, get) => ({
       // v5.5.126: source-correct labels so the kitchen ticket / KDS card says
       // "Online OL-XXX" or "QR T5" instead of always "Kiosk". Falls back to
       // the previous "Kiosk" wording when source is unknown.
-      const SRC_LABEL = { kiosk: 'Kiosk', online: 'Online', qr: 'QR', hubrise: 'HubRise', catering: 'Catering' };
+      const SRC_LABEL = { kiosk: 'Kiosk', online: 'Online', qr: 'QR', hubrise: 'HubRise', delivery_app: 'Delivery app', catering: 'Catering' };
       const srcLabel = SRC_LABEL[order.source] || 'Kiosk';
       // Kiosk orders: the table the customer picked (closed_checks.kiosk_table_number, the only
       // place a kiosk table is stored) and CHECK ID when the order has alcohol (the Challenge 21
@@ -9537,10 +9540,10 @@ export const useStore = create((set, get) => ({
 
       // v5.5.850: operator signal for unknown channel refs — the item still prints (per-item
       // fallback above) but the master till is told the published catalog is out of sync.
-      if (order.source === 'hubrise') {
+      if (isDeliveryAppSource(order.source)) {
         const unknown = order.items.filter(i => !allMenuItems.find(m => m.id === (i.itemId || i.id)));
         if (unknown.length) {
-          showToast?.(`${srcLabel} ${order.ref}: ${unknown.length} item(s) not in our menu (${unknown.map(i => i.name).join(', ')}) — sent to default ${activeWord('centre')}. Re-push the HubRise catalog.`, 'warning');
+          showToast?.(`${srcLabel} ${order.ref}: ${unknown.length} item(s) not in our menu (${unknown.map(i => i.name).join(', ')}) — sent to default ${activeWord('centre')}. ${order.source === 'hubrise' ? 'Re-push the HubRise catalog.' : 'Push the menu to the delivery apps again.'}`, 'warning');
         }
       }
       const sentAt = order.sentAt || Date.now();
@@ -9552,14 +9555,14 @@ export const useStore = create((set, get) => ({
       // {line1,postcode,...} object the kitchen-ticket builder expects.
       const _svcType = order.customer?.serviceType || order.type;
       // Drive thru (16 Sep 2026) joins so the customer name reaches the ticket.
-      const _isDeliveryish = _svcType === 'delivery' || _svcType === 'collection' || _svcType === 'drive-thru' || order.source === 'hubrise';
+      const _isDeliveryish = _svcType === 'delivery' || _svcType === 'collection' || _svcType === 'drive-thru' || isDeliveryAppSource(order.source);
       const deliveryBlock = _isDeliveryish ? {
         channel: isEzcaterOrder(order) ? 'ezCater'
-          : (order.customer?.channel || (order.source && order.source !== 'hubrise' ? srcLabel : null)),
+          : (order.customer?.channel || (order.source && !isDeliveryAppSource(order.source) ? srcLabel : null)),
         serviceType: _svcType,
         paid: (order.customer?.payment_state === 'checking' || order.customer?.payment_unverified === true) && order.paid !== true
           ? false
-          : order.customer?.paid != null ? order.customer.paid : (order.source !== 'hubrise'),  // online/kiosk/catering are pre-paid
+          : order.customer?.paid != null ? order.customer.paid : !isDeliveryAppSource(order.source),  // online/kiosk/catering are pre-paid
         // Fence S3 (fix round): the server could not prove the payment yet. The ticket says so,
         // never "UNPAID, COLLECT" (which would invite a second charge at the pass).
         paymentChecking: (order.customer?.payment_state === 'checking' || order.customer?.payment_unverified === true) && order.paid !== true,
@@ -9607,9 +9610,9 @@ export const useStore = create((set, get) => ({
         orderRef: order.ref,
         // An ezCater order is a catering order marked by customer.channel: the KDS shows
         // "ezCater" and ezCater's own order number, as it does for a delivery app.
-        appCode: order.source === 'hubrise' ? order.customer?.collectionCode
+        appCode: isDeliveryAppSource(order.source) ? order.customer?.collectionCode
           : (isEzcaterOrder(order) ? ezcaterOrderNumber(order) : null),
-        source: order.source === 'hubrise' ? (order.customer?.channel || srcLabel)
+        source: isDeliveryAppSource(order.source) ? (order.customer?.channel || srcLabel)
           : (isEzcaterOrder(order) ? 'ezCater' : srcLabel),
         note: flagNote ? joinNotes(flagNote, order.customer?.notes) : order.customer?.notes,
       });
@@ -9849,7 +9852,7 @@ export const useStore = create((set, get) => ({
       const addr = [a.line1, a.line2, [a.city, a.postcode].filter(Boolean).join(' '), a.country].filter(Boolean);
       const check = {
         ref: c.collectionCode || order.ref,
-        server: c.channel || 'HubRise',
+        server: c.channel || (order.source === 'delivery_app' ? 'Delivery app' : 'HubRise'),
         orderType: c.serviceType === 'delivery' ? 'Delivery' : c.serviceType === 'collection' ? 'Collection' : c.serviceType === 'drive-thru' ? 'Drive thru' : 'Order',
         method: c.paid ? 'card' : null,
         delivery: {
@@ -9882,7 +9885,7 @@ export const useStore = create((set, get) => ({
       const total = Number(order.total) || subtotal;
       const a = c.address || {};
       const addr = typeof a === 'string' ? [a] : [a.line1, a.line2, [a.city, a.postcode].filter(Boolean).join(' '), a.country].filter(Boolean);
-      const SRC = { online: 'Online', kiosk: 'Kiosk', qr: 'QR', catering: 'Catering', hubrise: c.channel || 'HubRise' };
+      const SRC = { online: 'Online', kiosk: 'Kiosk', qr: 'QR', catering: 'Catering', hubrise: c.channel || 'HubRise', delivery_app: c.channel || 'Delivery app' };
       const svcType = c.serviceType || order.type;
       const deliveryFee = c.delivery_fee != null ? Number(c.delivery_fee) : 0;
       const tip = Number(c.tip) || 0;
@@ -10117,12 +10120,12 @@ export const useStore = create((set, get) => ({
       isASAP: !!o.isASAP,
       sentAt: Date.now(),
     }, { trigger: 'manual' });   // 12 Oct 2026: a person pressed Accept. It routes now, on any till, with no master question.
-    if (o.source === 'hubrise') {
+    if (isDeliveryAppSource(o.source)) {
       // manual: staff pressed Accept. Accepting a channel order placed days ahead is a
       // deliberate act, so its receipt is not subject to the auto-print age gate.
-      if (isHubriseAutoReceipt(locId)) get().printHubriseReceipt?.(o, { manual: true });
+      if (isDeliveryAutoReceipt(o, locId)) get().printHubriseReceipt?.(o, { manual: true });
       get().updateQueueStatus(o.ref, 'prep');
-      hubrisePushStatus(locId, o.ref, 'accept', delayMinutes ? { delay_minutes: delayMinutes } : {}).catch(() => {});
+      pushOrderStatus(o, 'accept', { locationId: locId, ...(delayMinutes ? { delay_minutes: delayMinutes } : {}) }).catch(() => {});
       // v5.5.854: a FULLY-PAID channel order is revenue the moment the venue accepts
       // it — book it now so sales/order reports see it immediately, not only after
       // someone remembers to tap "collected". Unpaid/part-paid orders book when the
@@ -10151,7 +10154,7 @@ export const useStore = create((set, get) => ({
   // builder the till balance-collection path uses). Gated: training tills and mock mode
   // book nothing.
   bookChannelSale: async (o) => {
-    if (!o || o.source !== 'hubrise' || !supabase || isTrainingMode()) return;
+    if (!o || !isDeliveryAppSource(o.source) || !supabase || isTrainingMode()) return;
     try {
       // 8 Oct 2026 (review): Accept is not a tender, so no card gate stood in the way of booking a
       // prepaid channel sale on a till that holds no tax rates yet (a failed or empty read the store
@@ -10166,8 +10169,8 @@ export const useStore = create((set, get) => ({
       const { menuItems = [], taxRates = [] } = get();
       const f = buildChannelCloseFields(o, { menuItems, taxRates, taxCtx: get().getTaxContext() });
       const { error } = await writeClosedCheckRow(supabase, {
-        id: `chk-hr-${o.ref}`, ref: o.ref, location_id: locId,
-        server: o.customer?.channel || 'HubRise', staff_id: null, covers: 1,
+        id: channelCheckId(o), ref: o.ref, location_id: locId,
+        server: deliveryAppName(o), staff_id: null, covers: 1,
         order_type: o._raw?.type || o.type || 'delivery',
         customer: { ...(o.customer || {}), ...(f.deliveryFee > 0 ? { delivery_fee: f.deliveryFee } : {}) },
         items: f.items,
@@ -10180,8 +10183,8 @@ export const useStore = create((set, get) => ({
           ? channelTenders(f.payments, { tip: f.tip, channel: o.customer?.channel || null })
           : finishTenders([tender('cash', f.total - f.tip, f.tip)]),
         closed_at: new Date().toISOString(), status: 'paid', refunds: [], table_id: null,
-        table_label: `${o.customer?.channel || 'HubRise'} ${o.customer?.collectionCode || o.ref}`,
-        source: 'hubrise',
+        table_label: `${deliveryAppName(o)} ${o.customer?.collectionCode || o.ref}`,
+        source: o.source,
       }, { tag: 'bookChannelSale' });
       // v5.5.971: PostgREST RESOLVES with { error }, so the old bare try/catch caught
       // nothing at all — a duplicate AND an RLS refusal looked identical (silence), and
@@ -10198,7 +10201,7 @@ export const useStore = create((set, get) => ({
         // own phone (never a proxy line: lib/loyaltyEarnItems.js channelEarnCustomer), by its own id.
         const earner = channelEarnCustomer(o.customer);
         if (earner) {
-          get().attributeOrderToCustomer({ customer: earner, orderRecord: { id: `chk-hr-${o.ref}`, ref: o.ref, items: f.items, total: f.total, source: 'hubrise' }, countOrder: false })
+          get().attributeOrderToCustomer({ customer: earner, orderRecord: { id: channelCheckId(o), ref: o.ref, items: f.items, total: f.total, source: o.source }, countOrder: false })
             .catch((e) => console.warn('[bookChannelSale] earn:', e?.message || e));
         }
       }
@@ -10211,8 +10214,8 @@ export const useStore = create((set, get) => ({
     const o = (get().orderQueue || []).find(x => x.ref === ref);
     if (!o) return;
     const locId = getActiveLocationSync();
-    if (o.source === 'hubrise') {
-      hubrisePushStatus(locId, o.ref, 'reject', { reason: 'Rejected by store' }).catch(() => {});
+    if (isDeliveryAppSource(o.source)) {
+      pushOrderStatus(o, 'reject', { locationId: locId, reason: 'Rejected by store' }).catch(() => {});
     }
     get().removeFromQueue(o.ref);
     get().showToast?.(`Rejected ${o.ref}`, 'info');

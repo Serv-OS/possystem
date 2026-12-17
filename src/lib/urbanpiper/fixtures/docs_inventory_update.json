@@ -1,0 +1,36 @@
+{
+  "_note": "UrbanPiper docs, Add/Update Menu webhook callback sample. The docs show each entity as '...'; those are filled with made up ref_id and title, nothing else changed.",
+  "reference": "121e22cdcca04a07b4ef3a6914a12cbe",
+  "store": { "id": 520032, "name": "Sample Plaza", "ref_id": "ACME-311" },
+  "stats": {
+    "categories": { "updated": 1, "errors": 0, "created": 1, "deleted": 0 },
+    "items": { "updated": 1, "errors": 1, "created": 1, "deleted": 1 },
+    "option_groups": { "updated": 1, "errors": 0, "created": 1, "deleted": 0 },
+    "options": { "updated": 1, "errors": 0, "created": 1, "deleted": 1 }
+  },
+  "flush_categories": false,
+  "categories": [
+    { "ref_id": "C-1", "name": "Hot drinks", "upipr_status": { "action": "A", "id": 45435, "error": false } },
+    { "ref_id": "C-2", "name": "Breakfast", "upipr_status": { "action": "U", "id": 3423, "error": false } }
+  ],
+  "flush_items": false,
+  "items": [
+    { "ref_id": "I-1", "title": "Flat White", "upipr_status": { "action": "A", "id": 565, "error": false } },
+    { "ref_id": "I-2", "title": "Latte", "upipr_status": { "action": "U", "id": 6565, "error": false } },
+    { "ref_id": "I-3", "title": "Old Muffin", "upipr_status": { "action": "D", "id": 658, "error": false } },
+    { "ref_id": "I-4", "title": "Bacon roll", "upipr_status": { "err_msg": "Required attribute(s) missing: ['price']", "error": true } }
+  ],
+  "flush_option_groups": false,
+  "option_groups": [
+    { "ref_id": "OG-1", "title": "Milk", "upipr_status": { "action": "A", "id": 7687, "error": false } },
+    { "ref_id": "OG-2", "title": "Extras", "upipr_status": { "action": "U", "id": 6787, "error": false } }
+  ],
+  "flush_options": false,
+  "options": [
+    { "ref_id": "opt-1", "title": "Oat milk", "upipr_status": { "action": "A", "id": 46554, "error": false } },
+    { "ref_id": "opt-2", "title": "Extra shot", "upipr_status": { "action": "U", "id": 45646, "error": false } },
+    { "ref_id": "opt-3", "title": "Syrup", "upipr_status": { "action": "D", "id": 456, "error": false } }
+  ],
+  "charges": [ { "code": "PC_F", "upipr_status": { "error": false } } ],
+  "taxes": [ { "code": "VAT_P", "upipr_status": { "error": false } }, { "code": "VAT_P", "upipr_status": { "error": false } } ]
+}

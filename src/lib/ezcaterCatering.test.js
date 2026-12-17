@@ -604,6 +604,12 @@ test('B. HubRise cancels raise exactly the alert they always did', () => {
   assert.equal(channelCancelAlert({ eventType: 'UPDATE', old: {}, new: { ...h, status: 'cancelled', customer: null } }).who, 'HubRise');
   assert.equal(channelCancelAlert({ eventType: 'UPDATE', new: { ...h, status: 'cancelled' } }).kind, 'cancel');
   assert.equal(channelCancelAlert({ eventType: 'UPDATE', old: { ...h, status: 'cancelled' }, new: { ...h, status: 'cancelled' } }), null);
+  // The neutral delivery app source raises the same card, under its own source.
+  const u = { ...h, ref: 'UP-1', source: 'delivery_app', customer: { channel: 'Deliveroo', provider: 'urbanpiper' } };
+  assert.deepEqual(channelCancelAlert({ eventType: 'UPDATE', old: u, new: { ...u, status: 'cancelled' } }), {
+    source: 'delivery_app', kind: 'cancel', who: 'Deliveroo', ref: 'UP-1', total: 0, orderType: 'delivery', status: 'cancelled',
+  });
+  assert.equal(channelCancelAlert({ eventType: 'UPDATE', old: {}, new: { ...u, status: 'cancelled', customer: null } }).who, 'Delivery app');
 });
 
 test('B. realtime raises it through channelCancelAlert with the same chime and popup, no new UI', () => {
