@@ -12,12 +12,11 @@
 import { isStaffText } from './staffTexts.js';
 
 /**
- * THE SWITCH for (b), staff texts. OFF: the campaign in review covers order texts only.
- * Turn it on (true) when the UPDATED campaign, the one that also lists staff texts, is approved. Then deploy
- * send-sms, staff-portal, manager-approve and team-chat, and release the app (it reads this file too). While
- * it is off the box in the staff app still saves who said yes, and every staff text is refused in words.
+ * THE SWITCH for (b), staff texts. ON since 17 Dec 2026: the campaign that lists order texts and staff texts is
+ * approved (Verified). Off again (false) only if the carriers withdraw it: then deploy every function that reads
+ * this file and release the app. A staff text still goes only to a person who checked the box in the staff app.
  */
-export const US_STAFF_TEXTS_ON = false;
+export const US_STAFF_TEXTS_ON = true;
 
 export const US_TEXT_WORDS = US_STAFF_TEXTS_ON
   ? 'Not sent: texts at US venues are only for online orders, and for staff who turned them on.'

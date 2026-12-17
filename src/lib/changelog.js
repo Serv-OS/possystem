@@ -1,5 +1,13 @@
 export const CHANGELOG = [
   {
+    v: '5.12.319',
+    date: '17 Dec 2026',
+    items: [
+      'US venues: staff who check Text me my schedule and shift changes in the staff app now get those texts, from the US number. Nobody is texted unless they checked the box, and replying STOP turns it off.',
+      'US venues: when some of a team have not turned texts on, the manager is told who was not texted.',
+    ],
+  },
+  {
     v: '5.12.318',
     date: '17 Dec 2026',
     items: [
