@@ -30,6 +30,7 @@ import { stockDayNow, ensureTodaysPlannedBatches, completePlannedBatch, produceB
 import { recordPrepLine } from '../../../lib/stock/prepRecord';
 import OpsPrepSchedule from '../operations/OpsPrepSchedule';
 import PrepPast from './PrepPast';
+import BatchLabels from './BatchLabels';
 import { supabase } from '../../../lib/supabase';
 import StepsButton from '../../../components/StepsButton';
 import { followingOf } from '../../../lib/stock/prepPlan';
@@ -102,6 +103,9 @@ function Reasons({ row, k, days }) {
   );
 }
 
+/** The batch of this line made last today, for its label. */
+const lastBatchOf = (row) => [...(row?.made?.batches || [])].filter((b) => b.id).sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')))[0]?.id || null;
+
 const dayLabel = (d) => (d.rel === 0 ? 'Today' : d.rel === 1 ? 'Tomorrow' : dayHead(d));
 
 export default function PrepPage({ siteId }) {
@@ -120,6 +124,7 @@ export default function PrepPage({ siteId }) {
   const [adding, setAdding] = useState(null); // { recipeId, typed }
   const [setup, setSetup] = useState(null);  // the Settings sheet
   const [view, setView] = useState('list');  // list | schedule (the old Operations > Prep schedule, with due times and tasks)
+  const [labelFor, setLabelFor] = useState(null);   // 5.12.318: the batch just made whose label is being printed
   const [past, setPast] = useState(null);    // 5.12.316: a day already passed ('YYYY-MM-DD'), to read
 
   const load = useCallback(async () => {
@@ -282,6 +287,7 @@ export default function PrepPage({ siteId }) {
                           </div>
                         )}
                         {isToday && !allMade && today.made > 0 && <div style={small}>{today.words} so far.</div>}
+                        {isToday && lastBatchOf(row) && <button type="button" style={{ ...linkBtn, marginTop: 4 }} onClick={() => setLabelFor(lastBatchOf(row))}>Print label</button>}
                       </Td>
                     </tr>
                   );
@@ -300,6 +306,8 @@ export default function PrepPage({ siteId }) {
           )}
         </>
       )}
+
+      {labelFor && <BatchLabels siteId={siteId} startBatchId={labelFor} onClose={() => setLabelFor(null)} />}
 
       {edit && (
         <Modal title={edit.row.name} sub={`Make ${dayName(k, days)}`} onClose={() => setEdit(null)} width={520}

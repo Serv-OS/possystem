@@ -110,7 +110,7 @@ export function stepWords(line) {
  * A step with no row yet is open with no day. rowVersion is what stock_save_golive_step checks
  * (null: no row yet, so no version is sent).
  */
-export function planLines(plan, todayIso = todayIn()) {
+export function planLines(plan, todayIso = todayIn(), { one = false } = {}) {
   const rows = new Map();
   for (const r of (plan && Array.isArray(plan.steps) ? plan.steps : [])) if (r && GOLIVE_STEP_KEYS.includes(r.step)) rows.set(r.step, r);
   const facts = (plan && plan.facts) || {};
@@ -118,7 +118,8 @@ export function planLines(plan, todayIso = todayIn()) {
     const row = rows.get(def.step) || null;
     const state = stepState({ ...(row || {}), step: def.step }, facts, todayIso);
     const line = {
-      step: def.step, label: def.label, auto: def.auto, state,
+      // 5.12.318: a one site company has no other site to copy from: the same step, the same fact
+      step: def.step, label: one && def.step === 'copy_site' ? 'Add your stock items' : def.label, auto: def.auto, state,
       // ticked by the facts, not by a person (the card then shows no tick box to undo it)
       tickedItself: state === 'done' && !row?.done_at,
       dueDay: isoDay(row?.due_day), doneAt: row?.done_at || null, doneByName: row?.done_by_name || null,
@@ -157,13 +158,13 @@ export function goLiveStepPatch(step, change = {}) {
 /**
  * Which Overview to draw, from useStockScope():
  *   'loading'  the scope has not answered (today's Loading line)
- *   'one_site' a one site company (also a scope that failed): today's screen exactly
+ *   'one_site' a scope that could not be read: the older screen
  *   'all'      a multi site company on All sites or a group
- *   'site'     a multi site company with one site picked
+ *   'site'     one site: the one picked, or the only one (5.12.318: a one site company too)
  */
 export function overviewMode(sc) {
   if (!sc || !sc.ready) return 'loading';
-  if (!sc.multi) return 'one_site';
+  if (!sc.company && !sc.multi) return 'one_site';
   return sc.oneSite && sc.oneSite.id ? 'site' : 'all';
 }
 

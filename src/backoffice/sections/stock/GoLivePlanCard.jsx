@@ -81,7 +81,7 @@ export default function GoLivePlanCard({ siteId }) {
     );
   }
   if (!plan || !planShows(plan)) return null;
-  const lines = planLines(plan, today);
+  const lines = planLines(plan, today, { one: !sc.multi });
   const left = lines.filter((l) => l.state !== 'done').length;
 
   return (

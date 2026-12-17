@@ -134,7 +134,9 @@ export default function OrderPad({ siteId = null, orgCtx = null } = {}) { // d3 
 } // d3 multi
 function OrderPadScreen({ siteId = null } = {}) {
   const showToast = useStore(s => s.showToast);
-  const { multi, siteName } = useStockScope();
+  // 5.12.318: the whole pad (rules, budget, saved lists, standing orders, approvals) for every company, one
+  // site or many; `multi` here means the company pad, not the number of sites (siteScope.js companyScreens).
+  const { company: multi, siteName } = useStockScope();
   // 5.12.57: this site's money (its own currency, not the signed in venue's), in place of the import.
   const { money, symbol, code: siteCode } = useSiteMoney(siteId);
   const tw = stockTaxWords(siteCode); // 5.12.57: the site's tax words

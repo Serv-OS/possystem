@@ -36,7 +36,9 @@ export default function Recipes({ orgCtx = null, siteId = null } = {}) {
   const sc = useStockScope();
   const [open, setOpen] = useState(null); // { recipeId, tab, siteId } ('new' for a new recipe)
   if (!sc.ready) return <div style={{ padding: 16, color: 'var(--t3)', fontSize:16 }}>Loading…</div>;
-  if (!sc.multi) return <RecipesSite siteId={siteId} />;
+  // 5.12.318: one set of screens for every company, one site or many. The older screen is only for a scope
+  // that could not be read (siteScope.js companyScreens).
+  if (!sc.company) return <RecipesSite siteId={siteId} />;
   if (!open && sc.peekOpen?.('recipes')?.recipeId) return <OpenOnArrival take={sc.takeOpen} onOpen={setOpen} />;
   if (open) return <RecipePage recipeId={open.recipeId} startTab={open.tab || 'sites'} focusSiteId={open.siteId || null} orgCtx={orgCtx} onBack={() => setOpen(null)} onOpenRecipe={(recipeId, opts = {}) => setOpen({ recipeId, ...opts })} />;
   return <RecipeList orgCtx={orgCtx} onOpen={(recipeId, opts = {}) => setOpen({ recipeId, ...opts })} />;

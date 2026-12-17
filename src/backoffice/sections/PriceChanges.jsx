@@ -14,6 +14,8 @@ import PriceChangesCompany from './purchasing/PriceChangesCompany';
 export default function PriceChanges({ orgCtx = null, siteId = null } = {}) {
   const sc = useStockScope();
   if (!sc.ready) return <div style={{ padding: 16, color: 'var(--t3)', fontSize:16 }}>Loading…</div>;
-  if (!sc.multi) return <PriceChangesSite siteId={siteId} />;
+  // 5.12.318: one set of screens for every company, one site or many. The older screen is only for a scope
+  // that could not be read (siteScope.js companyScreens).
+  if (!sc.company) return <PriceChangesSite siteId={siteId} />;
   return <PriceChangesCompany orgCtx={orgCtx} />;
 }

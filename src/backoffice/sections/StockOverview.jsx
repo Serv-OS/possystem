@@ -32,7 +32,7 @@ import { useSiteStockContext } from '../../lib/stock/siteContext';
 import { useStockScope } from '../StockScope';
 import OverviewAllSites from './stock/OverviewAllSites';
 import GoLivePlanCard from './stock/GoLivePlanCard';
-import { SiteCostRuleCard, OneSiteStockSettingsCard } from './stock/CompanySettingsCard';
+import CompanySettingsCard, { SiteCostRuleCard } from './stock/CompanySettingsCard';
 
 const card = { background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 14, padding: 18 };
 
@@ -58,6 +58,7 @@ function useSiteMenu(siteId, multi) {
 }
 
 function StockOverviewSite({ setSection, canOpen = () => true, siteId = null, multi = false }) {
+  const sc = useStockScope();
   const menuItems = useSiteMenu(siteId, multi);
   // 5.12.57: this site's money (its own currency, not the signed in venue's), in place of the imports.
   const { money, signedMoney } = useSiteMoney(siteId);
@@ -198,7 +199,7 @@ function StockOverviewSite({ setSection, canOpen = () => true, siteId = null, mu
         {/* Right column: attention + activity */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
           {multi && <GoLivePlanCard siteId={locId} />}
-          {multi ? <SiteCostRuleCard siteId={locId} /> : costRule && (
+          {multi ? (sc.multi ? <SiteCostRuleCard siteId={locId} /> : <CompanySettingsCard orgId={sc.orgId} />) : costRule && (
             <div style={card} data-testid="stock-cost-rule">
               <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--t1)', marginBottom: 6 }}>Cost here</div>
               {COST_RULES.map((r) => (
@@ -220,7 +221,6 @@ function StockOverviewSite({ setSection, canOpen = () => true, siteId = null, mu
               ))}
             </div>
           )}
-          {!multi && <OneSiteStockSettingsCard />}
           {(noPrice.length > 0 || unlinked.length > 0 || negatives.length > 0 || belowAreas.length > 0 || readyCounts.length > 0) && (
             <div style={card}>
               <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--t1)', marginBottom: 10 }}>Needs attention</div>

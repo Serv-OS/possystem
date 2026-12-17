@@ -26,6 +26,7 @@ import { planBatch, produceBatch, fetchBatches , ensureTodaysPlannedBatches, com
 import { PageHeader, PrimaryBtn, ReportTable, Tag } from '../reports/reportKit';
 import { Money } from '../stock/SiteMoney';
 import StepsButton from '../../../components/StepsButton';
+import BatchLabels from './BatchLabels';
 import { blockedByHow, howNote, madeHereWords, SET_HERE_LABEL, TO_ORDER_TAG, TO_ORDER_QUEUE, isToMake as toMakeHere, queueBlocked, neededHere } from '../../../lib/stock/batchHowRules';
 
 const field = { width: '100%', background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 6, padding: '8px 10px', fontSize:16, outline: 'none', boxSizing: 'border-box' };
@@ -41,6 +42,7 @@ const lbl = { display: 'block', fontSize:15, fontWeight: 700, color: 'var(--t3)'
 // made to order item: a one site company has no other screen for How. Left out, the screen is exactly
 // what it was. Every company is guarded where it counts: lib/stock/production.js refuses the batch (gap C).
 export default function BatchesSite({ siteId = null, loadHow = null, howWho = null, onSetMadeHere = null } = {}) {
+  const [labelFor, setLabelFor] = useState(null);   // 5.12.318: the done batch whose label is being printed
   // 5.12.57: this site's money (its own currency, not the signed in venue's), in place of the imports.
   const { money, currencySymbol, code: cur } = useSiteMoney(siteId);
   // v5.5.931 — "needed today" suggestion inputs
@@ -270,7 +272,9 @@ export default function BatchesSite({ siteId = null, loadHow = null, howWho = nu
                   </span>)
                 : <button onClick={() => { setCompleting(b); setActualIn(String(b.plannedQty ?? '')); }}
                     style={{ padding: '6px 14px', borderRadius: 7, background: 'var(--bg2)', border: '1px solid var(--acc)', color: 'var(--acc)', fontSize:17, fontWeight: 700, cursor: 'pointer' }}>Complete…</button>)
-              : <Tag label="done" tone="good" />}
+              : (b.status === 'COMPLETED'
+                ? <button type="button" onClick={() => setLabelFor(b.id)} style={{ padding: '6px 14px', borderRadius: 7, background: 'var(--bg2)', border: '1px solid var(--bdr2)', color: 'var(--t1)', fontSize: 17, fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer' }}>Print label</button>
+                : <Tag label="done" tone="good" />)}
           </div>
         ))}
       </div>
@@ -367,6 +371,8 @@ export default function BatchesSite({ siteId = null, loadHow = null, howWho = nu
           </>
         )}
       </div>
+
+      {labelFor && <BatchLabels siteId={locId} startBatchId={labelFor} onClose={() => setLabelFor(null)} />}
 
       {/* History */}
       <div style={{ fontSize:17, fontWeight: 700, color: 'var(--t1)', marginBottom: 10 }}>Batch history</div>

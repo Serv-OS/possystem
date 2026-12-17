@@ -1,6 +1,7 @@
 /**
  * Print labels (multi site stock Drop 2, v5.11.93, design 2.7 and 2.11, map 4.6 and 8.3 step 7,
- * contract 3.3): the batch label and the PPDS label on the Label printer role (Hardware, Printers).
+ * contract 3.3): the batch label and the PPDS label. 5.12.318: Print asks which printer, from the ones set up at
+ * this site in Hardware, Printers (components/LabelPrinterPicker.jsx).
  *
  *   mode 'batch'  pick a recent batch made at this site (production_batches) or type the label:
  *                 name, Made, Use by, allergens (filled from the recipe's facts at this site when
@@ -14,14 +15,16 @@
  * found on this device. A label never carries cost, a price or a method.
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../../../store';
 import { getVenueClock } from '../../../lib/locationTime';
 import { fmtVenueDateTime } from '../../../lib/venueDate';
 import { stockApi } from '../../../lib/stock/stockApi';
 import { fetchBatches } from '../../../lib/stock/production';
 import { fetchRecipes } from '../../../lib/stock/recipes';
-import { printLabel, labelPrinter, isNoPrinter } from '../../../lib/labelPrint';
+import { printLabel, labelPrintersAt, isNoPrinter } from '../../../lib/labelPrint';
+import { supabase } from '../../../lib/supabase';
+import { useLabelPrinter } from '../../../components/LabelPrinterPicker';
 // useByFrom is the contract's name (3.3); it is not a hook, so it is imported under a name the hooks
 // lint rule does not read as one.
 import {
@@ -67,7 +70,7 @@ function Preview({ doc, cols }) {
   );
 }
 
-export default function BatchLabels({ siteId, mode = 'batch', batch = null, menuItemId = null, recipeId = null, onClose, madeBy = null }) {
+export default function BatchLabels({ siteId, mode = 'batch', batch = null, startBatchId = null, menuItemId = null, recipeId = null, onClose, madeBy = null }) {
   const sc = useStockScope();
   const showToast = useStore((s) => s.showToast);
   const toast = useCallback((words, type = 'success') => { try { showToast?.(words, type); } catch { /* a toast never breaks a print */ } }, [showToast]);
@@ -93,7 +96,7 @@ export default function BatchLabels({ siteId, mode = 'batch', batch = null, menu
   useEffect(() => {
     let live = true;
     getVenueClock(siteId).then((c) => { if (live) setTz(c?.timezone || null); }).catch(() => { /* London below */ });
-    labelPrinter().then((p) => { if (live) setPrinter({ read: true, row: p }); });
+    labelPrintersAt(siteId, { client: supabase }).then(({ printers, error: e }) => { if (live) setPrinter({ read: !e, row: printers[0] || null }); });
     return () => { live = false; };
   }, [siteId]);
 
@@ -148,6 +151,15 @@ export default function BatchLabels({ siteId, mode = 'batch', batch = null, menu
     setFactsNote(row.needs_check ? `Check again: ${row.check_words || 'the recipe facts changed'}.` : 'Allergens from the recipe at this site.');
   };
 
+  // 5.12.318: opened from a batch just made (Prep, Batches): that batch is filled in already
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current || !startBatchId || !batches.some((b) => b.id === startBatchId)) return;
+    started.current = true;
+    pickBatch(startBatchId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when that batch has loaded
+  }, [startBatchId, batches]);
+
   // 5.12.57: a US venue prints US allergen words and calls the PPDS label a food label.
   const country = activeCountry();
   const words = foodLawWords(country);
@@ -173,13 +185,18 @@ export default function BatchLabels({ siteId, mode = 'batch', batch = null, menu
   const shown = useMemo(() => buildAt(cols), [buildAt, cols]);
   const canPrint = tab === 'batch' ? !!form.name.trim() : (!!recipeId && signedOff && !ppds.loading);
 
+  const { pick: pickPrinter, picker } = useLabelPrinter({ siteId, client: supabase });
   const print = async () => {
     if (!canPrint || busy) return;
     setBusy(true); setError(null);
+    const choice = await pickPrinter();
+    if (!choice?.printer) { setBusy(false); if (choice?.error) setError(choice.error); return; }
+    setPrinter({ read: true, row: choice.printer });
     const name = tab === 'batch' ? form.name.trim() : ppdsArgs.name;
     const r = await printLabel((p, spec) => repeatDoc(buildAt(labelCols({ ...p, cols: spec?.cols })), copies), {
       label: `${tab === 'ppds' ? words.foodLabelName : 'Batch label'}: ${name}`,
       metadata: { kind: tab, location_id: siteId, recipe_id: recipeId || null, copies: Number(copies) || 1 },
+      printer: choice.printer, locationId: siteId,
     });
     setBusy(false);
     if (!r.ok) { setError(r.error); return; }
@@ -199,6 +216,7 @@ export default function BatchLabels({ siteId, mode = 'batch', batch = null, menu
         <Btn onClick={onClose}>Close</Btn>
         <Btn kind="primary" disabled={!canPrint || busy} onClick={print}>{busy ? 'Printing…' : 'Print'}</Btn>
       </>}>
+      {picker}
       <div style={{ marginBottom: 12 }}>
         <Segmented value={tab} onChange={setTab} options={[{ value: 'batch', label: 'Batch' }, { value: 'ppds', label: words.foodLabelTab }]} />
       </div>

@@ -40,11 +40,12 @@ const TABS = Object.freeze([
 ]);
 
 /**
- * Details, Packs, Suppliers, Sites, Used in, Changes. No Sites tab for a one site company. Each tab is
+ * Details, Packs, Suppliers, Sites, Used in, Changes. Sites reads This site for a one site company. Each tab is
  * { id, value, key, label }: stockUi TabBar reads id and label.
  */
 export function itemTabs(multi) {
-  return multi ? TABS.slice() : TABS.filter((t) => t.value !== 'sites');
+  // 5.12.318: a one site company has the same tabs; what is set at its site sits under This site
+  return multi ? TABS.slice() : TABS.map((t) => (t.value === 'sites' ? { ...t, label: 'This site' } : t));
 }
 
 /** The tab the page opens on: the asked one when it is there, else Details. */

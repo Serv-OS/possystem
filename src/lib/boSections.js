@@ -168,7 +168,9 @@ export const STOCK_REPORTS_ROUTE = 'stock-reports';
 // company too.
 const stockMulti = (profile) => !!profile && typeof profile === 'object' && profile.stock?.multi === true;
 const stockReady = (p) => stockMulti(p) && p.stock?.ready === true;
-const stockReadyMulti = stockReady;
+// 5.12.318 (Peter, 16 Dec 2026: every function for every company, one site too): Stock and GP opens once the
+// company was read, whatever the number of sites.
+const stockReadyMulti = (p) => !!p && typeof p === 'object' && p.stock?.ready === true && (p.stock.company === true || p.stock.multi === true);
 const sectionsAllowStock = (p) => { const a = allowedKeys(p); return a === null || ['inventory', 'produce', 'purchasing'].some((k) => a.includes(k)); };
 // v5.12.299 (Peter, 12 Dec 2026: "build so it works for anyone, so why exclude"): the sales forecast
 // flow is for EVERY company, one site or many. Purchasing > Forecast opens once the stock scope has
@@ -309,6 +311,7 @@ export function stockAccessOf(scope) {
     ready: !!scope,
     companyKnown: !!scope && !scope.failed && !!scope.orgId,
     multi: !!scope?.multi,
+    company: !!scope && !scope.failed && !!scope.orgId,   // 5.12.318: which screens (siteScope.js companyScreens)
     level: scope?.level || 'sites',
     hasKitchen: (scope?.kitchens || []).length > 0,
     reachesKitchen: (scope?.kitchens || []).some((id) => (scope?.sites || []).some((s) => s.id === id)),

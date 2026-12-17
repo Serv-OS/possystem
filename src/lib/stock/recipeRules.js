@@ -52,9 +52,9 @@ const TABS = Object.freeze([
   Object.freeze({ id: 'changes', value: 'changes', key: 'changes', label: 'Changes' }),
 ]);
 
-/** Details, Ingredients, Steps, Sites, Allergens and nutrition, Recipe card, Changes (no Sites tab when not multi). */
+/** Details, Ingredients, Steps, Sites, Allergens and nutrition, Recipe card, Changes (Sites reads This site for one site). */
 export function recipeTabs(multi) {
-  return multi ? TABS.slice() : TABS.filter((t) => t.value !== 'sites');
+  return multi ? TABS.slice() : TABS.map((t) => (t.value === 'sites' ? { ...t, label: 'This site' } : t));
 }
 
 /** The tab the page opens on: the asked one when it is there, else Details. */

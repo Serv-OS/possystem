@@ -30,7 +30,9 @@ export default function StockItems({ orgCtx = null, siteId = null }) {
   const sc = useStockScope();
   const [open, setOpen] = useState(null); // { itemId, tab, siteId }
   if (!sc.ready) return <div style={{ padding: 16, color: 'var(--t3)', fontSize:16 }}>Loading…</div>;
-  if (!sc.multi) return <OneSiteStockItems orgCtx={orgCtx} siteId={siteId} />;
+  // 5.12.318: one set of screens for every company, one site or many. The older screen is only for a scope
+  // that could not be read (siteScope.js companyScreens).
+  if (!sc.company) return <OneSiteStockItems orgCtx={orgCtx} siteId={siteId} />;
   if (!open && sc.peekOpen?.('stock-items')?.itemId) return <OpenOnArrival take={sc.takeOpen} onOpen={setOpen} />;
   if (open) return <ItemPage itemId={open.itemId} startTab={open.tab || 'sites'} focusSiteId={open.siteId || null} orgCtx={orgCtx} onBack={() => setOpen(null)} onOpenItem={(itemId, opts = {}) => setOpen({ itemId, ...opts })} />;
   return <CompanyItemList orgCtx={orgCtx} onOpen={(itemId, opts = {}) => setOpen({ itemId, ...opts })} />;

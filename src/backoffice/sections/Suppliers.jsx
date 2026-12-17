@@ -27,7 +27,9 @@ export default function Suppliers({ siteId = null } = {}) {
   const sc = useStockScope();
   const [open, setOpen] = useState(null); // { id, tab }
   if (!sc.ready) return <div style={{ padding: 16, color: 'var(--t3)', fontSize:16 }}>Loading…</div>;
-  if (!sc.multi) return <SuppliersSplit siteId={siteId} />;
+  // 5.12.318: one set of screens for every company, one site or many. The older screen is only for a scope
+  // that could not be read (siteScope.js companyScreens).
+  if (!sc.company) return <SuppliersSplit siteId={siteId} />;
   if (!open && sc.peekOpen?.('suppliers')?.id) return <OpenOnArrival take={sc.takeOpen} onOpen={setOpen} />;
   if (open) return <SupplierPage supplierId={open.id} startTab={open.tab || 'sites'} onBack={() => setOpen(null)} />;
   return <SupplierList onOpen={(id, opts = {}) => setOpen({ id, ...opts })} />;

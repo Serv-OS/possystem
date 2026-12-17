@@ -97,6 +97,19 @@ export function scopeFromRpc(data, homeId) {
   };
 }
 
+/**
+ * May this login work on the COMPANY stock screens (the item page, the recipe page, the supplier page,
+ * Orders, Invoices, Price changes, Stock and GP, count templates and plans...)? 5.12.318, Peter 16 Dec
+ * 2026: "we need all functions available across all companies even if it's a single site". Every company
+ * whose scope was read: one site or many. One set of screens, so a one site company can never fall behind.
+ * `multi` (2 or more sites) is only for what needs a second site: the site picker, columns and words that
+ * name sites, transfers to another site, the central kitchen, and the Stock control levels. Only a scope
+ * that could not be read falls back to the older one site screens.
+ */
+export function companyScreens(scope) {
+  return !!scope && scope.ready !== false && !scope.failed && !!scope.orgId;
+}
+
 /** { multi, sites, closed }: the company as the picker draws it. */
 export function companyShape(scope) {
   return { multi: !!scope?.multi, sites: asList(scope?.sites), closed: asList(scope?.closedSites) };
@@ -370,6 +383,7 @@ export function scopeAnswer({ scope = null, choice = null, homeId = null, access
     ready,
     failed: !!scope?.failed,
     multi,
+    company: companyScreens(shownScope),
     level: LEVELS.includes(scope?.level) ? scope.level : 'sites',
     orgId: scope?.orgId || null,
     userId: userId || null,

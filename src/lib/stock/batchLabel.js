@@ -23,8 +23,8 @@ import { fmtVenueDateTime, fmtVenueDate, fmtYmd, ymdInZone, addDaysYmd } from '.
 
 /** The two refusals the web shows (contract 1.9) and the one line under every label screen. */
 export const PPDS_NOT_SIGNED_OFF = 'Check the allergens first. The label prints once the recipe is checked.';
-export const NO_LABEL_PRINTER = 'No label printer set up. Add one under Hardware, Printers, with the Label printer role.';
-export const LABEL_ROLE_WORDS = 'Labels print on the Label printer role (Hardware, Printers).';
+export const NO_LABEL_PRINTER = 'No printer is set up at this site. Add one in Hardware, Printers.';
+export const LABEL_ROLE_WORDS = 'Press Print, then choose the printer.';
 
 /** The seed labels, word for word (src/data/seed.js ALLERGENS; 'Tree nuts' for nuts). */
 export const ALLERGEN_LABELS = Object.freeze({

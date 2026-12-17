@@ -103,21 +103,23 @@ export default function CompanySettingsCard({ orgId }) {
   const { busy, save } = useRuleSave(company, load);
   const [siteId, setSiteId] = useState('');
 
-  const sites = sc.sites || [];
+  const one = !sc.multi;   // 5.12.318: a one site company has the same settings, in words for one site
+  const every = one ? '' : 'Applies to every site. ';
+  const sites = one ? [] : (sc.sites || []);
   const own = settings ? sites.filter((s) => settings.overrides[s.id]) : [];
   const chosen = siteId && settings ? ruleAt(settings, siteId) : null;
   const chosenName = sc.siteName(siteId) || 'that site';
 
   return (
     <div style={card} data-testid="stock-company-settings">
-      <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--t1)', marginBottom: 10 }}>Company stock settings</div>
+      <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--t1)', marginBottom: 10 }}>{one ? 'Stock settings' : 'Company stock settings'}</div>
       <div style={{ fontSize:17, fontWeight: 700, color: 'var(--t1)' }}>Cost here</div>
-      <div style={{ fontSize:15, color: 'var(--t3)', marginBottom: 4 }}>Applies to every site.</div>
+      {!one && <div style={{ fontSize:15, color: 'var(--t3)', marginBottom: 4 }}>Applies to every site.</div>}
       {error && <ErrorLine error={error} />}
       {!settings && !error && <div style={{ fontSize:15, color: 'var(--t3)', padding: '6px 0' }}>Loading{'…'}</div>}
       {settings && (
         <RuleList name="company-cost-rule" value={settings.companyRule} disabled={!editable || busy}
-          onPick={(r) => save(r, null, `${COST_RULE_WORDS[r].label}: saved. Applies to every site. ${AFTER}`)} />
+          onPick={(r) => save(r, null, `${COST_RULE_WORDS[r].label}: saved. ${every}${AFTER}`)} />
       )}
       {settings && own.length > 0 && (
         <div style={{ marginTop: 10, display: 'grid', gap: 6 }}>
@@ -145,8 +147,8 @@ export default function CompanySettingsCard({ orgId }) {
           )}
         </div>
       )}
-      <Drop3Settings orgId={company} editable={editable} />
-      {!editable && <div style={{ marginTop: 12 }}><LockLine /></div>}
+      <Drop3Settings orgId={company} editable={editable} one={one} />
+      {!editable && (one ? <div style={{ marginTop: 12, fontSize: 15, color: 'var(--t3)' }}>Only a login that can change Inventory can change these.</div> : <div style={{ marginTop: 12 }}><LockLine /></div>)}
     </div>
   );
 }
@@ -157,7 +159,7 @@ export default function CompanySettingsCard({ orgId }) {
  * all through stock_save_settings (the Drop 1 keys, the row version checked). No number moves when a
  * setting changes: the next order, waste, count or invoice follows it.
  */
-function Drop3Settings({ orgId, editable, oneSite = false }) {
+function Drop3Settings({ orgId, editable, one = false }) {
   const showToast = useStore((s) => s.showToast);
   const [row, setRow] = useState(null);       // { orgId, settings }
   const [form, setForm] = useState(null);
@@ -197,20 +199,20 @@ function Drop3Settings({ orgId, editable, oneSite = false }) {
   const shownReasons = reasons.length ? reasons : WASTE_REASONS;
   return (
     <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--bdr)', display: 'grid', gap: 12 }}>
-      {!oneSite && <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', cursor: off ? 'default' : 'pointer' }}>
+      <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', cursor: off ? 'default' : 'pointer' }}>
         <input type="checkbox" checked={form.sendUnapproved} disabled={off} onChange={(e) => set({ sendUnapproved: e.target.checked })} />
         <span><span style={label}>Send at the order by time when nobody approves</span>
           <span style={{ display: 'block', fontSize:15, color: 'var(--t3)', marginTop: 2 }}>The order is sent and marked "sent unapproved", so a delivery is never missed.</span></span>
-      </label>}
+      </label>
       <div>
         <div style={label}>Waste over this value needs a manager PIN</div>
         <input aria-label="Waste PIN limit" inputMode="decimal" value={form.wastePin} disabled={off} onChange={(e) => set({ wastePin: e.target.value })} placeholder="No limit" style={box} />
       </div>
-      {!oneSite && <div>
+      <div>
         <div style={label}>Counts over this value need a second approval</div>
         <input aria-label="Count second approval limit" inputMode="decimal" value={form.countSecond} disabled={off} onChange={(e) => set({ countSecond: e.target.value })} placeholder="No limit" style={box} />
-      </div>}
-      {!oneSite && <div>
+      </div>
+      <div>
         <div style={label}>Invoice tolerance</div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           <select aria-label="Tolerance kind" value={form.tolKind} disabled={off} onChange={(e) => set({ tolKind: e.target.value })} style={{ ...ui.input, width: 110 }}>
@@ -218,10 +220,10 @@ function Drop3Settings({ orgId, editable, oneSite = false }) {
           </select>
           <input aria-label="Invoice tolerance" inputMode="decimal" value={form.tol} disabled={off} onChange={(e) => set({ tol: e.target.value })} placeholder="None" style={box} />
         </div>
-      </div>}
+      </div>
       <div>
         <div style={label}>Waste reasons</div>
-        <div style={{ fontSize:15, color: 'var(--t3)', margin: '2px 0 6px' }}>{reasons.length ? (oneSite ? 'Back Office, the POS and the Manager app offer these.' : 'Every site, the POS and the phone offer these.') : 'Using the standard list. Add a reason to make your own.'}</div>
+        <div style={{ fontSize:15, color: 'var(--t3)', margin: '2px 0 6px' }}>{reasons.length ? (one ? 'Back Office, the POS and the Manager app offer these.' : 'Every site, the POS and the phone offer these.') : 'Using the standard list. Add a reason to make your own.'}</div>
         <div style={{ display: 'grid', gap: 4 }}>
           {shownReasons.map((r, i) => (
             <div key={r} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize:16 }}>
@@ -240,26 +242,6 @@ function Drop3Settings({ orgId, editable, oneSite = false }) {
         )}
       </div>
       {editable && <div><Btn kind="primary" disabled={busy} onClick={() => save()}>{busy ? 'Saving...' : 'Save settings'}</Btn></div>}
-    </div>
-  );
-}
-
-/**
- * 5.12.305: Overview of a ONE site company: its stock settings (the waste manager PIN limit and the
- * waste reasons), the same save as the multi site card (stock_save_settings, which the database
- * already applies to every company: stock_record_waste and stock_waste_reasons read the company row).
- * The order approval, count second approval and invoice tolerance stay with multi site companies.
- */
-export function OneSiteStockSettingsCard({ orgId }) {
-  const sc = useStockScope();
-  const company = orgId || sc.orgId;
-  const editable = sc.canEditCompany('inventory');
-  if (!company) return null;
-  return (
-    <div style={card} data-testid="stock-one-site-settings">
-      <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--t1)' }}>Stock settings</div>
-      <Drop3Settings orgId={company} editable={editable} oneSite />
-      {!editable && <div style={{ marginTop: 12, fontSize: 15, color: 'var(--t3)' }}>Only a login that can change Inventory can change these.</div>}
     </div>
   );
 }

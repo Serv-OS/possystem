@@ -149,7 +149,7 @@ export default function BOReports({ setSection, canOpen, initialView = 'catalog'
 
   // ── Stock and GP (v5.11.92): the stock site scope, the layout, the compare, the link ──────────
   const stock = useStockScope();
-  const stockReady = !!stock.ready && !!stock.multi;
+  const stockReady = !!stock.ready && !!stock.company;   // 5.12.318: every company, one site or many
   const [stockTicked, setStockTicked] = useState(null);      // null = follow the top bar picker's choice
   const [stockShowClosed, setStockShowClosed] = useState(false);
   const [compareMode, setCompareMode] = useState('prev');    // 'prev' | 'last_year'
@@ -809,7 +809,7 @@ export default function BOReports({ setSection, canOpen, initialView = 'catalog'
         !stock.ready || !locationConfig ? (
           <div style={{ textAlign:'center', padding:'48px 0', color:'var(--t4)', fontSize:16 }}>Loading…</div>
         ) : !stockReady ? (
-          <div style={{ textAlign:'center', padding:'48px 0', color:'var(--t2)', fontSize:17 }}>Stock and GP is for a company with two or more sites. Inventory &gt; Reports has this venue's stock reports.</div>
+          <div style={{ textAlign:'center', padding:'48px 0', color:'var(--t2)', fontSize:17 }}>Your company could not be read, so these reports cannot open. Reload Back Office and try again.</div>
         ) : stockLater ? (
           <LaterTile words={stockLater} title={current?.label || view}/>
         ) : (

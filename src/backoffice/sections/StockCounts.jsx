@@ -66,9 +66,9 @@ export default function StockCounts({ orgCtx = null, siteId = null }) {
   // v5.11.92 (Drop 4a, contract 2.4): an approved count links to Reports > Stock and GP > Theoretical against actual.
   const { takeOpenNew, openReport, canOpenReports } = useStockScope();
   // v5.11.96 (multi site stock Drop 3): the due strip, plans and templates, second approval and locked // d3 multi
-  // periods. Every line added for it carries the marker; a one site company runs today's screen. // d3 multi
+  // periods. 5.12.318: for every company, one site or many. // d3 multi
   const sc = useStockScope(); // d3 multi
-  const editor = sc.multi && !!sc.canEditCompany?.('inventory'); // d3 multi
+  const editor = sc.company && !!sc.canEditCompany?.('inventory'); // d3 multi
   const [tab, setTab] = useState('counts'); // d3 multi
   const [lockOpen, setLockOpen] = useState(false); // d3 multi
   const [plans, setPlans] = useState([]); // d3 multi
@@ -124,14 +124,14 @@ export default function StockCounts({ orgCtx = null, siteId = null }) {
   }, [locId, sc.groups]); // d3 multi
   useEffect(() => { // d3 multi
     let live = true; // d3 multi
-    if (!sc.multi || !sc.orgId) return () => { live = false; }; // d3 multi
+    if (!sc.company || !sc.orgId) return () => { live = false; }; // d3 multi
     Promise.all([stockApi.countPlans(sc.orgId), stockApi.countTemplates(sc.orgId)]).then(([p, t]) => { // d3 multi
       if (!live) return; // d3 multi
       setPlans(p.error ? [] : (p.data || []).filter((x) => x.active !== false && atSite(x.sites, x.group_ids))); // d3 multi
       setTemplates(t.error ? [] : (t.data || []).filter((x) => { const rows = x.stock_count_template_sites || []; return atSite(rows.map((r) => r.location_id), rows.map((r) => r.group_id)); })); // d3 multi
     }); // d3 multi
     return () => { live = false; }; // d3 multi
-  }, [sc.multi, sc.orgId, atSite]); // d3 multi
+  }, [sc.company, sc.orgId, atSite]); // d3 multi
   const planFor = (type, templateId = null) => plans.find((p) => (templateId ? p.template_id === templateId : !p.template_id && p.count_type === type))?.id || null; // d3 multi
 
   const itemsById = useMemo(() => { const m = {}; (items || []).forEach(i => { m[i.id] = i; }); return m; }, [items]);
@@ -270,7 +270,7 @@ export default function StockCounts({ orgCtx = null, siteId = null }) {
     if (open && window.confirm(`"${open.name}" is still open. Carry on with that count instead of starting another?`)) { setStarting(false); openCount(open.id); return; }
     setBusy(true);
     keepName(startedByName);
-    const { data, error } = await createCount({ name, countType: type, areaIds, supplierId, itemIds, startedByName, items, tz: venueTz, planId: sc.multi ? planFor(type) : null }, locId);
+    const { data, error } = await createCount({ name, countType: type, areaIds, supplierId, itemIds, startedByName, items, tz: venueTz, planId: sc.company ? planFor(type) : null }, locId);
     setBusy(false);
     reportSave('stock count', error);
     if (error) { showToast?.(error.message, 'error'); if (!data) return; }
@@ -675,12 +675,12 @@ export default function StockCounts({ orgCtx = null, siteId = null }) {
         <button onClick={() => (areasOn ? setStarting(s => !s) : startLegacy())} disabled={busy || items.length === 0} style={{ minHeight: 48, padding: '0 22px', borderRadius: 12, background: 'var(--acc)', color: '#0b0c10', border: 0, fontSize:17, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', opacity: (busy || !items.length) ? 0.6 : 1 }}>{starting ? 'Close' : '+ New count'}</button>
       </div>
       {companyTabs}{/* d3 multi */}
-      {sc.multi && <CountDueStrip siteId={locId} />}{/* d3 multi */}
+      {sc.company && <CountDueStrip siteId={locId} />}{/* d3 multi */}
       {lockModal}{/* d3 multi */}
       {items.length === 0 && <div style={{ fontSize:16, color: 'var(--t3)' }}>Add some stock items first (Inventory, Stock items).</div>}
       {starting && areasOn && (
         <NewCountPanel areas={areas} suppliers={suppliers} items={items.filter(i => !i.archivedAt)} holdings={holdings} venueTz={venueTz} busy={busy}
-          loginName={loginName} onStart={startWithScope} onCancel={() => setStarting(false)} templates={sc.multi ? templates : null} onTemplate={startFromTemplate} />
+          loginName={loginName} onStart={startWithScope} onCancel={() => setStarting(false)} templates={sc.company ? templates : null} onTemplate={startFromTemplate} />
       )}
       {counts.length === 0 && items.length > 0 && <div style={{ fontSize:16, color: 'var(--t3)' }}>No counts yet. Press “New count” to walk the shelves.</div>}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
