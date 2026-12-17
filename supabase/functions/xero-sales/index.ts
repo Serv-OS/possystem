@@ -91,6 +91,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { getValidAccessToken, xeroApi } from '../_shared/xero.ts';
 import { isSignInRefused } from '../_shared/xeroTokens.js';
+import { gapScanDue } from '../_shared/xeroWatch.js';
 import { postedElsewhere, setupMadeForAnother, autoPostHeld } from '../_shared/xeroOrg.js';
 import { venueClock, loadAccountingDay, venueSite } from '../_shared/accountingData.ts';
 import { businessDayWindow, isYmd, isBusinessDayOver, lastCompletedBusinessDay, currentBusinessDay, wallClock, addDays } from '../_shared/businessDay.js';
@@ -821,12 +822,15 @@ Deno.serve(async (req) => {
   };
   const base: any = { date, currency: venue.currency, from: day.fromIso, to: day.toIso, venue: clock };
 
-  // 8 Oct 2026 (D5): every hourly auto run also scans the last 14 completed business days of
-  // this site for a day with sales and no ok posting, and writes the venue notice once a gap is
-  // older than two days. It never posts a missed day (a day keyed into Xero by hand would be
-  // posted twice); a person presses Push on the Postings tab. A scan that fails is logged and
-  // never stops the day's own post.
-  if (auto && !dryRun) {
+  // 8 Oct 2026 (D5): an auto run also scans the last 14 completed business days of this site for a
+  // day with sales and no ok posting, and writes the venue notice once a gap is older than two
+  // days. It never posts a missed day (a day keyed into Xero by hand would be posted twice); a
+  // person presses Push on the Postings tab. A scan that fails is logged and never stops the post.
+  // 17 Dec 2026: AFTER the day's own post, and twice a day at hours that differ from site to site
+  // (gapScanDue). It ran first, every hour, for every site in the same minute, and reading 14 days
+  // of sales each time used up the worker's 2 seconds: on 12 Dec the job was stopped nearly all day,
+  // 11 Dec never reached Xero at four sites, and a fifth lost its sign in (see xeroWatch.js).
+  const scanForGaps = async () => {
     try {
       const scan = await scanXeroGaps(sb, platform, locationId, { now, venue });
       // 3 Dec 2026: while Xero refuses this site's sign in, Push cannot work, so no "press Push"
@@ -840,8 +844,9 @@ Deno.serve(async (req) => {
         console.warn(`[xero-sales] gap scan: ${scan.gaps.map((g) => g.date).join(', ')} not posted at ${locationId}; ${wrote} new notice(s)`);
       }
     } catch (e) { console.warn('[xero-sales] gap scan failed:', (e as Error)?.message); }
-  }
+  };
 
+  const postTheDay = async (): Promise<Response> => {
   if (!dryRun && !isBusinessDayOver(date, now, venue.timezone, venue.dayStart)) {
     const ends = wallClock(day.toMs, venue.timezone);
     const hhmm = `${String(Math.floor(ends.minutes / 60)).padStart(2, '0')}:${String(ends.minutes % 60).padStart(2, '0')}`;
@@ -1001,6 +1006,11 @@ Deno.serve(async (req) => {
     console.error('[xero-sales]', msg);
     return json({ ...base, error: msg }, 500);
   }
+  };
+
+  const answer = await postTheDay();
+  if (auto && !dryRun && gapScanDue(locationId, now)) await scanForGaps();
+  return answer;
 });
 
 // -- v5.11.96 (multi site stock Drop 3, contract 3.5, F13, decision 6): the monthly recharge invoice ----

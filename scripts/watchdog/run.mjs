@@ -106,6 +106,9 @@ async function measure() {
       // 5.12.76 menu boards: paired TVs silent 15 min at a venue that is serving
       boardsDark: body.boardsDark || [],
       boardWatchError: body.boardWatchError || null,
+      // 5.12.320 Xero: sites not sending, and the places for connected companies running out
+      xeroBehind: body.xeroBehind || [],
+      xeroLimit: body.xeroLimit || null,
     };
   }
 

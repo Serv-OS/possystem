@@ -15,6 +15,8 @@
 //
 //   POST { windows: {...} }  with header  x-watchdog-token: <WATCHDOG_TOKEN>
 //   → { ok: true, cardStranded: [{venue,count}], ticketsLost: [...], printStuck: [...], ordersOpen: [...] }
+//   5.12.320 adds xeroBehind: [{venue,count}] (sites with 2 or more recent days that did not reach Xero)
+//   and xeroLimit (null, or one line saying the places for connected companies are nearly gone).
 //   v5.11.94 adds otpNotReady: [{venue,count,detail}] (venues whose loyalty code texts are
 //   refused; detail is the state, never a name or a provider message), otpAuditStale and
 //   otpAuditIncomplete (null, or one line saying the nightly check did not run or did not finish).
@@ -31,6 +33,7 @@
 // own key was missing.
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { xeroNotArriving, placesLine, organisationsConnected, connectionLimit, QUIET_DAYS } from '../_shared/xeroWatch.js';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -159,6 +162,34 @@ Deno.serve(async (req) => {
       return [...counts.entries()].map(([venue, count]) => ({ venue, count }));
     };
 
+    // 5.12.320 Xero. A failed read is never a 503 and never an alert: it is logged, nothing is claimed.
+    const [xeroDaysRes, xeroOnRes, xeroSitesRes, xeroAppRes] = await Promise.all([
+      realVenues(admin.from('xero_sync_log').select('location_id, ref_date, status')).eq('kind', 'daily_sales')
+        .gte('ref_date', ago(7 * 1440).slice(0, 10)).limit(1000),
+      admin.from('xero_config').select('location_id, post_mode, start:mapping->>invoiceStartDate').eq('auto_daily', true).limit(1000),
+      admin.from('xero_connections').select('location_id, tenant_id, created_at').limit(1000),
+      admin.from('xero_app_watch').select('used, plan_limit, too_many, checked_at').eq('id', 1).maybeSingle(),
+    ]);
+    const xeroFault = xeroDaysRes.error || xeroOnRes.error || xeroSitesRes.error;
+    if (xeroFault) console.warn('[watchdog-status] the Xero checks could not be read:', xeroFault.message);
+    let xeroBehind: Array<{ venue: string; count: number }> = [];
+    let xeroLimit: string | null = null;
+    if (!xeroFault) {
+      const linked = (xeroSitesRes.data ?? []) as Array<{ location_id: string; tenant_id: string; created_at: string }>;
+      const on = new Map(((xeroOnRes.data ?? []) as Array<{ location_id: string; post_mode: string; start: string | null }>).map((r) => [String(r.location_id), r]));
+      const { behind, quiet } = xeroNotArriving(linked.filter((l) => on.has(String(l.location_id)) && !demoIds.includes(String(l.location_id))).map((l) => {
+        const cfg = on.get(String(l.location_id));
+        return { locationId: String(l.location_id), connectedAt: l.created_at, startDate: cfg?.post_mode === 'sales_invoice' ? cfg?.start ?? null : null };
+      }), xeroDaysRes.data ?? []);
+      for (const locationId of quiet.slice(0, 20)) {   // nothing sent and nothing written down: only a fault if it sold something
+        const { data: sold } = await admin.from('closed_checks').select('id').eq('location_id', locationId).gt('total', 0)
+          .gt('closed_at', ago((QUIET_DAYS + 1) * 1440)).lt('closed_at', ago(2 * 1440)).limit(1);
+        if (sold?.length) behind.push({ locationId, days: QUIET_DAYS });
+      }
+      xeroBehind = behind.map((s: { locationId: string; days: number }) => ({ venue: names.get(s.locationId) ?? 'an unnamed venue', count: s.days }));
+      xeroLimit = placesLine(xeroAppRes.error ? null : xeroAppRes.data, organisationsConnected(linked.map((r) => r.tenant_id)), connectionLimit(Deno.env.get('XERO_CONNECTION_LIMIT')));
+    }
+
     // v5.11.94 loyalty code texts (migration 20261022b). Venues whose sign in code texts are
     // refused (their own text service is not ready), and whether the nightly check (04:10 UTC)
     // ran and finished. These are read from two service role only tables. Unlike the counts
@@ -215,6 +246,8 @@ Deno.serve(async (req) => {
       otpNotReady: [...otpByVenue.values()].map((v) => ({ venue: v.venue, count: v.count, detail: [...v.states].join(', ') })),
       boardsDark: byVenue(darkRows),
       boardWatchError,
+      xeroBehind,
+      xeroLimit,
       otpAuditStale,
       otpAuditIncomplete,
     });

@@ -64,6 +64,26 @@ export async function refreshTokens(clientId: string, clientSecret: string, refr
   return res.json();
 }
 
+/**
+ * A token for the app itself, not for a person: it lists and removes the app's connections and nothing
+ * else (17 Dec 2026). It is how a connection whose sign in we no longer hold can still be taken off.
+ */
+export async function appConnectionsToken(clientId: string, clientSecret: string): Promise<string> {
+  const res = await fetch(TOKEN_URL, {
+    method: 'POST',
+    headers: { Authorization: basic(clientId, clientSecret), 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'client_credentials', scope: 'app.connections' }).toString(),
+  });
+  if (!res.ok) throw new Error(`Xero app token failed: ${res.status} ${await res.text()}`);
+  return (await res.json()).access_token;
+}
+
+/** Take one connection off the app at Xero. Posted figures are not touched. Already gone is fine. */
+export async function removeConnection(accessToken: string, connectionId: string): Promise<void> {
+  const res = await fetch(`${CONNECTIONS}/${encodeURIComponent(connectionId)}`, { method: 'DELETE', headers: { Authorization: `Bearer ${accessToken}` } });
+  if (!res.ok && res.status !== 404) throw new Error(`Xero would not remove the connection: ${res.status}`);
+}
+
 export async function getConnections(accessToken: string): Promise<any[]> {
   const res = await fetch(CONNECTIONS, { headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/json' } });
   if (!res.ok) throw new Error(`Xero connections failed: ${res.status} ${await res.text()}`);
