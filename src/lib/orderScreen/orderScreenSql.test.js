@@ -81,7 +81,10 @@ test('the order screen functions clear board_id', () => {
 });
 
 test('every channel key appears in quotes', () => {
-  for (const c of CHANNELS) assert.ok(sql.includes(`'${c.key}'`), c.key);
+  // 20270205a (17 Dec 2026) replaces _osd_channel_key and adds the DoorDash and Grubhub keys.
+  const sqlApps = fs.readFileSync(new URL('../../../supabase/migrations/20270205a_OPS_delivery_app_source.sql', import.meta.url), 'utf8');
+  for (const c of CHANNELS) assert.ok(sql.includes(`'${c.key}'`) || sqlApps.includes(`'${c.key}'`), c.key);
+  for (const k of ['doordash', 'grubhub']) assert.ok(sqlApps.includes(`like '%${k}%' then '${k}'`), k);
 });
 
 test('the name placeholder pattern matches the JS mirror verbatim (20260917 owns it; 20260911 shipped it without drive thru)', () => {

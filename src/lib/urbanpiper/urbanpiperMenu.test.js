@@ -208,13 +208,15 @@ test('warnings name every item that breaks a platform rule, in plain words', () 
   assert.ok(codes('zero_price').some((w) => w.itemId === 'item-free-water'), 'a zero price item with no sizes');
   assert.ok(!codes('zero_price').some((w) => w.itemId === 'item-latte'), 'sizes carry the price');
   assert.ok(codes('platform_name_in_text').some((w) => w.itemId === 'item-promo'));
-  assert.ok(codes('deliveroo_nutrition').some((w) => w.itemId === 'item-free-water'));
-  assert.ok(!codes('deliveroo_nutrition').some((w) => w.itemId === 'item-flat-white'));
+  // calories and servings: ONE line for the menu, naming a few items (review 2: not one line per item)
+  assert.equal(codes('deliveroo_nutrition').length, 1);
+  assert.match(codes('deliveroo_nutrition')[0].message, /Tap water/);
+  assert.doesNotMatch(codes('deliveroo_nutrition')[0].message, /Flat White/);
   assert.ok(codes('duplicate_option_title').length === 1);
   assert.ok(codes('item_in_parent_category').some((w) => w.itemId === 'item-parent-cat'));
   assert.ok(codes('subcategory_not_supported').some((w) => w.platform === 'deliveroo'));
   assert.ok(codes('subcategory_not_supported').some((w) => w.platform === 'justeat'));
-  assert.ok(codes('deliveroo_hero').length === 1, 'no hero picture known');
+  assert.equal(codes('deliveroo_hero').length, 0, 'the hero picture is set in UrbanPiper itself, not checked here');
   for (const w of warnings) {
     assert.ok(w.message && !/[–—]/.test(w.message), 'no long dashes');
     assert.ok(!/\btill\b/i.test(w.message), 'POS, never till');
@@ -224,11 +226,8 @@ test('warnings name every item that breaks a platform rule, in plain words', () 
   assert.ok(long.warnings.some((w) => w.code === 'title_length'));
 });
 
-test('Deliveroo hero picture and Uber Eats item pictures are checked when the caller measured them', () => {
-  const good = master({ heroImage: { format: 'jpg', width: 1200, height: 800, bytes: 500_000 } });
-  assert.ok(!good.warnings.some((w) => w.code === 'deliveroo_hero'));
-  const bad = master({ heroImage: { format: 'png', width: 1200, height: 800, bytes: 500_000 } });
-  assert.ok(bad.warnings.some((w) => w.code === 'deliveroo_hero'));
+test('Uber Eats item pictures are checked only when the size is known', () => {
+  assert.ok(!master().warnings.some((w) => w.code === 'ubereats_image'), 'no size known: no warning');
   const pics = master({ imageInfo: { 'item-flat-white': { format: 'jpg', width: 400, height: 400, bytes: 10_000 }, 'item-latte': { format: 'jpg', width: 1100, height: 800, bytes: 10_000 } } });
   assert.ok(pics.warnings.some((w) => w.code === 'ubereats_image' && w.itemId === 'item-flat-white'));
   assert.ok(!pics.warnings.some((w) => w.code === 'ubereats_image' && w.itemId === 'item-latte'));

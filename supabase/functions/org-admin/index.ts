@@ -41,6 +41,22 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { requireAal2, bearerToken } from '../_shared/second-step.ts';
 // @ts-ignore plain JS shared with node tests and the screen
 import { nameMatches, isUuid, isMissingWipeFunction, STORAGE_BUCKETS, storagePrefixes, NEEDS_UPDATE_LINE } from '../_shared/orgWipeRules.js';
+// A wiped site stops taking delivery app orders first: its UrbanPiper store is turned off and, when no
+// other site of the business is left, our webhooks too (best effort, never stops the wipe).
+import { turnOffSite } from '../_shared/urbanpiper-sync.ts';
+import { connectionFor } from '../_shared/urbanpiper-ingest.ts';
+import { env as upEnv } from '../_shared/urbanpiper-http.ts';
+
+async function deliveryAppsOff(locId: string): Promise<string[]> {
+  try {
+    const conn = await connectionFor(admin, locId);
+    if (!conn) return [];
+    const r = await turnOffSite(admin, conn, upEnv);
+    return r.problems;
+  } catch (e) {
+    return [`UrbanPiper: ${e instanceof Error ? e.message : String(e)}`];
+  }
+}
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -208,6 +224,8 @@ Deno.serve(async (req) => {
     const venues: Report[] = [];
     const storage = { files: 0, errors: [] as string[] };
     for (const loc of locations) {
+      const upProblems = await deliveryAppsOff(loc.id);
+      if (upProblems.length) console.warn('[org-admin] delivery apps at', loc.id, upProblems.join('; '));
       const ops = await rpc(admin, 'admin_wipe_locations', { p_location_ids: [loc.id], p_dry_run: false });
       if (ops.error) return refusal(ops.error, 'ops');
       let plat: any = null;
@@ -262,6 +280,8 @@ Deno.serve(async (req) => {
     }
 
     if (!nameMatches(body?.name_typed, name)) return json({ error: 'The name typed does not match the location name. Nothing was deleted.', code: 'name_mismatch' }, 409);
+    const upProblems = await deliveryAppsOff(locId);
+    if (upProblems.length) console.warn('[org-admin] delivery apps at', locId, upProblems.join('; '));
     const ops = await rpc(admin, 'admin_wipe_locations', { p_location_ids: [locId], p_dry_run: false });
     if (ops.error) return refusal(ops.error, 'ops');
     let plat: any = { configured: !!platform };

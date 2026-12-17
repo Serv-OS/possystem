@@ -10,21 +10,23 @@
 //   save_store         { name, address, city, zip, phone, email, timings: [{ day, slots: [{ start,
 //                      end }] }], min_pickup_minutes, min_delivery_minutes, platforms } -> sends the
 //                      store to UrbanPiper (confirmed later by callback: store.up_state)
-//   set_policy         { platform_accepts?, default_prep_minutes?, auto_print_receipt?, menu_ids?,
-//                      alcohol_category_ids?, auto_menu? }
+//   set_policy         { platform_accepts?, auto_accept?, default_prep_minutes?, auto_print_receipt?,
+//                      menu_ids?, alcohol_category_ids?, auto_menu? }
+//   menu_refs          {} -> { ok, rows: [{ kind, name, ref, local_id }] } what the last menu push sent
 //   register_webhooks  {} registers again (what does not fit UrbanPiper's 5 a minute waits for the
 //                      reconcile run: webhooks.missing)
-//   device_status      {} -> { ok, connected, auto_print_receipt, default_prep_minutes, paused } (a paired
+//   device_status      {} -> { ok, connected, auto_print_receipt, default_prep_minutes, paused, alerts } (a paired
 //                      device of THIS site may call it; nothing secret)
-//   disconnect         {} forgets the connection (the webhooks are turned off when no other site
-//                      of the same business is connected)
+//   disconnect         {} turns ordering off on the site's platforms, the webhooks off when no other
+//                      site of the same business is connected, then forgets the connection
+// connect refuses while the site has a HubRise connection, and a Biz Id another company uses.
 // Who may call: a signed in Back Office user with access to the site, a super admin, or the service
 // role (the hubrise-connect fence); device_status also a paired device of this site. Sentences in answers are for the screen.
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { secondStepRefusal } from '../_shared/second-step.ts';
 import { storePayload, CHANNEL_NAMES } from '../_shared/urbanpiper-map.ts';
-import { requireUpAccess, registerWebhooks, connectionStatus, UpUserError } from '../_shared/urbanpiper-sync.ts';
+import { requireUpAccess, registerWebhooks, connectionStatus, deviceAlerts, turnOffSite, UpUserError } from '../_shared/urbanpiper-sync.ts';
 import { connectionFor, patchConnection, upClientFor, nowIso } from '../_shared/urbanpiper-ingest.ts';
 import { cors, json, env, bodyLocation, errorAnswer } from '../_shared/urbanpiper-http.ts';
 
@@ -86,7 +88,15 @@ Deno.serve(async (req: Request) => {
           auto_print_receipt: conn ? conn.auto_print_receipt !== false : false,
           default_prep_minutes: conn ? Number(conn.default_prep_minutes) || 0 : null,
           paused: conn?.paused || null,
+          alerts: conn ? await deviceAlerts(sb, conn) : [],
         });
+      }
+
+      case 'menu_refs': {
+        // what was last sent, one row per entity, with the site's own id (the refs CSV on the card)
+        const conn = await connectionFor(sb, loc);
+        const rows = Array.isArray(conn?.menu_refs?.rows) ? conn.menu_refs.rows : [];
+        return json({ ok: true, rows });
       }
 
       case 'connect': {
@@ -95,6 +105,18 @@ Deno.serve(async (req: Request) => {
         const username = trim(body?.api_username, 120) || null;
         const key = trim(body?.api_key, 400) || null;
         if (!!username !== !!key) throw new UpUserError('Type both the API user name and the API key, or neither (then ServOS uses its own).');
+        // one delivery app connection per site
+        const { data: hr } = await sb.from('hubrise_connections').select('location_id').eq('location_id', loc).maybeSingle();
+        if (hr) throw new UpUserError('Disconnect HubRise first. A site uses one delivery app connection.', 409);
+        // an UrbanPiper business belongs to one company (review fault 7)
+        const { data: here } = await sb.from('locations').select('org_id').eq('id', loc).maybeSingle();
+        const { data: users } = await sb.from('urbanpiper_connections').select('location_id').eq('biz_id', bizId).limit(200);
+        const others = (users || []).map((u: any) => String(u.location_id)).filter((id: string) => id !== loc);
+        if (others.length) {
+          const { data: orgs } = await sb.from('locations').select('id, org_id').in('id', others).limit(200);
+          const foreign = (orgs || []).some((o: any) => String(o.org_id ?? '') !== String(here?.org_id ?? '')) || (orgs || []).length < others.length;
+          if (!here?.org_id || foreign) throw new UpUserError('This UrbanPiper business is already connected to another company. Check the Biz Id.', 409);
+        }
         const prev = await connectionFor(sb, loc);
         const row: Record<string, unknown> = {
           location_id: loc, biz_id: bizId, store_ref: prev?.store_ref || loc,
@@ -158,6 +180,11 @@ Deno.serve(async (req: Request) => {
           if (!Number.isFinite(n) || n < 0 || n > 240) throw new UpUserError('Prep time must be 0 to 240 minutes.');
           patch.default_prep_minutes = n;
         }
+        if (body?.auto_accept && typeof body.auto_accept === 'object' && !Array.isArray(body.auto_accept)) {
+          const aa: Record<string, boolean> = {};
+          for (const [k, v] of Object.entries(body.auto_accept)) if (typeof v === 'boolean' && /^[a-z0-9_]{2,40}$/.test(k.toLowerCase())) aa[k.toLowerCase()] = v;
+          patch.auto_accept = aa;
+        }
         if (typeof body?.auto_print_receipt === 'boolean') patch.auto_print_receipt = body.auto_print_receipt;
         if (typeof body?.auto_menu === 'boolean') patch.auto_menu = body.auto_menu;
         if (Array.isArray(body?.menu_ids)) patch.menu_ids = body.menu_ids.map((x: unknown) => String(x)).filter(Boolean);
@@ -175,22 +202,11 @@ Deno.serve(async (req: Request) => {
       }
 
       case 'disconnect': {
+        // ordering off on the platforms first, our webhooks off when no other site of the business
+        // is connected, then the connection is forgotten
         const conn = await connectionFor(sb, loc);
-        if (conn) {
-          const { data: same } = await sb.from('urbanpiper_connections').select('location_id').eq('biz_id', conn.biz_id).limit(10);
-          const alone = !(same || []).some((r: any) => r.location_id !== loc);
-          if (alone && conn.webhooks?.ids) {
-            try {
-              const client = upClientFor(conn, env, { rateLimitBudgetMs: 0 });
-              for (const id of Object.values(conn.webhooks.ids)) {
-                if (id == null) continue;
-                try { const cur = await client.getWebhook(id as any); await client.deactivateWebhook(id as any, cur); } catch { /* best effort */ }
-              }
-            } catch { /* no key: nothing to turn off */ }
-          }
-          await sb.from('urbanpiper_connections').delete().eq('location_id', loc);
-        }
-        return json({ ok: true });
+        const off = conn ? await turnOffSite(sb, conn, env) : null;
+        return json({ ok: true, ...(off ? { store_off: off.store_off, problems: off.problems } : {}) });
       }
 
       default:

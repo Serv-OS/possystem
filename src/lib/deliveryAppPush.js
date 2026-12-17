@@ -13,13 +13,19 @@ import {
   isHubriseConnected, isHubriseAutoReceipt,
 } from './hubrise';
 import { createDeliveryAppPush } from './deliveryAppRouter.js';
+import { isTrainingMode } from './trainingMode';
+
+/** Fired on window after device_status set the caches (the POS alerts banner listens). */
+export const URBANPIPER_STATUS_EVENT = 'rpos-urbanpiper-status';
 
 async function call(fn, body) {
   const { data, error } = await supabase.functions.invoke(fn, { body });
   if (error) {
     let msg = error.message;
-    try { const ctx = await error.context?.json?.(); if (ctx?.error) msg = ctx.error; } catch { /* ignore */ }
-    throw new Error(msg || 'request failed');
+    let final = false;
+    try { const ctx = await error.context?.json?.(); if (ctx?.error) msg = ctx.error; final = ctx?.final === true; } catch { /* ignore */ }
+    // Round 2: { final: true } = UrbanPiper refused for good; the router shows it to staff once.
+    throw Object.assign(new Error(msg || 'request failed'), { final });
   }
   if (data?.error) throw new Error(data.error);
   return data;
@@ -46,6 +52,11 @@ const router = createDeliveryAppPush({
   },
   getLocation: getActiveLocationSync,
   onBlocked: (sentence, order, action) => { blockedHandler?.(sentence, order, action); },
+  // Round 2: a training POS pushes nothing to any platform (accept, reject, void, 86, menu).
+  isTraining: isTrainingMode,
+  onDeviceStatus: () => { try { window.dispatchEvent(new Event(URBANPIPER_STATUS_EVENT)); } catch { /* no window */ } },
+  // The same event when the connected flag changes (the Back Office card or device_status set it).
+  onConnectedChange: () => { try { window.dispatchEvent(new Event(URBANPIPER_STATUS_EVENT)); } catch { /* no window */ } },
 });
 
 export const {
@@ -53,5 +64,5 @@ export const {
   isDeliveryAppConnected, connectedProviders, isDeliveryAutoReceipt,
   isUrbanpiperConnected, setUrbanpiperConnected, isUrbanpiperAutoReceipt, setUrbanpiperAutoReceipt,
   getUrbanpiperDefaultPrep, setUrbanpiperDefaultPrep, getUrbanpiperPaused, setUrbanpiperPaused,
-  applyDeviceStatus, refreshDeviceStatus, startDeviceStatusWatch,
+  applyDeviceStatus, refreshDeviceStatus, startDeviceStatusWatch, getUrbanpiperAlerts,
 } = router;

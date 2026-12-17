@@ -38,7 +38,8 @@ export const urbanpiperDisconnect = (locId) => api.disconnect(locId);
 
 // ── Menu and stock ──────────────────────────────────────────────────────────
 export const urbanpiperPreviewMenu = (locId) => api.previewMenu(locId);
-export const urbanpiperSendMenu = (locId) => api.sendMenu(locId);
+export const urbanpiperSendMenu = (locId, opts) => api.sendMenu(locId, opts);
+export const urbanpiperMenuRefs = (locId) => api.menuRefs(locId);
 export const urbanpiperResyncStock = (locId) => api.resyncStock(locId);
 export const urbanpiperPushStock = (locId, changes) => api.pushStock(locId, changes);
 

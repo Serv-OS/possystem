@@ -25,13 +25,15 @@
 
 import {
   buildUpMenu, upEventType, parseUpWebhook, parseInventoryUpdate, stockTogglePayloads, stockResyncPayloads,
-  stockDelta, webhookPayloads, webhookRetryPayload, channelName, MASTER_LOCATION_REF, UP_WEBHOOK_EVENTS,
+  stockDelta, webhookPayloads, webhookRetryPayload, channelName, storeTogglePayload, MASTER_LOCATION_REF, UP_WEBHOOK_EVENTS,
+  OPTION_REF_SEPARATOR, VARIANT_GROUP_PREFIX,
 } from './urbanpiper-map.ts';
 import {
   nowIso, nowMs, upClientFor, upConfigured, storePlatforms, platformAcceptsFor, loadRefMaps, itemRef,
   connectionFor, connectionForStore, patchConnection, ingestUpOrder, applyUpStatus, applyUpRider, readAllRows,
-  type RefMaps, type EnvGet,
+  autoAcceptFor, venueFacts, type RefMaps, type EnvGet,
 } from './urbanpiper-ingest.ts';
+import { sendOrderAction } from './urbanpiper-status.ts';
 import { catalogPayloadKey, catalogSyncStep, MAX_PUSHES_PER_RUN } from './hubriseAutoSync.js';
 import { mergeStockFacts } from './menuStockFacts.js';
 import { groupsShownOn } from './soldAs.js';
@@ -49,6 +51,12 @@ export const MENU_GAP_MS = 5_000;
 export const MENU_WAIT_MS = 10 * 60_000;
 /** A webhook event is retried by the reconcile run this many times at most. */
 export const EVENT_MAX_ATTEMPTS = 8;
+/** UrbanPiper delivers a webhook 4 times at most. An order that failed that often is lost unless we
+ *  say so: it is marked failed_final, the sites are told (activity) and the watchdog pages. */
+export const UP_WEBHOOK_TRIES = 4;
+/** An automatic menu push that would send fewer than this share of the items last sent is held. */
+export const AUTO_MENU_MIN_SHARE = 0.5;
+export const MENU_EMPTY_SENTENCE = 'There are no items to send for this site, so the menu was not sent. Check the menus picked for the delivery apps.';
 /** The reconcile run leaves an event this long to the webhook's own background work. */
 export const EVENT_GRACE_MS = 30_000;
 /** A gap this long between reconcile runs means we may have been down: ask for missed orders. */
@@ -279,7 +287,7 @@ async function bizConnections(sb: any, bizId: string) {
  * The menu a push sends for one site: the business's master menu (every connected site of the
  * biz_id merged) and this site's store call. warnings, refs and counts are this site's own.
  */
-export async function buildMenuPlan(sb: any, conn: any) {
+export async function buildMenuPlan(sb: any, conn: any, opts: { flush?: boolean } = {}) {
   const siteMaps = await loadRefMaps(sb, String(conn.location_id));
   const site = await loadSiteMenuInput(sb, conn, siteMaps);
   const others = (await bizConnections(sb, conn.biz_id)).filter((c: any) => c.location_id !== conn.location_id);
@@ -289,15 +297,52 @@ export async function buildMenuPlan(sb: any, conn: any) {
   parts.sort((a, b) => (a.loc < b.loc ? -1 : a.loc > b.loc ? 1 : 0));
   const merged = parts.length > 1 ? mergeInputs(parts.map((x) => x.part)) : site;
   const allPlatforms = [...new Set([conn, ...others].flatMap(storePlatforms))].sort();
-  const master = buildUpMenu(merged.input, { scope: 'master', platforms: allPlatforms, alcoholCategoryIds: merged.alcoholCategoryIds });
+  const usSalesTax = await usSalesTaxFor(sb, String(parts[0].loc));
+  const master = buildUpMenu(merged.input, { scope: 'master', platforms: allPlatforms, alcoholCategoryIds: merged.alcoholCategoryIds, flush: opts.flush === true, ...(usSalesTax ? { usSalesTax } : {}) });
   const own = buildUpMenu(site.input, { scope: 'master', platforms: storePlatforms(conn), alcoholCategoryIds: site.alcoholCategoryIds });
   const out = await outOfStockRefs(sb, String(conn.location_id), siteMaps);
   const store = buildUpMenu(site.input, { scope: 'store', platforms: storePlatforms(conn), outOfStockIds: out, alcoholCategoryIds: site.alcoholCategoryIds });
   const refsOut = (own.refs.itemRefs as string[]).filter((r) => out.includes(r));
   return {
-    master: master.payload, store: store.payload, msm: siteMaps.msm,
-    warnings: cardWarnings(own.warnings), refs: own.refs, counts: counts(own.payload), outRefs: refsOut,
+    master: master.payload, store: store.payload, msm: siteMaps.msm, flush: opts.flush === true,
+    warnings: cardWarnings(own.warnings), refs: { ...own.refs, rows: refRows(own.payload, siteMaps) }, counts: counts(own.payload), outRefs: refsOut,
   };
+}
+
+/** The US sales tax a US site's master menu carries (ST_P, docs: Taxes): the site's default rate
+ *  added on top, as a percentage. null for a site that is not in US dollars or has no such rate. */
+export async function usSalesTaxFor(sb: any, loc: string): Promise<{ rate: number } | null> {
+  const facts = await venueFacts(sb, loc);
+  if (String(facts.currency || '').toUpperCase() !== 'USD') return null;
+  try {
+    const { data } = await sb.from('tax_rates').select('rate, type, is_default, active').eq('location_id', loc).limit(100);
+    const r = (data || []).find((x: any) => x && x.active !== false && x.is_default === true && String(x.type) === 'exclusive')
+      || (data || []).find((x: any) => x && x.active !== false && String(x.type) === 'exclusive');
+    const n = Number(r?.rate);
+    if (!(n > 0)) return null;
+    return { rate: Math.round((n < 1 ? n * 100 : n) * 10000) / 10000 };
+  } catch { return null; }
+}
+
+/** What was sent, one row per entity, with the site's own id beside the ref (the refs CSV). */
+export function refRows(payload: any, maps: RefMaps) {
+  const back = (m: Map<string, string>) => { const r = new Map<string, string>(); for (const [k, v] of m) r.set(v, k); return r; };
+  const catBack = back(maps.category), grpBack = back(maps.group);
+  const local = (kind: string, ref: string): string => {
+    if (kind === 'category') return catBack.get(ref) || ref;
+    if (kind === 'option_group') {
+      if (ref.startsWith(VARIANT_GROUP_PREFIX)) { const id = ref.slice(VARIANT_GROUP_PREFIX.length); return `${VARIANT_GROUP_PREFIX}${maps.itemBack.get(id) || id}`; }
+      return grpBack.get(ref) || ref.replace(/^instr:/, '');
+    }
+    const part = ref.includes(OPTION_REF_SEPARATOR) ? ref.slice(ref.lastIndexOf(OPTION_REF_SEPARATOR) + 1) : ref;
+    return maps.itemBack.get(part) || maps.optionBack.get(part) || part;
+  };
+  const rows: Array<{ kind: string; name: string; ref: string; local_id: string }> = [];
+  for (const c of (payload.categories || [])) rows.push({ kind: 'category', name: str(c.name), ref: str(c.ref_id), local_id: local('category', str(c.ref_id)) });
+  for (const i of (payload.items || [])) rows.push({ kind: 'item', name: str(i.title), ref: str(i.ref_id), local_id: local('item', str(i.ref_id)) });
+  for (const g of (payload.option_groups || [])) rows.push({ kind: 'option_group', name: str(g.title), ref: str(g.ref_id), local_id: local('option_group', str(g.ref_id)) });
+  for (const o of (payload.options || [])) rows.push({ kind: 'option', name: str(o.title), ref: str(o.ref_id), local_id: local('option', str(o.ref_id)) });
+  return rows;
 }
 
 /** The fingerprint of the site's menu rows (migration 20270205b), or null. */
@@ -333,11 +378,24 @@ async function failMenu(sb: any, loc: string, sentence: string) {
  * both calls would be what was sent last). Returns { ok, request_ids, warnings, counts } or
  * { unchanged } or { preview }.
  */
-export async function startMenuPush(sb: any, conn: any, env: EnvGet, opts: { preview?: boolean; auto?: boolean } = {}) {
+export async function startMenuPush(sb: any, conn: any, env: EnvGet, opts: { preview?: boolean; auto?: boolean; flush?: boolean } = {}) {
   const loc = String(conn.location_id);
   if (!opts.preview && busy(conn)) throw new UpUserError(MENU_BUSY_SENTENCE, 409);
-  const plan = await buildMenuPlan(sb, conn);
+  const plan = await buildMenuPlan(sb, conn, { flush: !opts.auto && opts.flush === true });
   if (opts.preview) return { ok: true, preview: true, warnings: plan.warnings, counts: plan.counts, msm: plan.msm };
+  // A store call flushes the store: an empty one would empty the live store (review fault 4).
+  const storeItems = Array.isArray(plan.store?.items) ? plan.store.items.length : 0;
+  if (!storeItems) {
+    await failMenu(sb, loc, MENU_EMPTY_SENTENCE);
+    throw new UpUserError(MENU_EMPTY_SENTENCE, 400);
+  }
+  // The automatic push never drops more than half the items last sent; a person can, from the card.
+  const lastSent = Array.isArray(conn.menu_refs?.itemRefs) ? conn.menu_refs.itemRefs.length : 0;
+  if (opts.auto && lastSent && storeItems < lastSent * AUTO_MENU_MIN_SHARE) {
+    const sentence = `The menu would go from ${lastSent} items to ${storeItems}, so it was not sent by itself. If that is right, press Push menu.`;
+    await failMenu(sb, loc, sentence);
+    return { ok: false, held: true, error: sentence, request_ids: [], warnings: plan.warnings };
+  }
   const client = upClientFor(conn, env);
   const fingerprint = await upMenuFingerprint(sb, loc);
   const masterKey = catalogPayloadKey(plan.master);
@@ -676,8 +734,14 @@ export async function handleEvent(sb: any, env: EnvGet, row: any): Promise<strin
   switch (event) {
     case 'order_placed': {
       const conn = row.location_id ? await connectionFor(sb, row.location_id) : await connectionForStore(sb, parsed.storeRef, row.biz_id);
-      if (!conn) throw new Error(`No ServOS site is connected to the UrbanPiper store ${parsed.storeRef || '(none)'}.`);
+      if (!conn) throw new Error(`${NO_STORE_PREFIX} ${parsed.storeRef || '(none)'}.`);
+      if (!row.location_id) await sb.from('urbanpiper_events').update({ location_id: conn.location_id }).eq('id', row.id);
       const out = await ingestUpOrder(sb, conn, body);
+      // ServOS accepts by itself for the platforms the site chose (policy.auto_accept)
+      if (out.isNew && out.status === 'prep' && autoAcceptFor(conn)[str(parsed.channel)]) {
+        const { data: link } = await sb.from('urbanpiper_order_links').select('*').eq('ref', out.ref).maybeSingle();
+        if (link && !link.platform_accepted) await sendOrderAction(sb, env, link, 'accept', { prepMinutes: conn.default_prep_minutes });
+      }
       return `order ${out.ref} ${out.isNew ? 'new' : 'again'} ${out.status}`;
     }
     case 'order_status_update': { const r = await applyUpStatus(sb, parsed); return `order ${r.ref} ${r.status || '-'}${r.alert ? ' alert' : ''}`; }
@@ -755,6 +819,8 @@ export async function handleEvent(sb: any, env: EnvGet, row: any): Promise<strin
   }
 }
 
+const NO_STORE_PREFIX = 'No ServOS site is connected to the UrbanPiper store';
+
 /** Process a stored event and record the outcome. Never throws. */
 export async function processEvent(sb: any, env: EnvGet, row: any): Promise<{ ok: boolean; note: string }> {
   const attempts = (Number(row.attempts) || 0) + 1;
@@ -762,13 +828,43 @@ export async function processEvent(sb: any, env: EnvGet, row: any): Promise<{ ok
   try {
     const note = await handleEvent(sb, env, row);
     const skipped = note === 'ignored';
-    await sb.from('urbanpiper_events').update({ status: skipped ? 'skipped' : 'processed', processed_at: nowIso(), error: null, attempts }).eq('id', row.id);
+    await sb.from('urbanpiper_events').update({ status: skipped ? 'skipped' : 'processed', processed_at: nowIso(), error: null, attempts, failed_final: false }).eq('id', row.id);
     return { ok: true, note };
   } catch (e) {
     const msg = errText(e).slice(0, 500);
     console.warn('[urbanpiper] event', row.id, row.event_type, 'failed:', msg);
     try { await sb.from('urbanpiper_events').update({ status: 'error', error: msg, attempts }).eq('id', row.id); } catch { /* reconcile sees it */ }
+    if (row.event_type === 'order_placed' && attempts >= UP_WEBHOOK_TRIES && row.failed_final !== true) {
+      try { await orderFailed(sb, { ...row, attempts }, msg); } catch (e2) { console.warn('[urbanpiper] order failure alert:', errText(e2)); }
+    }
     return { ok: false, note: msg };
+  }
+}
+
+/**
+ * An order UrbanPiper sent that ServOS could not take, after UrbanPiper's last delivery: marked
+ * failed_final (the watchdog's up_order_failed pages), and an urgent activity entry at the site, or
+ * when no site has the store, at every site of the same UrbanPiper business.
+ */
+export async function orderFailed(sb: any, row: any, msg: string) {
+  await sb.from('urbanpiper_events').update({ failed_final: true }).eq('id', row.id);
+  const parsed: any = parseUpWebhook('order_placed', row.payload || {});
+  const platform = parsed.channel ? channelName(parsed.channel) : 'A delivery app';
+  let sites: string[] = row.location_id ? [String(row.location_id)] : [];
+  const unknownStore = msg.startsWith(NO_STORE_PREFIX);
+  if (!sites.length && row.biz_id) {
+    const { data } = await sb.from('urbanpiper_connections').select('location_id').eq('biz_id', String(row.biz_id)).limit(50);
+    sites = (data || []).map((c: any) => String(c.location_id));
+  }
+  for (const loc of sites) {
+    await sb.from('activity_events').insert({
+      location_id: loc, kind: 'ops', severity: 'urgent',
+      title: `A ${platform} order could not be taken`,
+      body: unknownStore
+        ? `UrbanPiper sent a ${platform} order for a store ServOS does not know (${parsed.storeRef || 'no store'}). It is not on any POS. Check the order on the ${platform} tablet, and the store in UrbanPiper.`
+        : `UrbanPiper sent ${platform} order ${parsed.upOrderId ?? ''} and ServOS could not take it. It is not on the POS. Check the order on the ${platform} tablet.`,
+      ref_type: 'order', ref_id: parsed.ref || null,
+    });
   }
 }
 
@@ -788,10 +884,10 @@ export async function recordEvent(sb: any, input: { event: string | null; bizId:
   const { data, error } = await sb.from('urbanpiper_events').upsert(row, { onConflict: 'dedupe_key', ignoreDuplicates: true }).select('*');
   if (error) throw new Error(`urbanpiper_events could not be written: ${error.message || error}`);
   const inserted = Array.isArray(data) ? data[0] : data;
-  if (inserted) return { row: inserted, duplicate: false, parsed };
+  if (inserted) return { row: inserted, duplicate: false, parsed, loc, processed: false };
   const { data: prior } = await sb.from('urbanpiper_events').select('*').eq('dedupe_key', key).maybeSingle();
   const stale = prior && !prior.processed_at && nowMs() - (Date.parse(prior.received_at || '') || 0) > 20_000;
-  return { row: stale ? prior : null, duplicate: true, parsed };
+  return { row: stale ? prior : null, duplicate: true, parsed, loc: loc || prior?.location_id || null, processed: !!prior?.processed_at };
 }
 
 /** The reconcile run: every event not processed yet (oldest first), past the webhook's own grace. */
@@ -913,7 +1009,7 @@ export async function connectionStatus(sb: any, conn: any, env: EnvGet) {
     },
     stock: { last_push_at: conn.stock_pushed_at ?? null, errors: conn.stock_errors || [], waiting_to_resend: !!conn.stock_dirty },
     policy: {
-      platform_accepts: platformAcceptsFor(conn), default_prep_minutes: conn.default_prep_minutes,
+      platform_accepts: platformAcceptsFor(conn), auto_accept: autoAcceptFor(conn), default_prep_minutes: conn.default_prep_minutes,
       auto_print_receipt: conn.auto_print_receipt !== false, menu_ids: conn.menu_ids || [],
       alcohol_category_ids: Array.isArray(conn.alcohol_category_ids) ? conn.alcohol_category_ids : null,
     },
@@ -921,8 +1017,83 @@ export async function connectionStatus(sb: any, conn: any, env: EnvGet) {
     webhooks: { ok: !!conn.webhooks?.ok, registered_at: conn.webhooks?.registered_at || null, missing: conn.webhooks?.missing || [...UP_WEBHOOK_EVENTS], error: conn.webhooks?.error || null },
     last_order_at: conn.last_order_at ?? null, last_event_at: conn.last_event_at ?? null, last_reconcile_at: conn.last_reconcile_at ?? null,
     events_waiting: waiting,
+    alerts: await deviceAlerts(sb, conn),
     connected_at: conn.connected_at ?? null,
   };
+}
+
+/** A platform is off for this site when the platform turned it off or unlinked it (not our pause). */
+export function platformsOff(conn: any): Array<{ code: string; state: string; at: string | null }> {
+  const ours = new Set(Array.isArray(conn?.paused?.platforms) ? conn.paused.platforms : []);
+  const out: Array<{ code: string; state: string; at: string | null }> = [];
+  for (const [code, p] of Object.entries(conn?.platforms || {}) as Array<[string, any]>) {
+    if (!p) continue;
+    if (p.state === 'not_linked' || (p.state === 'paused' && !ours.has(code))) out.push({ code, state: p.state, at: p.updated_at || p.at || null });
+  }
+  return out;
+}
+
+/**
+ * What the POS shows as a banner (device_status alerts): plain sentences naming the platform.
+ *   platform_off   a platform turned ordering off or unlinked the site (not our own pause)
+ *   order_failed   an order that could not be taken, or a status the platform refused for good
+ *   menu_failed    the last menu push failed
+ */
+export async function deviceAlerts(sb: any, conn: any) {
+  const alerts: Array<{ kind: string; message: string; at: string | null }> = [];
+  if (!conn) return alerts;
+  for (const p of platformsOff(conn)) {
+    const name = channelName(p.code);
+    alerts.push({ kind: 'platform_off', at: p.at, message: p.state === 'not_linked' ? `${name} is no longer linked to this site. No ${name} orders will come in.` : `${name} has turned ordering off for this site. No ${name} orders will come in until it is back on.` });
+  }
+  const since = new Date(nowMs() - 24 * 60 * 60_000).toISOString();
+  try {
+    const { data: lost } = await sb.from('urbanpiper_events').select('payload, received_at').eq('location_id', conn.location_id).eq('failed_final', true).is('processed_at', null).gte('received_at', since).limit(20);
+    for (const e of (lost || [])) {
+      const parsed: any = parseUpWebhook('order_placed', e.payload || {});
+      const name = parsed.channel ? channelName(parsed.channel) : 'A delivery app';
+      alerts.push({ kind: 'order_failed', at: e.received_at || null, message: `A ${name} order could not be taken. Check the order on the ${name} tablet.` });
+    }
+    const { data: refused } = await sb.from('urbanpiper_order_links').select('ref, channel_name, push_action, updated_at').eq('location_id', conn.location_id).eq('push_error_final', true).gte('updated_at', since).limit(20);
+    for (const l of (refused || [])) {
+      const name = l.channel_name || 'The delivery app';
+      alerts.push({ kind: 'order_failed', at: l.updated_at || null, message: `${name} did not take the change to order ${l.ref}. Check the order on the ${name} tablet.` });
+    }
+  } catch { /* the banner is a help, never a failure */ }
+  if (conn.menu_state === 'failed') alerts.push({ kind: 'menu_failed', at: conn.menu_step_at || conn.menu_last_push_at || null, message: `The menu did not reach the delivery apps. ${conn.menu_error || 'Push the menu again from the Back Office.'}` });
+  return alerts;
+}
+
+/**
+ * Turn a site off at UrbanPiper before it is forgotten (disconnect, and the org wipe): ordering off on
+ * every platform of its store, our webhooks off when no other site of the business is connected,
+ * then the connection row removed. Best effort: what could not be done is returned, never thrown.
+ */
+export async function turnOffSite(sb: any, conn: any, env: EnvGet): Promise<{ store_off: boolean; webhooks_off: number; problems: string[] }> {
+  const out = { store_off: false, webhooks_off: 0, problems: [] as string[] };
+  if (!conn) return out;
+  let client: any = null;
+  try { client = upClientFor(conn, env, { rateLimitBudgetMs: 0 }); } catch (e) { out.problems.push(errText(e)); }
+  const platforms = storePlatforms(conn);
+  if (client && platforms.length) {
+    try {
+      await client.storeAction(storeTogglePayload({ locationRefId: conn.store_ref, platforms, action: 'disable', reasonCode: 'other', reason: 'Disconnected from ServOS', nowMs: nowMs() }));
+      out.store_off = true;
+    } catch (e) { out.problems.push(`The store could not be turned off: ${errText(e)}`); }
+  }
+  try {
+    const { data: same } = await sb.from('urbanpiper_connections').select('location_id').eq('biz_id', String(conn.biz_id)).limit(50);
+    const alone = !(same || []).some((r: any) => String(r.location_id) !== String(conn.location_id));
+    if (alone && client && conn.webhooks?.ids) {
+      for (const id of Object.values(conn.webhooks.ids)) {
+        if (id == null) continue;
+        try { const cur = await client.getWebhook(id as any); await client.deactivateWebhook(id as any, cur); out.webhooks_off++; }
+        catch (e) { out.problems.push(`A webhook could not be turned off: ${errText(e)}`); }
+      }
+    }
+  } catch (e) { out.problems.push(errText(e)); }
+  await sb.from('urbanpiper_connections').delete().eq('location_id', String(conn.location_id));
+  return out;
 }
 
 export { upEventType };

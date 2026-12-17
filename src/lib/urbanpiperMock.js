@@ -64,7 +64,7 @@ export function createUrbanpiperMock({ now = () => Date.now(), wait = 250, start
     platforms: {},
     menu: { state: 'none', step: null, last_push_at: null, done_at: null, error: null, counts: {}, errors: [], warnings: [], publish: {}, auto: true },
     stock: { last_push_at: null, errors: [], waiting_to_resend: false },
-    policy: { platform_accepts: { deliveroo: true, justeat: true, ubereats: false }, default_prep_minutes: 20, auto_print_receipt: true, menu_ids: [], alcohol_category_ids: null },
+    policy: { platform_accepts: { deliveroo: true, justeat: true, ubereats: false }, default_prep_minutes: 20, auto_print_receipt: true, menu_ids: [], alcohol_category_ids: null, auto_accept: {} },
     paused: null,
     webhooks: { ok: false, registered_at: null, missing: [], error: null },
     last_order_at: null,
@@ -146,7 +146,24 @@ export function createUrbanpiperMock({ now = () => Date.now(), wait = 250, start
       switch (body.action) {
         case 'status': return { ok: true, status: statusView() };
         case 'device_status':
-          return { ok: true, connected: s.connected, auto_print_receipt: s.connected ? s.policy.auto_print_receipt !== false : false, default_prep_minutes: s.connected ? s.policy.default_prep_minutes : null, paused: s.paused };
+          return {
+            ok: true, connected: s.connected, auto_print_receipt: s.connected ? s.policy.auto_print_receipt !== false : false,
+            default_prep_minutes: s.connected ? s.policy.default_prep_minutes : null, paused: s.paused,
+            // Round 2: what is wrong, in plain sentences naming the platform
+            alerts: s.connected ? Object.entries(s.platforms).filter(([, p]) => p.state === 'not_linked')
+              .map(([code]) => ({ kind: 'platform_off', message: `${NAMES[code] || code} has switched your store off. Check it in UrbanPiper.`, at: iso(now()) }))
+              .concat(s.menu.state === 'failed' ? [{ kind: 'menu_failed', message: 'The menu did not go to UrbanPiper. Open 3rd Party orders in the Back Office.', at: iso(now()) }] : []) : [],
+          };
+        case 'menu_refs':
+          return {
+            ok: true,
+            rows: s.menuSent ? [
+              ...MOCK_CATEGORIES.map((c) => ({ kind: 'category', name: c.name, ref: c.id, local_id: c.id })),
+              ...MOCK_REFS.items.map((it) => ({ kind: 'item', name: it.name, ref: it.id, local_id: it.id })),
+              { kind: 'option_group', name: 'Milk', ref: 'grp-milk', local_id: 'grp-milk' },
+              { kind: 'option', name: 'Oat milk', ref: 'grp-milk~opt-oat', local_id: 'opt-oat' },
+            ] : [],
+          };
         case 'connect':
           if (!String(body.biz_id || '').trim()) throw httpError('Type the UrbanPiper business id (Biz Id).');
           connect(body.biz_id, body.api_username && body.api_key);

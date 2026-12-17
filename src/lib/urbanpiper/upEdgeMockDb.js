@@ -70,12 +70,27 @@ class Query {
   neq(c, v) { this.f.push((r) => r[c] !== v); return this; }
   in(c, l) { this.f.push((r) => l.map(String).includes(String(r[c]))); return this; }
   is(c, v) { this.f.push((r) => (v === null ? r[c] == null : r[c] === v)); return this; }
-  not(c, op, v) { if (op !== 'is' || v !== null) throw new Error(`mock: not(${c},${op})`); this.f.push((r) => r[c] != null); return this; }
+  not(c, op, v) {
+    if (op === 'is' && v === null) { this.f.push((r) => r[c] != null); return this; }
+    if (op === 'in') { const list = String(v).replace(/^\(|\)$/g, '').split(',').map((x) => x.trim()); this.f.push((r) => !list.includes(String(r[c]))); return this; }
+    throw new Error(`mock: not(${c},${op})`);
+  }
   lt(c, v) { this.f.push((r) => r[c] != null && cmp(r[c], v) < 0); return this; }
   lte(c, v) { this.f.push((r) => r[c] != null && cmp(r[c], v) <= 0); return this; }
   gt(c, v) { this.f.push((r) => r[c] != null && cmp(r[c], v) > 0); return this; }
   gte(c, v) { this.f.push((r) => r[c] != null && cmp(r[c], v) >= 0); return this; }
-  ilike(c, v) { this.f.push((r) => String(r[c] ?? '').toLowerCase() === String(v).toLowerCase()); return this; }
+  // real ILIKE: % and _ are wildcards, a backslash makes the next character itself
+  ilike(c, v) {
+    let re = '';
+    const pat = String(v);
+    for (let i = 0; i < pat.length; i++) {
+      const ch = pat[i];
+      if (ch === '\\' && i + 1 < pat.length) { re += pat[++i].replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); continue; }
+      if (ch === '%') re += '.*'; else if (ch === '_') re += '.'; else re += ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }
+    const rx = new RegExp(`^${re}$`, 'i');
+    this.f.push((r) => rx.test(String(r[c] ?? ''))); return this;
+  }
   or(expr) {
     const parts = String(expr).split(',').map((p) => { const [c, op, ...rest] = p.split('.'); if (op !== 'eq') throw new Error(`mock or ${expr}`); return [c, rest.join('.')]; });
     this.f.push((r) => parts.some(([c, v]) => String(r[c]) === v)); return this;

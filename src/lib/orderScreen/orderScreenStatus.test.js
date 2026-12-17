@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 
 import {
   CHANNELS, ORDER_TYPES, STEPS, BUCKETS, DEFAULT_LABELS, DEFAULT_SETTINGS, DEFAULT_THEME,
-  channelKeyOf, orderTypeKey, formatOrderName, orderNumberOf, channelLabel, courierLabel,
+  channelKeyOf, channelsForVenue, orderTypeKey, formatOrderName, orderNumberOf, channelLabel, courierLabel,
   newDisplayTemplate, newSection, normaliseDisplay, validateDisplay, evaluateOrder,
   rowFromFeed, visibleRows, sortRows, normalisePairCode, friendlyPairError, isAbsentError,
   sampleOrders, lastSeenLabel, contrastRatio, MIN_LARGE_CONTRAST, resolveNumberClashes,
@@ -102,7 +102,48 @@ test('channelKeyOf maps delivery apps through HubRise', () => {
   for (const c of ['Uber Eats', 'UberEats', 'uber_eats']) assert.equal(channelKeyOf('hubrise', c), 'ubereats', c);
   for (const c of ['Just Eat', 'JUST-EAT']) assert.equal(channelKeyOf('hubrise', c), 'justeat', c);
   for (const c of ['HubRise', null, 'Takeaway.com']) assert.equal(channelKeyOf('hubrise', c), 'other_app', String(c));
-  for (const c of ['Deliveroo', 'Uber Eats', 'Just Eat', 'DoorDash', null]) assert.equal(channelKeyOf('delivery_app', c), channelKeyOf('hubrise', c), `delivery_app ${c}`);
+  for (const c of ['Deliveroo', 'Uber Eats', 'Just Eat', 'DoorDash', 'Grubhub', null]) assert.equal(channelKeyOf('delivery_app', c), channelKeyOf('hubrise', c), `delivery_app ${c}`);
+});
+
+test('channelKeyOf: DoorDash and Grubhub have their own keys (17 Dec 2026, _osd_channel_key in 20270205a)', () => {
+  for (const c of ['DoorDash', 'doordash', 'Door Dash', 'DOOR-DASH']) assert.equal(channelKeyOf('delivery_app', c), 'doordash', c);
+  for (const c of ['Grubhub', 'GrubHub', 'grub_hub']) assert.equal(channelKeyOf('delivery_app', c), 'grubhub', c);
+  for (const c of ['Foodhub', 'Takeaway.com', null]) assert.equal(channelKeyOf('delivery_app', c), 'other_app', String(c));
+  assert.equal(channelKeyOf('pos', 'DoorDash'), 'till');
+  assert.equal(channelLabel({ channel: 'doordash' }), 'DoorDash');
+  assert.equal(channelLabel({ channel: 'grubhub' }), 'Grubhub');
+  // A saved section that ticks the new keys keeps them.
+  const d = normaliseDisplay({ name: 'X', sections: [{ id: 's1', title: 'Apps', channels: ['doordash', 'grubhub', 'bogus'], orderTypes: ['delivery'], statuses: ['ready'] }] });
+  assert.deepEqual(d.sections[0].channels, ['doordash', 'grubhub']);
+});
+
+test('channelsForVenue: Deliveroo and Just Eat never at a US venue, DoorDash and Grubhub never at a UK one', () => {
+  const us = channelsForVenue(true).map(c => c.key);
+  const uk = channelsForVenue(false).map(c => c.key);
+  for (const k of ['deliveroo', 'justeat']) { assert.ok(!us.includes(k), `US ${k}`); assert.ok(uk.includes(k), `UK ${k}`); }
+  for (const k of ['doordash', 'grubhub']) { assert.ok(us.includes(k), `US ${k}`); assert.ok(!uk.includes(k), `UK ${k}`); }
+  for (const k of ['till', 'kiosk', 'online', 'qr', 'catering', 'ubereats', 'other_app', 'ezcater']) {
+    assert.ok(us.includes(k) && uk.includes(k), `both ${k}`);
+  }
+  // The default reads the venue this screen is on (GBP when nothing is set).
+  assert.deepEqual(channelsForVenue().map(c => c.key), uk);
+  // A new screen's delivery section takes the venue country's apps only.
+  const usTpl = newDisplayTemplate(true).sections[2].channels;
+  const ukTpl = newDisplayTemplate(false).sections[2].channels;
+  assert.deepEqual(usTpl, ['ubereats', 'doordash', 'grubhub', 'other_app', 'ezcater', 'till', 'online', 'catering']);
+  assert.deepEqual(ukTpl, ['deliveroo', 'ubereats', 'justeat', 'other_app', 'ezcater', 'till', 'online', 'catering']);
+  // The preview samples name the venue country's apps only.
+  const names = (us) => sampleOrders(NOW, us).map(o => o.customer?.channel).filter(Boolean);
+  assert.deepEqual(names(true), ['DoorDash', 'Uber Eats', 'Grubhub']);
+  assert.deepEqual(names(false), ['Deliveroo', 'Uber Eats', 'Just Eat']);
+  for (const o of sampleOrders(NOW, true).filter(x => x.customer?.channel)) {
+    assert.equal(o.source, 'delivery_app');
+    assert.equal(o.customer.provider, 'urbanpiper');
+  }
+  // Every US sample still lands in the US template.
+  const tpl = newDisplayTemplate(true);
+  const rows = sampleOrders(NOW, true).map(o => evaluateOrder(o, tpl, NOW)).filter(r => r.visible).map(r => r.row);
+  assert.deepEqual(rows.filter(r => ['doordash', 'grubhub', 'ubereats'].includes(r.channel)).map(r => r.channel).sort(), ['doordash', 'grubhub', 'ubereats']);
 });
 
 test('channelKeyOf maps venue channels and the till', () => {
@@ -660,8 +701,8 @@ test('preview never blank: every template section shows sample orders', () => {
   const byKey = Object.fromEntries(rows.map(r => [r.key, r]));
   assert.equal(byKey.R1049.name, null);
   assert.equal(byKey.R1049.number, '49');
-  assert.equal(byKey['HR-a1b2c3'].number, 'A7F3');
-  assert.equal(byKey['HR-a1b2c3'].name, null, 'delivery section shows number only');
+  assert.equal(byKey['UP-a1b2c3'].number, 'A7F3');
+  assert.equal(byKey['UP-a1b2c3'].name, null, 'delivery section shows number only');
   assert.equal(byKey.R1044, undefined, 'a collected sample leaves at once with the default linger');
   // A venue that chooses a grace period still sees it.
   const keptRows = samples.map(o => evaluateOrder(o, { ...tpl, settings: { ...tpl.settings, lingerMinutes: 2 } }, NOW)).filter(r => r.visible).map(r => r.row);

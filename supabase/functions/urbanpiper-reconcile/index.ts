@@ -11,7 +11,8 @@
 //      b. webhooks that did not fit UrbanPiper's 5 a minute
 //      c. the menu push: move on a step whose callback came, or give up after 10 minutes with a
 //         plain sentence
-//      d. order statuses that did not reach UrbanPiper, sent again
+//      d. order statuses that did not reach UrbanPiper, sent again (5 tries at most, never a refusal),
+//         and what the POS did that UrbanPiper never heard (the POS call was lost)
 //      e. sold out items: a failed instant push is a full resync; otherwise only the difference
 //      f. the menu follows ServOS by itself (the HubRise rules: only once Push menu was pressed, not
 //         switched off, a still menu for 90 seconds, nothing sent when nothing changed)
@@ -21,7 +22,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import {
   processWaitingEvents, maybeReplay, registerWebhooks, checkMenuPush, syncStock, autoMenu,
 } from '../_shared/urbanpiper-sync.ts';
-import { retryFailedPushes } from '../_shared/urbanpiper-status.ts';
+import { retryFailedPushes, resendLostPushes } from '../_shared/urbanpiper-status.ts';
 import { connectionFor, patchConnection, nowIso, nowMs } from '../_shared/urbanpiper-ingest.ts';
 import { cors, json, env } from '../_shared/urbanpiper-http.ts';
 
@@ -63,6 +64,7 @@ Deno.serve(async (req: Request) => {
     } catch (e) { r.webhooks = `failed: ${msg(e)}`; }
     try { r.menu_push = await checkMenuPush(sb, await fresh(), env); } catch (e) { r.menu_push = `failed: ${msg(e)}`; }
     try { r.statuses = await retryFailedPushes(sb, env, loc); } catch (e) { r.statuses = `failed: ${msg(e)}`; }
+    try { r.lost_statuses = await resendLostPushes(sb, env, loc); } catch (e) { r.lost_statuses = `failed: ${msg(e)}`; }
     try { r.stock = await syncStock(sb, await fresh(), env); } catch (e) { r.stock = `failed: ${msg(e)}`; }
     try { r.menu = await autoMenu(sb, await fresh(), env, budget); } catch (e) { r.menu = `failed: ${msg(e)}`; }
     results.push(r);

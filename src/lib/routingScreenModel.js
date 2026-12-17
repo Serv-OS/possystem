@@ -86,7 +86,7 @@ export function liveTickCount(routingEntry, parentMap) {
  *   nowhereCount listed items and sizes that no centre takes
  *   nowhereNames the first few of them, for the sentence
  *   optionOnlyCount option only items (never listed: they print with their item)
- *   fallbackCentre where kiosk, online, QR, HubRise and catering orders send them
+ *   fallbackCentre where kiosk, online, QR, delivery app and catering orders send them
  * }
  * A category node is {
  *   id, cat, label, icon, depth,
@@ -133,7 +133,7 @@ export function buildRoutingScreen({ centreId, centres, routing, categories, men
   });
 
   // The category stage for one menu item, as a line that carries only its id: the shape
-  // HubRise and ezCater send, which looks everything up in the menu. A till line and a
+  // the delivery apps and ezCater send, which looks everything up in the menu. A POS line and a
   // kiosk line stamp the same category (the product's, for a size), so they agree.
   let nowhereCount = 0;
   const nowhereNames = [];
@@ -377,8 +377,8 @@ export function clickItem({ centreId, routing, productId, sizeIds, targetId, wan
  * The once per page sentence when something goes to no center, or null. Names the first few,
  * so the owner can find them:
  *   "3 items do not print or show at any center when rung up on a till: Gift Card, Chai Latte
- *    and Tote Bag. Kiosk, online, QR, HubRise and catering orders send them to KDS drinks."
- * A till sends such an item nowhere; kiosk, online, QR, HubRise and catering orders send it
+ *    and Tote Bag. Kiosk, online, QR, delivery app and catering orders send them to KDS drinks."
+ * A POS sends such an item nowhere; kiosk, online, QR, delivery app and catering orders send it
  * to channelFallbackCentre (routeKioskOrderPrints in store/index.js).
  */
 export function nowhereNotice(screen, nameOfCentre) {
@@ -390,6 +390,6 @@ export function nowhereNotice(screen, nameOfCentre) {
   const lead = `${countOf(n, 'item does', 'items do')} not print or show at any center when rung up on a POS${list}.`;
   const fb = screen.fallbackCentre;
   if (!fb) return lead;
-  return `${lead} Kiosk, online, QR, HubRise and catering orders send ${n === 1 ? 'it' : 'them'} to ${nameOfCentre(fb.id) || fb.name || 'the first center'}.`;
+  return `${lead} Kiosk, online, QR, delivery app and catering orders send ${n === 1 ? 'it' : 'them'} to ${nameOfCentre(fb.id) || fb.name || 'the first center'}.`;
 }
 

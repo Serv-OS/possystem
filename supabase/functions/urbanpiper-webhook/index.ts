@@ -13,7 +13,8 @@
 //   4. then process it (EdgeRuntime.waitUntil). Whatever is not processed, the reconcile run
 //      (urbanpiper-reconcile, every 2 minutes) processes.
 // Never 422 (UrbanPiper never retries a 422). A database we cannot write to answers 503, which
-// UrbanPiper retries. A body we cannot read is stored as text and answered 200 (it will not get
+// UrbanPiper retries. So does an order for a store no ServOS site has (it is stored, tried, and after
+// UrbanPiper's last try the business's sites are told and the watchdog pages). A body we cannot read is stored as text and answered 200 (it will not get
 // better by being sent again).
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
@@ -46,6 +47,14 @@ Deno.serve(async (req: Request) => {
   } catch (e) {
     console.warn('[urbanpiper-webhook] could not store:', e instanceof Error ? e.message : e);
     return json({ ok: false, error: 'try again' }, 503);
+  }
+  // An order for a store no ServOS site has (review fault 5): never acked and lost. It is tried here
+  // and now, and answered 503 while it fails, so UrbanPiper delivers it again (4 times) and shows it
+  // as failed; after its last try the sites of the business are told and the watchdog pages.
+  if (event === 'order_placed' && stored.parsed?.upOrderId != null && !stored.loc && !stored.processed) {
+    const r = stored.row ? await processEvent(sb, env, stored.row) : { ok: false };
+    if (!r.ok) return json({ ok: false, error: 'This store is not connected to ServOS.' }, 503);
+    return json(upOrderAck(stored.parsed.upOrderId));
   }
   if (stored.row && event && !body?.unreadable) background(processEvent(sb, env, stored.row));
 

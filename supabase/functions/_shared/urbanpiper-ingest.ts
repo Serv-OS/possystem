@@ -28,6 +28,7 @@ import {
 import { channelCheckId } from './deliveryApp.js';
 import { phoneMatchKey, phoneRegionFromCurrency } from './phoneKey.js';
 import { readCustomerByPhone } from './customerPhoneRead.js';
+import { exactIlike } from './customerMergePlan.js';
 
 export const nowMs = () => Date.now();
 export const nowIso = () => new Date(Date.now()).toISOString();
@@ -77,6 +78,21 @@ export function platformAcceptsFor(conn: any): Record<string, boolean> {
   const set = conn?.platform_accepts && typeof conn.platform_accepts === 'object' ? conn.platform_accepts : {};
   for (const [k, v] of Object.entries(set)) out[str(k).toLowerCase()] = v === true;
   return out;
+}
+
+/** platform code -> true when ServOS accepts that platform's orders by itself (policy.auto_accept). */
+export function autoAcceptFor(conn: any): Record<string, boolean> {
+  const out: Record<string, boolean> = {};
+  const set = conn?.auto_accept && typeof conn.auto_accept === 'object' ? conn.auto_accept : {};
+  for (const [k, v] of Object.entries(set)) if (v === true) out[str(k).toLowerCase()] = true;
+  return out;
+}
+
+/** The platform has finished the order: Completed, or Dispatched by its own rider (a self delivery
+ *  Dispatched is our rider leaving, not the end). */
+export function platformFinished(state: unknown, deliveryType: unknown): boolean {
+  const st = str(state);
+  return st === 'Completed' || (st === 'Dispatched' && str(deliveryType) !== 'self');
 }
 
 // -- Multi site menu refs -----------------------------------------------------
@@ -231,6 +247,8 @@ export async function ingestUpOrder(sb: any, conn: any, payload: any): Promise<{
   const mapped = upOrderToQueueRow(payload, {
     locationId: loc, timeZone: facts.timeZone, phoneRegion: phoneRegionFromCurrency(facts.currency),
     platformAccepts: platformAcceptsFor(conn),
+    autoAccept: autoAcceptFor(conn),
+    defaultPrepMinutes: Number(conn.default_prep_minutes) || null,
   });
   const row = rowToVenueIds(mapped.row, maps);
   const link = mapped.link;
@@ -241,19 +259,23 @@ export async function ingestUpOrder(sb: any, conn: any, payload: any): Promise<{
   const { data: existingLink } = await sb.from('urbanpiper_order_links').select('*').eq('ref', ref).maybeSingle();
 
   // The queue status. A relay may come again (UrbanPiper retries, or re-sends after its circuit
-  // breaker) with a later state. Only two things move a row here: a cancel, and an order the platform
-  // accepted that the POS still shows as new (to the kitchen). Ready, Collected and the booking of the
-  // sale stay with staff (the one booking rule). A new row never starts past 'prep'.
+  // breaker) with a later state. On an existing row only a cancel, an acceptance (new to prep) and
+  // the platform's own finish (Completed, or Dispatched by the platform's rider: collected) move it,
+  // forward only. A NEW row arriving late in its life (review fault 8) starts where the platform is:
+  // Food Ready -> ready, Dispatched or Completed -> collected, so a finished order is never sent to
+  // the kitchen again; Acknowledged or Confirmed -> prep.
   const incoming = upStateToQueue(link.up_state) || 'received';
   const accepted = row.status === 'prep' || (incoming !== 'received' && incoming !== 'cancelled');
+  const finished = platformFinished(link.up_state, link.delivery_type);
   let status: string;
   if (existingRow) {
     if (incoming === 'cancelled') status = nextQueueStatus(existingRow.status, 'cancelled');
+    else if (finished) status = nextQueueStatus(existingRow.status, 'collected');
     else if (existingRow.status === 'received' && accepted) status = 'prep';
     else status = existingRow.status;
-  } else {
-    status = incoming === 'cancelled' ? 'cancelled' : (accepted ? 'prep' : 'received');
-  }
+  } else if (incoming === 'cancelled') status = 'cancelled';
+  else if (incoming === 'ready' || incoming === 'collected') status = incoming === 'collected' && !finished ? 'ready' : incoming;
+  else status = accepted ? 'prep' : 'received';
   // keep the POS's own notes on the customer block of an existing row (rider, replacedBy, ...)
   const customer = existingRow?.customer && typeof existingRow.customer === 'object'
     ? { ...existingRow.customer, ...row.customer }
@@ -274,15 +296,18 @@ export async function ingestUpOrder(sb: any, conn: any, payload: any): Promise<{
   }, { onConflict: 'ref' });
   if (lErr) throw new Error(`urbanpiper_order_links could not be written: ${lErr.message || lErr}`);
 
-  if (status === 'cancelled' && existingRow?.status !== 'cancelled') await voidUpSale(sb, loc, ref);
+  // a cancelled order never keeps a booked sale, whatever the row said before (review fault 1)
+  if (status === 'cancelled') await voidUpSale(sb, loc, ref);
 
   // An edited order: the platform sends the new order with modified_from. The old one is replaced.
   let voided: string | null = null;
   if (mapped.voidRef && mapped.voidRef !== ref) {
     voided = mapped.voidRef;
     const { data: old } = await sb.from('order_queue').select('ref, status, customer').eq('location_id', loc).eq('ref', voided).maybeSingle();
-    if (old && old.status !== 'cancelled') {
-      await sb.from('order_queue').update({ status: 'cancelled', customer: { ...(old.customer || {}), replacedBy: ref } }).eq('location_id', loc).eq('ref', voided);
+    if (old) {
+      // replacedBy first, then the cancel: the POS sees an edit, never a red cancel
+      if (old.customer?.replacedBy !== ref) await sb.from('order_queue').update({ customer: { ...(old.customer || {}), replacedBy: ref } }).eq('location_id', loc).eq('ref', voided);
+      if (old.status !== 'cancelled') await sb.from('order_queue').update({ status: 'cancelled' }).eq('location_id', loc).eq('ref', voided);
     }
     await voidUpSale(sb, loc, voided);
     await sb.from('urbanpiper_order_links').update({ up_state: 'Cancelled', last_state_at: nowIso(), updated_at: nowIso() }).eq('ref', voided);
@@ -301,10 +326,14 @@ export async function ingestUpOrder(sb: any, conn: any, payload: any): Promise<{
 }
 
 /**
- * order_status_update: the platform's state on the link (forward only), and on the queue row only
- * what the POS must act on: a cancel (cancelled, sale voided, alert), and an order accepted on the
- * platform's tablet that the POS still shows as new (it goes to the kitchen). Everything else stays
- * staff's to move (the sale books when staff press Collected, the one booking rule).
+ * order_status_update: the platform's state on the link (forward only, Cancelled always), and on the
+ * queue row what the POS must act on:
+ *   Cancelled             the row is cancelled and its sale voided (always, even when the row is
+ *                         gone or already cancelled: review fault 1), the cancel alert raised. An
+ *                         edit (modified_to) sets customer.replacedBy first and raises no alert.
+ *   Acknowledged/Confirmed on a row the POS still shows as new: to prep (accepted on the platform).
+ *   Completed, or Dispatched by the platform's rider: collected (forward only).
+ * customer.upState always carries the platform's words.
  */
 export async function applyUpStatus(sb: any, parsed: any): Promise<{ ref: string; status: string | null; alert: boolean }> {
   const ref = parsed.ref;
@@ -316,40 +345,49 @@ export async function applyUpStatus(sb: any, parsed: any): Promise<{ ref: string
   if (newState && (rank(newState) > rank(link.up_state) || newState === 'Cancelled')) {
     await sb.from('urbanpiper_order_links').update({ up_state: newState, last_state_at: nowIso(), updated_at: nowIso() }).eq('ref', ref);
   }
+  const cancel = parsed.queueStatus === 'cancelled';
+  if (cancel) await voidUpSale(sb, loc, ref);
   const { data: row } = await sb.from('order_queue').select('ref, status, customer').eq('location_id', loc).eq('ref', ref).maybeSingle();
   if (!row) return { ref, status: null, alert: false };
-  let alert = false;
-  if (parsed.queueStatus === 'cancelled' && row.status !== 'cancelled') {
-    const customer = { ...(row.customer || {}), upState: 'Cancelled', ...(parsed.modifiedTo ? { replacedBy: parsed.modifiedTo } : {}), ...(parsed.message ? { cancelReason: String(parsed.message).slice(0, 200) } : {}) };
-    await sb.from('order_queue').update({ status: 'cancelled', customer }).eq('location_id', loc).eq('ref', ref);
-    await voidUpSale(sb, loc, ref);
-    // an edit is not a cancel to warn about (the new order arrives on its own); our own cancel neither
-    if (!parsed.modifiedTo && !parsed.isModified && str(link.pushed_status) !== 'Cancelled') {
+  const edit = !!(parsed.modifiedTo || parsed.isModified);
+  const words = { upState: newState || row.customer?.upState || null };
+  if (cancel) {
+    if (row.status === 'cancelled') return { ref, status: 'cancelled', alert: false };
+    const customer = { ...(row.customer || {}), ...words, ...(parsed.message ? { cancelReason: String(parsed.message).slice(0, 200) } : {}) };
+    if (parsed.modifiedTo) {
+      // the new ref first, then the cancel: the POS shows "Replaced by order X", never a red cancel
+      await sb.from('order_queue').update({ customer: { ...customer, replacedBy: parsed.modifiedTo } }).eq('location_id', loc).eq('ref', ref);
+      await sb.from('order_queue').update({ status: 'cancelled' }).eq('location_id', loc).eq('ref', ref);
+    } else {
+      await sb.from('order_queue').update({ status: 'cancelled', customer }).eq('location_id', loc).eq('ref', ref);
+    }
+    let alert = false;
+    if (!edit && str(link.pushed_status) !== 'Cancelled') {
       alert = true;
       await raiseCancelAlert(sb, loc, ref, link.channel_name || 'The delivery app', row.customer?.collectionCode || null, parsed.message || null);
     }
     return { ref, status: 'cancelled', alert };
   }
-  if (parsed.queueStatus === 'prep' && row.status === 'received') {
-    await sb.from('order_queue').update({ status: 'prep', customer: { ...(row.customer || {}), upState: newState, platformAccepted: true } }).eq('location_id', loc).eq('ref', ref);
-    return { ref, status: 'prep', alert };
+  let status = row.status;
+  if (platformFinished(newState, link.delivery_type)) status = nextQueueStatus(row.status, 'collected');
+  else if (parsed.queueStatus === 'prep' && row.status === 'received') status = 'prep';
+  const customer = { ...(row.customer || {}), ...words, ...(status === 'prep' && row.status === 'received' ? { platformAccepted: true } : {}) };
+  if (status !== row.status || customer.upState !== row.customer?.upState) {
+    await sb.from('order_queue').update({ ...(status !== row.status ? { status } : {}), customer }).eq('location_id', loc).eq('ref', ref);
   }
-  if (newState && row.customer?.upState !== newState && rank(newState) > rank(row.customer?.upState)) {
-    await sb.from('order_queue').update({ customer: { ...(row.customer || {}), upState: newState } }).eq('location_id', loc).eq('ref', ref);
-  }
-  return { ref, status: row.status, alert };
+  return { ref, status, alert: false };
 }
 
-/** rider_status_update: the rider on the link and on the order card. */
+/** rider_status_update: the rider on the link and on the order card (customer.rider). */
 export async function applyUpRider(sb: any, parsed: any) {
   const ref = parsed.ref;
   if (!ref) throw new Error('rider_status_update with no order id');
   const { data: link } = await sb.from('urbanpiper_order_links').select('ref, location_id').eq('ref', ref).maybeSingle();
   if (!link) throw new Error(`no order ${ref} yet`);
-  const rider = { state: parsed.state, mode: parsed.mode, name: parsed.rider?.name || null, phone: parsed.rider?.phone || null, at: parsed.lastAt ? new Date(parsed.lastAt).toISOString() : nowIso() };
-  await sb.from('urbanpiper_order_links').update({ rider, updated_at: nowIso() }).eq('ref', ref);
+  const rider = { state: parsed.state || null, name: parsed.rider?.name || null, phone: parsed.rider?.phone || null, at: parsed.lastAt ? new Date(parsed.lastAt).toISOString() : nowIso() };
+  await sb.from('urbanpiper_order_links').update({ rider: { ...rider, mode: parsed.mode || null }, updated_at: nowIso() }).eq('ref', ref);
   const { data: row } = await sb.from('order_queue').select('customer').eq('location_id', link.location_id).eq('ref', ref).maybeSingle();
-  if (row) await sb.from('order_queue').update({ customer: { ...(row.customer || {}), rider: { state: rider.state, name: rider.name } } }).eq('location_id', link.location_id).eq('ref', ref);
+  if (row) await sb.from('order_queue').update({ customer: { ...(row.customer || {}), rider } }).eq('location_id', link.location_id).eq('ref', ref);
 }
 
 // -- CRM ----------------------------------------------------------------------
@@ -381,7 +419,7 @@ export async function upsertUpCustomer(sb: any, loc: string, row: any, opts?: { 
     existing = data || null;
   }
   if (!existing && email) {
-    const { data } = await sb.from('customers').select(COLS).eq('org_id', orgId).ilike('email', email).is('deleted_at', null).maybeSingle();
+    const { data } = await sb.from('customers').select(COLS).eq('org_id', orgId).ilike('email', exactIlike(email)).is('deleted_at', null).maybeSingle();
     existing = data || null;
   }
   let customerId: string | null = null;

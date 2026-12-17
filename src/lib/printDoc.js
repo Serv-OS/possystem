@@ -483,6 +483,9 @@ export function buildKitchenTicketDoc({ table, server, covers, centreName, items
     // Fence S3 (fix round): a payment being checked prints as that, never "UNPAID, COLLECT".
     b.bold(true).line(`${st}  ·  ${delivery.paymentShort ? 'PAYMENT SHORT, DO NOT CHARGE IN FULL' : delivery.paymentChecking ? 'PAYMENT BEING CHECKED, DO NOT CHARGE' : delivery.paid ? 'PAID' : (Number(delivery.paidAmount) > 0 ? `PART ${money(+delivery.paidAmount)} — COLLECT ${money(+delivery.due)}` : 'UNPAID — COLLECT')}`).bold(false);
     if (delivery.expected) b.fontB().line(`Wanted: ${delivery.expected}`).fontA();
+    // Round 2 (UrbanPiper): who delivers, rider, access code, cutlery, scheduled time, the order
+    // it replaces. Lines from lib/urbanpiperPos deliveryInfoLines; absent on every other ticket.
+    (Array.isArray(delivery.appLines) ? delivery.appLines : []).forEach((l) => { if (l) b.bold(true).line(String(l)).bold(false); });
     if (delivery.name) b.line(delivery.name);
     if (delivery.phone) b.line(delivery.phone);
     if (delivery.address) {

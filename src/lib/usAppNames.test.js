@@ -71,12 +71,13 @@ test('WfOpenShifts: the preset chip reads through venueSpan with " to " and no r
 
 // ── 3. the reports catalog ──────────────────────────────────────────────────────
 
-const UK_CATALOG_DESC = "desc:'Sales by POS/surface and each delivery platform (Deliveroo, Uber Eats…)'";
-const US_CATALOG_DESC = "descUs:'Sales by POS/surface and each of your delivery apps'";
+const UK_CATALOG_DESC = "desc:'Sales by POS/surface and each delivery app (Deliveroo, Uber Eats, Just Eat)'";
+// 17 Dec 2026 (UrbanPiper): the US words name the US apps (DoorDash, Uber Eats, Grubhub).
+const US_CATALOG_DESC = "descUs:'Sales by POS/surface and each delivery app (DoorDash, Uber Eats, Grubhub)'";
 
 test('Catalog: the Order sources tile keeps its UK words and carries the US words', () => {
   const s = src.Catalog;
-  assert.ok(s.includes(UK_CATALOG_DESC), 'UK desc byte for byte');
+  assert.ok(s.includes(UK_CATALOG_DESC), 'UK desc');
   assert.ok(s.includes(US_CATALOG_DESC), 'US desc');
   assert.ok(s.includes("import { activeRegionPack } from '../../../lib/regionPack';"));
   assert.ok(s.includes(`const usVenue = ${GATE};`), 'the US branch');
@@ -85,8 +86,10 @@ test('Catalog: the Order sources tile keeps its UK words and carries the US word
   const inside = s.slice(s.indexOf('export default function Catalog('));
   const memo = inside.slice(0, inside.indexOf('}, [canOpen]);'));
   assert.ok(memo.includes('const usVenue = '), 'the branch is read where the tiles are resolved');
-  // Only one tile in the catalog names the UK apps.
-  assert.equal((s.match(/Deliveroo|Just Eat|Uber Eats/g) || []).length, 2, 'the UK desc only');
+  // Only the Order sources tile names apps: the UK desc names the UK three, the US desc never a UK only app.
+  assert.equal((s.match(/Deliveroo|Just Eat/g) || []).length, 2, 'the UK desc only');
+  assert.doesNotMatch(US_CATALOG_DESC, /Deliveroo|Just Eat/);
+  assert.doesNotMatch(UK_CATALOG_DESC, /DoorDash|Grubhub/);
 });
 
 // ── 4. per menu pricing tiers ───────────────────────────────────────────────────
@@ -126,7 +129,7 @@ test('KDS toggle help is a constant read at module load and stands unchanged', (
 // ── 6. no long dash on the lines this change wrote ──────────────────────────────
 
 test('no long dash on any line this change wrote', () => {
-  const MARKS = ['4 Nov 2026', 'venueSpan', 'descUs', 'usVenue', GATE, 'a delivery app', 'your delivery apps'];
+  const MARKS = ['4 Nov 2026', 'venueSpan', 'descUs', 'usVenue', GATE, 'a delivery app', 'each delivery app'];
   for (const k of ['WfOpenShifts', 'Catalog', 'PerMenuPricingTiers']) {
     const lines = src[k].split('\n').filter((l) => MARKS.some((m) => l.includes(m)));
     assert.ok(lines.length >= 2, `${k} has the lines`);

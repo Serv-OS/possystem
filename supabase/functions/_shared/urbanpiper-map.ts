@@ -107,12 +107,33 @@ export const STATUS_RANK: Record<string, number> = {
  *  certification page says "allow the order cancellation request from the POS only for the orders
  *  that are not Acknowledged yet". We follow the certification rule. */
 export const POS_CANCEL_ONLY_BEFORE_ACK = true;
-/** Cancellation reason_code values the POS may send (docs: Order Status Update). */
-export const CANCEL_REASON_CODES = Object.freeze([
-  'item_out_of_stock', 'store_closed', 'store_busy', 'rider_not_available', 'out_of_delivery_radius',
-  'connectivity_issue', 'total_mismatch', 'invalid_item', 'option_out_of_stock', 'invalid_option',
-  'special_instructions', 'unspecified',
-]);
+/** Cancellation reasons the POS may send (docs: Order Status Update, reason_code), with the words
+ *  staff see in the reason picker. */
+export const UP_CANCEL_REASONS = Object.freeze([
+  { code: 'item_out_of_stock', label: 'An item is sold out' },
+  { code: 'option_out_of_stock', label: 'An option is sold out' },
+  { code: 'store_busy', label: 'Too busy' },
+  { code: 'store_closed', label: 'We are closed' },
+  { code: 'rider_not_available', label: 'No rider available' },
+  { code: 'out_of_delivery_radius', label: 'Too far to deliver' },
+  { code: 'total_mismatch', label: 'The price is wrong' },
+  { code: 'invalid_item', label: 'An item is not on our menu' },
+  { code: 'invalid_option', label: 'An option is not on our menu' },
+  { code: 'special_instructions', label: 'We cannot do the request' },
+  { code: 'connectivity_issue', label: 'A problem with our system' },
+  { code: 'unspecified', label: 'Another reason' },
+].map((r) => Object.freeze(r)));
+/** The reason_code values alone. */
+export const CANCEL_REASON_CODES = Object.freeze(UP_CANCEL_REASONS.map((r) => r.code));
+
+/** Minutes a platform gives the POS to accept an order before it cancels it. The docs give foodora 5
+ *  and Lieferando 4; the others are not documented (open question 4), so the POS counts down from a
+ *  safe default. Only orders that need an accept in ServOS carry customer.acceptBy. */
+export const UP_ACCEPT_LIMIT_MINUTES: Record<string, number> = { foodora: 5, lieferando: 4, default: 8 };
+/** An order is for later (customer.scheduledFor) when it is wanted more than prep time plus this. */
+export const SCHEDULED_MARGIN_MINUTES = 15;
+/** Prep time assumed when the platform sends none. */
+export const DEFAULT_PREP_MINUTES = 15;
 /** Store toggle reason_code values (docs: Store Toggle, Reason Codes). */
 export const STORE_REASON_CODES = Object.freeze([
   'connectivity_issue', 'staff_unavailable', 'low_inventory', 'high_order_volume', 'electricity_issue',
@@ -303,7 +324,7 @@ const ALCOHOL_TAGS: Record<string, { yes: string | null; no: string | null }> = 
 };
 const PLATFORM_NAME_IN_TEXT = /\b(deliveroo|uber\s?eats|just\s?eat|door\s?dash|grub\s?hub)\b/i;
 
-type Warning = { code: string; message: string; itemId?: string; name?: string; platform?: string; groupId?: string };
+type Warning = { code: string; message: string; itemId?: string; name?: string; platform?: string; groupId?: string; count?: number };
 
 /**
  * Build the UrbanPiper menu ingest payload.
@@ -350,6 +371,13 @@ export function buildUpMenu(input: any, opts: any = {}): { payload: any; warning
 
   // The price the platforms charge: the app's one resolver (menu+channel, menu.all, menu.base,
   // channel default, base), as hubrise-map buildCatalog.
+  // The collection price, only when the product has one of its own (a menu or channel price).
+  const pickupPrice = (pricing: any, menuId: string | null): number | null => {
+    const p = pricing || {};
+    if (menuId && p.menus && p.menus[menuId] && p.menus[menuId].collection != null) return num(p.menus[menuId].collection);
+    if (p.collection != null) return num(p.collection);
+    return null;
+  };
   const resolvePrice = (pricing: any, menuId: string | null, fallback?: unknown): number => {
     const p = pricing || {};
     if (menuId && p.menus && p.menus[menuId]) {
@@ -619,7 +647,7 @@ export function buildUpMenu(input: any, opts: any = {}): { payload: any; warning
       multi_options_enabled: false, active: true, sort_order: u.order,
       item_ref_ids: [...u.items],
     };
-    if (opts.resetLinks ?? MASTER_RESET_LINKS_DEFAULT) out.clear_items = true;
+    if (opts.resetLinks ?? MASTER_RESET_LINKS_DEFAULT) { out.clear_items = true; out.clear_options = true; }
     ogOut.push(out);
   }
   // Generic rule 8: an option already in the parent group must not also be in its nested group.
@@ -633,6 +661,7 @@ export function buildUpMenu(input: any, opts: any = {}): { payload: any; warning
 
   // ── items (and size groups) ──
   const itemsOut: any[] = [];
+  const noNutrition: string[] = [];
   const itemOrder = new Map<string, number>();
   items.forEach((it, i) => it && itemOrder.set(String(it.id), Number.isFinite(Number(it.sort_order)) ? Number(it.sort_order) : i));
   for (const it of published) {
@@ -659,7 +688,7 @@ export function buildUpMenu(input: any, opts: any = {}): { payload: any; warning
         min_selectable: 1, max_selectable: 1, multi_options_enabled: false, active: true, sort_order: 0,
         item_ref_ids: [id],
       };
-      if (opts.resetLinks ?? MASTER_RESET_LINKS_DEFAULT) vg.clear_items = true;
+      if (opts.resetLinks ?? MASTER_RESET_LINKS_DEFAULT) { vg.clear_items = true; vg.clear_options = true; }
       ogOut.unshift(vg);
       groupOptionRefs.set(sizeGroupRef, refs);
     }
@@ -673,6 +702,12 @@ export function buildUpMenu(input: any, opts: any = {}): { payload: any; warning
       included_platforms: plats,
       platform_pricing: plats.map((p) => ({ platform: p, price })),
     };
+    // A product with its own collection price: per mode prices (Uber Eats, DoorDash, Grubhub use them)
+    const pick = sizes ? null : pickupPrice(it.pricing, parentMenuId);
+    if (pick != null && Math.abs(r2(pick) - price) >= EPS) {
+      out.fulfillment_mode_prices = [{ fulfillment_mode: 'delivery', price }, { fulfillment_mode: 'pickup', price: r2(pick) }];
+    }
+    if (scope === 'master' && (opts.resetLinks ?? MASTER_RESET_LINKS_DEFAULT)) out.clear_option_groups = true;
     if (it.description) out.description = String(it.description);
     if (typeof it.image === 'string' && /^https?:\/\//i.test(it.image)) out.img_url = it.image;
     if (!out.category_ref_ids.length) warn({ code: 'no_category', itemId: id, name: title, message: `${title} is in no category that is sent, so the delivery apps cannot show it.` });
@@ -711,7 +746,7 @@ export function buildUpMenu(input: any, opts: any = {}): { payload: any; warning
       kv.push({ group: 'Servings', key_value_data: [{ key: 'serve_range_min', value: String(serves) }, { key: 'serve_range_max', value: String(serves) }] });
     }
     if (kv.length) out.key_value_groups = kv;
-    if (plats.includes('deliveroo') && (!(kcal > 0) || !(serves > 0))) warn({ code: 'deliveroo_nutrition', itemId: id, name: title, platform: 'deliveroo', message: `Deliveroo needs calories and servings for ${title}.` });
+    if (plats.includes('deliveroo') && (!(kcal > 0) || !(serves > 0))) noNutrition.push(title);
 
     // images measured by the caller
     const info = imageInfo[id];
@@ -726,14 +761,11 @@ export function buildUpMenu(input: any, opts: any = {}): { payload: any; warning
     itemsOut.push(out);
   }
 
-  if (has('deliveroo') && scope === 'master') {
-    const h = opts.heroImage;
-    if (!h) warn({ code: 'deliveroo_hero', platform: 'deliveroo', message: 'Deliveroo needs a hero picture for the store, set in UrbanPiper.' });
-    else {
-      const f = str(h.format).toLowerCase();
-      const ok = DELIVEROO_HERO.format.includes(f) && num(h.width) === DELIVEROO_HERO.width && num(h.height) === DELIVEROO_HERO.height && num(h.bytes) <= DELIVEROO_HERO.maxBytes;
-      if (!ok) warn({ code: 'deliveroo_hero', platform: 'deliveroo', message: 'The Deliveroo hero picture must be a jpg of 1200 by 800 pixels, at most 1 MB.' });
-    }
+  // The Deliveroo hero picture is set in UrbanPiper's own portal (Atlas), so it is not checked here.
+  // Calories and servings: one line for the whole menu, naming a few items, not one line per item.
+  if (noNutrition.length) {
+    const few = noNutrition.slice(0, 3).join(', ');
+    warn({ code: 'deliveroo_nutrition', platform: 'deliveroo', count: noNutrition.length, message: `Deliveroo needs calories and servings on every item. ${noNutrition.length === 1 ? `${few} has` : `${noNutrition.length} items have`} none${noNutrition.length > 1 ? `, for example ${few}` : ''}.` });
   }
 
   // options list
@@ -781,6 +813,7 @@ export function buildUpMenu(input: any, opts: any = {}): { payload: any; warning
         sort_order: i.sort_order, current_stock: -1,
         category_ref_ids: i.category_ref_ids,
         platform_pricing: i.platform_pricing,
+        ...(i.fulfillment_mode_prices ? { fulfillment_mode_prices: i.fulfillment_mode_prices } : {}),
       })),
       flush_options: !!flush,
       options: optionsSorted.map((o) => ({
@@ -886,38 +919,36 @@ export function upOrderToQueueRow(payload: any, ctx: any = {}): { row: any; link
   const type = serviceType === 'eat_in' ? 'dine-in' : serviceType;
 
   // ── items ──
-  const items = (Array.isArray(order.items) ? order.items : []).map((it: any) => {
-    const qty = Math.max(1, Math.round(num(it.quantity) || 1));
-    const mode = optionQtyMode(it);
-    const perUnit = (o: any) => {
-      if (o.quantity == null) return 1;
-      const q = num(o.quantity);
-      return mode === 'line' ? Math.round((q / qty) * 10000) / 10000 : q;
-    };
+  // One line of an UrbanPiper item, `qty` of it, with each option `countOf(option, index)` times per
+  // unit (0 leaves the option off).
+  const buildLine = (it: any, qty: number, countOf: (o: any, idx: number) => number, lineQtyOf: (o: any, idx: number) => number | null) => {
     let itemId = realId(it.merchant_id);
     let name = str(it.title).trim() || 'Item';
     let price = num(it.price);
     const mods: any[] = [];
-    for (const o of (it.options_to_add || [])) {
+    (it.options_to_add || []).forEach((o: any, idx: number) => {
+      const per = countOf(o, idx);
       const gref = realId(o?.group?.merchant_id);
       const oref = realId(o.merchant_id);
       // our size group: the size becomes the line (its id is the product the kitchen and tax read)
       if (gref && gref.startsWith(VARIANT_GROUP_PREFIX)) {
         if (oref) itemId = optionRefItemId(oref);
         name = `${name} (${str(o.title).trim() || 'Size'})`;
-        price = r2(price + num(o.price) * perUnit(o));
-        continue;
+        price = r2(price + num(o.price) * (per || 1));
+        return;
       }
+      if (!(per > 0)) return;
+      const lq = lineQtyOf(o, idx);
       mods.push({
         label: str(o.title).trim() || 'Option',
         removed: false,
         groupLabel: o?.group?.title || null,
         itemId: optionRefItemId(oref),
-        qty: perUnit(o),
-        ...(o.quantity != null ? { lineQty: num(o.quantity) } : {}),
+        qty: per,
+        ...(lq != null ? { lineQty: lq } : {}),
         price: r2(num(o.price)),
       });
-    }
+    });
     // options taken off the recipe: "No X", never priced (an allergen removal must read as removed)
     for (const o of (it.options_to_remove || [])) {
       mods.push({
@@ -929,15 +960,30 @@ export function upOrderToQueueRow(payload: any, ctx: any = {}): { row: any; link
         price: 0,
       });
     }
-    return {
-      itemId,
-      name,
-      qty,
-      price: r2(price),
-      mods,
-      notes: str(it.instructions).trim(),
-      dealLabel: null,
-    };
+    return { itemId, name, qty, price: r2(price), mods, notes: str(it.instructions).trim(), dealLabel: null };
+  };
+
+  const items = (Array.isArray(order.items) ? order.items : []).flatMap((it: any) => {
+    const qty = Math.max(1, Math.round(num(it.quantity) || 1));
+    const mode = optionQtyMode(it);
+    const opts = Array.isArray(it.options_to_add) ? it.options_to_add : [];
+    // how many of each option the whole line carries
+    const lineCount = (o: any) => (o.quantity == null ? qty : (mode === 'line' ? num(o.quantity) : num(o.quantity) * qty));
+    const counts = opts.map((o: any) => Math.max(0, Math.round(lineCount(o))));
+    const uneven = qty > 1 && opts.some((o: any, idx: number) => o.quantity != null && counts[idx] % qty !== 0);
+    if (!uneven) {
+      return [buildLine(it, qty, (o, idx) => (o.quantity == null ? 1 : counts[idx] / qty), (o) => (o.quantity != null ? num(o.quantity) : null))];
+    }
+    // 3 Flat White with 1 Oat milk: 1 Flat White with Oat milk and 2 without, never 0.3333 of an
+    // option and never a penny out. Each unit takes its share of each option; equal units make a line.
+    const groups: Array<{ n: number; per: number[] }> = [];
+    for (let u = 0; u < qty; u++) {
+      const per = counts.map((c: number) => Math.floor(c / qty) + (u < c % qty ? 1 : 0));
+      const last = groups[groups.length - 1];
+      if (last && last.per.join(',') === per.join(',')) last.n++;
+      else groups.push({ n: 1, per });
+    }
+    return groups.map((g) => buildLine(it, g.n, (_o, idx) => g.per[idx], (o, idx) => (o.quantity != null ? g.per[idx] * g.n : null)));
   });
 
   // ── money ──
@@ -994,19 +1040,30 @@ export function upOrderToQueueRow(payload: any, ctx: any = {}): { row: any; link
   const lineTotal = r2(items.reduce((s: number, it: any) => s + it.qty * (it.price + it.mods.reduce((m: number, x: any) => m + x.price * x.qty, 0)), 0));
   const totalTaxes = r2(num(d.total_taxes));
   const withoutTax = r2(lineTotal - discount + chargesTotal);
-  let addedTax = 0;
-  if (totalTaxes > 0 && Math.abs(total - withoutTax) >= EPS && Math.abs(total - (withoutTax + totalTaxes)) < EPS) addedTax = totalTaxes;
   const taxLines: any[] = [];
   const addTax = (t: any) => {
     const v = r2(num(t?.value));
     if (!v) return;
     const title = str(t?.title).trim() || 'Tax';
-    const prev = taxLines.find((x) => x.name === title && x.rate === num(t?.rate));
+    const liability = t?.liability_on ?? null;
+    const prev = taxLines.find((x) => x.name === title && x.rate === num(t?.rate) && x.liability === liability);
     if (prev) prev.amount = r2(prev.amount + v);
-    else taxLines.push({ name: title, rate: num(t?.rate), amount: v, liability: t?.liability_on ?? null });
+    else taxLines.push({ name: title, rate: num(t?.rate), amount: v, liability });
   };
   for (const it of (order.items || [])) for (const t of (it.taxes || [])) addTax(t);
   for (const t of (d.taxes || [])) addTax(t);
+  // Who owes the tax (liability_on): 'aggregator' tax is collected and paid by the platform (a
+  // marketplace facilitator), so it is the platform's money like its delivery fee, kept out of our
+  // total (customer.platformTax). 'merchant' or not given: the venue's, booked as added tax.
+  const aggregatorTax = r2(taxLines.filter((t) => str(t.liability).toLowerCase() === 'aggregator').reduce((s2, t) => s2 + t.amount, 0));
+  let addedTax = 0;
+  let platformTax = 0;
+  if (totalTaxes > 0 && Math.abs(total - withoutTax) >= EPS && Math.abs(total - (withoutTax + totalTaxes)) < EPS) {
+    platformTax = r2(Math.min(aggregatorTax, totalTaxes));
+    addedTax = r2(totalTaxes - platformTax);
+  }
+  headline = r2(headline - platformTax);
+  const platformMoney = r2(platformChargesTotal + platformTax);
 
   // ── payment ──
   const payments: any[] = [];
@@ -1024,8 +1081,8 @@ export function upOrderToQueueRow(payload: any, ctx: any = {}): { row: any; link
   if (platformAs === 'payment' && platformPaid > 0) payments.push({ name: `Offer paid by ${channel}`, ref: 'platform_discount', amount: platformPaid });
   // the platform's own charges were paid to the platform: take them off the paid lines (last first)
   let over = r2(payments.reduce((s, p) => s + p.amount, 0) - headline);
-  for (let i = payments.length - 1; i >= 0 && over > EPS && platformChargesTotal > 0; i--) {
-    const cut = r2(Math.min(over, payments[i].amount, platformChargesTotal));
+  for (let i = payments.length - 1; i >= 0 && over > EPS && platformMoney > 0; i--) {
+    const cut = r2(Math.min(over, payments[i].amount, platformMoney));
     payments[i].amount = r2(payments[i].amount - cut);
     over = r2(over - cut);
   }
@@ -1057,6 +1114,14 @@ export function upOrderToQueueRow(payload: any, ctx: any = {}): { row: any; link
   const platformAccepted = code in accepts ? !!accepts[code] : TABLET_ACCEPTED_PLATFORMS.includes(code);
   const collectionCode = nonEmpty(extras.deliveroo_order_ref) || nonEmpty(ext.id) || nonEmpty(extras.talabat_shortcode) || str(d.id);
   const prep = d.prep_time || null;
+  // for later: wanted more than prep time plus a margin after it was placed (or the platform says not asap)
+  const prepMins = num(prep?.estimated) > 0 ? num(prep.estimated) : (num(ctx.defaultPrepMinutes) > 0 ? num(ctx.defaultPrepMinutes) : DEFAULT_PREP_MINUTES);
+  const scheduledFor = readyMs && created && (extras.deliver_asap === false || readyMs - created > (prepMins + SCHEDULED_MARGIN_MINUTES) * 60_000) ? isoOf(readyMs) : null;
+  // the time a ServOS accept is needed by (only an order the platform did not accept already)
+  const autoAccepted = !platformAccepted && !!(ctx.autoAccept && ctx.autoAccept[code]);
+  const acceptBy = !platformAccepted && !autoAccepted && created
+    ? isoOf(created + (UP_ACCEPT_LIMIT_MINUTES[code] ?? UP_ACCEPT_LIMIT_MINUTES.default) * 60_000)
+    : null;
 
   const customer: any = {
     provider: UP_PROVIDER,
@@ -1084,7 +1149,10 @@ export function upOrderToQueueRow(payload: any, ctx: any = {}): { row: any; link
     collectionCode,
     platformOrderId: nonEmpty(ext.id),
     serviceType,
-    deliveryType: deliveryType || null,
+    // 'platform' (the platform's rider), 'self' (the venue delivers), 'pickup' (the customer collects)
+    deliveryType: deliveryType === 'partner' ? 'platform' : (deliveryType || null),
+    accessCode: nonEmpty(extras.contact_access_code),
+    cutlery: typeof extras.send_cutlery === 'boolean' ? extras.send_cutlery : null,
     paid,
     ...(payments.length ? { payments } : {}),
     paidAmount,
@@ -1097,9 +1165,11 @@ export function upOrderToQueueRow(payload: any, ctx: any = {}): { row: any; link
     ...(unknownPayments.length ? { unknownPayments } : {}),
     merchantDiscount,
     platformDiscount: external,
-    merchantPayable: r2(total - platformChargesTotal + external),
+    merchantPayable: r2(total - platformChargesTotal - platformTax + external),
+    ...(platformTax ? { platformTax } : {}),
     source_label: channel,
     platformAccepted,
+    ...(autoAccepted ? { autoAccepted: true } : {}),
     upState: state,
     urbanpiper_order_id: d.id ?? null,
     urbanpiper_store_id: store.id ?? null,
@@ -1109,9 +1179,10 @@ export function upOrderToQueueRow(payload: any, ctx: any = {}): { row: any; link
     ...(nonEmpty(d.coupon) ? { coupon: str(d.coupon) } : {}),
     ...(nonEmpty(extras.order_otp) ? { orderOtp: str(extras.order_otp) } : {}),
     ...(nonEmpty(extras.tab_pickup_code) ? { pickupCode: str(extras.tab_pickup_code) } : {}),
-    ...(typeof extras.send_cutlery === 'boolean' ? { cutlery: extras.send_cutlery } : {}),
     ...(prep ? { prepTime: { estimated: prep.estimated ?? null, min: prep.min ?? null, max: prep.max ?? null, adjustable: !!prep.adjustable, acceptable: Array.isArray(prep.prep_time_acceptable_values) ? prep.prep_time_acceptable_values : null } } : {}),
-    ...(d.modified_from ? { modifiedFrom: upRef(d.modified_from) } : {}),
+    ...(d.modified_from ? { modifiedFrom: upRef(d.modified_from), replaces: upRef(d.modified_from) } : {}),
+    ...(scheduledFor ? { scheduledFor } : {}),
+    ...(acceptBy ? { acceptBy } : {}),
   };
 
   const status = upStateToQueue(state) || 'received';
@@ -1122,7 +1193,7 @@ export function upOrderToQueueRow(payload: any, ctx: any = {}): { row: any; link
     customer,
     items,
     total: headline,
-    status: status === 'received' && platformAccepted ? 'prep' : status,
+    status: status === 'received' && (platformAccepted || autoAccepted) ? 'prep' : status,
     source: UP_SOURCE,
     is_asap: isAsap,
     collection_time: isAsap ? null : upTimeLabel(readyMs, tz, created),
@@ -1255,6 +1326,8 @@ export function upStatusForAction(action: string, link: any, order?: any, opts: 
       else want.push({ new_status: 'Completed' });
       break;
     case 'delivered':
+      // our own rider handed it over: Dispatched (if not sent yet) then Completed
+      if (deliveryType === 'self') want.push({ new_status: 'Dispatched' });
       want.push({ new_status: 'Completed' });
       break;
     case 'reject':

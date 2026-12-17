@@ -1,6 +1,9 @@
 -- 20270205a_OPS_delivery_app_source_ROLLBACK.sql   OPS database. Safe to run twice. ASCII only.
 -- Undoes 20270205a_OPS_delivery_app_source.sql: the four functions go back to their live text of
 -- 17 Dec 2026, and closed_checks_source_check no longer allows 'delivery_app' (still NOT VALID).
+-- Order screens: DoorDash and Grubhub orders go back to the other app column, so a saved section
+-- that takes doordash or grubhub also takes other_app (the doordash and grubhub keys stay saved,
+-- harmless: no order carries them after this).
 -- Stops, with nothing changed, while any closed check or queued order still has source
 -- 'delivery_app': those sales would drop out of the order screens and report buckets. Book them
 -- elsewhere first or keep the file in place.
@@ -31,7 +34,7 @@ declare
   v_now text;
 begin
   for r in select * from (values
-    ('public._osd_channel_key(text,text)', '0bf28d4a4d577b8f0317e042c5ba4ece', 'fe1019a5b8306e95461f972c046294be'),
+    ('public._osd_channel_key(text,text)', '412a97b50f54c442c32bed83b44dfd29', 'fe1019a5b8306e95461f972c046294be'),
     ('public._osd_number(text,text,jsonb,text)', '71eda54784df93dd8e8bb15ee191e84e', '56230dca04cd1a441345275d10f7d8ae'),
     ('public.order_status_feed(uuid)', '5c1e443b70884f555045a73d5a2d752e', '53828aa476b087664bc6d9158600d8f2'),
     ('public.report_day_sums(text[],date,date,jsonb)', '56fb11ae3a5da21d072276edb1f85755', 'e748e00084eb4ce417df96db86855457')
@@ -77,6 +80,31 @@ begin
        || '])) not valid';
 end
 $src$;
+
+-- A saved order screen section that takes DoorDash or Grubhub also takes other delivery apps again.
+do $screens$
+declare
+  n integer;
+begin
+  update public.order_status_displays d
+     set sections = (
+       select jsonb_agg(
+                case when jsonb_typeof(e.sec) = 'object' and jsonb_typeof(e.sec -> 'channels') = 'array'
+                          and (e.sec -> 'channels') ?| array['doordash', 'grubhub']
+                          and not ((e.sec -> 'channels') ? 'other_app')
+                     then jsonb_set(e.sec, '{channels}', (e.sec -> 'channels') || '["other_app"]'::jsonb)
+                     else e.sec end
+                order by e.ord)
+         from jsonb_array_elements(d.sections) with ordinality as e(sec, ord))
+   where jsonb_typeof(d.sections) = 'array'
+     and exists (select 1 from jsonb_array_elements(d.sections) as x(sec)
+                  where jsonb_typeof(x.sec) = 'object' and jsonb_typeof(x.sec -> 'channels') = 'array'
+                    and (x.sec -> 'channels') ?| array['doordash', 'grubhub']
+                    and not ((x.sec -> 'channels') ? 'other_app'));
+  get diagnostics n = row_count;
+  raise notice 'order screens given the other app key back: %', n;
+end
+$screens$;
 
 CREATE OR REPLACE FUNCTION public._osd_channel_key(p_source text, p_channel text)
  RETURNS text

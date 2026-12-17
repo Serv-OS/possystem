@@ -76,7 +76,8 @@ import { printService } from '../lib/printer';
 // push router: the order goes back through the pipe it came in on; stock goes to every connected pipe.
 import { pushOrderStatus, pushStock as deliveryAppPushStock, isDeliveryAppConnected, isDeliveryAutoReceipt, setDeliveryAppBlockedHandler } from '../lib/deliveryAppPush';
 import { isDeliveryAppSource, channelCheckId, deliveryAppName, deliveryProvider } from '../../supabase/functions/_shared/deliveryApp.js';
-import { blockedSentence } from '../lib/urbanpiperPos.js';
+import { blockedSentence, collectedAction, deliveryKitchenNote, deliveryInfoLines, scheduledFireAt } from '../lib/urbanpiperPos.js';
+import { getUrbanpiperDefaultPrep } from '../lib/deliveryAppPush';
 import { buildChannelCloseFields } from '../lib/channelMoney';
 import { tillLineTaxRefs, tillLineTaxFields, tillLineCat, tillLineCats, tillLineUnitPrice } from '../lib/tillLine';
 import { isSoldAs, notSoldAsWords } from '../lib/soldAs.js';
@@ -782,6 +783,8 @@ const putBackIfRefused = (key, row, words) => (r) => {
 // the two can never disagree (menuRulesUsage.test.js checks this file never writes that column).
 import { INITIAL_KDS, SHIFT, MENU_ITEMS, CATEGORIES, STAFF as STAFF_SEED, QUICK_IDS, ALLERGENS as ALLERGEN_DEFS } from '../data/seed';
 import { money } from '../lib/currency';
+import { activeCountry } from '../lib/regionPack';
+import { demoDeliveryAppSales } from '../../supabase/functions/_shared/demoHistory.js';
 import { orderCollectionLabel } from '../lib/collectionLabel';
 import { withoutRecordNotes } from '../lib/orderCustomerNotes';
 // 16 Oct 2026: the stored subtotal of a closed check is the goods on its own lines (voided lines
@@ -6861,6 +6864,9 @@ export const useStore = create((set, get) => ({
       items:[{uid:'cc3i1',name:'Pepperoni pizza',price:14,qty:1,mods:[],notes:'Extra cheese',allergens:[]},{uid:'cc3i2',name:'Garlic bread',price:4.5,qty:1,mods:[],notes:'',allergens:[]}],
       discounts:[], subtotal:18.5, service:0, tip:0, total:18.5, method:'card',
       closedAt:Date.now()-90*60000, status:'paid', refunds:[] },
+    // Round 2: made up delivery app sales (Deliveroo, Uber Eats, Just Eat UK; DoorDash, Grubhub US)
+    // so the demo reports show delivery apps, in the demo venue's country.
+    ...demoDeliveryAppSales({ country: activeCountry(), now: Date.now() }),
   ] : [],
 
   // v5.5.163 — Challenge 21 (UK alcohol ID-check) state + actions
@@ -7840,7 +7846,8 @@ export const useStore = create((set, get) => ({
           });
         }
         if (!isTrainingMode()) {
-          pushOrderStatus(o, 'collected', { locationId: record.locationId }).catch(() => {});
+          // Round 2: our own driver's order sends 'delivered' (Dispatched then Completed), never only Dispatched.
+          pushOrderStatus(o, collectedAction(o), { locationId: record.locationId }).catch(() => {});
         }
         get().maybeAutoSignout('pay');
         return record;
@@ -9264,6 +9271,14 @@ export const useStore = create((set, get) => ({
   routeKioskOrderPrints: async (order, opts = {}) => {
     if (!order?.ref || !Array.isArray(order.items) || !order.items.length) return;
     if (!supabase) return;
+    // Round 2 (UrbanPiper scheduled orders): an order for later goes to the kitchen at its time
+    // minus the prep minutes, not on arrival. It rides the existing pre order rule below (sentAt in
+    // the future arms one timer and claims nothing), for the live route, the catch up scan and a
+    // person's Accept alike. A forced re-send still goes now.
+    if (!opts?.force && isDeliveryAppSource(order.source)) {
+      const fireAt = scheduledFireAt(order, getUrbanpiperDefaultPrep(getActiveLocationSync()));
+      if (fireAt != null && fireAt > (Number(order.sentAt) || 0)) order = { ...order, sentAt: fireAt };
+    }
     // v5.5.131: surface routing PROBLEMS as on-screen toasts on the master
     // device — DevTools isn't accessible on Sunmi/Android-APK installs.
     // v5.11.52 (the quiet till): problems only. An order that is routed with nothing wrong
@@ -9586,6 +9601,9 @@ export const useStore = create((set, get) => ({
         discounts: Array.isArray(order.customer?.discounts) && order.customer.discounts.length ? order.customer.discounts : null,
         // v5.8.16: day-aware ("Tomorrow 12:45") in venue time, from the stored instant.
         expected: order.isASAP ? 'ASAP' : (orderCollectionLabel(order, get().locationConfig?.timezone) || null),
+        // Round 2: the UrbanPiper lines for the docket (printDoc prints them in the delivery block).
+        appLines: deliveryInfoLines(order, { forKitchen: true, timeOf: (t) => localeTimeString(new Date(t), { hour: '2-digit', minute: '2-digit' }) })
+          .filter((l) => l.key !== 'replacedBy').map((l) => l.text),
       } : null;
 
       // Per-centre KDS tickets. v5.5.132: status MUST be 'pending' — that's
@@ -9617,6 +9635,10 @@ export const useStore = create((set, get) => ({
           : (isEzcaterOrder(order) ? 'ezCater' : srcLabel),
         note: flagNote ? joinNotes(flagNote, order.customer?.notes) : order.customer?.notes,
       });
+      // Round 2: an UrbanPiper order's delivery lines (who delivers, rider, access code, cutlery,
+      // scheduled time, the order it replaces) lead the kitchen note. Other orders as before.
+      const _upKitchenNote = deliveryKitchenNote(order, { timeOf: (t) => localeTimeString(new Date(t), { hour: '2-digit', minute: '2-digit' }) });
+      if (_upKitchenNote) _kdsMeta.note = joinNotes(_upKitchenNote, _kdsMeta.note);
       const tickets = Object.entries(byCentre).map(([centreId, items]) => ({
         id: `kds-${sentAt}-${centreId}-${Math.random().toString(36).slice(2,6)}`,
         location_id: ticketLocationId,
@@ -10211,13 +10233,15 @@ export const useStore = create((set, get) => ({
       console.warn('[bookChannelSale] failed:', err?.message || err);
     }
   },
-  rejectOrderByRef: (ref) => {
+  // Round 2: reasonCode is one of UP_CANCEL_REASONS (the picker on Reject); UrbanPiper passes it on.
+  // A training POS pushes nothing (lib/deliveryAppPush), so the push resolves null and the order goes.
+  rejectOrderByRef: (ref, reasonCode = null) => {
     const o = (get().orderQueue || []).find(x => x.ref === ref);
     if (!o) return;
     const locId = getActiveLocationSync();
     const drop = () => { get().removeFromQueue(o.ref); get().showToast?.(`Rejected ${o.ref}`, 'info'); };
     if (isDeliveryAppSource(o.source)) {
-      const push = pushOrderStatus(o, 'reject', { locationId: locId, reason: 'Rejected by store' });
+      const push = pushOrderStatus(o, 'reject', { locationId: locId, reason: 'Rejected by store', ...(reasonCode ? { reason_code: reasonCode } : {}) });
       // Stage 4 (UrbanPiper): a platform that takes no reject from the POS answers `blocked`
       // ("Cancel the order on the Deliveroo tablet."). The sentence is shown (the blocked handler
       // below) and the order STAYS, so it is never lost while it is still live on the platform.

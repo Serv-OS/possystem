@@ -1,7 +1,9 @@
 // supabase/functions/urbanpiper-menu-push/index.ts
 //
 // Send the site's menu to UrbanPiper.
-// POST { ops_location_id, preview?: true }
+// POST { ops_location_id, preview?: true, flush?: true }
+//   flush   the master call also flushes (removes from UrbanPiper whatever this send leaves out);
+//           Back Office only, behind a confirm on the card; never on the automatic push
 //   preview -> { ok, preview: true, warnings, counts }   nothing is sent
 //   send    -> { ok, request_ids, warnings, counts }     the result arrives later by callback; the
 //              Back Office reads it with urbanpiper-connect status (menu.state 'waiting' then 'done'
@@ -37,7 +39,7 @@ Deno.serve(async (req: Request) => {
   try {
     const conn = await connectionFor(sb, loc);
     if (!conn || conn.status !== 'connected') return json({ ok: false, error: 'Connect this site to UrbanPiper first.' }, 400);
-    return json(await startMenuPush(sb, conn, env, { preview: body?.preview === true }));
+    return json(await startMenuPush(sb, conn, env, { preview: body?.preview === true, flush: body?.flush === true }));
   } catch (e) {
     return errorAnswer(e, 502);
   }

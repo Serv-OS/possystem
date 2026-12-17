@@ -20,7 +20,8 @@
 //
 // Each report that left something out says so in the same small grey words: DEMO_NOTE.
 //
-// PURE: no imports; runs under node --test, in Deno and in the browser.
+// PURE: no imports; runs under node --test, in Deno and in the browser. demoDeliveryAppSales (below)
+// makes the few delivery app sales demo mode shows.
 
 /** The words every report shows when it left demo history out. */
 export const DEMO_NOTE = 'Demo history left out';
@@ -63,4 +64,66 @@ export function withoutDemoRows(onRows, mark = null) {
     if (r.left && mark) mark(r.left);
     return onRows(r.rows);
   };
+}
+
+// ── Made up delivery app sales for demo mode (UrbanPiper round 2, 17 Dec 2026) ─────────────────────
+// Demo mode (no database) shows a few delivery app sales, so the reports (Order sources, Business
+// summary, Daily trend) show the delivery apps as a real venue on UrbanPiper sees them. Each is a
+// closed check in the shape the POS books (store bookChannelSale): source 'delivery_app', the
+// sale's id chk-up-<ref>, and the customer fields an UrbanPiper order carries (provider, channel,
+// channelCode, collectionCode, serviceType, deliveryType, paid, payments, upState). Names and codes
+// are made up. A UK venue sees Deliveroo, Uber Eats and Just Eat; a US venue DoorDash and Grubhub.
+// These ids do not start 'demo-': demo mode is meant to show them (isDemoCheckId leaves out only
+// the demo files' history in a real database).
+
+const DEMO_APP_SALES = Object.freeze({
+  UK: Object.freeze([
+    { n: 1, code: 'deliveroo', channel: 'Deliveroo', service: 'delivery', mins: 35, collection: '4417',
+      items: [['Flat White', 3.3, 2], ['Bacon roll', 4.5, 1]] },
+    { n: 2, code: 'ubereats', channel: 'Uber Eats', service: 'delivery', mins: 95, collection: '8C21F',
+      items: [['Margherita pizza', 11, 1], ['Garlic bread', 4.5, 1]] },
+    { n: 3, code: 'justeat', channel: 'Just Eat', service: 'collection', mins: 180, collection: 'JE5520',
+      items: [['Chicken burger', 9.5, 1], ['Fries', 3.5, 1], ['Cola', 2.5, 1]] },
+  ]),
+  US: Object.freeze([
+    { n: 1, code: 'doordash', channel: 'DoorDash', service: 'collection', mins: 40, collection: 'D7Q2',
+      items: [['Cheeseburger', 12, 1], ['Fries', 4.5, 1]] },
+    { n: 2, code: 'grubhub', channel: 'Grubhub', service: 'delivery', mins: 125, collection: 'GH8841',
+      items: [['Pepperoni pizza', 16, 1], ['Soda', 3, 2]] },
+  ]),
+});
+
+/** The made up US sales tax on top of the prices (US prices are before tax). UK prices include 20% VAT. */
+export const DEMO_US_TAX_RATE = 0.08;
+
+const money = (n) => Math.round((Number(n) || 0) * 100) / 100;
+
+/**
+ * A few made up delivery app sales for demo mode, as closed checks (the store's camelCase shape).
+ *   country     'US' for a US venue, anything else reads as the UK
+ *   now         ms; the sales are earlier today, minutes before it
+ *   locationId  stamped on each check (demo mode's one venue), or null
+ */
+export function demoDeliveryAppSales({ country = 'UK', now = Date.now(), locationId = null } = {}) {
+  const us = String(country || '').toUpperCase() === 'US';
+  return DEMO_APP_SALES[us ? 'US' : 'UK'].map((s) => {
+    const ref = `UP-DEMO-${s.n}`;
+    const items = s.items.map(([name, price, qty], i) => ({ uid: `${ref}-${i + 1}`, itemId: null, name, price, qty, mods: [], notes: '', allergens: [] }));
+    const subtotal = money(items.reduce((t, it) => t + it.price * it.qty, 0));
+    const taxAmount = us ? money(subtotal * DEMO_US_TAX_RATE) : money(subtotal - subtotal / 1.2);
+    const total = us ? money(subtotal + taxAmount) : subtotal;
+    return {
+      id: `chk-up-${ref}`, ref, locationId, source: 'delivery_app',
+      server: s.channel, covers: 1, orderType: s.service === 'collection' ? 'collection' : 'delivery',
+      tableId: null, tableLabel: `${s.channel} ${s.collection}`,
+      customer: {
+        provider: 'urbanpiper', name: `${s.channel} customer`, channel: s.channel, channelCode: s.code,
+        collectionCode: s.collection, serviceType: s.service, deliveryType: s.service === 'collection' ? 'pickup' : 'platform',
+        paid: true, payments: [{ name: `Paid online (${s.channel})`, ref: 'prepaid', amount: total }], paidAmount: total, due: 0,
+        ...(us ? { addedTax: taxAmount } : {}), upState: 'Completed', source_label: s.channel,
+      },
+      items, discounts: [], subtotal, service: 0, tip: 0, taxAmount, total, method: 'card',
+      closedAt: now - s.mins * 60000, status: 'paid', refunds: [],
+    };
+  });
 }

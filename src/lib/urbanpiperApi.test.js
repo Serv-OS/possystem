@@ -45,13 +45,13 @@ test('urbanpiper-connect: status, connect, save_store, set_policy, register_webh
     ['urbanpiper-connect', { action: 'connect', ops_location_id: 'loc-1', biz_id: '12345' }],
     ['urbanpiper-connect', { action: 'connect', ops_location_id: 'loc-1', biz_id: '12345', api_username: 'user1', api_key: 'k-1' }],
     ['urbanpiper-connect', { action: 'save_store', ops_location_id: 'loc-1', name: 'Site', city: 'Town', platforms: ['deliveroo', 'ubereats'], timings: [], min_pickup_minutes: 15 }],
-    ['urbanpiper-connect', { action: 'set_policy', ops_location_id: 'loc-1', platform_accepts: { deliveroo: true }, default_prep_minutes: 25, auto_print_receipt: false, menu_ids: ['m1'], alcohol_category_ids: [] }],
+    ['urbanpiper-connect', { action: 'set_policy', ops_location_id: 'loc-1', platform_accepts: { deliveroo: true }, default_prep_minutes: 25, auto_print_receipt: false, menu_ids: ['m1'], alcohol_category_ids: [], auto_accept: true }],
     ['urbanpiper-connect', { action: 'register_webhooks', ops_location_id: 'loc-1' }],
     ['urbanpiper-connect', { action: 'device_status', ops_location_id: 'loc-1' }],
     ['urbanpiper-connect', { action: 'set_policy', ops_location_id: 'loc-1', auto_menu: false }],
     ['urbanpiper-connect', { action: 'disconnect', ops_location_id: 'loc-1' }],
   ]);
-  assert.deepEqual([...POLICY_KEYS], ['platform_accepts', 'default_prep_minutes', 'auto_print_receipt', 'menu_ids', 'alcohol_category_ids', 'auto_menu']);
+  assert.deepEqual([...POLICY_KEYS], ['platform_accepts', 'default_prep_minutes', 'auto_print_receipt', 'menu_ids', 'alcohol_category_ids', 'auto_menu', 'auto_accept']);
   assert.deepEqual([...STORE_KEYS], ['name', 'address', 'city', 'zip', 'phone', 'email', 'timings', 'min_pickup_minutes', 'min_delivery_minutes', 'platforms']);
 });
 
@@ -67,6 +67,8 @@ test('menu, stock, store toggle and order status bodies', async () => {
   const { api, calls } = fake();
   await api.previewMenu('loc-1');
   await api.sendMenu('loc-1');
+  await api.sendMenu('loc-1', { flush: true });
+  await api.menuRefs('loc-1');
   await api.resyncStock('loc-1');
   await api.pushStock('loc-1', [{ id: 'i1', available: false }, { id: 'i2', available: 1 }, { available: true }]);
   await api.pause('loc-1', { minutes: 30 });
@@ -78,6 +80,8 @@ test('menu, stock, store toggle and order status bodies', async () => {
   assert.deepEqual(calls, [
     ['urbanpiper-menu-push', { ops_location_id: 'loc-1', preview: true }],
     ['urbanpiper-menu-push', { ops_location_id: 'loc-1' }],
+    ['urbanpiper-menu-push', { ops_location_id: 'loc-1', flush: true }],
+    ['urbanpiper-connect', { action: 'menu_refs', ops_location_id: 'loc-1' }],
     ['urbanpiper-stock-push', { ops_location_id: 'loc-1', full: true }],
     ['urbanpiper-stock-push', { ops_location_id: 'loc-1', changes: [{ id: 'i1', available: false }, { id: 'i2', available: true }] }],
     ['urbanpiper-store-toggle', { ops_location_id: 'loc-1', action: 'pause', minutes: 30 }],
@@ -118,7 +122,7 @@ test('demo backend: the same answers as the functions, step by step', async () =
   const api = createUrbanpiperApi(m.invoke);
   assert.deepEqual(await m.invoke('urbanpiper-connect', { action: 'status' }), { ok: true, status: { configured: true, connected: false } }, 'wrapped like the function');
   assert.deepEqual(await api.status('l'), { configured: true, connected: false });
-  assert.deepEqual(await api.deviceStatus('l'), { ok: true, connected: false, auto_print_receipt: false, default_prep_minutes: null, paused: null });
+  assert.deepEqual(await api.deviceStatus('l'), { ok: true, connected: false, auto_print_receipt: false, default_prep_minutes: null, paused: null, alerts: [] });
   await assert.rejects(api.connect('l', { biz_id: '' }), /business id/);
   await assert.rejects(api.sendMenu('l'), /Connect this site to UrbanPiper first\./);
   await api.connect('l', { biz_id: '777' });
@@ -132,7 +136,9 @@ test('demo backend: the same answers as the functions, step by step', async () =
   }
   assert.equal(s.policy.alcohol_category_ids, null);
   assert.equal(s.menu.auto, true);
-  assert.deepEqual((await api.deviceStatus('l')), { ok: true, connected: true, auto_print_receipt: true, default_prep_minutes: 20, paused: null });
+  const ds = await api.deviceStatus('l');
+  assert.deepEqual({ ...ds, alerts: undefined }, { ok: true, connected: true, auto_print_receipt: true, default_prep_minutes: 20, paused: null, alerts: undefined });
+  assert.deepEqual(ds.alerts.map((a) => [a.kind, a.message]), [['platform_off', 'Uber Eats has switched your store off. Check it in UrbanPiper.']], 'plain sentences naming the platform');
 
   // stock before any menu: the function's skip sentence
   assert.deepEqual(await api.resyncStock('l'), { ok: true, skipped: 'Send the menu to UrbanPiper first.' });
@@ -163,6 +169,10 @@ test('demo backend: the same answers as the functions, step by step', async () =
   assert.deepEqual([s.menu.state, s.menu.step], ['done', 'publish']);
   assert.deepEqual(Object.keys(s.menu.publish), ['deliveroo', 'ubereats', 'justeat']);
 
+  const refs = await api.menuRefs('l');
+  assert.ok(refs.rows.length > 0 && refs.rows.every((r) => r.kind && r.name && r.ref && r.local_id));
+  await api.setPolicy('l', { auto_accept: { ubereats: true } });
+  assert.deepEqual((await api.status('l')).policy.auto_accept, { ubereats: true });
   await api.resyncStock('l');
   s = await api.status('l');
   assert.ok(s.stock.last_push_at);

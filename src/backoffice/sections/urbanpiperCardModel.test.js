@@ -11,7 +11,7 @@ import {
   platformStateWords, platformRows, countsWords, menuStateWords, warningSentence, errorSentence, sentenceList,
   timingsToForm, timingsFromForm, storeFormFrom, storeFormProblems, storeBodyFrom, copyMondayToAll,
   connectProblem, acceptsFor, settingsPlatforms, prepMinutesProblem, refsCsv, whenWords, DAYS,
-  PLATFORM_STATE_WORDS, menuStepWords, publishLines, splitAlcoholWarnings, alcoholSentence, stockErrorSentence, keyWords,
+  PLATFORM_STATE_WORDS, refsCsvFromRows, autoAcceptFor, menuStepWords, publishLines, splitAlcoholWarnings, alcoholSentence, stockErrorSentence, keyWords,
 } from './urbanpiperCardModel.js';
 import { CHANNEL_NAMES, TABLET_ACCEPTED_PLATFORMS, buildUpMenu } from '../../../supabase/functions/_shared/urbanpiper-map.ts';
 import { menuInput } from '../../lib/urbanpiper/menuFixture.js';
@@ -251,4 +251,33 @@ test('card: sets the POS flags after status, has every section, and follows the 
   const modelWords = (model.match(/'[^'\n]*'|`[^`\n]*`/g) || []).join(' ');
   assert.doesNotMatch(modelWords, NO_DASH);
   assert.doesNotMatch(modelWords, /\btill\b|\btick\b/i);
+});
+
+test('round 2: refs CSV from what was last sent (menu_refs), auto accept per app, flush behind a confirm', () => {
+  const { csv, count } = refsCsvFromRows([
+    { kind: 'category', name: 'Hot "drinks"', ref: 'c1', local_id: 'c1' },
+    { kind: 'item', name: 'Latte', ref: 'msm-i1', local_id: 'i1' },
+    { kind: 'option', name: 'Oat', ref: 'g1~o1', local_id: 'o1' },
+    { kind: 'option_group', name: 'Milk', ref: 'g1' },
+    { kind: 'item', name: 'No ref' },
+  ]);
+  assert.equal(count, 4);
+  assert.deepEqual(csv.split('\n'), [
+    '"Type","Name","UrbanPiper ref","ServOS id"',
+    '"Category","Hot ""drinks""","c1","c1"',
+    '"Item","Latte","msm-i1","i1"',
+    '"Option","Oat","g1~o1","o1"',
+    '"Option group","Milk","g1",""',
+  ]);
+  assert.deepEqual(autoAcceptFor({ auto_accept: { ubereats: true, doordash: false } }, ['ubereats', 'doordash', 'grubhub']), { ubereats: true, doordash: false, grubhub: false });
+  assert.deepEqual(autoAcceptFor({}, ['ubereats']), { ubereats: false }, 'off unless switched on');
+  const src = read('src/backoffice/sections/UrbanPiperCard.jsx');
+  for (const s of [
+    'const r = await urbanpiperMenuRefs(locationId);',
+    'if (Array.isArray(r?.rows) && r.rows.length) built = refsCsvFromRows(r.rows);',
+    'onClick={() => setConfirmFlush(true)}>Replace the whole menu</button>',
+    'urbanpiperSendMenu(locationId, { flush: true })',
+    'urbanpiperSetPolicy(locationId, { auto_accept: { ...autoAccept, [code]: e.target.checked } })',
+    '{accepts[code] === false && (',
+  ]) assert.ok(src.includes(s), s);
 });

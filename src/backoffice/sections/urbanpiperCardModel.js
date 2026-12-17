@@ -393,6 +393,30 @@ export function refsCsv({ categories = [], items = [], groups = [] } = {}) {
   return { csv, count: rows.length - 1 };
 }
 
+/**
+ * Round 2: the refs CSV from what was last sent (urbanpiper-connect menu_refs rows
+ * [{ kind, name, ref, local_id }]). Right for a Multi site menu too, where the ref is not our own id.
+ */
+const KIND_WORDS = { category: 'Category', categories: 'Category', item: 'Item', items: 'Item', option_group: 'Option group', option_groups: 'Option group', option: 'Option', options: 'Option', size: 'Size' };
+export function refsCsvFromRows(rows) {
+  const out = [['Type', 'Name', 'UrbanPiper ref', 'ServOS id']];
+  for (const r of Array.isArray(rows) ? rows : []) {
+    if (!r || !r.ref) continue;
+    const k = String(r.kind || '').toLowerCase();
+    out.push([KIND_WORDS[k] || (k ? k[0].toUpperCase() + k.slice(1).replace(/_/g, ' ') : ''), r.name || '', r.ref, r.local_id || '']);
+  }
+  const csv = out.map((r) => r.map((x) => `"${String(x ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+  return { csv, count: out.length - 1 };
+}
+
+/** Round 2: auto accept per platform (policy.auto_accept, default off). Only for apps accepted in ServOS. */
+export function autoAcceptFor(policy, codes) {
+  const saved = policy?.auto_accept && typeof policy.auto_accept === 'object' ? policy.auto_accept : {};
+  const out = {};
+  for (const c of codes || []) out[c] = saved[c] === true;
+  return out;
+}
+
 // ── Times ────────────────────────────────────────────────────────────────────
 
 /** "14:02" today, "Mon 14:02" this week, else "3 Dec 14:02". */

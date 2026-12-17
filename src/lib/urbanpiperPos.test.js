@@ -240,7 +240,7 @@ test('a push that answers "not connected" reads device_status again', async () =
 
 test('wiring: the popup, the Orders cards and realtime ask the one rule', () => {
   const app = read('src/App.jsx');
-  assert.ok(app.includes("import { needsDeliveryDecision, platformAcceptedText } from './lib/urbanpiperPos.js';"));
+  assert.ok(app.includes("import { needsDeliveryDecision, platformAcceptedText, isUrbanpiperOrder, deliveryInfoLines } from './lib/urbanpiperPos.js';"));
   assert.ok(app.includes('const needsDecision = !isCancel && isDeliveryAppSource(alert.source) && needsDeliveryDecision(alertOrder);'));
   assert.ok(app.includes('platformAccepted: alert.platformAccepted === true || order?.customer?.platformAccepted === true,'));
   assert.ok(app.includes('<Icon name="check" size={18} />{acceptedText}'));

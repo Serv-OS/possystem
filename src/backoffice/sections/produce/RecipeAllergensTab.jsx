@@ -22,7 +22,7 @@ import { foodLawWords } from '../../../lib/foodLaw';
 import { activeText } from '../../../lib/venueWords.js';   // 5.12.314: UK and US words
 
 // 5.12.57: 'food labels' at a US venue (PPDS is the UK term).
-const note = (multi) => `${multi ? 'Rolled up per site from the supplier items each site actually buys' : 'Worked out from the supplier items you buy'}. Ingredient declaration in weight order with allergens in bold, ${foodLawWords().recipeAllergenNote} Every channel reads it: POS, kiosk, online, QR, printed menus, HubRise.`;
+const note = (multi) => `${multi ? 'Rolled up per site from the supplier items each site actually buys' : 'Worked out from the supplier items you buy'}. Ingredient declaration in weight order with allergens in bold, ${foodLawWords().recipeAllergenNote} Every channel reads it: POS, kiosk, online, QR, printed menus and the delivery apps.`;
 const grey = { color: 'var(--t4)' };
 
 /** The declaration with every *word* in bold (the label renderer's marks). */

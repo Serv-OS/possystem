@@ -14,7 +14,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   urbanpiperStatus, urbanpiperConnect, urbanpiperSaveStore, urbanpiperSetPolicy, urbanpiperRegisterWebhooks,
   urbanpiperDisconnect, urbanpiperPreviewMenu, urbanpiperSendMenu, urbanpiperResyncStock,
-  urbanpiperPause, urbanpiperResume, urbanpiperMenus, urbanpiperRefsData, urbanpiperCategories, urbanpiperIsDemo,
+  urbanpiperPause, urbanpiperResume, urbanpiperMenus, urbanpiperRefsData, urbanpiperCategories, urbanpiperIsDemo, urbanpiperMenuRefs,
 } from '../../lib/urbanpiper';
 import {
   setUrbanpiperConnected, setUrbanpiperAutoReceipt, setUrbanpiperDefaultPrep, setUrbanpiperPaused,
@@ -25,6 +25,7 @@ import {
   warningSentence, errorSentence, sentenceList, DAYS, storeFormFrom, storeFormProblems, storeBodyFrom,
   copyMondayToAll, connectProblem, acceptsFor, settingsPlatforms, prepMinutesProblem, refsCsv, whenWords,
   menuStepWords, publishLines, splitAlcoholWarnings, alcoholSentence, stockErrorSentence, keyWords,
+  refsCsvFromRows, autoAcceptFor,
 } from './urbanpiperCardModel.js';
 import { svBtn, svBtnGo, svBtnSmall, svField, svLabel } from '../kit/svKit.js';
 import { Icon } from '../../components/ServOSIcons';
@@ -365,6 +366,7 @@ function StoreTab({ status, country, busy, run, locationId, when }) {
 function MenuTab({ status, busy, run, locationId, when, setMsg, setBusy }) {
   const [menus, setMenus] = useState(null);
   const [preview, setPreview] = useState(null);
+  const [confirmFlush, setConfirmFlush] = useState(false);
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
@@ -391,7 +393,14 @@ function MenuTab({ status, busy, run, locationId, when, setMsg, setBusy }) {
   const download = async () => {
     setBusy('refs'); setMsg(null);
     try {
-      const { csv, count } = refsCsv(await urbanpiperRefsData(locationId));
+      // Round 2: the refs UrbanPiper really holds (what was last sent, right for a Multi site menu
+      // too). Before any send, or on an older server, our own ids as before.
+      let built = null;
+      try {
+        const r = await urbanpiperMenuRefs(locationId);
+        if (Array.isArray(r?.rows) && r.rows.length) built = refsCsvFromRows(r.rows);
+      } catch { /* fall back below */ }
+      const { csv, count } = built || refsCsv(await urbanpiperRefsData(locationId));
       const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob); a.download = 'urbanpiper-menu-refs.csv'; a.click(); URL.revokeObjectURL(a.href);
@@ -454,6 +463,20 @@ function MenuTab({ status, busy, run, locationId, when, setMsg, setBusy }) {
             onChange={(e) => run('auto', () => urbanpiperSetPolicy(locationId, { auto_menu: e.target.checked }), 'Saved.')} />
           Send the menu to the delivery apps by itself when it changes
         </label>
+        {!confirmFlush ? (
+          <button type="button" style={{ ...svBtnSmall, marginTop: 8 }} disabled={!!busy || state.busy} onClick={() => setConfirmFlush(true)}>Replace the whole menu</button>
+        ) : (
+          <div role="alertdialog" aria-label="Replace the whole menu" style={{ ...S.box('warn'), marginTop: 10 }}>
+            This clears the menu on UrbanPiper and sends it again from ServOS. Items can be off the delivery apps for a few minutes. Use it only when UrbanPiper&apos;s menu is out of step.
+            <div style={{ ...S.row, marginTop: 10 }}>
+              <button type="button" style={svBtn} onClick={() => setConfirmFlush(false)}>Keep it</button>
+              <button type="button" style={{ ...svBtn, borderColor: 'var(--orn)' }} disabled={!!busy}
+                onClick={async () => { setConfirmFlush(false); const r = await run('send', () => urbanpiperSendMenu(locationId, { flush: true }), 'The whole menu is on its way again. The answer shows here.'); if (r) setPreview({ warnings: r.warnings || [], counts: menu.counts || null }); }}>
+                Replace the menu
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       <div style={S.section}>
@@ -531,6 +554,7 @@ function PauseTab({ status, country, busy, run, locationId, nowMs }) {
 function SettingsTab({ status, country, busy, run, locationId }) {
   const platforms = settingsPlatforms(status, country);
   const accepts = useMemo(() => acceptsFor(status.policy, platforms), [status.policy, platforms]);
+  const autoAccept = autoAcceptFor(status.policy, platforms);
   const [prep, setPrep] = useState(String(status.policy?.default_prep_minutes ?? 20));
   const [prepProblem, setPrepProblem] = useState(null);
   const [confirmOff, setConfirmOff] = useState(false);
@@ -553,10 +577,17 @@ function SettingsTab({ status, country, busy, run, locationId }) {
                 <button type="button" role="radio" aria-checked={accepts[code] === true} style={chip(accepts[code] === true)} disabled={busy === 'accepts'} onClick={() => setAccept(code, true)}>On the {name} tablet</button>
                 <button type="button" role="radio" aria-checked={accepts[code] === false} style={chip(accepts[code] === false)} disabled={busy === 'accepts'} onClick={() => setAccept(code, false)}>In ServOS</button>
               </div>
+              {accepts[code] === false && (
+                <label style={{ ...S.check, width: '100%', minHeight: 40 }}>
+                  <input type="checkbox" style={S.box18} checked={autoAccept[code] === true} disabled={busy === 'auto_accept'}
+                    onChange={(e) => run('auto_accept', () => urbanpiperSetPolicy(locationId, { auto_accept: { ...autoAccept, [code]: e.target.checked } }), 'Saved.')} />
+                  Accept {name} orders by itself, with the prep time below
+                </label>
+              )}
             </div>
           );
         })}
-        <p style={S.quiet}>Orders accepted on the tablet go straight to the kitchen. Orders accepted in ServOS wait for Accept or Reject on the POS.</p>
+        <p style={S.quiet}>Orders accepted on the tablet go straight to the kitchen. Orders accepted in ServOS wait for Accept or Reject on the POS, unless they are accepted by themselves.</p>
       </div>
 
       <div style={S.section}>

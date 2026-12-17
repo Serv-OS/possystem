@@ -8,16 +8,19 @@
 --                              to a browser; empty = the partner key in the function secrets), the
 --                              store ref and settings, the state of each platform (store_action), the
 --                              menu push state with its errors and warnings, the stock state, the
---                              site's policy (which platforms accept on their own tablet, default prep
---                              time, auto print, menus, alcohol categories), a pause, the webhooks,
+--                              site's policy (which platforms accept on their own tablet, which ServOS
+--                              accepts by itself, default prep time, auto print, menus, alcohol
+--                              categories), a pause, the webhooks,
 --                              the menu fingerprints and the times things last happened.
 --  2. urbanpiper_events        every webhook UrbanPiper sends, raw, once (dedupe_key is unique), with
---                              processed_at, attempts and the last error. The webhook answers at once
+--                              processed_at, attempts, the last error, and failed_final (an order
+--                              that could not be taken after UrbanPiper's last try: the watchdog pages). The webhook answers at once
 --                              and processes after; the reconcile run picks up anything not processed.
 --  3. urbanpiper_order_links   order_queue ref <-> UrbanPiper order: store, business, platform, how it
 --                              is delivered, the platform's own order id, the state UrbanPiper last
 --                              told us, whether the platform accepted it already, what we last pushed
---                              and any push error (the reconcile run retries it).
+--                              and any push error (the reconcile run retries it, 5 tries at most;
+--                              push_error_final once it gives up).
 --  4. urbanpiper_requests      UrbanPiper answers menu, store, stock and store toggle calls later, by
 --                              callback, with the reference it gave: one row per call, its kind,
 --                              status and errors. A queued row (no reference yet) is the next step of
@@ -113,6 +116,7 @@ create table if not exists public.urbanpiper_connections (
   stock_errors           jsonb not null default '[]'::jsonb,
   stock_dirty            boolean not null default false,
   platform_accepts       jsonb not null default '{}'::jsonb, -- { code: true } = accepted on the platform's own tablet
+  auto_accept            jsonb not null default '{}'::jsonb, -- { code: true } = ServOS accepts that platform's orders by itself
   default_prep_minutes   integer not null default 15 check (default_prep_minutes between 0 and 240),
   auto_print_receipt     boolean not null default true,
   menu_ids               text[] not null default '{}',
@@ -143,6 +147,7 @@ create table if not exists public.urbanpiper_events (
   status        text not null default 'received' check (status in ('received', 'processed', 'error', 'skipped')),
   attempts      integer not null default 0,
   error         text,
+  failed_final  boolean not null default false,            -- an order UrbanPiper will not send again: the watchdog pages
   received_at   timestamptz not null default now(),
   processed_at  timestamptz,
   constraint urbanpiper_events_dedupe unique (dedupe_key)
@@ -171,6 +176,8 @@ create table if not exists public.urbanpiper_order_links (
   pushed_status      text,                                 -- the last status we sent
   push_action        text,                                 -- our action whose push failed (the reconcile run retries it)
   push_error         text,
+  push_attempts      integer not null default 0,
+  push_error_final   boolean not null default false,       -- given up (5 tries, or a refusal): shown on the POS
   pushed_at          timestamptz,
   rider              jsonb,
   created_at         timestamptz not null default now(),
@@ -198,6 +205,13 @@ create table if not exists public.urbanpiper_requests (
   updated_at    timestamptz not null default now(),
   constraint urbanpiper_requests_reference unique (reference_id)
 );
+-- Columns added in review round 2 (17 Dec), also on a database that ran an earlier copy of this file.
+alter table public.urbanpiper_connections add column if not exists auto_accept jsonb not null default '{}'::jsonb;
+alter table public.urbanpiper_events add column if not exists failed_final boolean not null default false;
+alter table public.urbanpiper_order_links add column if not exists push_attempts integer not null default 0;
+alter table public.urbanpiper_order_links add column if not exists push_error_final boolean not null default false;
+create index if not exists urbanpiper_events_failed_idx on public.urbanpiper_events (received_at desc) where failed_final;
+
 create index if not exists urbanpiper_requests_loc_idx on public.urbanpiper_requests (location_id, created_at desc);
 create index if not exists urbanpiper_requests_open_idx on public.urbanpiper_requests (status) where status in ('queued', 'waiting');
 
@@ -499,6 +513,10 @@ select (select count(*) from pg_class c where c.relnamespace = 'public'::regname
           and c.relname in ('urbanpiper_connections', 'urbanpiper_events', 'urbanpiper_order_links', 'urbanpiper_requests')) = 4
        and not exists (select 1 from pg_policies p where p.schemaname = 'public' and p.tablename like 'urbanpiper\_%')
        and to_regprocedure('public.urbanpiper_menu_fingerprint(text)') is not null
+       and (select count(*) from information_schema.columns c where c.table_schema = 'public'
+              and ((c.table_name = 'urbanpiper_connections' and c.column_name = 'auto_accept')
+                or (c.table_name = 'urbanpiper_events' and c.column_name = 'failed_final')
+                or (c.table_name = 'urbanpiper_order_links' and c.column_name in ('push_attempts', 'push_error_final')))) = 4
        and (select md5(p.prosrc) from pg_proc p where p.oid = to_regprocedure('public.order_status_feed(uuid)')) = '631a2eb6e89dcbb7d5053d014a7183ff'
        and (not exists (select 1 from pg_extension where extname = 'pg_cron')
             or (xpath('/row/n/text()', query_to_xml('select count(*) as n from cron.job where jobname = ''urbanpiper-reconcile-2min''', false, true, '')))[1]::text = '1')

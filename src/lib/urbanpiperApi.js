@@ -16,7 +16,7 @@ export const UP_FUNCTIONS = Object.freeze({
 
 /** The settings set_policy takes; anything else is dropped before it goes up. */
 export const POLICY_KEYS = Object.freeze([
-  'platform_accepts', 'default_prep_minutes', 'auto_print_receipt', 'menu_ids', 'alcohol_category_ids', 'auto_menu',
+  'platform_accepts', 'default_prep_minutes', 'auto_print_receipt', 'menu_ids', 'alcohol_category_ids', 'auto_menu', 'auto_accept',
 ]);
 
 /** The store fields save_store takes. */
@@ -84,7 +84,9 @@ export function createUrbanpiperApi(invoke) {
     /** The warnings a send would raise, nothing sent: { warnings, counts }. */
     previewMenu: (locId) => invoke(UP_FUNCTIONS.menu, { ops_location_id: locId, preview: true }),
     /** Sends the menu: { ok, request_ids, warnings }. The result arrives later, read by status. */
-    sendMenu: (locId) => invoke(UP_FUNCTIONS.menu, { ops_location_id: locId }),
+    sendMenu: (locId, { flush = false } = {}) => invoke(UP_FUNCTIONS.menu, flush ? { ops_location_id: locId, flush: true } : { ops_location_id: locId }),
+    /** What UrbanPiper knows the menu by, from the last send: { rows: [{ kind, name, ref, local_id }] }. */
+    menuRefs: (locId) => connectFn(locId, 'menu_refs'),
 
     resyncStock: (locId) => invoke(UP_FUNCTIONS.stock, { ops_location_id: locId, full: true }),
     /** changes: [{ id, available }] */

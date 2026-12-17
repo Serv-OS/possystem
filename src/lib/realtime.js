@@ -9,7 +9,7 @@
  */
 
 import { supabase, isMock, LOCATION_ID, isBackOfficeMode, isHostStandMode } from './supabase';
-import { applyQueueRealtimeEvent, applyTabRealtimeEvent } from '../sync/QueueSync';
+import { applyQueueRealtimeEvent, applyTabRealtimeEvent, queueFromRow } from '../sync/QueueSync';
 import { applyWaitlistRealtimeEvent } from '../sync/WaitlistSync';
 import { reassertSession } from '../sync/SessionSync';
 import { isSessionClosed } from '../sync/sessionClosure';
@@ -18,7 +18,7 @@ import { playOrderChime } from './orderChime';
 import { receiveKioskAlertRow, kioskAlertsRealtimeStarted, kioskAlertsRealtimeStopped, restoreKioskAlerts } from './kioskStaffAlerts';
 import { isDeliveryAutoReceipt, startDeviceStatusWatch } from './deliveryAppPush';
 import { isDeliveryAppSource, DELIVERY_APP_SOURCES } from '../../supabase/functions/_shared/deliveryApp.js';
-import { isPlatformAccepted } from './urbanpiperPos.js';
+import { isPlatformAccepted, bookOnArrival, routeOnServerAccept, bookOnServerCollected, isReplacedCancel } from './urbanpiperPos.js';
 import { channelCancelAlert } from './ezcaterCatering';
 import { closedCheckRefundFields, closedCheckTaxFields, serverTipFields } from './closedCheckRefundFields';
 import { resolvePushSnapshot, isNewerPush } from './configPushReceive';
@@ -763,6 +763,24 @@ export function startRealtime(store, locationId = LOCATION_ID) {
             });
           }
         }
+        // Round 2 (review): a paid UrbanPiper order that arrived already accepted (platform tablet
+        // or ServOS auto accept) is revenue now: the master POS books it on arrival. bookChannelSale
+        // is idempotent (one deterministic id), so a later Collected never books it twice.
+        if (bookOnArrival(row) && isMasterTillHere(locationId)) store.getState().bookChannelSale?.(queueFromRow(row));
+      }
+      // Round 2 (review, fault 2): the server moved an UrbanPiper order from new to prep (accepted
+      // later on the platform's tablet, or auto accepted) and nobody has routed it. The INSERT route
+      // above never saw it at prep, and the catch up scan only runs on subscribe, online or visible,
+      // so the master POS sends it to the kitchen now. The claim on kitchen_routed_at keeps it to
+      // one print. HubRise orders are not touched (the rule is UrbanPiper only).
+      if (payload.eventType === 'UPDATE' && routeOnServerAccept(payload) && isMasterTillHere(locationId)) {
+        offerLiveOrder(queueRowToRouteOrder(payload.new));
+        if (bookOnArrival(payload.new)) store.getState().bookChannelSale?.(queueFromRow(payload.new));
+      }
+      // Round 2: the platform says Completed (or its rider took it) and the server moved the row to
+      // collected: book the paid sale if nobody has (idempotent), master POS only.
+      if (bookOnServerCollected(payload) && isMasterTillHere(locationId)) {
+        store.getState().bookChannelSale?.(queueFromRow(payload.new));
       }
       // v5.5.550: a channel-side cancellation (HubRise order.update -> status cancelled,
       // written by hubrise-webhook) must NOT be silent — the kitchen may be mid-prep.
@@ -770,11 +788,21 @@ export function startRealtime(store, locationId = LOCATION_ID) {
       // 18 Sep 2026: the same alert for an ezCater catering order cancelled AFTER it went to the
       // kitchen (the Orders Hub drops a cancelled card, so without this only the activity bell
       // knew). The rule is pure and tested: channelCancelAlert (lib/ezcaterCatering).
-      const cancelAlert = channelCancelAlert(payload);
-      if (cancelAlert) {
-        if (orderNotificationsEnabled()) {
-          playOrderChime();
-          store.getState().showOrderAlert?.(cancelAlert);
+      // Round 2: an edited UrbanPiper order comes back as a new order and the old one is cancelled
+      // with customer.replacedBy. That is not a cancel for the kitchen: no red alert, no chime, one
+      // quiet line instead (the new order has its own alert).
+      const replaced = isReplacedCancel(payload);
+      if (replaced) {
+        const c = payload.new.customer || {};
+        store.getState().showToast?.(`${c.channel || 'Delivery app'} order ${payload.new.ref} was changed by the customer. It is replaced by order ${c.replacedBy}.`, 'info', 6000);
+      }
+      if (!replaced) {
+        const cancelAlert = channelCancelAlert(payload);
+        if (cancelAlert) {
+          if (orderNotificationsEnabled()) {
+            playOrderChime();
+            store.getState().showOrderAlert?.(cancelAlert);
+          }
         }
       }
     })

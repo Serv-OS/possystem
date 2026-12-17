@@ -2,6 +2,9 @@
 //
 // Back Office → Channels → "3rd Party orders" (delivery apps). Stage 4: the UrbanPiper card
 // (UrbanPiperCard.jsx) sits at the top; the HubRise card below stays as it was until HubRise goes.
+// UrbanPiper round 2 (17 Dec 2026): the HubRise card is hidden at a US venue and at a site connected
+// to UrbanPiper (one delivery app connection per site). A site still connected to HubRise always
+// sees it, so it can be disconnected.
 // Connect a venue to HubRise (OAuth only — v5.5.850 removed the personal-token path),
 // publish the menu, resync stock, set the accept policy, and see sync status. The access
 // token lives server-side only — this screen talks to the hubrise-* edge functions.
@@ -20,6 +23,19 @@ import { ezcaterStatus } from '../../lib/ezcater';
 import { ezcaterVisible } from '../../lib/ezcaterVisibility';
 import { Icon } from '../../components/ServOSIcons';
 import { activeRegionPack } from '../../lib/regionPack';
+import { isUrbanpiperConnected, URBANPIPER_STATUS_EVENT } from '../../lib/deliveryAppPush';
+
+/**
+ * Is the HubRise card shown? Never at a US venue and never at a site connected to UrbanPiper,
+ * unless the site is still connected to HubRise (then it stays, so staff can disconnect it).
+ */
+function showHubriseCard({ usVenue, urbanpiperConnected, hubriseConnected }) {
+  if (hubriseConnected) return true;
+  return !usVenue && !urbanpiperConnected;
+}
+
+// How often the page reads the UrbanPiper card's connected flag again (the card sets it when it
+// loads or connects, after this page has drawn).
 
 const S = {
   wrap: { maxWidth: 760, display: 'flex', flexDirection: 'column', gap: 16 },
@@ -66,6 +82,16 @@ export default function HubRise() {
   // ezCater is a US marketplace: shown for USD venues, or wherever the company
   // is already connected. UK venues never see it (lib/ezcaterVisibility).
   const [ezShow, setEzShow] = useState(false);
+  // The UrbanPiper card's connected flag for this site (lib/deliveryAppRouter urbanpiperConnectedKey).
+  const [upConnected, setUpConnected] = useState(false);
+  useEffect(() => {
+    if (!locId) return undefined;
+    // The UrbanPiper card fires this event when it sets the flag (after this page draws).
+    const read = () => setUpConnected(!!isUrbanpiperConnected(locId));
+    read();
+    window.addEventListener(URBANPIPER_STATUS_EVENT, read);
+    return () => window.removeEventListener(URBANPIPER_STATUS_EVENT, read);
+  }, [locId]);
 
   const refresh = useCallback(async (id) => {
     try {
@@ -157,6 +183,7 @@ export default function HubRise() {
   // Decision 9.5 (4 Nov 2026): a US venue is not on Deliveroo, Uber Eats or Just Eat, so the
   // copy says "your delivery apps" there. A UK venue reads exactly as before.
   const usVenue = activeRegionPack().country === 'US';
+  const showHubrise = showHubriseCard({ usVenue, urbanpiperConnected: upConnected, hubriseConnected: connected });
 
   return (
     <div style={S.wrap}>
@@ -173,9 +200,10 @@ export default function HubRise() {
       {/* Stage 4: UrbanPiper sits above HubRise (HubRise stays as it is until it is removed). */}
       <UrbanPiperCard locationId={locId} country={usVenue ? 'US' : 'GB'} />
 
-      {msg && <div style={S.note(msg.kind)}>{msg.text}</div>}
+      {showHubrise && msg && <div style={S.note(msg.kind)}>{msg.text}</div>}
 
-      {/* Connection */}
+      {/* Connection (HubRise): hidden at a US venue and at a site on UrbanPiper (showHubriseCard). */}
+      {showHubrise && (
       <div style={S.card}>
         <div style={{ ...S.row, justifyContent: 'space-between' }}>
           <div style={S.h2}>Connection</div>
@@ -214,6 +242,7 @@ export default function HubRise() {
           </>
         )}
       </div>
+      )}
 
       {/* Which menu publishes */}
       {connected && (

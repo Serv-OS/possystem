@@ -24,7 +24,9 @@ import { shortOrderRef } from '../lib/db';
 import { getActiveLocationSync } from '../lib/supabase';
 import { pushOrderStatus } from '../lib/deliveryAppPush';
 import { isDeliveryAppSource } from '../../supabase/functions/_shared/deliveryApp.js';
-import { needsDeliveryDecision, platformAcceptedText } from '../lib/urbanpiperPos.js';
+import { needsDeliveryDecision, platformAcceptedText, isUrbanpiperOrder, collectedAction, isSelfDelivery, deliveryInfoLines } from '../lib/urbanpiperPos.js';
+import AcceptCountdown from '../components/AcceptCountdown';
+import DeliveryReasonPicker from '../components/DeliveryReasonPicker';
 import DeliveryPauseControl from '../components/DeliveryPauseControl';
 import { getDeliveryDetail } from '../lib/delivery/deliveryConfig';
 import { dispatchDelivery, sendDeliveryTrackingSMS } from '../lib/delivery/dispatch';
@@ -180,6 +182,8 @@ export default function OrdersHub() {
   // 30 Sep 2026 (Peter, Coffee Boy): a void from the Orders screen. The queue order the Void
   // button was pressed on; the same VoidModal (manager PIN, reason) as the till.
   const [voidOrder, setVoidOrder] = useState(null);
+  // Round 2: Reject on an UrbanPiper order asks why first (UP_CANCEL_REASONS).
+  const [reasonOrder, setReasonOrder] = useState(null);
   const [paymentCheckOrder, setPaymentCheckOrder] = useState(null); // fence S3: "Payment being checked"
   const [delDetail, setDelDetail] = useState(null);  // { delivery, ... } courier status for viewOrder
   const [delBusy, setDelBusy]     = useState(false);  // dispatching / printing in progress
@@ -469,7 +473,8 @@ export default function OrdersHub() {
     // HubRise channel orders: mirror each advance to HubRise (server-side PATCH).
     // Suppressed in training so a training till never pushes a real channel status.
     if (isDeliveryAppSource(o.source) && !training) {
-      const action = next === 'prep' ? 'prep' : next === 'ready' ? 'ready' : next === 'collected' ? 'collected' : null;
+      // Round 2: our own driver's order sends 'delivered' at the last step (Dispatched then Completed).
+      const action = next === 'prep' ? 'prep' : next === 'ready' ? 'ready' : next === 'collected' ? collectedAction(o) : null;
       if (action) pushOrderStatus(o, action, { locationId: getActiveLocationSync() }).catch(() => {});
     }
     if (next === 'ready')     showToast(`${o.displayName} — ready!`, 'success');
@@ -488,6 +493,7 @@ export default function OrdersHub() {
   // (edge fn sends confirmed_time = now + mins in store-local time).
   const acceptHubriseDelay = (o, mins) => acceptOrderByRefWithDelay(o.ref, mins);
   const rejectHubrise = (o) => {
+    if (isUrbanpiperOrder(o)) { setReasonOrder(o); return; }
     if (!confirm(`Reject ${o.customer?.channel || 'this'} order ${shortOrderRef(o.ref)}? The channel will be notified.`)) return;
     rejectOrderByRef(o.ref);
   };
@@ -1247,6 +1253,11 @@ export default function OrdersHub() {
       </div>
 
       {/* Read-only view for already-paid orders (e.g. catering pre-orders) — no re-pay. */}
+      {reasonOrder && (
+        <DeliveryReasonPicker who={reasonOrder.customer?.channel} orderRef={shortOrderRef(reasonOrder.ref)}
+          onPick={(code) => { const o = reasonOrder; setReasonOrder(null); rejectOrderByRef(o.ref, code); }}
+          onClose={() => setReasonOrder(null)} />
+      )}
       {voidOrder && (
         <VoidModal
           type="check"
@@ -1579,7 +1590,7 @@ function Section({ title, icon, color, count, children }) {
 // ── Order card ────────────────────────────────────────────────────────────────
 // v5.5.658: each card is isolated in an error boundary so one malformed order can't throw
 // during render and white-screen the whole Orders surface (which also tears down printing).
-function OrderCard(props) {
+export function OrderCard(props) {
   return (
     <CardErrorBoundary label={`Order ${props.order?.ref || ''}`}>
       <OrderCardInner {...props} />
@@ -1629,6 +1640,9 @@ function OrderCardInner({ order, onAdvance, onAccept, onAcceptDelay, onReject, o
   // Stage 4 (UrbanPiper): an order accepted on the platform's own tablet never waits here.
   const isHubriseNew = isDeliveryAppSource(order.source) && order.status === 'received' && needsDeliveryDecision(order);
   const acceptedOnTablet = platformAcceptedText(order);
+  // Round 2: who delivers, rider, platform state, access code, cutlery, scheduled time, replaces /
+  // replaced by (an edited order's old card says so in grey).
+  const upLines = deliveryInfoLines(order, { timeOf: (t) => localeTimeString(new Date(t), { hour: '2-digit', minute: '2-digit' }) });
   const canAdvance = order._kind === 'queue' && !!NEXT[order.status] && !isHubriseNew;
   // 30 Sep 2026 (Peter, Coffee Boy): every live queue order (kiosk, online, QR, a till order)
   // can be voided here with the till's own VoidModal. Tables void on the till, bar tabs on the
@@ -1679,6 +1693,12 @@ function OrderCardInner({ order, onAdvance, onAccept, onAcceptDelay, onReject, o
             {/* v5.5.850: a HubRise partial payment no longer reads as PAID — amber badge with the balance due */}
             {!(order.paid || order.customer?.paid) && Number(order.customer?.paidAmount) > 0 && <span style={{ fontSize:9, fontWeight:700, padding:'1px 6px', borderRadius:8, background:'#f59e0b18', border:'1px solid #f59e0b44', color:'#f59e0b' }}>PART-PAID · {money(Number(order.customer?.due) || 0)} due</span>}
           </div>
+          {upLines.length > 0 && (
+            <div data-up-lines style={{ marginTop:4, display:'flex', flexDirection:'column', gap:1 }}>
+              {upLines.map(l => <div key={l.key} data-up-line={l.key} style={{ fontSize:11, fontWeight: l.tone === 'quiet' ? 600 : 700, color: l.tone === 'warn' ? '#d97706' : l.tone === 'quiet' ? 'var(--t4)' : 'var(--t2)' }}>{l.text}</div>)}
+            </div>
+          )}
+          {isHubriseNew && order.customer?.acceptBy && <div style={{ marginTop:4 }}><AcceptCountdown acceptBy={order.customer.acceptBy} /></div>}
           {acceptedOnTablet && <div data-platform-accepted style={{ marginTop:4, fontSize:11, fontWeight:800, color:'#16a34a' }}><Icon name="check" size={12} style={ICON_INLINE} />{acceptedOnTablet}</div>}
           {ezcaterFlagText(order) && <div style={{ marginTop:4, fontSize:11, fontWeight:800, color:'#ef4444' }}><Icon name="warn" size={12} style={ICON_INLINE} />{activeWordsIn(ezcaterFlagText(order), ['Cancelled'])}</div>}
           <div style={{ display:'flex', gap:8, marginTop:3, flexWrap:'wrap' }}>
@@ -1812,10 +1832,12 @@ function OrderCardInner({ order, onAdvance, onAccept, onAcceptDelay, onReject, o
               );
             }
             const chargeStep = order.status === 'ready' && !isOrderPaid(order);
+            // Round 2: our own driver's order: the last step is Delivered (after Ready).
+            const deliveredStep = !chargeStep && order.status === 'ready' && isSelfDelivery(order);
             return (
               <button onClick={onAdvance} style={{ padding:'4px 12px', borderRadius:7, cursor:'pointer', fontFamily:'inherit',
                 background: chargeStep ? '#16a34a' : 'var(--acc)', border:'none', color: chargeStep ? '#fff' : '#0b0c10', fontSize:11, fontWeight:800 }}>
-                {chargeStep ? `Charge ${money(order.total)} →` : NEXT[order.status]}
+                {chargeStep ? `Charge ${money(order.total)} →` : deliveredStep ? 'Delivered →' : NEXT[order.status]}
               </button>
             );
           })()}

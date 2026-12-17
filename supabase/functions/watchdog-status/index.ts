@@ -15,6 +15,8 @@
 //
 //   POST { windows: {...} }  with header  x-watchdog-token: <WATCHDOG_TOKEN>
 //   → { ok: true, cardStranded: [{venue,count}], ticketsLost: [...], printStuck: [...], ordersOpen: [...] }
+//   17 Dec 2026 adds upOrderFailed, upPlatformOff, upMenuFailed, upWebhooksMissing: [{venue,count}]
+//   (UrbanPiper delivery app orders not taken, platforms that turned a site off, failed menus, webhooks missing)
 //   5.12.320 adds xeroBehind: [{venue,count}] (sites with 2 or more recent days that did not reach Xero)
 //   and xeroLimit (null, or one line saying the places for connected companies are nearly gone).
 //   v5.11.94 adds otpNotReady: [{venue,count,detail}] (venues whose loyalty code texts are
@@ -34,6 +36,7 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { xeroNotArriving, placesLine, organisationsConnected, connectionLimit, QUIET_DAYS } from '../_shared/xeroWatch.js';
+import { platformsOff } from '../_shared/urbanpiper-sync.ts';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -230,6 +233,39 @@ Deno.serve(async (req) => {
       }
     }
 
+    // 17 Dec 2026 UrbanPiper (delivery apps, 20270205b). Before that file runs the tables are missing:
+    // empty lists. Any other failed read is logged, never a 503 and never an alert.
+    const upOrderFailed: Array<{ venue: string; count: number }> = [];
+    const upPlatformOff: Array<{ venue: string; count: number }> = [];
+    const upMenuFailed: Array<{ venue: string; count: number }> = [];
+    const upWebhooksMissing: Array<{ venue: string; count: number }> = [];
+    const [upEvRes, upConnRes] = await Promise.all([
+      admin.from('urbanpiper_events').select('location_id, biz_id').eq('failed_final', true).is('processed_at', null).gt('received_at', ago(24 * 60)).limit(500),
+      admin.from('urbanpiper_connections').select('location_id, platforms, paused, menu_state, webhooks, connected_at').eq('status', 'connected').limit(500),
+    ]);
+    if ((upEvRes.error && !missingTable(upEvRes.error)) || (upConnRes.error && !missingTable(upConnRes.error))) {
+      console.warn('[watchdog-status] the UrbanPiper checks could not be read:', (upEvRes.error || upConnRes.error)?.message);
+    } else {
+      const evCounts = new Map<string, number>();
+      for (const e of ((upEvRes.data ?? []) as Array<{ location_id: string | null; biz_id: string | null }>)) {
+        if (e.location_id && demoIds.includes(String(e.location_id))) continue;
+        const venue = e.location_id ? (names.get(String(e.location_id)) ?? 'an unnamed venue') : `a store not connected in ServOS (UrbanPiper business ${e.biz_id ?? 'unknown'})`;
+        evCounts.set(venue, (evCounts.get(venue) ?? 0) + 1);
+      }
+      for (const [venue, count] of evCounts) upOrderFailed.push({ venue, count });
+      // deno-lint-ignore no-explicit-any
+      for (const c of ((upConnRes.data ?? []) as any[])) {
+        if (demoIds.includes(String(c.location_id))) continue;
+        const venue = names.get(String(c.location_id)) ?? 'an unnamed venue';
+        const off = platformsOff(c).length;
+        if (off) upPlatformOff.push({ venue, count: off });
+        if (c.menu_state === 'failed') upMenuFailed.push({ venue, count: 1 });
+        const since = Date.parse(c.connected_at || '') || 0;
+        const missing = Array.isArray(c.webhooks?.missing) ? c.webhooks.missing.length : (c.webhooks?.ok ? 0 : 1);
+        if (missing && c.webhooks?.ok !== true && since && since < Date.now() - 15 * 60_000) upWebhooksMissing.push({ venue, count: missing });
+      }
+    }
+
     return json({
       ok: true,
       at: new Date().toISOString(),
@@ -250,6 +286,10 @@ Deno.serve(async (req) => {
       xeroLimit,
       otpAuditStale,
       otpAuditIncomplete,
+      upOrderFailed,
+      upPlatformOff,
+      upMenuFailed,
+      upWebhooksMissing,
     });
   } catch (e) {
     // Threw rather than answered: the database is not reachable from here.

@@ -109,6 +109,11 @@ async function measure() {
       // 5.12.320 Xero: sites not sending, and the places for connected companies running out
       xeroBehind: body.xeroBehind || [],
       xeroLimit: body.xeroLimit || null,
+      // 17 Dec 2026 UrbanPiper: orders not taken (page), platforms off, menus failed, webhooks missing
+      upOrderFailed: body.upOrderFailed || [],
+      upPlatformOff: body.upPlatformOff || [],
+      upMenuFailed: body.upMenuFailed || [],
+      upWebhooksMissing: body.upWebhooksMissing || [],
     };
   }
 

@@ -205,20 +205,24 @@ test('an edited order names the order it replaces; cash at the counter is due, n
   assert.equal(row.collection_time, '08:00');
 });
 
-test('the docs\' own sample: lines, discounts by funder, charges by kind, added tax and the partner rider fee apart', () => {
+test('the docs\' own sample: lines, discounts by funder, charges by kind, the venue\'s tax, the platform\'s tax and rider fee apart', () => {
   const { row, link } = map('docs');
   const c = row.customer;
   assert.equal(upMoneyCheck(row).lines, 645, 'order_subtotal');
   assert.deepEqual(row.items[0].mods.map((m) => [m.label, m.qty, m.price]), [['Small', 1, 200], ['Cheese', 2, 50]], 'a variant group not of ours stays an option');
   assert.deepEqual(c.discounts.map((d) => [d.ref, d.amount, d.fundedBy]), [['GOLD', 80, 'merchant'], [null, 20, 'platform']]);
   assert.equal(c.merchantDiscount, 80);
-  assert.equal(c.addedTax, 30.25);
+  // 30.25 of tax: 28.74 is owed by the platform (liability_on aggregator) and kept out of our total,
+  // only the venue's 1.51 (liability_on merchant) is booked as added tax (review fault 3)
+  assert.equal(c.addedTax, 1.51);
+  assert.equal(c.platformTax, 28.74);
   assert.deepEqual(c.platformCharges.map((x) => [x.name, x.amount]), [['Delivery Charge', 10]], 'a partner rider order: the delivery fee is the platform\'s');
   assert.deepEqual(c.charges.map((x) => [x.name, x.type, x.level]), [
     ['Restaurant Packaging Charges', 'packaging', 'order'], ['Surcharge', 'surcharge', 'order'],
     ['Restaurant Packaging Charges', 'packaging', 'item'], ['Deposit Charge', 'deposit', 'item'],
   ]);
-  assert.equal(row.total, 615.25);
+  assert.equal(row.total, 586.51, '625.25 less the platform\'s rider fee 10 and its tax 28.74');
+  assert.ok(upMoneyCheck(row).ok);
   assert.equal(c.paid, false, 'part cash');
   assert.deepEqual(c.payments.map((p) => p.ref), ['wallet_credit']);
   assert.equal(c.collectionCode, '1761488418');
@@ -229,9 +233,9 @@ test('the docs\' own sample: lines, discounts by funder, charges by kind, added 
   assert.deepEqual(c.prepTime, { estimated: 10, min: 0, max: 70, adjustable: true, acceptable: null });
   assert.equal(c.channel, 'Zomato');
   assert.equal(link.biz_id, 324255235);
-  // with the partner fee kept as ours instead, the total is the docs' own order_total
+  // with the partner fee kept as ours instead, the total is the docs' order_total less the platform's tax
   const own = map('docs', { partnerFeesArePlatformMoney: false });
-  assert.equal(own.row.total, 625.25);
+  assert.equal(own.row.total, 596.51);
   assert.ok(upMoneyCheck(own.row).ok);
 });
 

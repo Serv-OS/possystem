@@ -243,10 +243,13 @@ test('cancel alert: a platform cancel raises the same red card for both', () => 
 });
 
 test('order screens (JS mirror of _osd_channel_key, _osd_number and the feed): the same column, number and hiding', () => {
-  for (const ch of ['Deliveroo', 'Uber Eats', 'Just Eat', 'DoorDash', '']) {
+  for (const ch of ['Deliveroo', 'Uber Eats', 'Just Eat', 'DoorDash', 'Grubhub', '']) {
     assert.equal(channelKeyOf('delivery_app', ch), channelKeyOf('hubrise', ch), ch);
   }
-  assert.equal(channelKeyOf('delivery_app', 'DoorDash'), 'other_app');
+  // 17 Dec 2026 (round 2): DoorDash and Grubhub have their own columns.
+  assert.equal(channelKeyOf('delivery_app', 'DoorDash'), 'doordash');
+  assert.equal(channelKeyOf('delivery_app', 'Grubhub'), 'grubhub');
+  assert.equal(channelKeyOf('delivery_app', 'Foodhub'), 'other_app');
   assert.equal(orderNumberOf({ ref: UP.ref, source: 'delivery_app', customer: UP.customer }), 'A7F3');
   assert.equal(orderNumberOf({ ref: 'UP-90001', source: 'delivery_app', customer: {} }), orderNumberOf({ ref: 'HR-90001', source: 'hubrise', customer: {} }));
   const display = {
@@ -285,7 +288,7 @@ test('wiring: every swapped site asks the one rule, and no delivery app branch s
     "if (locId && isDeliveryAppConnected(locId)) deliveryAppPushStock(locId, [{ itemId: id, is86: !is86 }]).catch(() => {});",
     'id: channelCheckId(o) || `chk-hr-${o.ref}`,',
     "source: isDeliveryAppSource(o.source) ? o.source : 'hubrise',",
-    "pushOrderStatus(o, 'collected', { locationId: record.locationId }).catch(() => {});",
+    "pushOrderStatus(o, collectedAction(o), { locationId: record.locationId }).catch(() => {});",
     'pushOrderStatus(o, action, { locationId: getActiveLocationSync(), reason: `Voided: ${reason}` }).catch(() => {});',
     "hubrise: 'HubRise', delivery_app: 'Delivery app'",
     "|| isDeliveryAppSource(order.source);",
@@ -296,7 +299,7 @@ test('wiring: every swapped site asks the one rule, and no delivery app branch s
     'if (!o || !isDeliveryAppSource(o.source) || !supabase || isTrainingMode()) return;',
     'id: channelCheckId(o), ref: o.ref, location_id: locId,',
     'source: o.source,\n      }, { tag: \'bookChannelSale\' });',
-    "const push = pushOrderStatus(o, 'reject', { locationId: locId, reason: 'Rejected by store' });",
+    "const push = pushOrderStatus(o, 'reject', { locationId: locId, reason: 'Rejected by store', ...(reasonCode ? { reason_code: reasonCode } : {}) });",
   ]) assert.ok(store.includes(s), s);
   assert.doesNotMatch(store, /\.source === 'hubrise'(?! \? 'Re-push)/, 'the store asks isDeliveryAppSource');
   assert.doesNotMatch(store, /source !== 'hubrise'/);

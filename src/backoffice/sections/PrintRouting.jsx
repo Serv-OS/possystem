@@ -89,8 +89,8 @@ async function saveRoutingToDB(data, previous) {
 // v5.5.835: VENUE DEFAULT RECEIPT PRINTER.
 // Receipts now route to the printer set on the originating DEVICE (Back office →
 // Devices), with no venue-wide fallback — that fallback is exactly what made an
-// unconfigured MPOS print to the counter. But receipts from online / delivery /
-// HubRise orders have no originating device: they belong to the venue. This setting
+// unconfigured MPOS print to the counter. But receipts from online and delivery
+// app orders have no originating device: they belong to the venue. This setting
 // is where those go. Still an explicit operator choice — unset means they don't print.
 //
 // Persisted on the OPS locations.pos_settings jsonb (same key space as
@@ -494,7 +494,7 @@ export default function PrintRouting() {
   const [form, setForm] = useState({ name:'', icon:'🔥', type:'kitchen', printerId:'', printAllergens:false });
   const [printers, setPrinters] = useState(() => { try { return JSON.parse(localStorage.getItem('rpos-printers')||'[]'); } catch { return []; } });
   const [_loaded, setLoaded] = useState(false);
-  // v5.5.835: venue default receipt printer (online / delivery / HubRise receipts)
+  // v5.5.835: venue default receipt printer (online and delivery app receipts)
   const [venuePrinterId, setVenuePrinterId] = useState('');
   useEffect(() => { loadVenueReceiptPrinter().then(setVenuePrinterId); }, []);
   const changeVenuePrinter = async (id) => {
@@ -760,7 +760,7 @@ export default function PrintRouting() {
         <div style={{ flex:1, overflowY:'auto' }}>
           {/* v5.5.835: venue-level receipt destination. Till + handheld receipts follow
               the printer set on the device itself (Devices → edit terminal); this covers
-              the receipts that have no device — online, delivery and HubRise orders. */}
+              the receipts that have no device: online and delivery app orders. */}
           <div style={S.h2}>Customer receipts</div>
           <div style={{ padding:'0 14px 14px' }}>
             <label style={S.label}>Default receipt printer</label>
@@ -780,8 +780,8 @@ export default function PrintRouting() {
                 </select>
                 <div style={{ fontSize:15, color: venuePrinterId ? 'var(--t3)' : 'var(--red)', marginTop:6, lineHeight:1.5 }}>
                   {venuePrinterId
-                    ? 'Used for online, delivery and HubRise receipts. POS and handheld receipts use the printer set on each device.'
-                    : 'Online, delivery and HubRise receipts have nowhere to print. Pick a printer above.'}
+                    ? 'Used for online and delivery app receipts. POS and handheld receipts use the printer set on each device.'
+                    : 'Online and delivery app receipts have nowhere to print. Pick a printer above.'}
                 </div>
               </>
             )}

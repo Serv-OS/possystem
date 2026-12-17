@@ -8,7 +8,9 @@
 --  2. Four functions treat 'delivery_app' exactly like 'hubrise'. Each body is the LIVE text of
 --     17 Dec 2026 with one line changed (the md5 of the live text is checked first):
 --       _osd_channel_key   order screens: a delivery_app order goes in the Deliveroo / Uber Eats /
---                          Just Eat / other app column by customer.channel
+--                          Just Eat / DoorDash / Grubhub / other app column by customer.channel.
+--                          DoorDash and Grubhub are new keys (round 2, 17 Dec 2026): before, they
+--                          went in the other app column.
 --       _osd_number        order screens: the platform's own order code
 --       order_status_feed  order screens: an order not yet accepted is hidden unless the screen shows
 --                          unaccepted platform orders. "Completed on the platform" still reads
@@ -18,6 +20,9 @@
 --       report_day_sums    Back Office reports: by_source buckets a delivery_app sale by platform
 --                          name, like a HubRise sale (reports/OrderSources.jsx srcKey)
 --     Owner and grants are kept (create or replace).
+--  3. Order screens: a saved section that takes "other delivery apps" (other_app) also takes the new
+--     doordash and grubhub keys, so a DoorDash or Grubhub order stays on the screen it was on before.
+--     Only sections missing a key are touched; run twice changes nothing more.
 -- Undo: 20270205a_OPS_delivery_app_source_ROLLBACK.sql.
 
 do $guard$
@@ -37,7 +42,7 @@ declare
   v_now text;
 begin
   for r in select * from (values
-    ('public._osd_channel_key(text,text)', 'fe1019a5b8306e95461f972c046294be', '0bf28d4a4d577b8f0317e042c5ba4ece'),
+    ('public._osd_channel_key(text,text)', 'fe1019a5b8306e95461f972c046294be', '412a97b50f54c442c32bed83b44dfd29'),
     ('public._osd_number(text,text,jsonb,text)', '56230dca04cd1a441345275d10f7d8ae', '71eda54784df93dd8e8bb15ee191e84e'),
     ('public.order_status_feed(uuid)', '53828aa476b087664bc6d9158600d8f2', '5c1e443b70884f555045a73d5a2d752e'),
     ('public.report_day_sums(text[],date,date,jsonb)', 'e748e00084eb4ce417df96db86855457', '56fb11ae3a5da21d072276edb1f85755')
@@ -84,6 +89,33 @@ begin
 end
 $src$;
 
+-- 3. A saved order screen section that takes other delivery apps also takes DoorDash and Grubhub.
+do $screens$
+declare
+  n integer;
+begin
+  update public.order_status_displays d
+     set sections = (
+       select jsonb_agg(
+                case when jsonb_typeof(e.sec) = 'object' and jsonb_typeof(e.sec -> 'channels') = 'array'
+                          and (e.sec -> 'channels') ? 'other_app'
+                     then jsonb_set(e.sec, '{channels}',
+                            (e.sec -> 'channels')
+                            || case when (e.sec -> 'channels') ? 'doordash' then '[]'::jsonb else '["doordash"]'::jsonb end
+                            || case when (e.sec -> 'channels') ? 'grubhub' then '[]'::jsonb else '["grubhub"]'::jsonb end)
+                     else e.sec end
+                order by e.ord)
+         from jsonb_array_elements(d.sections) with ordinality as e(sec, ord))
+   where jsonb_typeof(d.sections) = 'array'
+     and exists (select 1 from jsonb_array_elements(d.sections) as x(sec)
+                  where jsonb_typeof(x.sec) = 'object' and jsonb_typeof(x.sec -> 'channels') = 'array'
+                    and (x.sec -> 'channels') ? 'other_app'
+                    and not ((x.sec -> 'channels') ?& array['doordash', 'grubhub']));
+  get diagnostics n = row_count;
+  raise notice 'order screens given the DoorDash and Grubhub keys: %', n;
+end
+$screens$;
+
 CREATE OR REPLACE FUNCTION public._osd_channel_key(p_source text, p_channel text)
  RETURNS text
  LANGUAGE sql
@@ -95,6 +127,8 @@ AS $function$
         when regexp_replace(lower(coalesce(p_channel, '')), '[^a-z]', '', 'g') like '%deliveroo%' then 'deliveroo'
         when regexp_replace(lower(coalesce(p_channel, '')), '[^a-z]', '', 'g') like '%ubereats%' then 'ubereats'
         when regexp_replace(lower(coalesce(p_channel, '')), '[^a-z]', '', 'g') like '%justeat%' then 'justeat'
+        when regexp_replace(lower(coalesce(p_channel, '')), '[^a-z]', '', 'g') like '%doordash%' then 'doordash'
+        when regexp_replace(lower(coalesce(p_channel, '')), '[^a-z]', '', 'g') like '%grubhub%' then 'grubhub'
         else 'other_app'
       end
     when p_source = 'ezcater' then 'ezcater'
@@ -656,7 +690,7 @@ $function$
 
 select (select bool_and(pg_get_constraintdef(c.oid) like '%''delivery_app''%' and pg_get_constraintdef(c.oid) like '%''hubrise''%') from pg_constraint c
           where c.conrelid = 'public.closed_checks'::regclass and c.conname = 'closed_checks_source_check')
-       and (select md5(p.prosrc) from pg_proc p where p.oid = to_regprocedure('public._osd_channel_key(text,text)')) = '0bf28d4a4d577b8f0317e042c5ba4ece'
+       and (select md5(p.prosrc) from pg_proc p where p.oid = to_regprocedure('public._osd_channel_key(text,text)')) = '412a97b50f54c442c32bed83b44dfd29'
        and (select md5(p.prosrc) from pg_proc p where p.oid = to_regprocedure('public._osd_number(text,text,jsonb,text)')) = '71eda54784df93dd8e8bb15ee191e84e'
        and (select md5(p.prosrc) from pg_proc p where p.oid = to_regprocedure('public.order_status_feed(uuid)')) = '5c1e443b70884f555045a73d5a2d752e'
        and (select md5(p.prosrc) from pg_proc p where p.oid = to_regprocedure('public.report_day_sums(text[],date,date,jsonb)')) = '56fb11ae3a5da21d072276edb1f85755'

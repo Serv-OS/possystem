@@ -130,8 +130,11 @@ import { ServOSIcon } from './components/ServOSBrand';
 import { Icon } from './components/ServOSIcons';
 import { activeText, activeWord } from './lib/venueWords.js';   // 5.12.313: UK and US words
 import { isDeliveryAppSource } from '../supabase/functions/_shared/deliveryApp.js';
-import { needsDeliveryDecision, platformAcceptedText } from './lib/urbanpiperPos.js';
-import { localeString } from './lib/venueDates.js';   // 5.12.313: the venue's way
+import { needsDeliveryDecision, platformAcceptedText, isUrbanpiperOrder, deliveryInfoLines } from './lib/urbanpiperPos.js';
+import AcceptCountdown from './components/AcceptCountdown';
+import DeliveryReasonPicker from './components/DeliveryReasonPicker';
+import DeliveryAlertsBanner from './components/DeliveryAlertsBanner';
+import { localeString, localeTimeString } from './lib/venueDates.js';   // 5.12.313: the venue's way
 
 // v5.5.890: the CHANGELOG array (~1MB of source, 9,300 lines) moved to src/lib/changelog.js
 // and only loads with the lazy What's New modal. Every deploy still adds its entry at the
@@ -1123,6 +1126,8 @@ function ValidatedPOSApp({ pairedDevice, staff, surface, setSurface, toast, shif
       {/* 30 Sep 2026: a card sale booked after its checkout closed (sticky, see the component) */}
       <CardAdoptedBanner />
       <TrainingModeBanner />
+      {/* Round 2 (UrbanPiper): what the delivery apps say is wrong (device_status alerts) */}
+      <DeliveryAlertsBanner />
       {/* 5.12.217 billing warning, part 1: a thin strip in the flow, never over an order button */}
       <BillingNotice locationId={pairedDevice?.locationId || null} compact />
       {/* v5.5.356 ServOS: floating panels — padding + gap so the rail and
@@ -1496,6 +1501,8 @@ function OrderAlert({ alert, onDismiss, setSurface }) {
   // v5.5.852: ⏱ Delay on the popup too — staff accept from here in practice, so the
   // accept-with-delay path (v5.5.849, Orders Hub card) must also exist on this card.
   const [delayOpen, setDelayOpen] = useState(false);
+  // Round 2: Reject on an UrbanPiper order asks why first (the platform gets the reason code).
+  const [askReason, setAskReason] = useState(false);
 
   const SOURCE_META = {
     kiosk:  { icon: 'tablet', label: 'Kiosk',    bg: '#0ea5e9' },  // sky-500
@@ -1527,9 +1534,13 @@ function OrderAlert({ alert, onDismiss, setSurface }) {
   const accept = () => { acceptOrderByRef?.(alert.ref); onDismiss(); };
   const acceptDelay = (mins) => { acceptOrderByRefWithDelay?.(alert.ref, mins); onDismiss(); };
   const reject = () => {
+    if (order && isUrbanpiperOrder(order)) { setAskReason(true); return; }
     if (!confirm(`Reject ${alert.who || 'this'} order ${alert.ref}? The channel will be notified.`)) return;
     rejectOrderByRef?.(alert.ref); onDismiss();
   };
+  const rejectWith = (code) => { setAskReason(false); rejectOrderByRef?.(alert.ref, code); onDismiss(); };
+  // Round 2: the order's own lines (replaces order X, scheduled time, who delivers) and its countdown.
+  const infoLines = !isCancel && order ? deliveryInfoLines(order, { timeOf: (t) => localeTimeString(new Date(t), { hour: '2-digit', minute: '2-digit' }) }).filter((l) => ['replaces', 'scheduled', 'deliveryType'].includes(l.key)) : [];
   const view = () => { setSurface?.('orders'); onDismiss(); };
 
   const items = order?.items || [];
@@ -1566,6 +1577,12 @@ function OrderAlert({ alert, onDismiss, setSurface }) {
         </div>
 
         {/* Body */}
+        {(infoLines.length > 0 || (needsDecision && order?.customer?.acceptBy)) && (
+          <div style={{ padding: '10px 20px', borderBottom: '1px solid var(--bdr)', display: 'flex', flexDirection: 'column', gap: 4 }}>
+            {needsDecision && order?.customer?.acceptBy && <AcceptCountdown acceptBy={order.customer.acceptBy} size={17} />}
+            {infoLines.map((l) => <div key={l.key} style={{ fontSize: 15, fontWeight: 700, color: l.tone === 'warn' ? '#d97706' : 'var(--t2)' }}>{l.text}</div>)}
+          </div>
+        )}
         {acceptedText && (
           <div data-platform-accepted style={{ padding: '12px 20px', fontSize: 17, fontWeight: 800, color: '#16a34a', borderBottom: '1px solid var(--bdr)', display: 'flex', alignItems: 'center', gap: 8 }}>
             <Icon name="check" size={18} />{acceptedText}
@@ -1613,6 +1630,7 @@ function OrderAlert({ alert, onDismiss, setSurface }) {
                 <span style={{ display:'inline-flex', alignItems:'center', gap:6 }}><Icon name="clock" size={16} />Delay</span>
               </button>
               <button onClick={accept} style={orderAlertBtn('#16a34a')}>Accept</button>
+              {askReason && <DeliveryReasonPicker who={alert.who} orderRef={alert.ref} onPick={rejectWith} onClose={() => setAskReason(false)} />}
             </>
           ) : (
             <>
