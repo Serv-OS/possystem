@@ -182,10 +182,9 @@ async function usedOrganisations(): Promise<string[] | null> {
   if (error || !Array.isArray(data) || data.length >= 1000) return null;
   return data.map((r: any) => r.tenant_id).filter(Boolean);
 }
-async function leaveNothingBehind(accessToken: string, conns: any[] | null) {
+async function leaveNothingBehind(accessToken: string, conns: any[]) {
   try {
-    const list = conns || await getConnections(accessToken);
-    for (const c of madeByThisSignIn(list, { authEventId: xeroAuthEventIdFromToken(accessToken), usedTenantIds: await usedOrganisations() })) {
+    for (const c of madeByThisSignIn(conns, { authEventId: xeroAuthEventIdFromToken(accessToken), usedTenantIds: await usedOrganisations() })) {
       await removeConnection(accessToken, c.id);
       console.warn(`[xero-connect] took off a connection this sign in made and no site uses: ${c.tenantId}`);
     }
@@ -205,6 +204,10 @@ async function tidyConnections() {
   const gone = new Set(removed === remove.length ? remove.map((c: any) => c.id) : []);
   const used = organisationsConnected(conns.filter((c: any) => !gone.has(c.id)).map((c: any) => c.tenantId));
   const limit = connectionLimit(Deno.env.get('XERO_CONNECTION_LIMIT'));
+  // What the watchdog reads (SQL 20270204a): Xero's own count, not ours, because a connection no site uses is
+  // exactly what fills the last place unseen.
+  const { error } = await sb.from('xero_app_watch').upsert({ id: 1, used, plan_limit: limit, too_many: tooMany, checked_at: new Date().toISOString() });
+  if (error) console.warn('[xero-connect] tidy could not save its count:', error.message);
   console.log(`[xero-connect] tidy: ${used} of ${limit} organisations connected, ${removed} removed${tooMany ? `, ${tooMany} unused left for a person to look at` : ''}`);
   return { ok: true, used, limit, removed, tooMany };
 }
@@ -232,12 +235,9 @@ Deno.serve(async (req) => {
     if (err) return redirect(withParam(ret, 'xero', payload?.pr ? 'payroll_refused' : 'error'));
     if (!code || !payload || !payload.loc) return redirect(withParam(ret, 'xero', 'invalid'));
     // Freshness: state must be < 10 minutes old.
-    if (!payload.ts || (Date.now() - Number(payload.ts)) > 10 * 60 * 1000) {
-      // Xero has connected the organisation by now, so the place it took is given back.
-      try { await leaveNothingBehind((await exchangeCode(CLIENT_ID, CLIENT_SECRET, REDIRECT_URI, code)).access_token, null); }
-      catch (e) { console.warn('[xero-connect] late sign in', (e as Error)?.message || e); }
-      return redirect(withParam(ret, 'xero', 'expired'));
-    }
+    // Too late: the code is NOT exchanged. A new token set replaces this Xero user's older one, so
+    // taking one here and dropping it would sign their other sites out. The daily tidy gives the place back.
+    if (!payload.ts || (Date.now() - Number(payload.ts)) > 10 * 60 * 1000) return redirect(withParam(ret, 'xero', 'expired'));
     let signedIn: string | null = null;
     let listed: any[] | null = null;
     try {
@@ -346,7 +346,7 @@ Deno.serve(async (req) => {
       return redirect(withParam(ret, 'xero', 'connected'));
     } catch (e) {
       console.error('[xero-connect] callback', (e as Error)?.message || e);
-      if (signedIn) await leaveNothingBehind(signedIn, listed);
+      if (signedIn && listed) await leaveNothingBehind(signedIn, listed);
       return redirect(withParam(ret, 'xero', 'error'));
     }
   }

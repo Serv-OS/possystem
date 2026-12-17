@@ -2,9 +2,11 @@
 -- 1. The hourly Xero sales job called every site in the same minute, and the server stopped it for using too
 --    much processing (nearly all of 12 Dec 2026). Now it runs every 5 minutes and each site has its own 5
 --    minutes of the hour, so each is still asked once an hour.
--- 2. A run that was stopped half way leaves its day marked running. Xero takes the old sign in again for 30
---    minutes, so such a site is asked again 6 to 28 minutes later, and its sign in is not lost.
--- 3. Once a day, connections at Xero to companies no site uses are taken off (they use up a place).
+-- 2. A run that was stopped half way leaves its lock on its row (a finished one always takes it off). Xero takes
+--    the old sign in again for 30 minutes, so 6 to 28 minutes later such a site first has its sign in saved
+--    (a light call that does nothing else), whatever was being sent, and then its day is tried again.
+-- 3. Once a day, connections at Xero to companies no site uses are taken off (they use up a place), and how many
+--    places are used is kept in xero_app_watch for the watchdog. One row, read by the server only.
 -- Undo: 20270204a_OPS_xero_spread_and_tidy_ROLLBACK.sql.
 
 do $guard$
@@ -14,6 +16,17 @@ begin
   end if;
 end
 $guard$;
+
+create table if not exists public.xero_app_watch (
+  id int primary key default 1 check (id = 1),
+  used int not null,
+  plan_limit int not null,
+  too_many int not null default 0,
+  checked_at timestamptz not null default now()
+);
+alter table public.xero_app_watch enable row level security;
+revoke all on public.xero_app_watch from public, anon, authenticated;
+grant select, insert, update on public.xero_app_watch to service_role;
 
 create or replace function public.xero_nightly_post()
  returns void
@@ -29,13 +42,26 @@ begin
   select decrypted_secret into key from vault.decrypted_secrets where name = 'xero_cron_key' limit 1;
   if key is null then return; end if;
   for loc in
+    select distinct s.location_id
+    from public.xero_sync_log s
+    join public.xero_connections c on c.location_id = s.location_id
+    where s.status <> 'ok' and s.detail ? 'lock'
+      and s.updated_at between now() - interval '28 minutes' and now() - interval '6 minutes'
+  loop
+    perform net.http_post(
+      url     := 'https://tbetcegmszzotrwdtqhi.supabase.co/functions/v1/xero-connect',
+      headers := jsonb_build_object('Content-Type', 'application/json', 'Authorization', 'Bearer ' || key),
+      body    := jsonb_build_object('action', 'status', 'locationId', loc.location_id)
+    );
+  end loop;
+  for loc in
     select c.location_id
     from public.xero_connections c
     join public.xero_config g on g.location_id = c.location_id
     where g.auto_daily = true
       and (mod(hashtext(c.location_id::text)::bigint + 2147483648, 12) = v_slot
            or exists (select 1 from public.xero_sync_log s
-                      where s.location_id = c.location_id and s.kind = 'daily_sales' and s.status = 'running'
+                      where s.location_id = c.location_id and s.kind = 'daily_sales' and s.status <> 'ok' and s.detail ? 'lock'
                         and s.updated_at between now() - interval '28 minutes' and now() - interval '6 minutes'))
   loop
     -- xero-sales IGNORES this date when auto is true and books the venue's last completed business day itself.

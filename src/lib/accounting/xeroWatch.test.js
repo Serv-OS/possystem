@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { steadyNumber, gapScanDue, madeByThisSignIn, unusedConnections, MOST_REMOVED, organisationsConnected, connectionLimit, connectionLimitWarning, sitesBehind } from '../../../supabase/functions/_shared/xeroWatch.js';
+import { steadyNumber, gapScanDue, madeByThisSignIn, unusedConnections, MOST_REMOVED, organisationsConnected, connectionLimit, connectionLimitWarning, placesLine, xeroNotArriving } from '../../../supabase/functions/_shared/xeroWatch.js';
 import { removeConnection, appConnectionsToken } from '../../../supabase/functions/_shared/xero.ts';
 import { evaluate, SIGNALS } from '../../../scripts/watchdog/checks.mjs';
 
@@ -34,10 +34,11 @@ test('a sign in that came to nothing takes off only what it made itself', () => 
 
 test('the daily tidy: unused for two days, never on a failed read, never many at once', () => {
   const conns = [conn('a', 'T1', 60 * 24 * 9), conn('b', 'T2', 60 * 24 * 9), conn('c', 'T3', 60 * 5), { id: 'd', tenantId: 'T4' }];
-  assert.deepEqual(unusedConnections(conns, ['T1'], NOW).remove.map((c) => c.id), ['b']);
+  assert.deepEqual(unusedConnections(conns, ['T1', 'T9'], NOW).remove.map((c) => c.id), ['b']);
   for (const none of [null, undefined, []]) assert.deepEqual(unusedConnections(conns, none, NOW), { remove: [], tooMany: 0 });
   const many = Array.from({ length: MOST_REMOVED + 1 }, (_, i) => conn(`m${i}`, `M${i}`, 99999));
-  assert.deepEqual(unusedConnections(many, ['T1'], NOW), { remove: [], tooMany: MOST_REMOVED + 1 });
+  assert.deepEqual(unusedConnections(many, ['T1', 'T2', 'T3', 'T4', 'T5'], NOW), { remove: [], tooMany: MOST_REMOVED + 1 });
+  assert.deepEqual(unusedConnections([conn('b', 'T2', 99999)], ['T1'], NOW), { remove: [], tooMany: 1 }, 'as many unused as used: a person looks');
 });
 
 test('the places left: two people at one company use one, and the warning comes before they are gone', () => {
@@ -51,9 +52,27 @@ test('the places left: two people at one company use one, and the warning comes 
   assert.match(connectionLimitWarning(45, 50), /5 more companies can connect/);
 });
 
-test('a site is behind after two days, and the watchdog says both in plain words', () => {
+test('the places line reads what Xero itself said, and says when nobody has counted', () => {
+  const row = (o) => ({ used: 3, plan_limit: 5, too_many: 0, checked_at: new Date(NOW - 3600000).toISOString(), ...o });
+  assert.equal(placesLine(row(), 5, 5, NOW), null, 'our own count is not used when Xero has answered');
+  assert.match(placesLine(row({ used: 5 }), 4, 5, NOW), /^All 5 places/, 'a connection no site uses fills a place too');
+  assert.match(placesLine(null, 4, 5, NOW), /^4 of 5/);
+  assert.match(placesLine(row({ checked_at: new Date(NOW - 40 * 3600000).toISOString() }), 1, 5, NOW), /40 hours ago/);
+  assert.match(placesLine(row({ checked_at: null }), 1, 5, NOW), /unknown time/);
+  assert.match(placesLine(row({ too_many: 4 }), 1, 5, NOW), /^4 companies are connected to Xero and no site uses them/);
+});
+
+test('sales not arriving: two failed days, or silence, but never days before a site began', () => {
   const r = (location_id, ref_date, status = 'error') => ({ location_id, ref_date, status });
-  assert.deepEqual(sitesBehind([r('A', '1'), r('A', '2'), r('A', '2'), r('B', '1'), r('C', '1', 'ok'), r('C', '2', 'running')]), [{ locationId: 'A', days: 2 }]);
+  const site = (locationId, o = {}) => ({ locationId, connectedAt: '2026-10-01T00:00:00Z', startDate: null, ...o });
+  const rows = [r('A', '2026-12-15'), r('A', '2026-12-16'), r('B', '2026-12-16'), r('B', '2026-12-15', 'ok'), r('C', '2026-12-16', 'ok'), r('C', '2026-12-12', 'running'),
+    r('E', '2026-12-11'), r('E', '2026-12-12'), r('E', '2026-12-16', 'ok'), r('GONE', '2026-12-15'), r('GONE', '2026-12-16')];
+  const out = xeroNotArriving([site('A'), site('B'), site('C'), site('D'), site('E', { startDate: '2026-12-14' }), site('NEW', { connectedAt: '2026-12-16T00:00:00Z' }), site('SOON', { startDate: '2027-01-01' })], rows, NOW);
+  assert.deepEqual(out, { behind: [{ locationId: 'A', days: 2 }], quiet: ['D'] });
+  assert.deepEqual(xeroNotArriving(null, null, NOW), { behind: [], quiet: [] });
+});
+
+test('the watchdog says both in plain words', () => {
   const f = evaluate({ reachable: true, xeroBehind: [{ venue: 'Cafe Four', count: 3 }], xeroLimit: connectionLimitWarning(5, 5) });
   assert.deepEqual(f.map((x) => [x.signal, x.severity]), [['xero_behind', 'warn'], ['xero_limit', 'warn']]);
   assert.match(f[0].body, /^3 recent days of sales at Cafe Four have not reached Xero\.$/);
@@ -87,5 +106,15 @@ test('the day is posted before missed days are looked for, and the tidy answers 
   const tidy = c.slice(c.indexOf("if (action === 'tidy')"), c.indexOf("const locationId = body.locationId;"));
   assert.match(tidy, /!== SERVICE_ROLE \|\| !SERVICE_ROLE\) return json\(\{ error: 'Unauthorized' \}, 401\)/);
   assert.ok(c.indexOf('if (picked.otherLogin) await leaveNothingBehind') < c.indexOf("'org_gone'));"));
-  assert.match(c, /if \(signedIn\) await leaveNothingBehind\(signedIn, listed\);/);
+  assert.match(c, /if \(signedIn && listed\) await leaveNothingBehind\(signedIn, listed\);/);
+  // A late sign in is never exchanged: the new set would replace the one their other sites hold.
+  const late = c.slice(c.indexOf('Too late: the code is NOT exchanged'), c.indexOf('let signedIn'));
+  assert.match(late, /'expired'\)\);/); assert.doesNotMatch(late, /exchangeCode\(/);
+});
+
+test('the SQL finds a stopped run by its lock, not by its status, and saves the sign in first', () => {
+  const sql = read('supabase/migrations/20270204a_OPS_xero_spread_and_tidy.sql');
+  assert.equal(sql.match(/s\.status <> 'ok' and s\.detail \? 'lock'/g)?.length, 2);
+  assert.ok(sql.indexOf("'action', 'status'") < sql.indexOf("'auto', true"));
+  assert.match(read('supabase/functions/_shared/syncRun.ts'), /delete \(detail as any\)\.lock;/);
 });

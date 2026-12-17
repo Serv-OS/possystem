@@ -33,4 +33,5 @@ begin
 end
 $cron$;
 drop function if exists public.xero_tidy_connections();
+drop table if exists public.xero_app_watch;
 select count(*) = 1 as xero_jobs_undone from cron.job where jobname = 'xero-nightly-sales' and schedule = '10 * * * *';

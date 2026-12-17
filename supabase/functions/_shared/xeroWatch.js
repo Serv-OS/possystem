@@ -58,12 +58,12 @@ export function madeByThisSignIn(conns, { authEventId = null, usedTenantIds = nu
 /** A connection no site uses is left alone this long: somebody may still be setting the site up. */
 export const UNUSED_HOURS = 48;
 /** The most one daily tidy removes. More than this is not left overs, it is something wrong: none are. */
-export const MOST_REMOVED = 5;
+export const MOST_REMOVED = 2;
 
 /**
  * The daily tidy: connections to organisations no ServOS site uses. Removes nothing when the sites could
  * not be read, when no site is connected at all, when Xero does not say how old one is, or when there are
- * more than MOST_REMOVED of them (tooMany: a person looks).
+ * more than MOST_REMOVED of them, or as many as are in use (tooMany: a person looks).
  */
 export function unusedConnections(conns, usedTenantIds, nowMs = Date.now()) {
   if (!Array.isArray(usedTenantIds) || !usedTenantIds.length) return { remove: [], tooMany: 0 };
@@ -73,7 +73,7 @@ export function unusedConnections(conns, usedTenantIds, nowMs = Date.now()) {
     const age = nowMs - createdMs(c);
     return Number.isFinite(age) && age >= UNUSED_HOURS * 3600000;
   });
-  return stray.length > MOST_REMOVED ? { remove: [], tooMany: stray.length } : { remove: stray, tooMany: 0 };
+  return stray.length > MOST_REMOVED || stray.length >= used.size ? { remove: [], tooMany: stray.length } : { remove: stray, tooMany: 0 };
 }
 
 /** How many organisations are connected. Two people connected to one organisation use one place. */
@@ -96,15 +96,43 @@ export function connectionLimitWarning(used, limit) {
   return `${used} of ${limit} places are used, so ${left === 1 ? 'one more company' : `${left} more companies`} can connect`;
 }
 
+/** The daily tidy runs once a day: with nothing from it for this long, nobody is counting. */
+export const TIDY_STALE_HOURS = 30;
+
+/**
+ * The watchdog's line about places, from what the daily tidy saved ({ used, plan_limit, too_many, checked_at }).
+ * null row: the tidy has never run, so our own count is used (it cannot see a connection no site uses).
+ */
+export function placesLine(row, ownCount, limit, nowMs = Date.now()) {
+  if (!row) return connectionLimitWarning(ownCount, limit);
+  const hours = (nowMs - Date.parse(row.checked_at || '')) / 3600000;
+  if (!(hours <= TIDY_STALE_HOURS)) return `The daily count of companies connected to Xero last worked ${Number.isFinite(hours) ? `${Math.round(hours)} hours ago` : 'at an unknown time'}, so nobody is watching the places`;
+  if (Number(row.too_many) > 0) return `${row.too_many} companies are connected to Xero and no site uses them. They were left for a person to look at`;
+  return connectionLimitWarning(Number(row.used) || 0, limit);
+}
+
 /** Days not sent before anybody is told. One is often a setup question the site is already being asked. */
 export const DAYS_BEHIND = 2;
+/** A site with no day sent for this long is asked about, even when nothing was written down as failed. */
+export const QUIET_DAYS = 3;
 
-/** The sites with DAYS_BEHIND or more recent days that did not reach Xero: [{ locationId, days }]. */
-export function sitesBehind(rows) {
-  const by = new Map();
-  for (const r of Array.isArray(rows) ? rows : []) {
-    if (!r?.location_id || !r.ref_date || r.status === 'ok') continue;
-    (by.get(r.location_id) || by.set(r.location_id, new Set()).get(r.location_id)).add(String(r.ref_date));
+/**
+ * The sites whose sales are not reaching Xero. sites: [{ locationId, connectedAt, startDate }], the ones that
+ * send by themselves and are connected. rows: their daily rows of the last week, any status.
+ *   behind  [{ locationId, days }]  DAYS_BEHIND or more days written down as not sent (never one before the
+ *           site's first invoice day);
+ *   quiet   [locationId]  nothing sent for QUIET_DAYS and nothing written down either (a run stopped before it
+ *           could write). Only a fault if the site sold something, so the caller looks before saying so.
+ */
+export function xeroNotArriving(sites, rows, nowMs = Date.now()) {
+  const behind = []; const quiet = [];
+  const day = (n) => new Date(nowMs - n * 86400000).toISOString().slice(0, 10);
+  for (const s of Array.isArray(sites) ? sites : []) {
+    const mine = (Array.isArray(rows) ? rows : []).filter((r) => r?.location_id === s.locationId && r.ref_date && !(s.startDate && String(r.ref_date) < String(s.startDate)));
+    const failed = new Set(mine.filter((r) => r.status !== 'ok').map((r) => String(r.ref_date)));
+    if (failed.size >= DAYS_BEHIND) { behind.push({ locationId: s.locationId, days: failed.size }); continue; }
+    const settled = Date.parse(s.connectedAt || '') < nowMs - (QUIET_DAYS + 1) * 86400000 && !(s.startDate && String(s.startDate) > day(QUIET_DAYS + 1));
+    if (settled && !mine.some((r) => r.status === 'ok' && String(r.ref_date) >= day(QUIET_DAYS))) quiet.push(s.locationId);
   }
-  return [...by].filter(([, d]) => d.size >= DAYS_BEHIND).map(([locationId, d]) => ({ locationId, days: d.size }));
+  return { behind, quiet };
 }
