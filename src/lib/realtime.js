@@ -16,7 +16,7 @@ import { isSessionClosed } from '../sync/sessionClosure';
 import { decideOnDelete } from './bookings/standSessionSync.js';
 import { playOrderChime } from './orderChime';
 import { receiveKioskAlertRow, kioskAlertsRealtimeStarted, kioskAlertsRealtimeStopped, restoreKioskAlerts } from './kioskStaffAlerts';
-import { isDeliveryAutoReceipt } from './deliveryAppPush';
+import { isDeliveryAutoReceipt, startDeviceStatusWatch } from './deliveryAppPush';
 import { isDeliveryAppSource, DELIVERY_APP_SOURCES } from '../../supabase/functions/_shared/deliveryApp.js';
 import { isPlatformAccepted } from './urbanpiperPos.js';
 import { channelCancelAlert } from './ezcaterCatering';
@@ -45,6 +45,7 @@ let _rtLocation = null;   // the location the current channel set is subscribed 
 // 17 Oct 2026 (Multi site menu): one idle watcher and one catch up per page.
 let _msmWatch = null;
 let _msmCatchUpStop = null;
+let _upDeviceWatchStop = null;   // UrbanPiper device_status: read on start, then every 10 minutes
 function msmWatchFor(store) {
   if (!_msmWatch) _msmWatch = createMsmTillWatch({ store, doc: typeof document !== 'undefined' ? document : null });
   return _msmWatch;
@@ -120,6 +121,10 @@ export function startRealtime(store, locationId = LOCATION_ID) {
     stopRealtime();
   }
   _rtLocation = locationId;
+
+  // UrbanPiper Stage 4: every POS learns its site's UrbanPiper settings (connected, receipt, prep
+  // minutes, pause) itself, without the Back Office card being opened on it. Quiet on any failure.
+  try { _upDeviceWatchStop = startDeviceStatusWatch(locationId); } catch { _upDeviceWatchStop = null; }
 
   console.info('[Realtime] Connecting to location:', locationId);
 
@@ -966,6 +971,7 @@ export function mapMenuItemRow(item) {
 }
 
 export function stopRealtime() {
+  if (_upDeviceWatchStop) { try { _upDeviceWatchStop(); } catch { /* already stopped */ } _upDeviceWatchStop = null; }
   if (_msmCatchUpStop) { try { _msmCatchUpStop(); } catch { /* already stopped */ } _msmCatchUpStop = null; }
   if (_msmWatch) _msmWatch.stop();
   if (!supabase) return;

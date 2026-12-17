@@ -11,6 +11,7 @@ import {
   platformStateWords, platformRows, countsWords, menuStateWords, warningSentence, errorSentence, sentenceList,
   timingsToForm, timingsFromForm, storeFormFrom, storeFormProblems, storeBodyFrom, copyMondayToAll,
   connectProblem, acceptsFor, settingsPlatforms, prepMinutesProblem, refsCsv, whenWords, DAYS,
+  PLATFORM_STATE_WORDS, menuStepWords, publishLines, splitAlcoholWarnings, alcoholSentence, stockErrorSentence, keyWords,
 } from './urbanpiperCardModel.js';
 import { CHANNEL_NAMES, TABLET_ACCEPTED_PLATFORMS, buildUpMenu } from '../../../supabase/functions/_shared/urbanpiper-map.ts';
 import { menuInput } from '../../lib/urbanpiper/menuFixture.js';
@@ -30,34 +31,67 @@ test('platforms: the same names and tablet default as the Stage 2 mapper', () =>
   assert.match(introSentence('US'), /DoorDash, Uber Eats and Grubhub/);
 });
 
-test('each delivery app state in words', () => {
-  assert.deepEqual(platformStateWords('live'), { words: 'Live', tone: 'good' });
+test('each delivery app state in words: exactly the four the server reports', () => {
   assert.deepEqual(platformStateWords('waiting'), { words: 'Waiting for UrbanPiper to link it', tone: 'quiet' });
-  assert.deepEqual(platformStateWords(null), { words: 'Waiting for UrbanPiper to link it', tone: 'quiet' });
-  assert.deepEqual(platformStateWords('disable'), { words: 'Paused', tone: 'warn' });
-  assert.deepEqual(platformStateWords('live', { pausedNow: true }), { words: 'Paused', tone: 'warn' });
-  assert.deepEqual(platformStateWords('disconnect'), { words: 'Not ordering', tone: 'bad' });
-  assert.deepEqual(platformStateWords('not_ordering'), { words: 'Not ordering', tone: 'bad' });
-  // The server keeps the last store_action and its ok flag ('not live yet' before any).
-  assert.deepEqual(platformStateWords('not live yet'), { words: 'Waiting for UrbanPiper to link it', tone: 'quiet' });
-  assert.deepEqual(platformStateWords('enable', { ok: false }), { words: 'Not ordering', tone: 'bad' });
-  assert.deepEqual(platformStateWords('disable', { ok: false }), { words: 'Live', tone: 'good' }, 'a pause that did not happen');
-  assert.deepEqual(platformStateWords('publish', { ok: true }), { words: 'Live', tone: 'good' });
-  const why = platformRows({ platforms: [{ code: 'justeat', state: 'disconnect', ok: true, reason: 'Store closed by the app.', editable: false }] })[0];
-  assert.equal(why.why, 'Store closed by the app. Only Just Eat support can turn it back on.');
-  assert.equal(platformRows({ platforms: [{ code: 'deliveroo', state: 'live', ok: true }] })[0].why, '');
+  assert.deepEqual(platformStateWords('live'), { words: 'Live', tone: 'good' });
+  assert.deepEqual(platformStateWords('paused'), { words: 'Paused', tone: 'warn' });
+  assert.deepEqual(platformStateWords('not_linked'), { words: 'Not ordering', tone: 'bad' });
+  assert.deepEqual(Object.keys(PLATFORM_STATE_WORDS), ['waiting', 'live', 'paused', 'not_linked']);
+  for (const other of [null, '', 'publish', 'enable', 'disable', 'disconnect']) {
+    assert.deepEqual(platformStateWords(other), { words: 'Waiting for UrbanPiper to link it', tone: 'quiet' }, String(other));
+  }
+  assert.deepEqual(platformStateWords('live', { pausedNow: true }), { words: 'Paused', tone: 'warn' }, 'paused from ServOS, callback not in yet');
+  assert.deepEqual(platformStateWords('not_linked', { pausedNow: true }), { words: 'Not ordering', tone: 'bad' });
 
   const status = {
-    platforms: [{ code: 'deliveroo', state: 'live', updated_at: 't1' }, { code: 'ubereats', state: 'live' }],
-    store: { platforms: ['deliveroo', 'ubereats', 'justeat'] },
+    platforms: [
+      { code: 'deliveroo', name: 'Deliveroo', state: 'live', last_action: 'publish', last_action_ok: true, updated_at: 't1' },
+      { code: 'ubereats', name: 'Uber Eats', state: 'live' },
+      { code: 'justeat', name: 'Just Eat', state: 'not_linked', last_action: 'enable', last_action_ok: false, reason: 'Store closed by the app.', editable: false },
+    ],
+    store: { platforms: ['deliveroo', 'ubereats', 'justeat', 'doordash'] },
     paused: { until: null, platforms: ['ubereats'] },
   };
-  assert.deepEqual(platformRows(status).map((r) => [r.code, r.name, r.words]), [
-    ['deliveroo', 'Deliveroo', 'Live'], ['ubereats', 'Uber Eats', 'Paused'], ['justeat', 'Just Eat', 'Waiting for UrbanPiper to link it'],
+  const rows = platformRows(status);
+  assert.deepEqual(rows.map((r) => [r.code, r.name, r.words]), [
+    ['deliveroo', 'Deliveroo', 'Live'], ['ubereats', 'Uber Eats', 'Paused'], ['justeat', 'Just Eat', 'Not ordering'], ['doordash', 'DoorDash', 'Waiting for UrbanPiper to link it'],
   ]);
+  assert.equal(rows[0].why, '', 'a publish that went changes nothing on screen');
+  assert.equal(rows[2].why, 'Store closed by the app. Only Just Eat support can turn it back on.');
+  assert.equal(platformRows({ platforms: [{ code: 'deliveroo', state: 'live', last_action: 'disable', last_action_ok: false }] })[0].why, 'UrbanPiper could not make the last change.');
   const allPaused = platformRows({ ...status, paused: { until: null, platforms: [] } });
-  assert.deepEqual(allPaused.filter((r) => r.code !== 'justeat').map((r) => r.words), ['Paused', 'Paused'], 'no platforms named = every app paused');
+  assert.deepEqual(allPaused.slice(0, 2).map((r) => r.words), ['Paused', 'Paused'], 'no platforms named = every app paused');
   assert.deepEqual(platformRows({}), []);
+});
+
+test('menu steps, publish, alcohol said once, stock errors, whose key', () => {
+  assert.equal(menuStepWords('master'), 'Step 1 of 3: the shared menu.');
+  assert.equal(menuStepWords('store'), "Step 2 of 3: this site's prices and stock.");
+  assert.equal(menuStepWords('publish'), 'Step 3 of 3: putting it live on the delivery apps.');
+  assert.equal(menuStepWords(null), '');
+  assert.deepEqual(publishLines({ deliveroo: { state: 'done' }, ubereats: { state: 'failed', message: 'Menu rejected.' }, justeat: { state: 'sent' }, all: { state: 'unknown' } }).map((l) => l.text), [
+    'Deliveroo: live.', 'Uber Eats: not put live. Menu rejected.', 'Just Eat: waiting for UrbanPiper to put it live.', 'The delivery apps: UrbanPiper has not said yet.',
+  ]);
+  assert.deepEqual(publishLines(null), []);
+
+  const ws = [
+    { code: 'alcohol_unknown', ref: 'i1', name: 'Latte', platform: 'justeat', message: 'x' },
+    { code: 'alcohol_unknown', ref: 'i1', name: 'Latte', platform: 'deliveroo', message: 'x' },
+    { code: 'alcohol_unknown', ref: 'i2', name: 'Lager', message: 'x' },
+    { code: 'one_size', ref: 'i3', name: 'Flat white', message: 'Flat white has only one size.' },
+  ];
+  const { others, alcoholItems } = splitAlcoholWarnings(ws);
+  assert.equal(alcoholItems, 2, 'counted by item, not by app');
+  assert.deepEqual(others.map((w) => w.code), ['one_size']);
+  assert.equal(alcoholSentence(2, null), 'The delivery apps need to know which items contain alcohol. Pick your alcohol categories in Settings; until then every item gets a warning.');
+  assert.equal(alcoholSentence(1, ['c1']), 'The delivery apps need to know if 1 item contains alcohol. Check your alcohol categories in Settings.');
+  assert.equal(alcoholSentence(0, []), null);
+
+  assert.equal(stockErrorSentence({ ref: 'item-9', platform: 'ubereats', platform_name: 'Uber Eats', message: 'Item not found on the store.', at: 't' }), 'Uber Eats did not change item item-9: Item not found on the store.');
+  assert.equal(stockErrorSentence({ ref: 'x', platform: 'justeat', message: '' }), 'Just Eat did not change item x: not changed');
+  assert.equal(stockErrorSentence('Plain words.'), 'Plain words.');
+  assert.equal(keyWords(true), "Uses this site's own UrbanPiper key");
+  assert.equal(keyWords(false), 'Uses the ServOS key');
 });
 
 test('menu: state words, counts, and the result of the callback', () => {
@@ -196,6 +230,11 @@ test('card: sets the POS flags after status, has every section, and follows the 
     'urbanpiperResume(locationId)', 'urbanpiperDisconnect(locationId)', 'urbanpiperRegisterWebhooks(locationId)',
     '<Lines list={menu.errors} toSentence={errorSentence} tone="bad" />',
     'Save and send', 'Send menu', 'Resync stock', 'Download menu refs', 'Disconnect', 'Keep connected',
+    'Which categories contain alcohol?', 'urbanpiperSetPolicy(locationId, { alcohol_category_ids: picked })',
+    'urbanpiperSetPolicy(locationId, { auto_menu: e.target.checked })', 'Send the menu to the delivery apps by itself when it changes',
+    'const { others, alcoholItems } = splitAlcoholWarnings(warnings);', '{keyWords(status.own_key)}',
+    '<Lines list={status.stock?.errors} toSentence={stockErrorSentence} tone="bad" />',
+    "(r) => (r?.skipped ? { kind: 'warn', text: r.skipped } : 'Stock sent to UrbanPiper.')",
   ]) assert.ok(src.includes(s), s);
   // Words on screen: JSX text and string literals.
   const words = (src.match(/'[^'\n]*'|`[^`\n]*`|>[^<>{}\n]+</g) || []).join(' ');

@@ -14,7 +14,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   urbanpiperStatus, urbanpiperConnect, urbanpiperSaveStore, urbanpiperSetPolicy, urbanpiperRegisterWebhooks,
   urbanpiperDisconnect, urbanpiperPreviewMenu, urbanpiperSendMenu, urbanpiperResyncStock,
-  urbanpiperPause, urbanpiperResume, urbanpiperMenus, urbanpiperRefsData, urbanpiperIsDemo,
+  urbanpiperPause, urbanpiperResume, urbanpiperMenus, urbanpiperRefsData, urbanpiperCategories, urbanpiperIsDemo,
 } from '../../lib/urbanpiper';
 import {
   setUrbanpiperConnected, setUrbanpiperAutoReceipt, setUrbanpiperDefaultPrep, setUrbanpiperPaused,
@@ -24,6 +24,7 @@ import {
   UP_PLATFORMS, platformName, introSentence, platformRows, menuStateWords, countsWords,
   warningSentence, errorSentence, sentenceList, DAYS, storeFormFrom, storeFormProblems, storeBodyFrom,
   copyMondayToAll, connectProblem, acceptsFor, settingsPlatforms, prepMinutesProblem, refsCsv, whenWords,
+  menuStepWords, publishLines, splitAlcoholWarnings, alcoholSentence, stockErrorSentence, keyWords,
 } from './urbanpiperCardModel.js';
 import { svBtn, svBtnGo, svBtnSmall, svField, svLabel } from '../kit/svKit.js';
 import { Icon } from '../../components/ServOSIcons';
@@ -127,7 +128,9 @@ export default function UrbanPiperCard({ locationId, country = 'GB' }) {
       const r = await fn();
       // The card shows the new state first, then says it worked (a failed re-read keeps its error).
       const fresh = await refresh();
-      if (okText && fresh) setMsg({ kind: 'ok', text: typeof okText === 'function' ? okText(r) : okText });
+      // okText: words, or a function of the answer giving words or { kind, text } (kind ok | warn | err)
+      const said = okText && fresh ? (typeof okText === 'function' ? okText(r) : okText) : null;
+      if (said) setMsg(typeof said === 'string' ? { kind: 'ok', text: said } : said);
       return r;
     } catch (e) {
       setMsg({ kind: 'err', text: friendly(e) });
@@ -147,13 +150,13 @@ export default function UrbanPiperCard({ locationId, country = 'GB' }) {
         {!loading && <span style={S.pill(connected ? 'good' : 'quiet')}>{connected ? 'Connected' : 'Not connected'}</span>}
       </div>
       {urbanpiperIsDemo && <p style={S.quiet}>Demo mode: made up data, nothing is sent.</p>}
-      {msg && <div role="status" aria-live="polite" style={{ ...S.box(msg.kind === 'err' ? 'bad' : 'good'), marginTop: 12 }}>{msg.text}</div>}
+      {msg && <div role="status" aria-live="polite" style={{ ...S.box(msg.kind === 'err' ? 'bad' : msg.kind === 'warn' ? 'warn' : 'good'), marginTop: 12 }}>{msg.text}</div>}
 
       {loading ? <p style={S.sub}>Loading</p>
         : !connected ? <ConnectForm status={status} country={country} busy={busy} run={run} locationId={locationId} />
           : (
             <>
-              <p style={S.sub}>Business id <b style={{ fontFamily: 'var(--font-mono, monospace)' }}>{status.biz_id || 'not set'}</b></p>
+              <p style={S.sub}>Business id <b style={{ fontFamily: 'var(--font-mono, monospace)' }}>{status.biz_id || 'not set'}</b>. {keyWords(status.own_key)}.</p>
               <div className="upc-tabs" role="tablist" aria-label="UrbanPiper">
                 {[['apps', 'Delivery apps'], ['store', 'Store details'], ['menu', 'Menu and stock'], ['pause', 'Pause orders'], ['settings', 'Settings']].map(([id, label]) => (
                   <button key={id} type="button" role="tab" aria-selected={tab === id} className="upc-tab" onClick={() => { setTab(id); setMsg(null); }}>{label}</button>
@@ -267,7 +270,10 @@ function StoreTab({ status, country, busy, run, locationId, when }) {
     const p = storeFormProblems(f);
     setProblems(p);
     if (p.length) return;
-    run('store', () => urbanpiperSaveStore(locationId, storeBodyFrom(f)), 'Saved and sent to UrbanPiper.');
+    run('store', () => urbanpiperSaveStore(locationId, storeBodyFrom(f)), (r) => {
+      const notes = (r?.warnings || []).map((w) => String(w?.message || '').trim()).filter(Boolean);
+      return notes.length ? { kind: 'warn', text: `Saved and sent to UrbanPiper. Check: ${notes.join(' ')}` } : 'Saved and sent to UrbanPiper.';
+    });
   };
   const field = (k, label, extra = {}) => (
     <div>
@@ -373,6 +379,7 @@ function MenuTab({ status, busy, run, locationId, when, setMsg, setBusy }) {
   };
   const menu = status.menu || {};
   const state = menuStateWords(menu, when);
+  const alcoholIds = Array.isArray(status.policy?.alcohol_category_ids) ? status.policy.alcohol_category_ids : null;
   const check = async () => {
     const r = await run('preview', () => urbanpiperPreviewMenu(locationId));
     if (r) setPreview({ warnings: r.warnings || [], counts: r.counts || null });
@@ -414,32 +421,49 @@ function MenuTab({ status, busy, run, locationId, when, setMsg, setBusy }) {
         <div style={S.box(state.tone)} data-upc-menu={menu.state || 'none'}>
           {state.words}
           {menu.last_push_at && <div style={{ fontSize: 15, color: 'var(--t3)', marginTop: 4 }}>Last sent {when(menu.last_push_at)}{countsWords(menu.counts) ? `: ${countsWords(menu.counts)}` : ''}.</div>}
+          {state.busy && menuStepWords(menu.step) && <div style={{ fontSize: 15, color: 'var(--t2)', marginTop: 4 }}>{menuStepWords(menu.step)}</div>}
           {menu.error && <div style={{ marginTop: 6 }}>{menu.error}</div>}
+          {publishLines(menu.publish).length > 0 && (
+            <ul style={S.list}>{publishLines(menu.publish).map((l) => <li key={l.text} style={{ margin: '4px 0', color: l.tone === 'bad' ? 'var(--red)' : undefined }}>{l.text}</li>)}</ul>
+          )}
           <Lines list={menu.errors} toSentence={errorSentence} tone="bad" />
         </div>
-        {warnings && (
-          <div style={{ ...S.box(warnings.length ? 'warn' : 'good'), marginTop: 12 }}>
-            {warnings.length
-              ? <>Check {warnings.length === 1 ? 'this' : `these ${warnings.length}`} before you send. The menu still goes, but the delivery apps may refuse {warnings.length === 1 ? 'it' : 'them'}:</>
-              : 'No problems found. The menu is ready to send.'}
-            <Lines list={warnings} toSentence={warningSentence} />
-            {countsWords(preview.counts) && <div style={{ fontSize: 15, color: 'var(--t3)', marginTop: 6 }}>Ready to send {countsWords(preview.counts)}.</div>}
-          </div>
-        )}
+        {warnings && (() => {
+          // Until the alcohol categories are picked every item asks the same thing: say it once.
+          const { others, alcoholItems } = splitAlcoholWarnings(warnings);
+          const alcohol = alcoholItems > 0 ? alcoholSentence(alcoholItems, alcoholIds) : null;
+          const n = others.length + (alcohol ? 1 : 0);
+          return (
+            <div style={{ ...S.box(n ? 'warn' : 'good'), marginTop: 12 }} data-upc-warnings={n}>
+              {n
+                ? <>Check {n === 1 ? 'this' : `these ${n}`} before you send. The menu still goes, but the delivery apps may refuse {n === 1 ? 'it' : 'them'}:</>
+                : 'No problems found. The menu is ready to send.'}
+              {alcohol && <ul style={S.list}><li style={{ margin: '4px 0' }}>{alcohol}</li></ul>}
+              <Lines list={others} toSentence={warningSentence} />
+              {countsWords(preview.counts) && <div style={{ fontSize: 15, color: 'var(--t3)', marginTop: 6 }}>Ready to send {countsWords(preview.counts)}.</div>}
+            </div>
+          );
+        })()}
+        {alcoholIds == null && !warnings && <p style={S.quiet}>{alcoholSentence(0, null)}</p>}
         <div style={{ ...S.row, marginTop: 14 }}>
           <button type="button" style={svBtn} disabled={!!busy} onClick={check}>{busy === 'preview' ? 'Checking' : 'Check menu'}</button>
           <button type="button" style={svBtnGo} disabled={!!busy || state.busy} onClick={send}>{busy === 'send' ? 'Sending' : 'Send menu'}</button>
         </div>
+        <label style={{ ...S.check, marginTop: 10 }}>
+          <input type="checkbox" style={S.box18} checked={menu.auto !== false} disabled={busy === 'auto'}
+            onChange={(e) => run('auto', () => urbanpiperSetPolicy(locationId, { auto_menu: e.target.checked }), 'Saved.')} />
+          Send the menu to the delivery apps by itself when it changes
+        </label>
       </div>
 
       <div style={S.section}>
         <h3 style={S.h3}>Stock</h3>
         <p style={{ margin: 0 }}>Last sent {when(status.stock?.last_push_at)}.</p>
-        <Lines list={status.stock?.errors} toSentence={(e) => (typeof e === 'string' ? e : errorSentence(e))} tone="bad" />
+        <Lines list={status.stock?.errors} toSentence={stockErrorSentence} tone="bad" />
         <p style={S.quiet}>Sold out items go from the POS at once. Resync sends every item again.</p>
         <div style={{ ...S.row, marginTop: 12 }}>
           <button type="button" style={svBtn} disabled={busy === 'stock'}
-            onClick={() => run('stock', () => urbanpiperResyncStock(locationId), 'Stock sent to UrbanPiper.')}>
+            onClick={() => run('stock', () => urbanpiperResyncStock(locationId), (r) => (r?.skipped ? { kind: 'warn', text: r.skipped } : 'Stock sent to UrbanPiper.'))}>
             {busy === 'stock' ? 'Sending' : 'Resync stock'}
           </button>
           <button type="button" style={svBtn} disabled={busy === 'refs'} onClick={download}>
@@ -546,6 +570,8 @@ function SettingsTab({ status, country, busy, run, locationId }) {
         <p style={S.quiet}>The Delay buttons on the POS add to this time.</p>
       </div>
 
+      <AlcoholPicker status={status} busy={busy} run={run} locationId={locationId} />
+
       <div style={S.section}>
         <label style={S.check}>
           <input type="checkbox" style={S.box18} checked={status.policy?.auto_print_receipt !== false} disabled={busy === 'receipt'}
@@ -569,6 +595,52 @@ function SettingsTab({ status, country, busy, run, locationId }) {
             </div>
           </div>
         )}
+      </div>
+    </div>
+  );
+}
+
+// The delivery apps must be told which items contain alcohol. The server cannot read the venue's
+// Challenge 21 categories, so they are picked here (those are ticked as a start when nothing is saved).
+function AlcoholPicker({ status, busy, run, locationId }) {
+  const saved = Array.isArray(status.policy?.alcohol_category_ids) ? status.policy.alcohol_category_ids.map(String) : null;
+  const [cats, setCats] = useState(null);
+  const [picked, setPicked] = useState(saved || []);
+  const [fromC21, setFromC21] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    urbanpiperCategories(locationId).then((r) => {
+      if (!alive) return;
+      setCats(r.categories || []);
+      if (saved == null && (r.challenge21Ids || []).length) { setPicked(r.challenge21Ids); setFromC21(true); }
+    }).catch(() => { if (alive) setCats([]); });
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [locationId]);
+  const toggle = (id) => setPicked((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
+  const changed = saved == null || picked.length !== saved.length || picked.some((x) => !saved.includes(x));
+  return (
+    <div style={S.section}>
+      <h3 style={S.h3}>Which categories contain alcohol?</h3>
+      {saved == null && <div style={{ ...S.box('warn'), marginBottom: 10 }}>Not set yet. Until it is, every item gets a warning when the menu is checked.</div>}
+      {fromC21 && <p style={{ ...S.quiet, marginTop: 0 }}>Checked from your Challenge 21 settings. Press Save to use them.</p>}
+      {cats === null ? <p style={S.quiet}>Loading categories</p>
+        : cats.length === 0 ? <p style={S.quiet}>No categories found for this site.</p>
+          : (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '0 14px' }}>
+              {cats.map((c) => (
+                <label key={c.id} style={S.check}>
+                  <input type="checkbox" style={S.box18} checked={picked.includes(String(c.id))} onChange={() => toggle(String(c.id))} />
+                  {c.name || 'No name'}
+                </label>
+              ))}
+            </div>
+          )}
+      <div style={{ ...S.row, marginTop: 10 }}>
+        <button type="button" style={svBtn} disabled={busy === 'alcohol' || !changed}
+          onClick={() => run('alcohol', () => urbanpiperSetPolicy(locationId, { alcohol_category_ids: picked }), () => { setFromC21(false); return picked.length ? 'Alcohol categories saved. Send the menu again.' : 'Saved: no category contains alcohol. Send the menu again.'; })}>
+          {busy === 'alcohol' ? 'Saving' : picked.length ? 'Save' : 'Save: none contain alcohol'}
+        </button>
       </div>
     </div>
   );

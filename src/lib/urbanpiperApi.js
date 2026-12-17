@@ -16,7 +16,7 @@ export const UP_FUNCTIONS = Object.freeze({
 
 /** The settings set_policy takes; anything else is dropped before it goes up. */
 export const POLICY_KEYS = Object.freeze([
-  'platform_accepts', 'default_prep_minutes', 'auto_print_receipt', 'menu_ids', 'alcohol_category_ids',
+  'platform_accepts', 'default_prep_minutes', 'auto_print_receipt', 'menu_ids', 'alcohol_category_ids', 'auto_menu',
 ]);
 
 /** The store fields save_store takes. */
@@ -73,6 +73,9 @@ export function createUrbanpiperApi(invoke) {
       if (body.platforms !== undefined) body.platforms = platformList(body.platforms);
       return connectFn(locId, 'save_store', body);
     },
+
+    /** What a paired POS needs: { ok, connected, auto_print_receipt, default_prep_minutes, paused }. */
+    deviceStatus: (locId) => connectFn(locId, 'device_status'),
 
     setPolicy: (locId, patch) => connectFn(locId, 'set_policy', pick(patch, POLICY_KEYS)),
     registerWebhooks: (locId) => connectFn(locId, 'register_webhooks'),

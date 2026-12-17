@@ -343,7 +343,7 @@ test('the push router file wires the HubRise wrappers unchanged and the UrbanPip
   const src = read('src/lib/deliveryAppPush.js');
   for (const s of ['pushStatus: hubrisePushStatus', 'pushStock: hubrisePushStock', 'resyncStock: hubriseResyncStock',
     'pushCatalog: hubrisePushCatalog', 'isConnected: isHubriseConnected', 'isAutoReceipt: isHubriseAutoReceipt']) assert.ok(src.includes(s), s);
-  assert.deepEqual({ ...URBANPIPER_FUNCTIONS }, { status: 'urbanpiper-order-status', stock: 'urbanpiper-stock-push', menu: 'urbanpiper-menu-push' });
+  assert.deepEqual({ ...URBANPIPER_FUNCTIONS }, { status: 'urbanpiper-order-status', stock: 'urbanpiper-stock-push', menu: 'urbanpiper-menu-push', connect: 'urbanpiper-connect' });
   // The rule has no imports and no Deno or browser API, so src and the edge functions share it.
   const rule = read('supabase/functions/_shared/deliveryApp.js');
   assert.doesNotMatch(rule, /^import /m);

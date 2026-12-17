@@ -53,4 +53,5 @@ export const {
   isDeliveryAppConnected, connectedProviders, isDeliveryAutoReceipt,
   isUrbanpiperConnected, setUrbanpiperConnected, isUrbanpiperAutoReceipt, setUrbanpiperAutoReceipt,
   getUrbanpiperDefaultPrep, setUrbanpiperDefaultPrep, getUrbanpiperPaused, setUrbanpiperPaused,
+  applyDeviceStatus, refreshDeviceStatus, startDeviceStatusWatch,
 } = router;

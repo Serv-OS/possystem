@@ -16,7 +16,7 @@ import {
   PAUSE_CHOICES, pauseBody, resumeBody, activePause, pausedWords, NEW_STATUSES,
 } from './urbanpiperPos.js';
 import {
-  createDeliveryAppPush, upStockChanges, urbanpiperPrepKey, urbanpiperPausedKey,
+  createDeliveryAppPush, upStockChanges, urbanpiperPrepKey, urbanpiperPausedKey, DEVICE_STATUS_EVERY_MS, saysNotConnected,
 } from './deliveryAppRouter.js';
 import { upOrderToQueueRow, upStatusForAction } from '../../supabase/functions/_shared/urbanpiper-map.ts';
 
@@ -171,6 +171,71 @@ test('router: the pause seen by the Back Office card is kept for the POS, and ru
   assert.equal(r.getUrbanpiperPaused('loc-1', now), null, 'a broken cache never throws');
 });
 
+// ── 5. every POS learns the site's settings itself (device_status) ─────────
+
+test('device_status sets the connected, receipt, prep and pause caches; refusals change nothing', async () => {
+  const paused = { until: new Date(Date.now() + 600_000).toISOString(), platforms: ['deliveroo'], at: 'x' };
+  const answer = { ok: true, connected: true, auto_print_receipt: false, default_prep_minutes: 25, paused };
+  const { r, calls } = fakeRouter(answer);
+  assert.deepEqual(await r.refreshDeviceStatus('loc-1'), answer);
+  assert.deepEqual(calls.at(-1), ['urbanpiper-connect', { action: 'device_status', ops_location_id: 'loc-1' }]);
+  assert.equal(r.isUrbanpiperConnected('loc-1'), true);
+  assert.equal(r.isUrbanpiperAutoReceipt('loc-1'), false);
+  assert.equal(r.getUrbanpiperDefaultPrep('loc-1'), 25);
+  assert.deepEqual(r.getUrbanpiperPaused('loc-1').platforms, ['deliveroo']);
+  // not connected (any more): the flag drops and the pause is forgotten
+  assert.equal(r.applyDeviceStatus('loc-1', { ok: true, connected: false, auto_print_receipt: false, default_prep_minutes: null, paused: null }), true);
+  assert.equal(r.isUrbanpiperConnected('loc-1'), false);
+  assert.equal(r.getUrbanpiperPaused('loc-1'), null);
+  // a missing function or a refusal: quiet, nothing changed
+  r.setUrbanpiperConnected('loc-1', true);
+  const refusing = fakeRouter(() => Promise.reject(new Error('Function not found')));
+  refusing.r.setUrbanpiperConnected('loc-1', true);
+  assert.equal(await refusing.r.refreshDeviceStatus('loc-1'), null);
+  assert.equal(refusing.r.isUrbanpiperConnected('loc-1'), true);
+  const odd = fakeRouter({ error: 'forbidden' });
+  assert.equal(await odd.r.refreshDeviceStatus('loc-1'), null);
+  assert.equal(await fakeRouter(answer).r.refreshDeviceStatus(null), null);
+});
+
+test('device_status runs at start and every 10 minutes, and stops', async () => {
+  const { r, calls } = fakeRouter({ ok: true, connected: true, auto_print_receipt: true, default_prep_minutes: 20, paused: null });
+  const ticks = []; let cleared = null;
+  const stop = r.startDeviceStatusWatch('loc-1', { timers: { setInterval: (fn, ms) => { ticks.push([fn, ms]); return 7; }, clearInterval: (id) => { cleared = id; } } });
+  await new Promise((res) => setTimeout(res, 0));
+  assert.equal(calls.length, 1, 'read at once');
+  assert.equal(DEVICE_STATUS_EVERY_MS, 600_000);
+  assert.equal(ticks[0][1], DEVICE_STATUS_EVERY_MS);
+  ticks[0][0]();
+  await new Promise((res) => setTimeout(res, 0));
+  assert.equal(calls.length, 2);
+  stop();
+  assert.equal(cleared, 7);
+  assert.equal(typeof r.startDeviceStatusWatch(null), 'function');
+});
+
+test('a push that answers "not connected" reads device_status again', async () => {
+  assert.equal(saysNotConnected({ ok: true, skipped: 'not connected' }), true);
+  assert.equal(saysNotConnected({ error: 'Connect this site to UrbanPiper first.' }), true);
+  assert.equal(saysNotConnected({ ok: true, skipped: 'Send the menu to UrbanPiper first.' }), false);
+  assert.equal(saysNotConnected(null), false);
+  const { r, calls } = fakeRouter((fn) => Promise.resolve(fn === 'urbanpiper-connect'
+    ? { ok: true, connected: false, auto_print_receipt: false, default_prep_minutes: null, paused: null }
+    : { ok: true, skipped: 'not connected' }));
+  r.setUrbanpiperConnected('loc-1', true);
+  await r.pushStock('loc-1', [{ itemId: 'a', is86: true }]);
+  await new Promise((res) => setTimeout(res, 0));
+  assert.deepEqual(calls.map((c) => c[0]), ['urbanpiper-stock-push', 'urbanpiper-connect']);
+  assert.equal(r.isUrbanpiperConnected('loc-1'), false, 'the stale flag is gone');
+  // a menu push refused with the sentence does the same
+  const m = fakeRouter((fn) => (fn === 'urbanpiper-connect' ? Promise.resolve({ ok: true, connected: false }) : Promise.reject(new Error('Connect this site to UrbanPiper first.'))));
+  m.r.setUrbanpiperConnected('loc-1', true);
+  const res = await m.r.pushMenu('loc-1');
+  await new Promise((r2) => setTimeout(r2, 0));
+  assert.equal(res[0].ok, false);
+  assert.equal(m.r.isUrbanpiperConnected('loc-1'), false);
+});
+
 // ── wiring (text pins: the screens and the store cannot run in node) ─────────
 
 test('wiring: the popup, the Orders cards and realtime ask the one rule', () => {
@@ -190,6 +255,8 @@ test('wiring: the popup, the Orders cards and realtime ask the one rule', () => 
 
   const rt = read('src/lib/realtime.js');
   assert.ok(rt.includes('platformAccepted: isPlatformAccepted(row),'));
+  assert.ok(rt.includes('try { _upDeviceWatchStop = startDeviceStatusWatch(locationId); } catch { _upDeviceWatchStop = null; }'), 'every POS reads device_status on start');
+  assert.ok(rt.includes('if (_upDeviceWatchStop) { try { _upDeviceWatchStop(); } catch { /* already stopped */ } _upDeviceWatchStop = null; }'));
   assert.ok(rt.includes("const hubriseAuto = isDeliveryAppSource(src) && (row.status === 'prep' || isPlatformAccepted(row));"), 'straight to the kitchen');
 });
 

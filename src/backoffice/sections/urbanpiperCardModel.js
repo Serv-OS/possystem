@@ -44,25 +44,23 @@ export function introSentence(country) {
 
 // ── Delivery app states ──────────────────────────────────────────────────────
 
-const LIVE = ['live', 'enabled', 'enable', 'on', 'active', 'ordering'];
-// Store actions that leave a linked store as it was (the server keeps the last action as the state).
-const KEEPS_LIVE = ['publish', 'verify', 'publish_timings', 'publish_holiday_timings', 'enable_quiet_prep_mode', 'enable_busy_prep_mode'];
-const PAUSED = ['paused', 'pause', 'disabled', 'disable', 'off_temporary'];
-const NOT_ORDERING = ['disconnected', 'disconnect', 'not_ordering', 'off', 'inactive', 'failed', 'error'];
+/** The four platform states the server reports (urbanpiper-sync PLATFORM_STATES). */
+export const PLATFORM_STATE_WORDS = Object.freeze({
+  waiting: Object.freeze({ words: 'Waiting for UrbanPiper to link it', tone: 'quiet' }),
+  live: Object.freeze({ words: 'Live', tone: 'good' }),
+  paused: Object.freeze({ words: 'Paused', tone: 'warn' }),
+  not_linked: Object.freeze({ words: 'Not ordering', tone: 'bad' }),
+});
 
 /**
- * A platform's live state in words. tone: good (green), warn (amber), bad (red), quiet.
- * pausedNow: the venue has paused this platform from ServOS right now.
- * ok: the store_action callback's status (false = the action did not happen).
+ * A platform's state in words. tone: good (green), warn (amber), bad (red), quiet.
+ * pausedNow: the venue has paused this platform from ServOS and UrbanPiper has not said so yet.
+ * Anything but the four states reads as waiting.
  */
-export function platformStateWords(state, { pausedNow = false, ok = null } = {}) {
+export function platformStateWords(state, { pausedNow = false } = {}) {
   const s = String(state || '').trim().toLowerCase();
-  if (pausedNow) return { words: 'Paused', tone: 'warn' };
-  if (PAUSED.includes(s)) return ok === false ? { words: 'Live', tone: 'good' } : { words: 'Paused', tone: 'warn' };
-  if (LIVE.includes(s)) return ok === false ? { words: 'Not ordering', tone: 'bad' } : { words: 'Live', tone: 'good' };
-  if (KEEPS_LIVE.includes(s)) return { words: 'Live', tone: 'good' };
-  if (NOT_ORDERING.includes(s)) return { words: 'Not ordering', tone: 'bad' };
-  return { words: 'Waiting for UrbanPiper to link it', tone: 'quiet' };
+  if (pausedNow && s !== 'not_linked') return { ...PLATFORM_STATE_WORDS.paused };
+  return { ...(PLATFORM_STATE_WORDS[s] || PLATFORM_STATE_WORDS.waiting) };
 }
 
 /**
@@ -81,11 +79,13 @@ export function platformRows(status) {
     const code = String(p?.code || '').toLowerCase();
     if (!code || seen.has(code)) continue;
     seen.add(code);
-    const words = platformStateWords(p.state, { pausedNow: !!paused && isPaused(code), ok: p.ok ?? null });
-    // Why it is not ordering, in UrbanPiper's words, and whether only the app's own support can fix it.
-    const why = words.tone === 'bad'
-      ? [p.reason ? String(p.reason).trim() : '', p.editable === false ? `Only ${platformName(code)} support can turn it back on.` : ''].filter(Boolean).join(' ')
-      : '';
+    const words = platformStateWords(p.state, { pausedNow: !!paused && isPaused(code) });
+    // Why the last change did not happen, in UrbanPiper's words, and whether only the app's own
+    // support can turn it back on.
+    const why = [
+      p.last_action_ok === false ? (String(p.reason || '').trim() || 'UrbanPiper could not make the last change.') : '',
+      p.editable === false && words.tone !== 'good' ? `Only ${platformName(code)} support can turn it back on.` : '',
+    ].filter(Boolean).join(' ');
     rows.push({ code, name: p.name || platformName(code), updatedAt: p.updated_at || null, why, ...words });
   }
   for (const c of picked) {
@@ -133,6 +133,69 @@ export function menuStateWords(menu, fmt = (t) => String(t)) {
     default:
       return { words: 'The menu has not been sent yet.', tone: 'quiet', busy: false };
   }
+}
+
+/** Where a send is up to (menu.step). */
+export function menuStepWords(step) {
+  switch (String(step || '')) {
+    case 'master': return 'Step 1 of 3: the shared menu.';
+    case 'store': return "Step 2 of 3: this site's prices and stock.";
+    case 'publish': return 'Step 3 of 3: putting it live on the delivery apps.';
+    default: return '';
+  }
+}
+
+/** menu.publish { code: { state: sent | done | failed | unknown, message } } as one line per app. */
+export function publishLines(publish) {
+  const out = [];
+  for (const [code, p] of Object.entries(publish && typeof publish === 'object' ? publish : {})) {
+    const name = code === 'all' ? 'The delivery apps' : platformName(code);
+    const st = String(p?.state || '');
+    if (st === 'done') out.push({ tone: 'good', text: `${name}: live.` });
+    else if (st === 'failed') out.push({ tone: 'bad', text: `${name}: not put live.${p?.message ? ` ${String(p.message).trim()}` : ''}` });
+    else if (st === 'sent') out.push({ tone: 'quiet', text: `${name}: waiting for UrbanPiper to put it live.` });
+    else out.push({ tone: 'quiet', text: `${name}: UrbanPiper has not said yet.` });
+  }
+  return out;
+}
+
+/** The warning code buildUpMenu gives every item while the alcohol categories are not set. */
+export const ALCOHOL_UNKNOWN = 'alcohol_unknown';
+
+/**
+ * Splits the "does it contain alcohol" warnings off: until the venue picks its alcohol categories
+ * every item gets one, so the card says it once instead of listing every item.
+ * -> { others, alcoholItems } (alcoholItems = how many items asked)
+ */
+export function splitAlcoholWarnings(warnings) {
+  const others = [];
+  const items = new Set();
+  for (const w of Array.isArray(warnings) ? warnings : []) {
+    if (w?.code === ALCOHOL_UNKNOWN) items.add(String(w.ref || w.itemId || w.name || items.size));
+    else others.push(w);
+  }
+  return { others, alcoholItems: items.size };
+}
+
+/** The one sentence for the alcohol warnings, or null. */
+export function alcoholSentence(alcoholItems, alcoholIds) {
+  if (alcoholIds == null) return 'The delivery apps need to know which items contain alcohol. Pick your alcohol categories in Settings; until then every item gets a warning.';
+  if (alcoholItems > 0) return `The delivery apps need to know if ${alcoholItems === 1 ? '1 item contains' : `${alcoholItems} items contain`} alcohol. Check your alcohol categories in Settings.`;
+  return null;
+}
+
+/** A stock error [{ ref, platform, platform_name, message, at }] as one sentence. */
+export function stockErrorSentence(e) {
+  if (typeof e === 'string') return e.trim();
+  const app = String(e?.platform_name || (e?.platform ? platformName(e.platform) : '')).trim();
+  const msg = String(e?.message || '').trim() || 'not changed';
+  const what = e?.name ? String(e.name) : (e?.ref ? `item ${e.ref}` : 'an item');
+  return `${app ? `${app} did not change ${what}` : `UrbanPiper did not change ${what}`}: ${msg}`;
+}
+
+/** Whose UrbanPiper key the site uses. */
+export function keyWords(ownKey) {
+  return ownKey ? "Uses this site's own UrbanPiper key" : 'Uses the ServOS key';
 }
 
 const lowerHas = (hay, needle) => !!needle && String(hay || '').toLowerCase().includes(String(needle).toLowerCase());

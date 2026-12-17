@@ -23,7 +23,19 @@ export const URBANPIPER_FUNCTIONS = Object.freeze({
   status: 'urbanpiper-order-status',
   stock: 'urbanpiper-stock-push',
   menu: 'urbanpiper-menu-push',
+  connect: 'urbanpiper-connect',
 });
+
+/** How often a POS reads its site's UrbanPiper settings again (device_status). */
+export const DEVICE_STATUS_EVERY_MS = 10 * 60_000;
+
+/** A stock or menu answer that says this site is not connected (any more). */
+export function saysNotConnected(answer) {
+  if (!answer) return false;
+  if (answer.skipped === 'not connected') return true;
+  const msg = String(answer.error || answer.message || '');
+  return /Connect this site to UrbanPiper first/i.test(msg);
+}
 
 /** localStorage keys of the UrbanPiper flags (same shape as the HubRise ones). */
 export const urbanpiperConnectedKey = (locId) => `rpos-urbanpiper-connected-${locId}`;
@@ -115,6 +127,8 @@ export function createDeliveryAppPush({ invoke, hubrise, storage, getLocation = 
         const mins = acceptPrepMinutes(order, rest.delay_minutes, getUrbanpiperDefaultPrep(loc));
         if (mins != null) body.prep_minutes = mins;
       }
+      // A failure (502 "UrbanPiper did not take the change. ServOS will send it again.") rejects and
+      // the callers settle it quietly: the server retries it, staff have nothing to do.
       return Promise.resolve(invoke(URBANPIPER_FUNCTIONS.status, body)).then((data) => {
         const sentence = blockedSentence(data);
         if (sentence && onBlocked) { try { onBlocked(sentence, order, action); } catch { /* never breaks the push */ } }
@@ -124,25 +138,58 @@ export function createDeliveryAppPush({ invoke, hubrise, storage, getLocation = 
     return Promise.resolve(null);
   }
 
+  // ── device_status: what every POS of the site needs, without the Back Office card ──
+  /** Sets the caches from a device_status answer { connected, auto_print_receipt, default_prep_minutes, paused }. */
+  function applyDeviceStatus(locId, r) {
+    if (!locId || !r || typeof r.connected !== 'boolean') return false;
+    setUrbanpiperConnected(locId, r.connected);
+    if (r.connected) {
+      setUrbanpiperAutoReceipt(locId, r.auto_print_receipt !== false);
+      setUrbanpiperDefaultPrep(locId, r.default_prep_minutes);
+      setUrbanpiperPaused(locId, r.paused || null);
+    } else {
+      setUrbanpiperPaused(locId, null);
+    }
+    return true;
+  }
+  /** Reads device_status and sets the caches. Quietly null when the function is missing or refuses. */
+  function refreshDeviceStatus(locId) {
+    if (!locId) return Promise.resolve(null);
+    return Promise.resolve()
+      .then(() => invoke(URBANPIPER_FUNCTIONS.connect, { action: 'device_status', ops_location_id: locId }))
+      .then((r) => (r && r.ok !== false && applyDeviceStatus(locId, r) ? r : null))
+      .catch(() => null);
+  }
+  /** On POS start: read now, then every 10 minutes. Returns stop(). */
+  function startDeviceStatusWatch(locId, { every = DEVICE_STATUS_EVERY_MS, timers = { setInterval, clearInterval } } = {}) {
+    if (!locId) return () => {};
+    refreshDeviceStatus(locId);
+    const id = timers.setInterval(() => { refreshDeviceStatus(locId); }, every);
+    return () => timers.clearInterval(id);
+  }
+  // A push that answers "not connected" reads device_status again (the caches may be stale).
+  const watchAnswer = (locId) => (data) => { if (saysNotConnected(data)) refreshDeviceStatus(locId); return data; };
+  const watchError = (locId) => (e) => { if (saysNotConnected({ error: e?.message })) refreshDeviceStatus(locId); throw e; };
+
   /** 86 changes [{ itemId, is86 }] to every connected pipe. */
   function pushStock(locId, changes) {
     return each(locId, (p) => (p === 'hubrise'
       ? hubrise.pushStock(locId, changes)
-      : invoke(URBANPIPER_FUNCTIONS.stock, { ops_location_id: locId, changes: upStockChanges(changes) })));
+      : Promise.resolve(invoke(URBANPIPER_FUNCTIONS.stock, { ops_location_id: locId, changes: upStockChanges(changes) })).then(watchAnswer(locId), watchError(locId))));
   }
 
   /** Full stock resync on every connected pipe. */
   function resyncStock(locId) {
     return each(locId, (p) => (p === 'hubrise'
       ? hubrise.resyncStock(locId)
-      : invoke(URBANPIPER_FUNCTIONS.stock, { ops_location_id: locId, full: true })));
+      : Promise.resolve(invoke(URBANPIPER_FUNCTIONS.stock, { ops_location_id: locId, full: true })).then(watchAnswer(locId), watchError(locId))));
   }
 
   /** Menu push on every connected pipe. */
   function pushMenu(locId) {
     return each(locId, (p) => (p === 'hubrise'
       ? hubrise.pushCatalog(locId)
-      : invoke(URBANPIPER_FUNCTIONS.menu, { ops_location_id: locId })));
+      : Promise.resolve(invoke(URBANPIPER_FUNCTIONS.menu, { ops_location_id: locId })).then(watchAnswer(locId), watchError(locId))));
   }
 
   /** The venue's "print a customer receipt for delivery orders" setting for this order's pipe. */
@@ -158,5 +205,6 @@ export function createDeliveryAppPush({ invoke, hubrise, storage, getLocation = 
     isDeliveryAppConnected, connectedProviders, isDeliveryAutoReceipt,
     isUrbanpiperConnected, setUrbanpiperConnected, isUrbanpiperAutoReceipt, setUrbanpiperAutoReceipt,
     getUrbanpiperDefaultPrep, setUrbanpiperDefaultPrep, getUrbanpiperPaused, setUrbanpiperPaused,
+    applyDeviceStatus, refreshDeviceStatus, startDeviceStatusWatch,
   };
 }
