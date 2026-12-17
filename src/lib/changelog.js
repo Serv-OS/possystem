@@ -9,6 +9,7 @@ export const CHANGELOG = [
       'The recipe card on the POS, the kitchen screen and the Manager app shows the steps and has a Step by step button. Recipe cards on the Manager app now list everything made at the site, not only what is sold.',
       'Long phone videos are made smaller by themselves before they upload, so they open quickly and play on every tablet.',
       'Steps you have typed and not saved are kept if you leave the page, and come back when you open it again.',
+      'One site companies: Wastage in Back Office now offers the waste reasons you set on Stock settings, as the POS and the Manager app already did.',
       'US venues: recipe cards say cup, pint, quart and gallon, where they showed the code the database uses.',
       'Methods already typed become steps by themselves. No words are changed.',
       'Clone and Make sizes copy the steps with their photos and videos. A recipe kept by one kitchen keeps its steps, photos and videos there too.',
