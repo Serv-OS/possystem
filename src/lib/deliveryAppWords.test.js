@@ -107,7 +107,8 @@ test('HubRise card: hidden at a US venue and at a site on UrbanPiper, kept while
   ];
   for (const [input, want] of cases) assert.equal(showHubriseCard(input), want, JSON.stringify(input));
   // The page reads the UrbanPiper card's connected flag and gates the HubRise card on the rule.
-  assert.ok(s.includes("import { isUrbanpiperConnected } from '../../lib/deliveryAppPush';"));
+  assert.ok(s.includes("import { isUrbanpiperConnected, URBANPIPER_STATUS_EVENT } from '../../lib/deliveryAppPush';"));
+  assert.ok(s.includes('window.addEventListener(URBANPIPER_STATUS_EVENT, read);') && !s.includes('setInterval(read'), 'it listens for the flag, no polling');
   assert.ok(s.includes('const read = () => setUpConnected(!!isUrbanpiperConnected(locId));'));
   assert.ok(s.includes('const showHubrise = showHubriseCard({ usVenue, urbanpiperConnected: upConnected, hubriseConnected: connected });'));
   assert.ok(s.includes('{showHubrise && (\n      <div style={S.card}>'));
