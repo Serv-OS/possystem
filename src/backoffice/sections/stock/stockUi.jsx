@@ -5,7 +5,8 @@
 // the table, cell and page pieces the stock screens share are added. Theme tokens only (light and
 // dark both work); never a fixed colour other than the token fallbacks; never window.confirm (use
 // ConfirmDialog or useConfirm); never a page wide horizontal scroll (TableWrap scrolls inside its
-// card). One site companies never reach these screens: their screens are today's files.
+// card). 5.12.318: every company gets these screens; the pieces that only make sense with a second site
+// (SiteChecklist) draw nothing for a company with one.
 
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -68,8 +69,12 @@ const look = (sv) => (sv ? uiSv : ui);
 /**
  * Tick boxes for sites with All, None and the site groups (the Multi site menu's SiteChecklist).
  * The stock scope's groups carry locationIds; the menu's carry location_ids. Both are read.
+ * 5.12.318: nothing for a one site company (a list with one site in it is not a choice). The caller leaves
+ * its "Sites" label out too and sends its one site (sc.oneSite.id).
  */
 export function SiteChecklist({ sites, value, onChange, groups = [] }) {
+  const sc = useStockScope();
+  if (!sc.multi && (sites || []).length <= 1) return null;
   const shaped = (groups || []).map((g) => ({ ...g, location_ids: g.location_ids || g.locationIds || [] }));
   return <MsmSiteChecklist sites={sites} value={value} onChange={onChange} groups={shaped} />;
 }
@@ -82,13 +87,14 @@ export function PageHead({ title, sub, back, onBack, children }) {
     return (
       <div>
         {back && onBack && <Btn kind="link" small onClick={onBack} style={{ marginBottom: 8, paddingLeft: 0 }}>{back}</Btn>}
-        <div className="sv-hello">
-          <div style={{ minWidth: 0 }}>
+        <div className="sv-hello" style={{ display: 'flex', flexWrap: 'wrap' }}>
+          {/* 5.12.318: the title keeps its width; many buttons go under it, they never squash it */}
+          <div style={{ minWidth: 'min(100%, 320px)', flex: '1 1 320px' }}>
             <div className="sv-where">{where}</div>
             <h1 className="sv-h1">{title}</h1>
             {sub && <p className="sv-sub">{sub}</p>}
           </div>
-          {children && <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end' }}>{children}</div>}
+          {children && <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>{children}</div>}
         </div>
       </div>
     );
@@ -113,7 +119,7 @@ export function TabBar({ tabs, value, onChange }) {
   const list = (tabs || []).map((t) => (typeof t === 'string' ? { id: t, label: t } : t));
   if (sv) {
     return (
-      <div role="tablist" className="sv-tabs" style={{ flexWrap: 'nowrap', overflowX: 'auto' }}>
+      <div role="tablist" className="sv-tabs" style={{ flexWrap: 'nowrap', overflowX: 'auto', overflowY: 'hidden' }}>
         {list.map((t) => (
           <button key={t.id} type="button" role="tab" className="sv-tab" aria-selected={t.id === value} onClick={() => onChange?.(t.id)}
             style={{ whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center' }}>
@@ -310,6 +316,7 @@ export function CatchingUp({ entityIds }) {
   }, [key]);
   const sites = [...new Set(jobs.map((j) => j.location_id).filter(Boolean))];
   if (!key || !jobs.length) return null;
+  if (!sc.multi) return <Pill tone="neutral" title="Saved. It catches up within a minute.">Catching up</Pill>;
   const words = sites.length === 1 ? `${sc.siteName(sites[0]) || 'One site'} catching up` : `${sites.length || jobs.length} sites catching up`;
   return <Pill tone="neutral" title="Saved. The sites catch up within a minute.">{words}</Pill>;
 }

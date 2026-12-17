@@ -52,9 +52,9 @@ const TABS = Object.freeze([
   Object.freeze({ id: 'changes', value: 'changes', key: 'changes', label: 'Changes' }),
 ]);
 
-/** Details, Ingredients, Steps, Sites, Allergens and nutrition, Recipe card, Changes (no Sites tab when not multi). */
+/** Details, Ingredients, Steps, Sites, Allergens and nutrition, Recipe card, Changes (Sites reads Price and GP for one site). */
 export function recipeTabs(multi) {
-  return multi ? TABS.slice() : TABS.filter((t) => t.value !== 'sites');
+  return multi ? TABS.slice() : TABS.map((t) => (t.value === 'sites' ? { ...t, label: 'Price and GP' } : t));
 }
 
 /** The tab the page opens on: the asked one when it is there, else Details. */
@@ -186,10 +186,11 @@ export function underTarget(gpPct, targetPct) {
   return g != null && t != null && g < t;
 }
 
-/** '2 recipes change at 5 sites' / '1 recipe changes at 1 site'. */
-export function swapWords({ recipes = 0, sites = 0 } = {}) {
+/** '2 recipes change at 5 sites' / '1 recipe changes at 1 site'; a one site company reads '2 recipes change'. */
+export function swapWords({ recipes = 0, sites = 0, single = false } = {}) {
   const r = Number(recipes) || 0;
   const s = Number(sites) || 0;
+  if (single) return `${r} recipe${r === 1 ? ' changes' : 's change'}`;
   return `${r} recipe${r === 1 ? ' changes' : 's change'} at ${s} site${s === 1 ? '' : 's'}`;
 }
 
@@ -203,9 +204,13 @@ export function optionRuleWords(rule, names = {}) {
   return `When the customer picks ${option} then replace ${nameOf(r.replaces_item_id, r.replaces_item_name)} with ${nameOf(r.option_company_item_id, r.option_item_name)}`;
 }
 
-/** The pill of one site under an option rule: 'Found at Leeds (menu)' or 'Not found at Leeds: link it'. */
-export function optionSiteWords(siteRow, siteName) {
+/**
+ * The pill of one site under an option rule: 'Found at Leeds (menu)' or 'Not found at Leeds: link it'.
+ * single (a one site company): 'Found on your menu' or 'Not found on your menu: link it'.
+ */
+export function optionSiteWords(siteRow, siteName, single = false) {
   const name = siteName || 'this site';
+  if (single) return siteRow?.site_modifier_id ? { found: true, words: 'Found on your menu' } : { found: false, words: 'Not found on your menu: link it' };
   if (!siteRow || !siteRow.site_modifier_id) return { found: false, words: `Not found at ${name}: link it` };
   return { found: true, words: `Found at ${name} (${RESOLVED_WORDS[siteRow.resolved_by] || siteRow.resolved_by || 'by hand'})` };
 }
@@ -221,8 +226,9 @@ export function untickWords(recipeName, siteName) {
   return `Take ${recipeName} off ${siteName}? Its POS product is unlinked and its sales there show under Recipe missing.`;
 }
 
-/** The archive question. */
-export function archiveWords(recipeName) {
+/** The archive question (single: a one site company, which has no "every site"). */
+export function archiveWords(recipeName, single = false) {
+  if (single) return `Archive ${recipeName}? It is taken off its POS product. Its history is kept, and you can restore it.`;
   return `Archive ${recipeName}? Its POS products are unlinked at every site. Archived recipes keep their history.`;
 }
 
@@ -248,13 +254,16 @@ export function missingWords(why, siteName = '') {
   return why ? String(why) : 'Not costed';
 }
 
-/** '<Dish> · <Drink> · sold as <Latte Regular> · target GP 80%' (sold as 'Not linked yet' when nothing is). */
-export function subLine(recipe, soldAs = []) {
+/**
+ * '<Dish> · <Drink> · sold as <Latte Regular> · target GP 80%' (sold as 'Not linked yet' when nothing is).
+ * single (a one site company): a batch or prep that no POS product sells says nothing about it.
+ */
+export function subLine(recipe, soldAs = [], single = false) {
   const r = recipe || {};
   const names = [...new Set((soldAs || []).filter(Boolean))];
   const parts = [KIND_WORDS[r.kind] || 'Dish'];
   if (FOOD_KIND_WORDS[r.food_kind]) parts.push(FOOD_KIND_WORDS[r.food_kind]);
-  parts.push(`sold as ${names.length ? names.slice(0, 3).join(', ') + (names.length > 3 ? ` and ${names.length - 3} more` : '') : 'Not linked yet'}`);
+  if (names.length || !single || (r.kind || 'dish') === 'dish') parts.push(`sold as ${names.length ? names.slice(0, 3).join(', ') + (names.length > 3 ? ` and ${names.length - 3} more` : '') : 'Not linked yet'}`);
   if (num(r.gp_target_pct) != null) parts.push(`target GP ${round(num(r.gp_target_pct), 1)}%`);
   return parts.join(' · ');
 }
@@ -734,8 +743,12 @@ const COLS = Object.freeze({
   allergens: { key: 'allergens', label: 'Allergens' },
 });
 
-/** The columns: company view (Sites, Cost (avg), Price) or one site view (Cost here, Price here). */
-export function listColumns({ oneSite = null } = {}) {
+/**
+ * The columns: company view (Sites, Cost (avg), Price) or one site view (Cost here, Price here).
+ * single (5.12.318, a one site company): the same columns as the one site view, named Cost and Price.
+ */
+export function listColumns({ oneSite = null, single = false } = {}) {
+  if (single) return ['name', 'type', 'sold_as', 'cost', 'price', 'gp', 'target', 'allergens'].map((k) => ({ ...COLS[k], ...(k === 'cost' ? { label: 'Cost' } : {}) }));
   const keys = oneSite
     ? ['name', 'type', 'sold_as', 'cost_here', 'price_here', 'gp', 'target', 'allergens']
     : ['name', 'type', 'sold_as', 'sites', 'cost', 'price', 'gp', 'target', 'allergens'];
@@ -761,7 +774,7 @@ export function soldAsWords(row) {
   return names.length ? names.join(', ') : '';
 }
 
-/** The CSV of the list: every figure a column. scope: { sites, siteById }. */
+/** The CSV of the list: every figure a column. scope: { sites, siteById, single (one site: no Sites column, Cost, Price, GP %) }. */
 export function exportRows(rows, scope = {}) {
   const sites = scope.sites || [];
   const scopeIds = sites.map((s) => s.id);
@@ -787,7 +800,9 @@ export function exportRows(rows, scope = {}) {
     below: belowTarget(r) ? 'Yes' : '',
     allergens: allergenWords(r.allergens),
   }));
-  return { headers, rows: out };
+  if (!scope.single) return { headers, rows: out };
+  const one = { cost_avg: 'Cost', price_low: 'Price', gp_low: 'GP %' };
+  return { headers: headers.filter((h) => !['sites', 'price_high', 'gp_high'].includes(h.key)).map((h) => (one[h.key] ? { ...h, label: one[h.key] } : h)), rows: out };
 }
 
 /** The export file name: 'recipes-2026-10-21.csv'. */

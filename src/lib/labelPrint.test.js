@@ -128,7 +128,9 @@ test('printer.js printLabelDoc is the contract method on the Label printer role,
   assert.ok(at < src.indexOf('async printFireCourseTicket('), 'before printFireCourseTicket');
   const body = src.slice(at, src.indexOf('\n  }\n', at));
   assert.ok(body.includes("this._printerForRole('label', printerId)"));
-  assert.ok(body.includes(`return { ok: false, error: '${NO_LABEL_PRINTER}' };`), 'the no printer words, exactly');
+  assert.ok(body.includes('return { ok: false, error: NO_LABEL_PRINTER };'), 'the one no printer line');
+  assert.ok(body.includes('opts.printer || '), 'the printer the person picked comes first');
+  assert.ok(body.includes('locationId: opts.locationId || null'), 'the job goes to the site the printer stands at');
   assert.ok(body.includes('typeof doc === \'function\' ? doc(printer, resolvePrinterSpec(printer)) : doc'), 'a builder gets the printer and its spec');
   assert.ok(body.includes('await encodeDocForPrinter(built, printer)'));
   assert.ok(body.includes("this._submitJob(printer, 'label', bytes, {"));
@@ -136,4 +138,66 @@ test('printer.js printLabelDoc is the contract method on the Label printer role,
   assert.ok(body.includes("label: opts.label || 'Label'"));
   assert.doesNotMatch(body, /[\u2013\u2014]/);
   assert.equal(src.split('async printLabelDoc(').length - 1, 1, 'one method only');
+});
+
+// ── Which printer? (5.12.318) ──
+const ROWS = [
+  { id: 'a', name: 'Receipt', ip: '10.0.0.1', port: 9100, paper_width: 80, meta: { roles: ['receipt'], location: 'Counter' } },
+  { id: 'b', name: 'Prep labels', ip: '10.0.0.2', port: 9100, paper_width: 58, meta: { roles: ['label'], model: 'sunmi-nt311' } },
+  { id: 'c', name: 'No address', ip: '', meta: { roles: ['label'] } },
+  { id: 'd', name: 'Bakery labels', ip: '10.0.0.4', meta: { roles: ['label'] } },
+];
+const store = (seed = {}) => { const m = { ...seed }; return { getItem: (k) => m[k] ?? null, setItem: (k, v) => { m[k] = v; }, m }; };
+const db = (rows, error = null) => { const asked = []; return { asked, from: (t) => ({ select: () => ({ eq: (c, v) => ({ order: async () => { asked.push([t, c, v]); return { data: rows, error }; } }) }) }) }; };
+
+test('labelPrintersAt: every printer set up at that site, with or without the label role, read for that site', async () => {
+  const client = db(ROWS);
+  const r = await LP.labelPrintersAt('site-2', { client, storage: store() });
+  assert.deepEqual(client.asked, [['printers', 'location_id', 'site-2']]);
+  assert.deepEqual(r.printers.map((p) => p.name), ['Bakery labels', 'Prep labels', 'Receipt'], 'label printers first, and a receipt printer can be picked too');
+  assert.equal(r.error, null);
+  assert.equal(r.printers[1].paperWidth, 58);
+  assert.equal(r.printers[1].model, 'sunmi-nt311');
+});
+
+test('the printer used last at this site is first, and one site never changes another', async () => {
+  const storage = store();
+  LP.rememberLabelPrinter('site-2', 'a', storage);
+  const names = async (site) => (await LP.labelPrintersAt(site, { client: db(ROWS), storage })).printers.map((p) => p.id);
+  assert.deepEqual(await names('site-2'), ['a', 'd', 'b']);
+  assert.deepEqual(await names('site-3'), ['d', 'b', 'a']);
+  assert.ok(Object.keys(storage.m).every((k) => !k.startsWith('rpos-')));
+  assert.equal(LP.printerLine(LP.printerFromRow(ROWS[0]), 'a'), 'Counter \u00b7 Used last time');
+  assert.equal(LP.printerLine(LP.printerFromRow(ROWS[1]), 'a'), 'Label printer');
+});
+
+test('a failed read uses this device\'s list of that site, else says so; no printer is never a guess', async () => {
+  const bad = db(null, { message: 'offline' });
+  const cached = [LP.printerFromRow(ROWS[0])];
+  assert.equal((await LP.labelPrintersAt('s', { client: bad, cached, storage: store() })).printers.length, 1);
+  assert.deepEqual(await LP.labelPrintersAt('s', { client: bad, storage: store() }), { printers: [], error: 'offline' });
+  assert.equal((await LP.labelPrintersAt('s', { client: db([]), cached, storage: store() })).printers.length, 1, 'an empty answer with no error: this device knows its site has one');
+  assert.deepEqual(await LP.labelPrintersAt('s', { client: db([]), storage: store() }), { printers: [], error: null });
+});
+
+test('the picked printer and its site reach the print service, and a printer at another site is never dialled from here', async () => {
+  const svc = service();
+  const printer = LP.printerFromRow(ROWS[1]);
+  await LP.printLabel(DOC, { printer, locationId: 'site-2', service: svc });
+  assert.equal(svc.calls[0].opts.printer, printer);
+  assert.equal(svc.calls[0].opts.locationId, 'site-2');
+  const src = fs.readFileSync(new URL('./printer.js', import.meta.url), 'utf8');
+  const body = src.slice(src.indexOf('  async _submitJob('), src.indexOf('  _persistJobAsync(printer, jobType'));
+  assert.equal(body.split('if (canDialHere && ip)').length - 1, 2);
+  assert.ok(!body.includes('if (isNativeBridgeAvailable() && ip)'));
+  assert.equal(body.split('opts.locationId || ').length - 1, 3, 'broadcast, row and offline row all go to the site of the printer');
+});
+
+test('every place that prints a label asks which printer', () => {
+  for (const f of ['../backoffice/sections/produce/BatchLabels.jsx', '../backoffice/sections/produce/KitchenPickSend.jsx', '../surfaces/kds/KdsRecipeCard.jsx']) {
+    const src = fs.readFileSync(new URL(f, import.meta.url), 'utf8');
+    assert.ok(src.includes('useLabelPrinter('), f);
+    assert.ok(/printer: choice\.printer, locationId/.test(src), f);
+    assert.ok(src.includes('{picker}'), f);
+  }
 });

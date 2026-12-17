@@ -4,9 +4,9 @@
  * attention" prompts, and a live movement feed. Reads existing data only.
  *
  * Multi site stock, Drop 1 (map 4.21, contract 3.5):
- *   one site company: exactly today's screen (StockOverviewSite below is today's body with four
- *     small changes, each a no op for a one site company; goLiveRules.test.js undoes them and
- *     checks the hash against main's text);
+ *   one site company (5.12.318): this body with everything a many sites company has on All sites: the
+ *     go live plan, the full Stock settings, the alerts (orders waiting, late deliveries, counts due),
+ *     Fix for items out of step and the way into the Stock dashboard, in words for one site;
  *   multi site company on All sites or a group: OverviewAllSites (needs attention across sites, set
  *     up health, go live, the company stock settings);
  *   multi site company with one site picked: this body for that site, with the company cost rule
@@ -32,7 +32,10 @@ import { useSiteStockContext } from '../../lib/stock/siteContext';
 import { useStockScope } from '../StockScope';
 import OverviewAllSites from './stock/OverviewAllSites';
 import GoLivePlanCard from './stock/GoLivePlanCard';
-import { SiteCostRuleCard, OneSiteStockSettingsCard } from './stock/CompanySettingsCard';
+import CompanySettingsCard, { SiteCostRuleCard } from './stock/CompanySettingsCard';
+import { stockApi } from '../../lib/stock/stockApi';
+import { normFocus } from '../../lib/stock/stockAlertLinks';
+import { oneSiteAttention, oneSiteOutOfStep, oneSiteText } from '../../lib/stock/oneSiteReports';
 
 const card = { background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 14, padding: 18 };
 
@@ -58,6 +61,7 @@ function useSiteMenu(siteId, multi) {
 }
 
 function StockOverviewSite({ setSection, canOpen = () => true, siteId = null, multi = false }) {
+  const sc = useStockScope();
   const menuItems = useSiteMenu(siteId, multi);
   // 5.12.57: this site's money (its own currency, not the signed in venue's), in place of the imports.
   const { money, signedMoney } = useSiteMoney(siteId);
@@ -102,6 +106,26 @@ function StockOverviewSite({ setSection, canOpen = () => true, siteId = null, mu
     setReleasing(null);
   };
   useEffect(() => { load(); /* eslint-disable-next-line */ }, []);
+  // 5.12.318: a one site company has no All sites page, so what stock_needs_attention says is read here.
+  const one = multi && !sc.multi;
+  const [alerts, setAlerts] = useState(null);
+  const [fixState, setFixState] = useState(null);   // null | 'busy' | 'done'
+  useEffect(() => {
+    if (!one || !sc.orgId || !siteId) return undefined;
+    let live = true;
+    stockApi.needsAttention(sc.orgId, [siteId]).then((r) => { if (live && !r.error) setAlerts(r.data || null); });
+    return () => { live = false; };
+  }, [one, sc.orgId, siteId]);
+  const toDo = one ? oneSiteAttention(alerts, sc.siteName(siteId)) : [];
+  const outOfStep = one ? oneSiteOutOfStep(alerts) : 0;
+  const fixSteps = async () => {
+    if (fixState) return;
+    setFixState('busy');
+    const r = await stockApi.resyncSite(siteId);
+    setFixState(r.error ? null : 'done');
+    if (r.error) showToast?.(oneSiteText(r.error.message) || 'It did not start. Try again.', 'error');
+    else showToast?.('Catching up. Your items match their records within a minute.', 'success');
+  };
 
   const go = (s) => setSection?.(s);
   const can = (s) => !!setSection && canOpen(s);
@@ -159,6 +183,9 @@ function StockOverviewSite({ setSection, canOpen = () => true, siteId = null, mu
           <h1 className="sv-h1">Stock control</h1>
           <p className="sv-sub">Your live stock value, costs and movements, and a guided setup so it is right end to end.</p>
         </div>
+        {one && can('stock-gp') && (
+          <button type="button" onClick={() => go('stock-gp')} style={{ minHeight: 48, padding: '0 22px', borderRadius: 12, background: 'var(--acc)', color: '#0b0c10', border: 0, fontSize: 17, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>Stock dashboard</button>
+        )}
       </div>
 
       {/* Stat row */}
@@ -198,7 +225,7 @@ function StockOverviewSite({ setSection, canOpen = () => true, siteId = null, mu
         {/* Right column: attention + activity */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
           {multi && <GoLivePlanCard siteId={locId} />}
-          {multi ? <SiteCostRuleCard siteId={locId} /> : costRule && (
+          {multi ? (sc.multi ? <SiteCostRuleCard siteId={locId} /> : <CompanySettingsCard orgId={sc.orgId} />) : costRule && (
             <div style={card} data-testid="stock-cost-rule">
               <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--t1)', marginBottom: 6 }}>Cost here</div>
               {COST_RULES.map((r) => (
@@ -220,10 +247,16 @@ function StockOverviewSite({ setSection, canOpen = () => true, siteId = null, mu
               ))}
             </div>
           )}
-          {!multi && <OneSiteStockSettingsCard />}
-          {(noPrice.length > 0 || unlinked.length > 0 || negatives.length > 0 || belowAreas.length > 0 || readyCounts.length > 0) && (
+          {(noPrice.length > 0 || unlinked.length > 0 || negatives.length > 0 || belowAreas.length > 0 || readyCounts.length > 0 || toDo.length > 0 || outOfStep > 0) && (
             <div style={card}>
               <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--t1)', marginBottom: 10 }}>Needs attention</div>
+              {toDo.map((a) => (
+                <Attn key={a.key} color="#e8a020" title={a.words} sub={a.sub} items={[]} cta="Open" onClick={can(a.route) ? () => sc.go(a.route, { open: normFocus(a.route, a.focus) }) : null} />
+              ))}
+              {outOfStep > 0 && (
+                <Attn color="#e8a020" title={`${outOfStep} thing${outOfStep === 1 ? '' : 's'} out of step`} sub={fixState === 'done' ? 'Catching up now.' : 'the nightly check found items that no longer match their records'} items={[]}
+                  cta={fixState === 'busy' ? 'Starting…' : 'Fix'} onClick={fixState !== 'done' && sc.canEditCompany('inventory') ? fixSteps : null} />
+              )}
               {readyCounts.length > 0 && (
                 <Attn color="var(--grn, #16a34a)" title={`${readyCounts.length} count${readyCounts.length === 1 ? '' : 's'} ready to approve`} sub="every area is marked complete" items={readyCounts.slice(0, 4).map(c => c.name)} cta="Stock counts" onClick={can('stock-counts') ? () => go('stock-counts') : null} />
               )}
@@ -304,7 +337,7 @@ function Attn({ color, title, sub, items, cta, onClick }) {
         <div style={{ fontSize:17, fontWeight: 600, color: 'var(--t1)' }}>{title}</div>
         {onClick && <button onClick={onClick} style={{ padding: '5px 10px', borderRadius: 7, fontSize:15, fontWeight: 600, cursor: 'pointer', background: 'var(--bg3)', color: 'var(--t1)', border: '1px solid var(--bdr)', flexShrink: 0 }}>{cta}</button>}
       </div>
-      <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 2 }}>{sub}</div>
+      {sub && <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 2 }}>{sub}</div>}
       {items.length > 0 && <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 4 }}>{items.join(' · ')}{items.length >= 4 ? ' …' : ''}</div>}
     </div>
   );

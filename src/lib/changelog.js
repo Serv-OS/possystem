@@ -1,5 +1,22 @@
 export const CHANGELOG = [
   {
+    v: '5.12.318',
+    date: '17 Dec 2026',
+    items: [
+      'Print label asks which printer. Press Print label, then choose from the printers set up at that site in Hardware, Printers. The one used last is first, and a site with one printer goes straight to it. Any printer can be picked, with or without the Label printer role.',
+      'Print label is in more places: on Prep and Batches for what was just made, on the batch history, on a batch or prep recipe, and in the Manager app on Prep today, Batch cooks and Recipe cards.',
+      'One site companies get every stock screen and tool that companies with many sites have. Stock items: Clone, Pause, Export, changing many at once, Key item, Leave out of GP, barcode, and Can go back on the shelf after a refund. Purchasing: approval limits, an order by time for each delivery day, standing orders, saved lists and days off. Counts: templates, plans, a second approval and Lock period. Reports: all of Stock and GP. Nothing from the older screens was taken away, and the words are for one site.',
+      'One site companies: a dish is built from your menu in a few presses, with its cost and GP as you type, and it links itself to the POS product.',
+      'One site companies get stock alerts, order by reminders and the weekly stock email, and an invoice over an agreed price raises a credit request.',
+      'Team, Stock control now shows at one site, so an owner can let a manager lock a month and cancel an order somebody else sent for approval.',
+      'An order waiting for approval that is changed to less than the limit can be sent. Saving an order that has already gone no longer turns it back into a draft.',
+      'Invoices for a pack priced with VAT in it: the price is compared and kept with the VAT in it.',
+      'Recipes: after picking one ingredient, typing the next shows the list again straight away.',
+      'Recipe Sites tab: Holds shows the made item in its own unit.',
+      'A stock screen that cannot load says so and offers Try again.',
+    ],
+  },
+  {
     v: '5.12.317',
     date: '16 Dec 2026',
     items: [

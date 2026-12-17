@@ -8,14 +8,16 @@
 // missing a cost come with the recipes update. Every figure is stock_report_setup_health's.
 
 import { useState } from 'react';
-import { StockReportFrame, SiteTotalsTable, DrillTable, StockLoading, StockError, useStockReport } from './_stockKit';
+import { StockReportFrame, SiteTotalsTable, DrillTable, StockLoading, StockError, useStockReport, useOneSite } from './_stockKit';
 import { Btn, Pill, Notice } from '../stock/stockUi';
 import { useExportFlow } from './ExportStatus';
 import { stockApi } from '../../../lib/stock/stockApi';
 import { col, withSites, siteNameOf, toggleSort, sortLoaded, notesOf, whenAt, fixWords, fmtInt, initialSite, LATER_WORDS } from '../../../lib/stock/reportView.js';
+import { oneSiteText } from '../../../lib/stock/oneSiteReports.js';
 
 const TITLE = 'Setup health and recipe coverage';
 const SUB = 'What stops a number being right: sales with no recipe, items with no supplier, missing allergens, sites out of step, clocks that disagree.';
+const SUB_ONE = 'What stops a number being right: sales with no recipe, items with no supplier, missing allergens, items out of step with their records.';   // 5.12.318
 
 const TOTALS = [
   col('no_recipe_sales_net', 'Sales with no recipe', 'money'), col('no_recipe_pct', 'No recipe %', 'pct'),
@@ -32,7 +34,8 @@ const SORT_KEYS = {};
 const OWN_LINE = 'Recipes over target and recipes with no cost come with the recipes update';
 
 export default function StockSetupHealth({ orgId, sites, siteById, range, compare, layout, canFix, initialOpts, onExport, onShare, api }) {
-  const [site, setSite] = useState(() => initialSite(initialOpts, sites));
+  const one = useOneSite();
+  const [site, setSite] = useState(() => (one ? (sites || [])[0] || null : initialSite(initialOpts, sites)));   // one site: its detail at once
   const [sort, setSort] = useState(null);
   const [fixing, setFixing] = useState({});     // location_id -> 'busy' | 'done' | { error }
 
@@ -56,7 +59,8 @@ export default function StockSetupHealth({ orgId, sites, siteById, range, compar
   const detail = withSites(rows, meta, siteById);
   const products = detail.filter((r) => r.menu_item_id != null);
   // The nightly check's plain lines for the drilled site (meta.health_lines, the first 50).
-  const lines = healthLines(meta, site);
+  const lines = one ? healthLines(meta, site).map((l) => ({ ...l, _line: oneSiteText(l._line) })) : healthLines(meta, site);
+  const checked = shownTotals.some((t) => t.location_id != null && t.checked_at);
   const notes = notesOf(meta, [OWN_LINE]);
 
   const fix = async (locationId) => {
@@ -66,7 +70,7 @@ export default function StockSetupHealth({ orgId, sites, siteById, range, compar
   };
 
   return (
-    <StockReportFrame title={TITLE} sub={SUB} meta={meta} extraLines={notes} onExport={ex.run} exportLabel={ex.atOnce ? 'Export CSV' : 'Export all rows as a file'} onShare={onShare ? share : undefined}>
+    <StockReportFrame title={TITLE} sub={one ? SUB_ONE : SUB} meta={meta} extraLines={notes} onExport={ex.run} exportLabel={ex.atOnce ? 'Export CSV' : 'Export all rows as a file'} onShare={onShare ? share : undefined}>
       <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
         <span style={{ fontSize:16, color: 'var(--t3)' }}>Recipes over target and recipes missing a cost: {LATER_WORDS.recipes.toLowerCase()}.</span>
       </div>
@@ -79,29 +83,31 @@ export default function StockSetupHealth({ orgId, sites, siteById, range, compar
           <SiteTotalsTable meta={meta} totals={shownTotals} columns={TOTALS} layout={layout} rag={RAG} onSite={(id) => { setSite(id); setSort(null); }} then={then?.totals || null} thenLoaded={thenLoaded} compare={compare} />
 
           <div style={{ display: 'grid', gap: 8, margin: '12px 0' }}>
-            {outOfStep.length === 0 && <div style={{ fontSize:16, color: 'var(--t3)' }}>Sites out of step: none. Every site row matches its company record.</div>}
+            {outOfStep.length === 0 && <div style={{ fontSize:16, color: 'var(--t3)' }}>{one ? (checked ? 'Items out of step: none. Every item matches its record.' : 'Items out of step: not checked yet. It is checked every night.') : 'Sites out of step: none. Every site row matches its company record.'}</div>}
             {outOfStep.map((t) => {
               const st = fixing[t.location_id];
               return (
                 <Notice key={t.location_id} tone="warn"
                   actions={[canFix && st !== 'done' && { label: st === 'busy' ? 'Fixing' : 'Fix', kind: 'primary', onClick: () => fix(t.location_id), disabled: st === 'busy' }]}>
-                  <b>{nameOf(t.location_id)}</b> is out of step: {fmtInt(t.out_of_step)} row{Number(t.out_of_step) === 1 ? '' : 's'} no longer match the company record.
-                  {st === 'done' && <Pill tone="good" style={{ marginLeft: 8 }}>{fixWords(nameOf(t.location_id))}</Pill>}
-                  {st && typeof st === 'object' && st.error && <span style={{ color: 'var(--red)', marginLeft: 8 }}>{st.error?.message || String(st.error)}</span>}
-                  {!canFix && <span style={{ color: 'var(--t3)', marginLeft: 8 }}>A company editor can fix it.</span>}
+                  {one ? `Out of step: ${fmtInt(t.out_of_step)} thing${Number(t.out_of_step) === 1 ? '' : 's'} no longer match the record.`
+                    : <><b>{nameOf(t.location_id)}</b> is out of step: {fmtInt(t.out_of_step)} row{Number(t.out_of_step) === 1 ? '' : 's'} no longer match the company record.</>}
+                  {st === 'done' && <Pill tone="good" style={{ marginLeft: 8 }}>{fixWords(nameOf(t.location_id), { one })}</Pill>}
+                  {st && typeof st === 'object' && st.error && <span style={{ color: 'var(--red)', marginLeft: 8 }}>{one ? oneSiteText(st.error?.message || String(st.error)) : (st.error?.message || String(st.error))}</span>}
+                  {!canFix && <span style={{ color: 'var(--t3)', marginLeft: 8 }}>{one ? 'A login that can change Inventory can fix it.' : 'A company editor can fix it.'}</span>}
                 </Notice>
               );
             })}
             {clocks.map((t) => (
               <Notice key={`clock:${t.location_id}`} tone="bad">
-                <b>{nameOf(t.location_id)}</b>: clocks that disagree. {t.clock_disagrees}. Its day totals are rebuilt once the clock is agreed.
+                {one ? <><b>Clocks that disagree.</b> {t.clock_disagrees}. The day totals are rebuilt once the clock is agreed.</>
+                  : <><b>{nameOf(t.location_id)}</b>: clocks that disagree. {t.clock_disagrees}. Its day totals are rebuilt once the clock is agreed.</>}
               </Notice>
             ))}
           </div>
 
           <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', margin: '12px 0 10px' }}>
-            <b style={{ fontSize:17 }}>{site ? `Detail for ${nameOf(site)}` : 'Detail'}</b>
-            {site && <Btn kind="link" small onClick={() => { setSite(null); setSort(null); }}>Every site</Btn>}
+            <b style={{ fontSize:17 }}>{one ? 'Detail' : site ? `Detail for ${nameOf(site)}` : 'Detail'}</b>
+            {!one && site && <Btn kind="link" small onClick={() => { setSite(null); setSort(null); }}>Every site</Btn>}
             {!site && <span style={{ fontSize:15, color: 'var(--t4)' }}>Click a site for the products sold with no recipe and the rows out of step.</span>}
           </div>
           {site && (

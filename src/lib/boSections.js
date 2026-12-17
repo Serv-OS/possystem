@@ -168,6 +168,10 @@ export const STOCK_REPORTS_ROUTE = 'stock-reports';
 // company too.
 const stockMulti = (profile) => !!profile && typeof profile === 'object' && profile.stock?.multi === true;
 const stockReady = (p) => stockMulti(p) && p.stock?.ready === true;
+// 5.12.318 (Peter, 16 Dec 2026: every function for every company, one site too): Stock and GP opens once the
+// company was read, whatever the number of sites. A one site company keeps Inventory > Reports as well (its
+// Movements ledger and Recipe GP), so nothing it uses goes; 2 or more sites are forwarded to Stock and GP as before.
+const stockReportsOpen = (p) => !!p && typeof p === 'object' && p.stock?.ready === true && (p.stock.company === true || p.stock.multi === true);
 const stockReadyMulti = stockReady;
 const sectionsAllowStock = (p) => { const a = allowedKeys(p); return a === null || ['inventory', 'produce', 'purchasing'].some((k) => a.includes(k)); };
 // v5.12.299 (Peter, 12 Dec 2026: "build so it works for anyone, so why exclude"): the sales forecast
@@ -194,7 +198,7 @@ const ROUTE_GATES = Object.freeze({
   'ops-prep': (p) => !produceOpen(p),
   [BILLING_ROUTE]: billingRole,
   [MSM_ROUTE]: (profile) => !!profile && typeof profile === 'object' && profile.multiSiteMenu?.canOpen === true,
-  [STOCK_GP_ROUTE]: (p) => stockReadyMulti(p) && sectionsAllowStock(p),
+  [STOCK_GP_ROUTE]: (p) => stockReportsOpen(p) && sectionsAllowStock(p),
   [STOCK_REPORTS_ROUTE]: (p) => !stockReadyMulti(p),
   'central-kitchen': (p) => stockReady(p) && p.stock.hasKitchen === true && (p.stock.level === 'all' || p.stock.reachesKitchen === true),
   'due-to-order': stockCompanyScreen, // 14 Dec 2026 (owner's rule: no feature only for many sites)
@@ -309,6 +313,7 @@ export function stockAccessOf(scope) {
     ready: !!scope,
     companyKnown: !!scope && !scope.failed && !!scope.orgId,
     multi: !!scope?.multi,
+    company: !!scope && !scope.failed && !!scope.orgId,   // 5.12.318: which screens (siteScope.js companyScreens)
     level: scope?.level || 'sites',
     hasKitchen: (scope?.kitchens || []).length > 0,
     reachesKitchen: (scope?.kitchens || []).some((id) => (scope?.sites || []).some((s) => s.id === id)),

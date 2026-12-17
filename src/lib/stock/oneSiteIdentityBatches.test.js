@@ -5,9 +5,8 @@
 //
 //  1. The text proof: undo the path and name edits on the text from its first import line and the
 //     sha256 is main's.
-//  2. The router: Loading while the scope loads, then today's screen for a one site company before
-//     anything else; the Batch and prep grid on All sites or a group; today's screen inside the
-//     site tools on one picked site.
+//  2. The router: Loading while the scope loads, then (5.12.318) the Batch and prep grid on All sites or
+//     a group, and one and the same screen for one site, the only one or the one picked.
 //  3. The render proof: main's text (rebuilt by 1), the moved file and the router are each rendered
 //     in node (JSX compiled with rolldown, the database and the store replaced by quiet stand ins)
 //     and the HTML must be identical for a one site company.
@@ -64,8 +63,8 @@ test('the moved file imports nothing new and keeps every one site read, word and
   const head = moved.slice(0, moved.search(/^import /m));
   assert.doesNotMatch(head, /[\u2013\u2014]/, 'the rewritten top comment has no long dash');
   const imports = [...moved.matchAll(/^(?:import [^;]*?from|\} from) '([^']+)';$/gm)].map((m) => m[1]);
-  assert.equal(imports.length, 13, 'react, nine lib paths, reportKit, the batch how rules (gap C, pure) and the Steps button (5.12.317)');
-  for (const p of imports) assert.ok(p === 'react' || p.startsWith('../../../') || p === '../reports/reportKit', p);
+  assert.equal(imports.length, 14, 'react, nine lib paths, reportKit, the batch how rules (gap C, pure), the Steps button (5.12.317) and the labels (5.12.318)');
+  for (const p of imports) assert.ok(p === 'react' || p.startsWith('../../../') || ['../reports/reportKit', './BatchLabels'].includes(p), p);
   for (const words of ['useState(siteId || getActiveLocationSync())', 'completePlannedBatch(completing.id, Number(actualIn), loc)', 'ensureTodaysPlannedBatches(loc)',
     'fetchBatches(loc, 300)', 'fetchUsageByWeekday(8, loc)']) {
     assert.ok(moved.includes(words), words);
@@ -74,7 +73,7 @@ test('the moved file imports nothing new and keeps every one site read, word and
   assert.doesNotMatch(moved.slice(head.length), /useStockScope|StockScope|stockApi|BatchHowGrid|BatchSiteTools|PrepList|Bought in|Made to order|Prep list/, 'no company screen pieces in the one site screen');
 });
 
-test('the router: Loading, then today\'s screen for a one site company, the grid on All sites, the site tools on one site', () => {
+test('the router: Loading, the grid on All sites, else the same screen for the only site and for a picked one', () => {
   const src = fs.readFileSync(ROUTER, 'utf8');
   assert.match(src, /export default function Batches\(\{ orgCtx = null, siteId = null \} = \{\}\) \{/);
   const body = src.slice(src.indexOf('export default function Batches('));
@@ -82,16 +81,14 @@ test('the router: Loading, then today\'s screen for a one site company, the grid
   assert.deepEqual(lines, [
     'const sc = useStockScope();',
     "if (!sc.ready) return <div style={{ padding: 16, color: 'var(--t3)', fontSize:16 }}>Loading…</div>;",
-    // v5.12.299: today's screen under the strip with the Prep list button (the forecast prep plan is for every company)
-    // gap C: through BatchesSiteHow, so a one site company sees a made to order item and can set it to Made here
-    'if (!sc.multi) return <BatchSiteTools siteId={siteId || sc.oneSite?.id || null} orgCtx={orgCtx}><BatchesSiteHow siteId={siteId} /></BatchSiteTools>;',
-    'if (!sc.oneSite) return <BatchHowGrid orgCtx={orgCtx} />;',
-    // gap C: a picked site of a multi site company goes through BatchesSiteHow (New batch refuses a made to order item)
-    'return <BatchSiteTools siteId={sc.oneSite.id} orgCtx={orgCtx}><BatchesSiteHow key={sc.oneSite.id} siteId={sc.oneSite.id} /></BatchSiteTools>;',
-  ], 'exactly the contract\'s router, nothing before the one site branch');
+    'if (sc.multi && !sc.oneSite) return <BatchHowGrid orgCtx={orgCtx} />;',
+    // 5.12.318: one line for every one site view, through BatchesSiteHow (a made to order item is refused, and can be set to Made here)
+    'const id = sc.multi ? sc.oneSite.id : siteId || sc.oneSite?.id || null;',
+    'return <BatchSiteTools siteId={id} orgCtx={orgCtx}><BatchesSiteHow key={id} siteId={id} /></BatchSiteTools>;',
+  ], 'the whole router: a one site company never has a line of its own');
   assert.match(src, /import BatchesSiteHow from '\.\/produce\/BatchesSiteHow';/);
   assert.doesNotMatch(src, /import BatchesSite from/, 'every company goes through BatchesSiteHow');
-  assert.equal(count(body, 'return '), 4, 'four answers: loading, one site, the grid, the site tools');
+  assert.equal(count(body, 'return '), 3, 'three answers: loading, the grid, the one site screen');
   assert.doesNotMatch(src.slice(src.search(/^import /m)), /StockSiteGate|useState|useEffect/, 'no gate and no state: the scope decides');
   assert.doesNotMatch(src, /[\u2013\u2014]/, 'the router has no long dash');
   assert.doesNotMatch(src, /window\.confirm/);

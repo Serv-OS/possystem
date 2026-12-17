@@ -1,7 +1,7 @@
 // src/backoffice/sections/stock/CountPlansPanel.jsx
 //
-// MULTI SITE STOCK (v5.11.96, Drop 3, contract 3.3 and 4.3, map I3 and I6): count plans for head
-// office: what is counted, how often, the time it is due by (venue time), which sites, and what a
+// MULTI SITE STOCK (v5.11.96, Drop 3, contract 3.3 and 4.3, map I3 and I6): count plans, for every
+// company (5.12.318: a one site company is never asked which sites; its plan is for its one site): what is counted, how often, the time it is due by (venue time), which sites, and what a
 // line nobody counted means at approval ('Use the estimate' or 'Use zero'). A plan only reminds:
 // it never starts, posts or changes a count by itself. Saves go through stock_save_count_plan.
 
@@ -37,13 +37,14 @@ export default function CountPlansPanel({ orgCtx = null }) {
   useEffect(() => { const t = setTimeout(load, 0); return () => clearTimeout(t); }, [load]);
 
   const names = useMemo(() => ({ siteName: sc.siteName, groupName: (id) => (sc.groups || []).find((g) => g.id === id)?.name || '' }), [sc.siteName, sc.groups]);
+  const one = !sc.multi;
   const problem = draft ? planProblem(draft) : null;
   const set = (patch) => setDraft((d) => ({ ...d, ...patch }));
 
   const save = async (archived = false) => {
     if (!archived && problem) { showToast?.(problem, 'error'); return; }
     setBusy(true);
-    const r = await stockApi.saveCountPlan(planToSave({ ...draft, archived }), draft.row_version ?? null);
+    const r = await stockApi.saveCountPlan(planToSave({ ...draft, archived, ...(one && sc.oneSite?.id ? { sites: [sc.oneSite.id], group_ids: [] } : {}) }), draft.row_version ?? null);
     setBusy(false);
     if (r.error) { showToast?.(r.error.message, 'error'); return; }
     showToast?.(archived ? 'Plan archived.' : 'Plan saved.', 'success');
@@ -51,7 +52,7 @@ export default function CountPlansPanel({ orgCtx = null }) {
     await load();
   };
   const archive = async () => {
-    const yes = await confirm({ title: 'Archive this plan?', words: 'Sites stop being reminded. Counts already made stay as they are.', yes: 'Archive', danger: true });
+    const yes = await confirm({ title: 'Archive this plan?', words: one ? 'The reminders stop. Counts already made stay as they are.' : 'Sites stop being reminded. Counts already made stay as they are.', yes: 'Archive', danger: true });
     if (yes) await save(true);
   };
 
@@ -59,7 +60,7 @@ export default function CountPlansPanel({ orgCtx = null }) {
     <div>
       {confirmDialog}
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
-        <div style={{ ...ui.sub, flex: 1 }}>A plan says what each site counts and by when. Sites see it on Stock counts; a missed count is flagged to the managers.</div>
+        <div style={{ ...ui.sub, flex: 1 }}>{one ? 'A plan says what is counted and by when. It shows on Stock counts on the day; a missed count is flagged to the managers.' : 'A plan says what each site counts and by when. Sites see it on Stock counts; a missed count is flagged to the managers.'}</div>
         <Btn kind="primary" onClick={() => setDraft(blankPlan())}>New plan</Btn>
       </div>
       <ErrorLine error={error} />
@@ -69,7 +70,7 @@ export default function CountPlansPanel({ orgCtx = null }) {
         <div key={p.id} onClick={() => setDraft({ ...blankPlan(), ...p, due_by: hmOf(p.due_by) || '10:00', dows: p.dows || [], group_ids: p.group_ids || [] })}
           style={{ ...ui.card, padding: 14, marginBottom: 8, cursor: 'pointer', opacity: p.active === false ? 0.6 : 1 }}>
           <div style={{ fontWeight: 700 }}>{p.name}{p.active === false ? ' (off)' : ''}</div>
-          <div style={{ ...ui.sub, marginTop: 3 }}>{planSummary(p, names)}</div>
+          <div style={{ ...ui.sub, marginTop: 3 }}>{planSummary(p, { ...names, one })}</div>
         </div>
       ))}
       {draft && (
@@ -108,10 +109,10 @@ export default function CountPlansPanel({ orgCtx = null }) {
           {draft.every === 'month' && (
             <Field label="Day of the month (1 to 28)"><input type="number" min="1" max="28" value={draft.day_of_month ?? ''} onChange={(e) => set({ day_of_month: e.target.value === '' ? '' : Number(e.target.value) })} style={{ ...ui.input, width: 100 }} /></Field>
           )}
-          <Field label="Count by" hint="The venue's own time."><input type="time" value={draft.due_by || ''} onChange={(e) => set({ due_by: e.target.value })} style={{ ...ui.input, width: 140 }} /></Field>
-          <Field label="Sites" hint="None checked means every open site.">
+          <Field label="Count by" hint={one ? 'Your own time.' : "The venue's own time."}><input type="time" value={draft.due_by || ''} onChange={(e) => set({ due_by: e.target.value })} style={{ ...ui.input, width: 140 }} /></Field>
+          {!one && <Field label="Sites" hint="None checked means every open site.">
             <SiteChecklist sites={sc.sites || []} groups={sc.groups || []} value={draft.sites || []} onChange={(ids) => set({ sites: ids && ids.length ? ids : null })} />
-          </Field>
+          </Field>}
           <Field label="If an item is not counted">
             <Segmented value={draft.if_not_counted} onChange={(v) => set({ if_not_counted: v })} options={IF_NOT_COUNTED.map((x) => ({ value: x.id, label: x.label }))} />
           </Field>

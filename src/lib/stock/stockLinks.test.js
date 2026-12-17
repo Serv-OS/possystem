@@ -39,12 +39,14 @@ test('StockScope: a record waits only for a route this login can open, and is ta
   assert.match(SCOPE, /takeOpen: \(\) => null,\n {2}peekOpen: \(\) => null,\n {2}canOpen: \(\) => false,/);
 });
 
-test('the routers open a record asked for only after the one site branch', () => {
+test('the routers open a record asked for, for every company, once the scope is known', () => {
   for (const [src, route, key] of [[ITEMS, 'stock-items', 'itemId'], [SUPPLIERS, 'suppliers', 'id'], [RECIPES, 'recipes', 'recipeId']]) {
     const body = src.slice(src.indexOf('export default function '));
-    const oneSite = body.indexOf('if (!sc.multi) return ');
+    // 5.12.318: the older screen is only for a scope that could not be read, never for having one site
+    const notRead = body.indexOf('if (!sc.company) return ');
     const arrival = body.indexOf(`if (!open && sc.peekOpen?.('${route}')?.${key}) return <OpenOnArrival take={sc.takeOpen} onOpen={setOpen} />;`);
-    assert.ok(oneSite > 0 && arrival > oneSite, `${route}: the one site branch comes first`);
+    assert.ok(notRead > 0 && arrival > notRead, `${route}: the scope is read first`);
+    assert.doesNotMatch(body.slice(0, arrival), /if \(!sc\.multi\) return/, `${route}: one site or many, the record opens`);
     assert.match(src, new RegExp(`const o = take\\?\\.\\('${route}'\\); if \\(o\\?\\.${key}\\) onOpen\\(o\\);`), `${route}: taken once, opened only with its id`);
     assert.match(body, /const \[open, setOpen\] = useState\(null\);/, `${route}: nothing opens before the scope is known`);
   }

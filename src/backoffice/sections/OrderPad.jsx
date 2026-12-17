@@ -22,20 +22,24 @@
  * order is born with its expected delivery date, the On hand cell shows what is already on
  * order (so a suggested 0 explains itself), and the toast speaks plain English.
  *
- * v5.11.96 (multi site stock Drop 3, contract 3.2): ONE change for every company: the expected date
- * and the cover follow the one delivery rule (nextDelivery, coverFromRules), so an order placed after
- * the order by time is dated for the next delivery. Everything else new is for multi site companies
- * only and every line of it carries the marker comment `d3 multi` (the one site proof removes those
- * lines: src/lib/stock/oneSiteIdentityPurchasing.test.js): on All sites the Which site card with
- * Order for many sites; at one site the order pad context (rules, budget, lists, standing orders,
- * approval limits), the next delivery line, the budget bar, forecast use and the par for the delivery
- * day, the basket rules under each supplier, Saved lists and Repeat, and Send through the database's
- * submit (approval, kitchen or email).
+ * v5.11.96 (multi site stock Drop 3, contract 3.2): the expected date and the cover follow the one
+ * delivery rule (nextDelivery, coverFromRules), so an order placed after the order by time is dated for
+ * the next delivery. The pad has the order pad context (rules, exceptions, budget, saved lists, standing
+ * orders, approval limits), the next delivery line, the budget bar, forecast use and the par for the
+ * delivery day, the basket rules under each supplier, Saved lists and Repeat, and Send goes through the
+ * database's submit (approval, kitchen or email).
+ *
+ * 5.12.318 (Peter, 16 Dec 2026: every function for every company, one site too): ONE pad. Until now a one
+ * site company ran its own half of this file, without the context, lists, standing orders or approvals.
+ * That half is gone. What it had that the company pad did not is on the pad for everyone: the busiest
+ * days under the use, how many days each suggestion covers, the pars by day when a supplier has no
+ * delivery days, and the supplier's own minimum when the context cannot be read. `many` (2 or more sites) only
+ * picks words that name a site, and the Which site card with Order for many sites.
  */
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useStore } from '../../store';
-import { getActiveLocationSync, getLocationId , supabase } from '../../lib/supabase';
+import { getActiveLocationSync, getLocationId, supabase, isMock } from '../../lib/supabase';
 import { getLocationConfig, buildScheduleCtx } from '../../lib/locationTime';
 import { useSiteMoney } from './stock/useSiteCurrency';
 import { stockTaxWords } from '../../lib/stock/stockRegion';
@@ -46,17 +50,17 @@ import { fetchPurchaseOrders, createOrdersFromBasket, setPOStatus, fnErrorText }
 import { pickSupplierProduct } from '../../lib/stock/costing';
 import { outstandingOnOrder } from '../../lib/stock/onOrder';
 import { coverFromRules, nextDelivery, rulesFromDeliveryDays, daysAfter, normDeliveryDays, packContent, packContentInBase, suggestPacks, oneSiteParExtras, createOrdersToast, DAY_LABEL } from '../../lib/stock/purchasingRules';
-import { basketRules, padSupplierOf, padNext, parForDay, basketFromLines, linesOfBasket, lastOrderTo, scaleOverDays, moneyWords } from '../../lib/stock/purchasingRules'; // d3 multi
-import { historyFromRows, suggestForecast, baselineFor } from '../../../supabase/functions/_shared/salesForecast.js'; // d3 multi
+import { basketRules, padSupplierOf, padNext, parForDay, basketFromLines, linesOfBasket, lastOrderTo, scaleOverDays, moneyWords } from '../../lib/stock/purchasingRules';
+import { historyFromRows, suggestForecast, baselineFor } from '../../../supabase/functions/_shared/salesForecast.js';
 import { needByItem } from '../../lib/stock/forecastPlan'; // v5.12.295: the forecast need through the recipes, every company
-import { PAD_WORDS, HEADERS_MULTI_OF, standingPillWords, submitToast } from '../../lib/stock/purchasingWords'; // d3 multi
-import { Pill, Notice, Modal, Btn, uiSv as ui } from './stock/stockUi'; // d3 multi
-import OrderPadWhichSite from './purchasing/OrderPadWhichSite'; // d3 multi
-import OrderPadHeaderLine from './purchasing/OrderPadHeaderLine'; // d3 multi
+import { PAD_WORDS, ONE_SITE_WORDS, HEADERS_MULTI_OF, standingPillWords, submitToast, atWords, oneSiteApprovalWords, oneSiteSaid } from '../../lib/stock/purchasingWords';
+import { Pill, Notice, Modal, Btn, uiSv as ui } from './stock/stockUi';
+import OrderPadWhichSite from './purchasing/OrderPadWhichSite';
+import OrderPadHeaderLine from './purchasing/OrderPadHeaderLine';
 import BudgetBar from './purchasing/BudgetBar'; // 14 Dec 2026: every company (a one site company sets its budget on Budgets too)
-import BasketRulesLine from './purchasing/BasketRulesLine'; // d3 multi
-import SavedListsMenu from './purchasing/SavedListsMenu'; // d3 multi
-import OrderManySites from './purchasing/OrderManySites'; // d3 multi
+import BasketRulesLine from './purchasing/BasketRulesLine';
+import SavedListsMenu from './purchasing/SavedListsMenu';
+import OrderManySites from './purchasing/OrderManySites';
 import { PageHeader, PrimaryBtn, SearchField, Chips } from './reports/reportKit';
 import { useStockScope } from '../StockScope';
 import { stockApi } from '../../lib/stock/stockApi';
@@ -75,66 +79,66 @@ const ghostBtn = { padding: '9px 14px', borderRadius: 12, background: 'var(--bg1
 const numCell = { fontVariantNumeric: 'tabular-nums' };
 const th = { padding: '11px 14px', borderBottom: '1px solid var(--bdr)', fontWeight: 600, color: 'var(--t3)', textAlign: 'left', fontSize:15, whiteSpace: 'nowrap' };
 const td = { padding: '11px 14px', borderBottom: '1px solid var(--bdr)', verticalAlign: 'middle' };
-// 5.12.57: the money heading is in the site's own symbol ('Line $ (ex VAT)' at a US site).
-// 5.12.57 (batch 7): and in the site's tax words ('Line $ (before tax)' at a US site).
-const headersOne = (symbol, exTax = 'ex VAT') => ['Item', 'On hand', 'Use/day', 'Cover', 'Suggested', 'Order', 'Supplier', `Line ${symbol} (${exTax})`];
-// The forecast over the usual same weekday sales for the next 7 venue days (1 when unknown). // d3 multi
-async function padScale(loc, ctx, tz) { // d3 multi
-  const days = daysAfter(ctx?.now?.ymd || buildScheduleCtx(tz).ymd, 7); // d3 multi
-  if (!days.length) return 1; // d3 multi
-  const [h, w] = await Promise.all([stockApi.salesHistory(loc, 56), stockApi.forecastWeek(loc, days[0])]); // d3 multi
-  if (h.error) return 1; // d3 multi
-  const history = historyFromRows(h.data?.rows); // d3 multi
-  const suggested = suggestForecast(history, days); // d3 multi
-  const saved = Object.fromEntries((w.error ? [] : (w.data?.days || [])).filter((d) => d && d.amount != null).map((d) => [String(d.day).slice(0, 10), Number(d.amount)])); // d3 multi
-  const forecast = Object.fromEntries(days.map((d) => [d, saved[d] ?? suggested[d]?.amount ?? 0])); // d3 multi
-  const baseline = Object.fromEntries(days.map((d) => [d, baselineFor(history, d)])); // d3 multi
-  return scaleOverDays(days, forecast, baseline); // d3 multi
-} // d3 multi
-// One supplier's basket at this site: its total, the basket rules and the standing lines due. // d3 multi
-function MultiBasket({ basket, ctx, supName, spNet, itemName, symbol }) { // d3 multi
-  const groups = Object.entries(basket); // d3 multi
-  if (!groups.length) return null; // d3 multi
-  return ( // d3 multi
-    <div style={{ width: '100%', display: 'grid', gap: 6 }}>{/* // d3 multi */}
-      {groups.map(([sid, ls]) => { // d3 multi
-        const s = padSupplierOf(ctx, sid); // d3 multi
-        const goods = ls.reduce((t, { r, n }) => t + n * spNet(r.sp), 0); // d3 multi
-        const rules = basketRules({ goods, minOrder: s?.min_order_value, maxOrder: s?.max_order_value, fee: s?.delivery_fee, feeWaivedOverMin: s?.fee_waived_over_min === true, approvalLimit: s?.approval_limit, symbol }); // d3 multi
-        const standing = (s?.standing || []).filter((x) => x && x.status !== 'skipped'); // d3 multi
-        return ( // d3 multi
-          <div key={sid} style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', fontSize:16 }}>{/* // d3 multi */}
-            <b>{supName(sid)}</b> <span style={{ fontVariantNumeric: 'tabular-nums' }}>{moneyWords(goods, symbol)}</span>{/* // d3 multi */}
-            <BasketRulesLine rules={rules} />{/* // d3 multi */}
-            {standing.flatMap((so) => (so.lines || []).map((l) => <Pill key={`${so.standing_order_id}:${l.inventory_item_id}`} tone="blue">{itemName(l.inventory_item_id)}: {standingPillWords(l.qty_packs)}</Pill>))}{/* // d3 multi */}
-          </div> // d3 multi
-        ); // d3 multi
-      })}{/* // d3 multi */}
-    </div> // d3 multi
-  ); // d3 multi
-} // d3 multi
+// The forecast over the usual same weekday sales for the next 7 venue days (1 when unknown).
+async function padScale(loc, ctx, tz) {
+  const days = daysAfter(ctx?.now?.ymd || buildScheduleCtx(tz).ymd, 7);
+  if (!days.length) return 1;
+  const [h, w] = await Promise.all([stockApi.salesHistory(loc, 56), stockApi.forecastWeek(loc, days[0])]);
+  if (h.error) return 1;
+  const history = historyFromRows(h.data?.rows);
+  const suggested = suggestForecast(history, days);
+  const saved = Object.fromEntries((w.error ? [] : (w.data?.days || [])).filter((d) => d && d.amount != null).map((d) => [String(d.day).slice(0, 10), Number(d.amount)]));
+  const forecast = Object.fromEntries(days.map((d) => [d, saved[d] ?? suggested[d]?.amount ?? 0]));
+  const baseline = Object.fromEntries(days.map((d) => [d, baselineFor(history, d)]));
+  return scaleOverDays(days, forecast, baseline);
+}
+// One supplier's basket at this site: its total, the basket rules and the standing lines due.
+// minOf: the supplier's own minimum, for a basket when the context could not be read. many: 2 or more sites.
+function MultiBasket({ basket, ctx, supName, spNet, itemName, symbol, minOf, many }) {
+  const groups = Object.entries(basket);
+  if (!groups.length) return null;
+  return (
+    <div style={{ width: '100%', display: 'grid', gap: 6 }}>
+      {groups.map(([sid, ls]) => {
+        const s = padSupplierOf(ctx, sid);
+        const goods = ls.reduce((t, { r, n }) => t + n * spNet(r.sp), 0);
+        const worked = basketRules({ goods, minOrder: s ? s.min_order_value : minOf(sid), maxOrder: s?.max_order_value, fee: s?.delivery_fee, feeWaivedOverMin: s?.fee_waived_over_min === true, approvalLimit: s?.approval_limit, symbol });
+        // "No approval limit at this site" tells one site nothing: there the approval words only show with a limit
+        const rules = !many && s?.approval_limit == null ? { ...worked, approval: null } : worked;
+        const standing = (s?.standing || []).filter((x) => x && x.status !== 'skipped');
+        return (
+          <div key={sid} style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', fontSize:16 }}>
+            <b>{supName(sid)}</b> <span style={{ fontVariantNumeric: 'tabular-nums' }}>{moneyWords(goods, symbol)}</span>
+            <BasketRulesLine rules={rules} />
+            {standing.flatMap((so) => (so.lines || []).map((l) => <Pill key={`${so.standing_order_id}:${l.inventory_item_id}`} tone="blue">{itemName(l.inventory_item_id)}: {standingPillWords(l.qty_packs)}</Pill>))}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 // Cover days walk the schedule from the VENUE's "today" (v5.7.24): see purchasingRules.js.
 
 // v5.11.89 (multi site stock Drop 1, map 4.3): nothing is paused until the read says so.
 const NO_PAUSES = new Map();
 
-// v5.11.89: siteId is the picker's site (always the signed in venue for a one site company). In a
-// multi site company the pad reads which items are paused at that site today (stock_paused_items):
-// a paused line is grey with its words, never suggested, and Create orders refuses it. One site
-// companies make no extra call and see exactly today's pad.
-export default function OrderPad({ siteId = null, orgCtx = null } = {}) { // d3 multi
-  const sc = useStockScope(); // d3 multi
-  const [many, setMany] = useState(false); // d3 multi
-  if (sc.multi && !siteId) return (<>{/* // d3 multi */}
-    <OrderPadWhichSite sites={(sc.sites || []).filter((x) => x.kind !== 'central_kitchen' && !(sc.kitchens || []).includes(x.id))} onPick={(id) => sc.setChoice({ kind: 'site', id })} onMany={sc.canEditCompany('purchasing') ? () => setMany(true) : null} />{/* // d3 multi */}
-    {many && <OrderManySites orgCtx={orgCtx} onClose={() => setMany(false)} />}{/* // d3 multi */}
-  </>); // d3 multi
-  return <OrderPadScreen key={siteId || 'home'} siteId={siteId} />; // d3 multi
-} // d3 multi
+// v5.11.89: siteId is the picker's site (always the signed in venue for a one site company). The pad reads
+// which items are paused at that site today (stock_paused_items): a paused line is grey with its words, never
+// suggested, and Send refuses it.
+export default function OrderPad({ siteId = null, orgCtx = null } = {}) {
+  const sc = useStockScope();
+  const [many, setMany] = useState(false);
+  if (sc.multi && !siteId) return (<>
+    <OrderPadWhichSite sites={(sc.sites || []).filter((x) => x.kind !== 'central_kitchen' && !(sc.kitchens || []).includes(x.id))} onPick={(id) => sc.setChoice({ kind: 'site', id })} onMany={sc.canEditCompany('purchasing') ? () => setMany(true) : null} />
+    {many && <OrderManySites orgCtx={orgCtx} onClose={() => setMany(false)} />}
+  </>);
+  return <OrderPadScreen key={siteId || 'home'} siteId={siteId} />;
+}
 function OrderPadScreen({ siteId = null } = {}) {
   const showToast = useStore(s => s.showToast);
-  const { multi, siteName } = useStockScope();
+  // 5.12.318: one pad for every company. many: 2 or more sites, only for the words that name a site.
+  const { multi: many, siteName } = useStockScope();
   // 5.12.57: this site's money (its own currency, not the signed in venue's), in place of the import.
   const { money, symbol, code: siteCode } = useSiteMoney(siteId);
   const tw = stockTaxWords(siteCode); // 5.12.57: the site's tax words
@@ -161,16 +165,14 @@ function OrderPadScreen({ siteId = null } = {}) {
   // null until resolved, and buildScheduleCtx(null) is the Europe/London default.
   const [venueTz, setVenueTz] = useState(null);
   const [planNeed, setPlanNeed] = useState({}); // v5.12.295: item id -> the forecast need per day from today (base units)
-  const [dayPars, setDayPars] = useState({}); // v5.12.299: one site: item id -> { par_by_weekday, cover_days }
-  const [oneBudget, setOneBudget] = useState(null); // 14 Dec 2026: one site: this week's budget (Purchasing > Budgets), from the same read
-  const [ctx, setCtx] = useState(null); // d3 multi: stock_order_pad_context (one read, multi only)
-  const [ctxError, setCtxError] = useState(null); // d3 multi
-  const [fScale, setFScale] = useState(1); // d3 multi: forecast over the usual days
-  const [recent, setRecent] = useState([]); // d3 multi: this site's recent orders, for Repeat
-  const [listName, setListName] = useState(null); // d3 multi: the Save as a list box
-  const [arrives, setArrives] = useState({}); // 5.12.174: company supplier id -> its Delivery time words // d3 multi
-  const [nowMs, setNowMs] = useState(() => Date.now()); // d3 multi
-  useEffect(() => { if (!multi) return undefined; const t = setInterval(() => setNowMs(Date.now()), 30000); return () => clearInterval(t); }, [multi]); // d3 multi
+  const [ctx, setCtx] = useState(null); // stock_order_pad_context (one read: rules, pars by day, budget, lists, approvals)
+  const [ctxError, setCtxError] = useState(null);
+  const [fScale, setFScale] = useState(1); // forecast over the usual days
+  const [recent, setRecent] = useState([]); // this site's recent orders, for Repeat
+  const [listName, setListName] = useState(null); // the Save as a list box
+  const [arrives, setArrives] = useState({}); // 5.12.174: company supplier id -> its Delivery time words
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => { const t = setInterval(() => setNowMs(Date.now()), 30000); return () => clearInterval(t); }, []);
 
   const reload = useCallback(async () => {
     const loc = locId || getActiveLocationSync() || await getLocationId().catch(() => null);
@@ -188,48 +190,36 @@ function OrderPadScreen({ siteId = null } = {}) {
     // v5.12.295: what the sales forecast needs of each item for the next 14 days, through the recipes.
     // A database without it, or a failed read, leaves the pad on past use exactly as before.
     stockApi.forecastPlan(loc, null, 14).then((fp) => setPlanNeed(fp.error ? {} : needByItem(fp.data))).catch(() => setPlanNeed({}));
-    // v5.12.299: a one site company's pars by day (set on the item's Stock tab) come from the same read
-    // the multi site pad uses. A failed read, or a database without it, leaves the pad as it was.
-    // 14 Dec 2026: the same read carries this week's budget (Purchasing > Budgets), shown in the budget bar
-    // as a multi site pad shows it. No budget set: no bar.
-    if (!multi && loc) stockApi.orderPadContext(loc).then((cx) => { setDayPars(cx.error ? {} : Object.fromEntries((cx.data?.items || []).map((x) => [x.inventory_item_id, x]))); setOneBudget(cx.error ? null : (cx.data?.budget || null)); }).catch(() => { setDayPars({}); setOneBudget(null); });
     const byId = Object.fromEntries((its || []).map(i => [i.id, i]));
     const { byItem: oo, stale } = outstandingOnOrder(pos, byId, { todayYmd: buildScheduleCtx(cfg?.timezone).ymd });
-    // v5.11.89 (Drop 1): what is paused at this site today. Multi site companies only (a database
-    // before Drop 1 has no pause, so nothing is paused); a failed read holds the orders back.
-    if (multi && loc) {
+    // v5.11.89 (Drop 1): what is paused at this site today (a database before Drop 1 has no pause, so
+    // nothing is paused); a failed read holds the orders back.
+    if (loc && !isMock) {
       const pr = await stockApi.pausedItems(loc);
       setPaused(pr.error ? NO_PAUSES : pausedMap(pr.data?.rows));
       setPauseUnknown(!!pr.error && !pr.needsUpdate);
-      const cx = await stockApi.orderPadContext(loc); // d3 multi
-      setCtx(cx.error ? null : (cx.data || null)); setCtxError(cx.error && !cx.needsUpdate ? cx.error : null); // d3 multi
-      setFScale(cx.error ? 1 : await padScale(loc, cx.data, cfg?.timezone)); // d3 multi
-      setRecent(pos || []); // d3 multi
+      const cx = await stockApi.orderPadContext(loc);
+      setCtx(cx.error ? null : (cx.data || null)); setCtxError(cx.error && !cx.needsUpdate ? cx.error : null);
+      setFScale(cx.error ? 1 : await padScale(loc, cx.data, cfg?.timezone));
+      setRecent(pos || []);
     }
-    // 5.12.174: each supplier's Delivery time is on its company row; a failed read shows no time // d3 multi
-    { const refs = [...new Set((sup || []).map((x) => x.companyRef).filter(Boolean))]; if (refs.length) supabase.from('stock_co_suppliers').select('id, delivery_time').in('id', refs).then(({ data, error }) => { if (!error) setArrives(Object.fromEntries((data || []).filter((r) => r.delivery_time).map((r) => [r.id, r.delivery_time]))); }).catch(() => {}); } // d3 multi
+    // 5.12.174: each supplier's Delivery time is on its company row; a failed read shows no time
+    { const refs = [...new Set((sup || []).map((x) => x.companyRef).filter(Boolean))]; if (refs.length) supabase.from('stock_co_suppliers').select('id, delivery_time').in('id', refs).then(({ data, error }) => { if (!error) setArrives(Object.fromEntries((data || []).filter((r) => r.delivery_time).map((r) => [r.id, r.delivery_time]))); }).catch(() => {}); }
     setItems(its || []); setSuppliers(sup || []); setPars(par || {}); setUsage(rate || {}); setWeekday(wk); setOnOrder(oo); setStaleOrders(stale); setLoading(false);
-  }, [locId, showToast, multi]);
+  }, [locId, showToast]);
   useEffect(() => { reload(); /* eslint-disable-next-line */ }, []);
 
   const supById = useMemo(() => { const m = {}; suppliers.forEach(s => { m[s.id] = s; }); return m; }, [suppliers]);
   const supName = useCallback((id) => supById[id]?.name || '—', [supById]);
-  const ctxItems = useMemo(() => new Map((ctx?.items || []).map((x) => [x.inventory_item_id, x])), [ctx]); // d3 multi
-  const multiRules = useCallback((sid) => { const sup = multi ? padSupplierOf(ctx, sid) : null; return sup && Array.isArray(sup.rules) && sup.rules.length ? { rules: sup.rules, exceptions: sup.exceptions || [] } : {}; }, [multi, ctx]); // d3 multi
-  const nextOf = useCallback((sid) => padNext(padSupplierOf(ctx, sid), buildScheduleCtx(venueTz), ctx?.tz || venueTz), [ctx, venueTz]); // d3 multi
-  const multiSug = useCallback((it, sp) => { if (!multi || !sp) return {}; const x = ctxItems.get(it.id); const nx = nextOf(sp.supplierId); return { forecastScale: fScale, deliveryDow: nx ? nx.deliveryDow : undefined, ...(x?.par_by_weekday ? { parByWeekday: x.par_by_weekday } : {}), ...(Number(x?.cover_days) > 0 ? { coverDaysPar: Number(x.cover_days) } : {}) }; }, [multi, ctxItems, nextOf, fScale]); // d3 multi
-
-  // v5.12.299: a one site company's par by day. Only an item with a par for the day its next delivery
-  // lands (tomorrow when the supplier has no delivery days, the pad's own expected date), or with days
-  // of cover, gets anything: every other item keeps exactly the sum it had.
-  const oneSug = useCallback((it, sp) => {
-    if (multi || !sp) return {};
-    const x = dayPars[it.id];
-    if (!x) return {};
-    const now = buildScheduleCtx(venueTz);
-    const nx = nextDelivery({ rules: rulesFromDeliveryDays(supById[sp.supplierId]?.deliveryDays, supById[sp.supplierId]?.cutoffTime), nowVenue: now });
-    return oneSiteParExtras(x, { deliveryDow: nx?.deliveryDow ?? null, todayDow: now.isoDay % 7 });
-  }, [multi, dayPars, supById, venueTz]);
+  const ctxItems = useMemo(() => new Map((ctx?.items || []).map((x) => [x.inventory_item_id, x])), [ctx]);
+  // A supplier's next delivery: its order rules and exceptions, else (no rules read) its delivery days and
+  // order by time alone.
+  const daysRules = useCallback((sid) => rulesFromDeliveryDays(supById[sid]?.deliveryDays, supById[sid]?.cutoffTime), [supById]);
+  const ctxRules = useCallback((sid) => { const sup = padSupplierOf(ctx, sid); return sup && Array.isArray(sup.rules) && sup.rules.length ? { rules: sup.rules, exceptions: sup.exceptions || [] } : {}; }, [ctx]);
+  const nextOf = useCallback((sid) => { const now = buildScheduleCtx(venueTz); const tz = ctx?.tz || venueTz; const sup = padSupplierOf(ctx, sid); return padNext(sup, now, tz) || (sup?.rules?.length ? null : nextDelivery({ rules: daysRules(sid), nowVenue: now, tz })); }, [ctx, venueTz, daysRules]);
+  // The par by day and the days of cover of an item, for the day its next delivery lands (v5.12.299: tomorrow
+  // when the supplier has no delivery days, the pad's own expected date), and the forecast over the usual days.
+  const parSug = useCallback((it, sp) => { if (!sp) return {}; const nx = nextOf(sp.supplierId); return { forecastScale: fScale, ...oneSiteParExtras(ctxItems.get(it.id), { deliveryDow: nx?.deliveryDow ?? null, todayDow: buildScheduleCtx(venueTz).isoDay % 7 }) }; }, [ctxItems, nextOf, fScale, venueTz]);
 
   // v5.5.925 — you don't ORDER a made-here item, you MAKE it. A burger patty in a
   // supplier ordering list was the production model leaking into purchasing; its
@@ -251,7 +241,7 @@ function OrderPadScreen({ siteId = null } = {}) {
     const avgDaily = usage[it.id] || 0;
     const par = pars[it.id]?.parLevel ?? null;
     const oo = onOrder[it.id] || 0;
-    const sched = sp ? coverFromRules({ rules: rulesFromDeliveryDays(supById[sp.supplierId]?.deliveryDays, supById[sp.supplierId]?.cutoffTime), nowVenue: buildScheduleCtx(venueTz), ...multiRules(sp.supplierId) }) : null;
+    const sched = sp ? coverFromRules({ rules: daysRules(sp.supplierId), nowVenue: buildScheduleCtx(venueTz), ...ctxRules(sp.supplierId) }) : null;
     const coverDays = sched != null ? sched : days;
     // v5.5.926 — WALK THE ACTUAL DAYS, don't multiply a flat average. A venue selling
     // 12 on Fridays and 3 on Tuesdays was told "6.4/day": over-ordered for Monday,
@@ -263,11 +253,11 @@ function OrderPadScreen({ siteId = null } = {}) {
     const pz = paused.get(it.id) || null;
     const sug = pz
       ? { needBase: 0, suggestedPacks: 0, covered: false, effCover: (Number(coverDays) || 0) + (Number(safetyDays) || 0), hasShape: false }
-      : suggestPacks({ onHand, onOrder: oo, avgDaily, profile: prof, todayDow, coverDays, safetyDays, par, perPack: sp ? perPack : null, needByDay: planNeed[it.id] || null, ...multiSug(it, sp), ...oneSug(it, sp) });
+      : suggestPacks({ onHand, onOrder: oo, avgDaily, profile: prof, todayDow, coverDays, safetyDays, par, perPack: sp ? perPack : null, needByDay: planNeed[it.id] || null, ...parSug(it, sp) });
     // fc: the suggestion came from the sales forecast; then Use a day is the forecast's, never past use x a scale
     const fc = !!sug.fromForecast;
     return { it, allSps, sp, perPack, onHand, fc, expected: sug.expectedBase || 0, avgDaily: fc ? sug.forecastPerDay : avgDaily, prof: fc ? null : sug.hasShape ? prof : null, par, oo, sched, coverDays, effCover: sug.effCover, needBase: sug.needBase, suggestedPacks: sug.suggestedPacks, covered: sug.covered, paused: pz };
-  }); }, [items, usage, weekday, pars, onOrder, days, safetyDays, supplierOverride, supById, venueTz, paused, multiRules, multiSug, oneSug, planNeed]);
+  }); }, [items, usage, weekday, pars, onOrder, days, safetyDays, supplierOverride, venueTz, paused, daysRules, ctxRules, parSug, planNeed]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -309,108 +299,63 @@ function OrderPadScreen({ siteId = null } = {}) {
   }, [rows, qty]);
   const basketTotal = useMemo(() => Object.values(basket).flat().reduce((s, { r, n }) => s + n * spNet(r.sp), 0), [basket]);
   const basketVat = useMemo(() => Object.values(basket).flat().reduce((s, { r, n }) => s + n * spNet(r.sp) * Number(r.sp.vatRate || 0), 0), [basket]);
+  // with one site a pause everywhere is a pause: 'Paused until 3 Nov'
+  const pauseHere = (p) => (many ? p : { ...p, everywhere: false });
   const basketCount = Object.values(basket).flat().length;
   const supplierCount = Object.keys(basket).length;
-  const HEADERS = multi ? HEADERS_MULTI_OF(supplierFilter !== 'all' ? nextOf(supplierFilter)?.deliveryDow ?? null : null, symbol, tw.exTax) : headersOne(symbol, tw.exTax); // d3 multi
-  // The line under the title: next delivery, order by, and (5.12.174) the Delivery time; on a single site pad too // d3 multi
-  const arrivesOf = useCallback((sid) => arrives[supById[sid]?.companyRef] || null, [arrives, supById]); // d3 multi
-  const nextFor = useCallback((sid) => (multi ? nextOf(sid) : nextDelivery({ rules: rulesFromDeliveryDays(supById[sid]?.deliveryDays, supById[sid]?.cutoffTime), nowVenue: buildScheduleCtx(venueTz) })), [multi, nextOf, supById, venueTz]); // d3 multi
-  const headNext = useMemo(() => { const ids = supplierFilter !== 'all' ? [supplierFilter] : multi ? (ctx?.suppliers || []).map((x) => x.supplier_id) : suppliers.filter((x) => !x.archivedAt).map((x) => x.id); const withNext = ids.map((sid) => ({ sid, nx: nextFor(sid) })).filter((x) => x.nx && x.nx.deliveryYmd).sort((a, b) => String(a.nx.orderByAt).localeCompare(String(b.nx.orderByAt))); if (withNext.length) return { ...withNext[0].nx, supplierName: supName(withNext[0].sid), arrives: arrivesOf(withNext[0].sid) }; return supplierFilter !== 'all' ? { noRules: true, supplierName: supName(supplierFilter), arrives: arrivesOf(supplierFilter) } : null; }, [multi, supplierFilter, ctx, nextFor, supName, suppliers, arrivesOf]); // d3 multi
-  const hasLimit = (ctx?.suppliers || []).some((x) => x && x.approval_limit != null); // d3 multi
-  const parOf = (r) => { const x = ctxItems.get(r.it.id); const nx = r.sp ? nextOf(r.sp.supplierId) : null; const dp = parForDay(x?.par_by_weekday, nx?.deliveryDow); if (dp != null) return dp; if (Number(x?.cover_days) > 0 && r.avgDaily > 0) return r.avgDaily * (r.fc ? 1 : fScale) * Number(x.cover_days); return r.par; }; // d3 multi
-  const itemName = (id) => (items.find((i) => i.id === id)?.name || 'item'); // d3 multi
-  const fillFrom = (lines) => { const b = basketFromLines(lines, items); setQty((q) => ({ ...q, ...b.qty })); setSupplierOverride((o) => ({ ...o, ...b.override })); if (b.missing) showToast?.(`${b.missing} line${b.missing === 1 ? ' is' : 's are'} not on this site's pad and were left out.`, 'info'); }; // d3 multi
-  const repeatLast = () => { const o = lastOrderTo(recent, supplierFilter); if (!o) { showToast?.(`No earlier order to ${supName(supplierFilter)} here.`, 'info'); return; } fillFrom(o.lines); }; // d3 multi
-  const basketLines = () => Object.values(basket).flat().map(({ r, n }) => ({ inventoryItemId: r.it.id, supplierProductId: r.sp.id, qtyPacks: n })); // d3 multi
-  const saveList = async () => { const name = String(listName || '').trim(); if (!name) { showToast?.('Give the list a name.', 'error'); return; } const res = await stockApi.saveOrderList({ location_id: locId, name, supplier_id: supplierFilter !== 'all' ? supplierFilter : null, lines: linesOfBasket(basketLines()) }); if (res.error) { showToast?.(res.error.message, 'error'); return; } setListName(null); showToast?.(`Saved the list ${name}.`, 'success'); await reload(); }; // d3 multi
-  // flag suppliers under their minimum order value
-  const minWarnings = useMemo(() => Object.entries(basket).map(([sid, ls]) => {
-    const min = supById[sid]?.minOrderValue;
-    const val = ls.reduce((s, { r, n }) => s + n * spNet(r.sp), 0);
-    return (min > 0 && val < min) ? { name: supName(sid), val, min } : null;
-  }).filter(Boolean), [basket, supById, supName]);
-
-  // Multi site Send: make the drafts, then the database decides (approval, kitchen or email). // d3 multi
-  const sendMulti = async () => { // d3 multi
-    const groups = Object.entries(basket); // d3 multi
-    for (const [sid, ls] of groups) { const sup = padSupplierOf(ctx, sid); const goods = ls.reduce((t, { r, n }) => t + n * spNet(r.sp), 0); if (basketRules({ goods, maxOrder: sup?.max_order_value, symbol }).overMax) { showToast?.(`Over the maximum ${moneyWords(sup.max_order_value, symbol)} for ${supName(sid)}. Split the order or ask head office.`, 'error'); return; } } // d3 multi
-    const kp = ctx?.kitchen_prices || {}; // d3 multi
-    const lines = groups.flatMap(([, ls]) => ls).map(({ r, n }) => ({ supplierId: r.sp.supplierId, supplierProductId: r.sp.id, inventoryItemId: r.it.id, description: r.it.name, qtyPacks: n, packQty: Number(r.sp.packQty) || 1, innerQty: Number(r.sp.innerQty) || 1, innerUnit: r.sp.innerUnit || r.it.baseUnit, unitPrice: kp[r.sp.id] != null ? Number(kp[r.sp.id]) : spNet(r.sp), purchaseTaxRateId: r.sp.purchaseTaxRateId || r.it.purchaseTaxRateId || null })); // d3 multi
-    if (!lines.length) { showToast?.('Add some quantities first', 'error'); return; } // d3 multi
-    setBusy(true); // d3 multi
-    const tomorrow = daysAfter(buildScheduleCtx(venueTz).ymd, 1)[0]; // d3 multi
-    const expectedDateBySupplier = Object.fromEntries(groups.map(([sid]) => [sid, nextOf(sid)?.deliveryYmd || nextDelivery({ rules: rulesFromDeliveryDays(supById[sid]?.deliveryDays, supById[sid]?.cutoffTime), nowVenue: buildScheduleCtx(venueTz) })?.deliveryYmd || tomorrow])); // d3 multi
-    const { data, error } = await createOrdersFromBasket(lines, 'DRAFT', locId, { expectedDateBySupplier }); // d3 multi
-    if (error) { setBusy(false); showToast?.(error.message, 'error'); return; } // d3 multi
-    let sent = 0, approvals = 0, internal = 0; const failed = []; // d3 multi
-    const poIds = data.poIds || [], supplierIds = data.supplierIds || []; // d3 multi
-    for (let i = 0; i < poIds.length; i++) { // d3 multi
-      const sub = await stockApi.submitOrder(poIds[i]); // d3 multi
-      if (sub.error && !sub.needsUpdate) { failed.push({ supplier: supName(supplierIds[i]), reason: sub.error.message }); continue; } // d3 multi
-      if (sub.data?.needs_approval) { approvals++; continue; } // d3 multi
-      if (sub.data?.internal) { internal++; continue; } // d3 multi
-      const { data: res, error: sendErr } = await supabase.functions.invoke('po-send', { body: { po_id: poIds[i], location_id: locId } }); // d3 multi
-      if (!sendErr && res?.ok) sent++; // d3 multi
-      else { failed.push({ supplier: supName(supplierIds[i]), reason: await fnErrorText(res, sendErr, 'the email could not be sent'), email: supById[supplierIds[i]]?.email || null }); await setPOStatus(poIds[i], 'SENT', locId); } // d3 multi
-    } // d3 multi
-    setBusy(false); // d3 multi
-    if (failed.length) showToast?.(`${submitToast({ sent, approvals, internal })} ${createOrdersToast({ created: poIds.length, emailed: sent, failed, fallback: 'the email could not be sent' })}`, 'error'); // d3 multi
-    else if (approvals && !sent && !internal) showToast?.(`${PAD_WORDS.sentForApprovalBold}${PAD_WORDS.sentForApproval}`, 'success'); // d3 multi
-    else if (sent && !approvals && !internal) showToast?.(`${PAD_WORDS.orderSentBold}${PAD_WORDS.orderSent}`, 'success'); // d3 multi
-    else showToast?.(submitToast({ sent, approvals, internal }), 'success'); // d3 multi
-    setQty({}); await reload(); // d3 multi
-  }; // d3 multi
-  const createOrders = async () => {
-    // unit_price MUST be NET (ex-VAT); the PO line carries the rate so VAT is shown on the order.
-    // The line mirrors the supplier pack (pack_qty x inner_qty in the pack's unit) so the
-    // supplier reads "6 x 2 l" and receiving books the right base quantity.
-    // v5.11.89 (Drop 1): a line of an item paused here today is refused, naming it.
-    const pausedLines = Object.values(basket).flat().filter(({ r }) => r.paused);
-    if (pausedLines.length) { showToast?.(pausedLines.map(({ r }) => pausedLineWords(r.it.name, r.paused, siteName(locId))).join(' '), 'error'); return; }
-    if (pauseUnknown) { showToast?.('Could not check which items are paused here. Reload to try again.', 'error'); return; }
-    if (multi) return sendMulti(); // d3 multi
-    const lines = Object.values(basket).flat().map(({ r, n }) => ({
-      supplierId: r.sp.supplierId, inventoryItemId: r.it.id, description: r.it.name,
-      qtyPacks: n, packQty: Number(r.sp.packQty) || 1, innerQty: Number(r.sp.innerQty) || 1,
-      innerUnit: r.sp.innerUnit || r.it.baseUnit, unitPrice: spNet(r.sp),
-      purchaseTaxRateId: r.sp.purchaseTaxRateId || r.it.purchaseTaxRateId || null,
-    }));
+  const HEADERS = HEADERS_MULTI_OF(supplierFilter !== 'all' ? nextOf(supplierFilter)?.deliveryDow ?? null : null, symbol, tw.exTax);
+  // The line under the title: next delivery, order by, and (5.12.174) the Delivery time
+  const arrivesOf = useCallback((sid) => arrives[supById[sid]?.companyRef] || null, [arrives, supById]);
+  const headNext = useMemo(() => { const ids = supplierFilter !== 'all' ? [supplierFilter] : suppliers.filter((x) => !x.archivedAt).map((x) => x.id); const withNext = ids.map((sid) => ({ sid, nx: nextOf(sid) })).filter((x) => x.nx && x.nx.deliveryYmd).sort((a, b) => String(a.nx.orderByAt).localeCompare(String(b.nx.orderByAt))); if (withNext.length) return { ...withNext[0].nx, supplierName: supName(withNext[0].sid), arrives: arrivesOf(withNext[0].sid) }; return supplierFilter !== 'all' ? { noRules: true, supplierName: supName(supplierFilter), arrives: arrivesOf(supplierFilter) } : null; }, [supplierFilter, nextOf, supName, suppliers, arrivesOf]);
+  const hasLimit = (ctx?.suppliers || []).some((x) => x && x.approval_limit != null);
+  const parOf = (r) => { const x = ctxItems.get(r.it.id); const nx = r.sp ? nextOf(r.sp.supplierId) : null; const dp = parForDay(x?.par_by_weekday, nx?.deliveryDow ?? (buildScheduleCtx(venueTz).isoDay + 1) % 7); if (dp != null) return dp; if (Number(x?.cover_days) > 0 && r.avgDaily > 0) return r.avgDaily * (r.fc ? 1 : fScale) * Number(x.cover_days); return r.par; };
+  const itemName = (id) => (items.find((i) => i.id === id)?.name || 'item');
+  const fillFrom = (lines) => { const b = basketFromLines(lines, items); setQty((q) => ({ ...q, ...b.qty })); setSupplierOverride((o) => ({ ...o, ...b.override })); if (b.missing) showToast?.(`${b.missing} line${b.missing === 1 ? ' is' : 's are'} not on ${many ? "this site's" : 'your'} pad and were left out.`, 'info'); };
+  const repeatLast = () => { const o = lastOrderTo(recent, supplierFilter); if (!o) { showToast?.(`No earlier order to ${supName(supplierFilter)}${many ? ' here' : ''}.`, 'info'); return; } fillFrom(o.lines); };
+  const basketLines = () => Object.values(basket).flat().map(({ r, n }) => ({ inventoryItemId: r.it.id, supplierProductId: r.sp.id, qtyPacks: n }));
+  const saveList = async () => { const name = String(listName || '').trim(); if (!name) { showToast?.('Give the list a name.', 'error'); return; } const res = await stockApi.saveOrderList({ location_id: locId, name, supplier_id: supplierFilter !== 'all' ? supplierFilter : null, lines: linesOfBasket(basketLines()) }); if (res.error) { showToast?.(res.error.message, 'error'); return; } setListName(null); showToast?.(`Saved the list ${name}.`, 'success'); await reload(); };
+  // Send: make the drafts, then the database decides (approval, kitchen or email). CREATE MEANS SEND
+  // (v5.5.922): one press, each supplier's order is emailed to them and lands in Orders as awaiting delivery.
+  // unit_price is NET; the line mirrors the supplier pack (pack_qty x inner_qty) so the supplier reads
+  // "6 x 2 l" and receiving books the right base quantity.
+  const sendOrders = async () => {
+    const groups = Object.entries(basket);
+    for (const [sid, ls] of groups) { const sup = padSupplierOf(ctx, sid); const goods = ls.reduce((t, { r, n }) => t + n * spNet(r.sp), 0); if (basketRules({ goods, maxOrder: sup?.max_order_value, symbol }).overMax) { showToast?.(`Over the maximum ${moneyWords(sup.max_order_value, symbol)} for ${supName(sid)}. ${many ? 'Split the order or ask head office.' : 'Split the order, or change the maximum on the supplier.'}`, 'error'); return; } }
+    const kp = ctx?.kitchen_prices || {};
+    const lines = groups.flatMap(([, ls]) => ls).map(({ r, n }) => ({ supplierId: r.sp.supplierId, supplierProductId: r.sp.id, inventoryItemId: r.it.id, description: r.it.name, qtyPacks: n, packQty: Number(r.sp.packQty) || 1, innerQty: Number(r.sp.innerQty) || 1, innerUnit: r.sp.innerUnit || r.it.baseUnit, unitPrice: kp[r.sp.id] != null ? Number(kp[r.sp.id]) : spNet(r.sp), purchaseTaxRateId: r.sp.purchaseTaxRateId || r.it.purchaseTaxRateId || null }));
     if (!lines.length) { showToast?.('Add some quantities first', 'error'); return; }
     setBusy(true);
-    // Every order is born with the day it should arrive: the supplier's next delivery day
-    // (tomorrow when they have no schedule), on the venue's calendar.
-    const todayYmd = buildScheduleCtx(venueTz).ymd;
-    const expectedDateBySupplier = {};
-    Object.keys(basket).forEach(sid => { expectedDateBySupplier[sid] = nextDelivery({ rules: rulesFromDeliveryDays(supById[sid]?.deliveryDays, supById[sid]?.cutoffTime), nowVenue: buildScheduleCtx(venueTz) })?.deliveryYmd || daysAfter(todayYmd, 1)[0]; });
-    // v5.5.922 — CREATE MEANS SEND. One click: each supplier's order is emailed to them on the
-    // spot and lands in Orders as awaiting delivery. A supplier with no email on file cannot be
-    // emailed, so that order is marked sent instead (it still counts as on-order) and the toast
-    // says so — silence here would read as "sent" when nothing left the building.
+    const tomorrow = daysAfter(buildScheduleCtx(venueTz).ymd, 1)[0];
+    const expectedDateBySupplier = Object.fromEntries(groups.map(([sid]) => [sid, nextOf(sid)?.deliveryYmd || nextDelivery({ rules: daysRules(sid), nowVenue: buildScheduleCtx(venueTz) })?.deliveryYmd || tomorrow]));
     const { data, error } = await createOrdersFromBasket(lines, 'DRAFT', locId, { expectedDateBySupplier });
     if (error) { setBusy(false); showToast?.(error.message, 'error'); return; }
-    let emailed = 0; const failed = [];
+    let sent = 0, approvals = 0, internal = 0, held = null; const failed = [];
     const poIds = data.poIds || [], supplierIds = data.supplierIds || [];
     for (let i = 0; i < poIds.length; i++) {
-      const poId = poIds[i];
-      const { data: res, error: sendErr } = await supabase.functions.invoke('po-send', {
-        body: { po_id: poId, location_id: locId },
-      });
-      if (!sendErr && res?.ok) emailed++;
-      else {
-        // v5.5.939: keep the order on the books either way, but STOP claiming "no email
-        // on file" for every failure — that wording hid a real send outage. Carry the
-        // actual reason into the toast in plain words; Orders has a Resend button for the retry.
-        // v5.11.64: every non-2xx answer arrives with data null (the SDK throws before parsing),
-        // so the body is read in fnErrorText and cleanFnError puts the two known answers
-        // (no email on file, address refused by the mail service) into plain words.
-        const reason = await fnErrorText(res, sendErr, 'the email could not be sent');
-        failed.push({ supplier: supName(supplierIds[i]), reason, email: supById[supplierIds[i]]?.email || null });
-        await setPOStatus(poId, 'SENT', locId);
-      }
+      const sub = await stockApi.submitOrder(poIds[i]);
+      if (sub.error && !sub.needsUpdate) { failed.push({ supplier: supName(supplierIds[i]), reason: many ? sub.error.message : oneSiteSaid(sub.error.message), draft: true }); continue; }
+      if (sub.data?.needs_approval) { approvals++; held = sub.data; continue; }
+      if (sub.data?.internal) { internal++; continue; }
+      const { data: res, error: sendErr } = await supabase.functions.invoke('po-send', { body: { po_id: poIds[i], location_id: locId } });
+      if (!sendErr && res?.ok) sent++;
+      else { failed.push({ supplier: supName(supplierIds[i]), reason: await fnErrorText(res, sendErr, 'the email could not be sent'), email: supById[supplierIds[i]]?.email || null }); await setPOStatus(poIds[i], 'SENT', locId); }
     }
     setBusy(false);
-    showToast?.(createOrdersToast({ created: data.created || poIds.length, emailed, failed, fallback: 'the email could not be sent' }), failed.length ? 'error' : 'success');
+    const waitWords = many ? `${PAD_WORDS.sentForApprovalBold}${PAD_WORDS.sentForApproval}` : oneSiteApprovalWords({ approvers: held?.approvers, orderBy: atWords(held?.order_by_at, venueTz) });
+    const unsent = failed.filter((f) => f.draft);
+    if (unsent.length) showToast?.(`${submitToast({ sent, approvals, internal })} Not sent to ${unsent.map((f) => f.supplier).join(' and ')}: ${String(unsent[0].reason || '').replace(/\.\s*$/, '')}. The order is saved as a draft: open it in Orders.`, 'error');
+    else if (failed.length) showToast?.(`${submitToast({ sent, approvals, internal })} ${createOrdersToast({ created: poIds.length, emailed: sent, failed, fallback: 'the email could not be sent' })}`, 'error');
+    else if (approvals && !sent && !internal) showToast?.(waitWords, 'success');
+    else if (sent && !approvals && !internal) showToast?.(many ? `${PAD_WORDS.orderSentBold}${PAD_WORDS.orderSent}` : `${sent === 1 ? PAD_WORDS.orderSentBold : `${sent} orders sent`}${sent === 1 ? ONE_SITE_WORDS.orderSent : ' to the suppliers, each with your account number and a CSV attached.'}`, 'success');
+    else showToast?.(many ? submitToast({ sent, approvals, internal }) : `${submitToast({ sent, internal })} ${waitWords}`, 'success');
     setQty({}); await reload();
+  };
+  const createOrders = async () => {
+    // v5.11.89 (Drop 1): a line of an item paused here today is refused, naming it.
+    const pausedLines = Object.values(basket).flat().filter(({ r }) => r.paused);
+    if (pausedLines.length) { showToast?.(pausedLines.map(({ r }) => pausedLineWords(r.it.name, pauseHere(r.paused), many ? siteName(locId) : '')).join(' '), 'error'); return; }
+    if (pauseUnknown) { showToast?.('Could not check which items are paused here. Reload to try again.', 'error'); return; }
+    return sendOrders();
   };
 
   if (loading) return <div style={{ padding: 26, color: 'var(--t3)' }}>Loading…</div>;
@@ -419,7 +364,7 @@ function OrderPadScreen({ siteId = null } = {}) {
     <div style={{ height: '100%', minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', background: 'var(--bg)' }}>
       <div style={{ flexShrink: 0, padding: '28px 32px 14px' }}>
         <PageHeader
-          title={multi ? `Order pad · ${siteName(locId)}` : 'Order pad'}
+          title={many ? `Order pad · ${siteName(locId)}` : 'Order pad'}
           subtitle={activeText('Suggested quantities cover you to each supplier’s next delivery (plus a safety buffer). Fill from the forecast, tweak, and the [[basket]] splits into one order per supplier.')}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'var(--bg1)', border: '1px solid var(--bdr2)', borderRadius: 12, padding: '7px 12px' }}>
@@ -434,7 +379,7 @@ function OrderPadScreen({ siteId = null } = {}) {
           <PrimaryBtn onClick={fillSuggested}>Fill from forecast</PrimaryBtn>
           <button onClick={clearAll} style={ghostBtn}>Clear</button>
         </PageHeader>
-        <OrderPadHeaderLine next={headNext} nowMs={multi ? nowMs : null} />{/* // d3 multi, single site too since 5.12.174 */}
+        <OrderPadHeaderLine next={headNext} nowMs={nowMs} />
 
         <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
           <SearchField value={search} onChange={setSearch} placeholder="Search items…" width={220} />
@@ -458,10 +403,10 @@ function OrderPadScreen({ siteId = null } = {}) {
             <span>{staleOrders.length} open order{staleOrders.length === 1 ? '' : 's'} more than a week past due ({staleOrders.map(s => `${supName(s.supplierId)}${s.reference ? ` ${s.reference}` : ''}`).join(', ')}) {staleOrders.length === 1 ? 'is' : 'are'} not counted as on order. Receive or cancel {staleOrders.length === 1 ? 'it' : 'them'} in Orders.</span>
           </div>
         )}
-        {multi && ctxError && <div role="alert" style={{ ...ui.err, marginTop: 10 }}>{ctxError.message || String(ctxError)}</div>}{/* // d3 multi */}
-        <BudgetBar budget={multi ? ctx?.budget : oneBudget} basketTotal={basketTotal} symbol={symbol} />{/* 14 Dec 2026: one site and many sites */}
-        {multi && hasLimit && <div style={{ marginTop: 10 }}><Notice tone="info"><b>{PAD_WORDS.approvalsNoticeBold}</b>{PAD_WORDS.approvalsNotice}<b>{PAD_WORDS.approvalsNoticeSend}</b>{PAD_WORDS.approvalsNoticeEnd}</Notice></div>}{/* // d3 multi */}
-        {multi && (ctx?.pending_approvals || []).length > 0 && <div style={{ marginTop: 10, fontSize:16, color: 'var(--t2)' }}><Pill tone="warn">Waiting approval</Pill> {ctx.pending_approvals.map((x) => x.reference || 'Order').join(', ')}</div>}{/* // d3 multi */}
+        {ctxError && <div role="alert" style={{ ...ui.err, marginTop: 10 }}>{ctxError.message || String(ctxError)}</div>}
+        <BudgetBar budget={ctx?.budget} basketTotal={basketTotal} symbol={symbol} />
+        {hasLimit && <div style={{ marginTop: 10 }}><Notice tone="info">{many ? <><b>{PAD_WORDS.approvalsNoticeBold}</b>{PAD_WORDS.approvalsNotice}<b>{PAD_WORDS.approvalsNoticeSend}</b>{PAD_WORDS.approvalsNoticeEnd}</> : <><b>{ONE_SITE_WORDS.approvalsNoticeBold}</b>{ONE_SITE_WORDS.approvalsNotice}</>}</Notice></div>}
+        {(ctx?.pending_approvals || []).length > 0 && <div style={{ marginTop: 10, fontSize:16, color: 'var(--t2)' }}><Pill tone="warn">Waiting approval</Pill> {ctx.pending_approvals.map((x) => x.reference || 'Order').join(', ')}</div>}
       </div>
 
       {/* 5.12.252: the whole page scrolls (Peter: the list was too small under the header), so the
@@ -498,7 +443,7 @@ function OrderPadScreen({ siteId = null } = {}) {
                 const cell = ri === filtered.length - 1 ? { ...td, borderBottom: 'none' } : td;
                 return (
                   <tr key={r.it.id} style={r.paused ? { color: 'var(--t4)' } : { color: 'var(--t1)' }}>
-                    <td style={{ ...cell, fontWeight: 500 }}>{r.it.name}{low && <span style={{ color: 'var(--red)', fontSize:15, fontWeight: 700, marginLeft: 7, padding: '2px 6px', borderRadius: 6, background: 'var(--red-d)', border: '1px solid var(--red-b)' }}>low</span>}{r.paused && <div style={{ fontSize:15, fontWeight: 600, color: 'var(--amber, #F5A623)', marginTop: 3 }}>{pauseWords({ siteName: siteName(locId), everywhere: r.paused.everywhere, until: r.paused.until })}</div>}</td>
+                    <td style={{ ...cell, fontWeight: 500 }}>{r.it.name}{low && <span style={{ color: 'var(--red)', fontSize:15, fontWeight: 700, marginLeft: 7, padding: '2px 6px', borderRadius: 6, background: 'var(--red-d)', border: '1px solid var(--red-b)' }}>low</span>}{r.paused && <div style={{ fontSize:15, fontWeight: 600, color: 'var(--amber, #F5A623)', marginTop: 3 }}>{pauseWords({ siteName: many ? siteName(locId) : '', everywhere: pauseHere(r.paused).everywhere, until: r.paused.until })}</div>}</td>
                     <td style={{ ...cell, ...numCell, textAlign: 'right' }}>
                       {oh.qty} <span style={{ color: 'var(--t4)' }}>{oh.label}</span>
                       {/* What is already on open orders. Without this a correct suggested 0 looked broken. */}
@@ -506,12 +451,10 @@ function OrderPadScreen({ siteId = null } = {}) {
                         <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 3, whiteSpace: 'nowrap' }} title="Outstanding on open orders (Orders screen)">+{r2(o.qty)} {o.label} on order</div>
                       ); })()}
                     </td>
-                    {!multi && ( // d3 multi
                     <td style={{ ...cell, ...numCell, textAlign: 'right', color: 'var(--t3)' }}>
-                      {r.avgDaily > 0 || r.prof ? `${r2(use.qty)} ${use.label}` : '—'}
-                      {/* v5.5.934: the old strip rendered "M0 T0 W0…" — seven 9px letter+number
-                          pairs that read as gibberish. Show only what matters: the busiest days,
-                          in words, at a readable size. Quiet days are silence, not zeros. */}
+                      {r.avgDaily > 0 || r.prof ? `${r2(displayInUnits(r.avgDaily * (r.fc ? 1 : fScale), uom).qty)} ${use.label}` : ''}
+                      {/* v5.5.934: only what matters: the busiest days, in words, at a readable size. Quiet
+                          days are silence, not zeros. */}
                       {r.prof && (() => {
                         const DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
                         const busy = r.prof.map((v, d) => ({ d, q: displayInUnits(v, uom).qty }))
@@ -522,15 +465,11 @@ function OrderPadScreen({ siteId = null } = {}) {
                         </div>;
                       })()}
                     </td>
-                    )}{/* // d3 multi */}
-                    {multi && <td style={{ ...cell, ...numCell, textAlign: 'right', color: 'var(--t3)' }}>{r.avgDaily > 0 || r.prof ? `${r2(displayInUnits(r.avgDaily * (r.fc ? 1 : fScale), uom).qty)} ${use.label}` : ''}</td>}{/* // d3 multi */}
-                    {!multi && ( // d3 multi
-                    <td style={{ ...cell, ...numCell, textAlign: 'right', color: 'var(--t4)', fontSize:15 }} title={r.sched != null ? `Covers to the supplier’s second delivery (${nextDel.map(d => DAY_LABEL[d] || d).join('/')}) + ${safetyDays}d safety` : `No delivery schedule: default ${days}d + ${safetyDays}d safety`}>
-                      {r.effCover}d{r.sched != null ? <Icon name="truck" size={12} style={{ display: 'inline-block', verticalAlign: '-2px', marginLeft: 4 }} /> : ''}
+                    <td style={{ ...cell, ...numCell, textAlign: 'right', color: 'var(--t3)', fontSize:15 }}>{(() => { const pv = parOf(r); if (pv == null) return ''; const d = displayInUnits(pv, uom); return `${r2(d.qty)} ${d.label}`; })()}</td>
+                    <td style={{ ...cell, ...numCell, textAlign: 'right', fontWeight: r.suggestedPacks > 0 ? 700 : 400, color: r.suggestedPacks > 0 ? 'var(--acc)' : 'var(--t4)' }}>{r.sp ? r.suggestedPacks : '—'}{r.sp && r.fc && r.suggestedPacks > 0 && (() => { const nd = displayInUnits(r.expected, uom); return <div style={{ fontSize: 15, fontWeight: 400, color: 'var(--t3)', marginTop: 3, whiteSpace: 'nowrap' }} title="What the sales forecast needs over the days this order covers, through your recipes">needs {r2(nd.qty)} {nd.label} in {r.effCover}d</div>; })()}
+                      {/* how far this order has to last: to the supplier's second delivery, or the default cover */}
+                      {r.sp && !r.paused && !(r.fc && r.suggestedPacks > 0) && <div style={{ fontSize: 15, fontWeight: 400, color: 'var(--t4)', marginTop: 3, whiteSpace: 'nowrap' }} title={r.sched != null ? `Covers to the supplier’s second delivery (${nextDel.map(d => DAY_LABEL[d] || d).join('/')}) + ${safetyDays}d safety` : `No delivery schedule: default ${days}d + ${safetyDays}d safety`}>covers {r.effCover}d{r.sched != null ? <Icon name="truck" size={12} style={{ display: 'inline-block', verticalAlign: '-2px', marginLeft: 4 }} /> : ''}</div>}
                     </td>
-                    )}{/* // d3 multi */}
-                    {multi && <td style={{ ...cell, ...numCell, textAlign: 'right', color: 'var(--t3)', fontSize:15 }}>{(() => { const pv = parOf(r); if (pv == null) return ''; const d = displayInUnits(pv, uom); return `${r2(d.qty)} ${d.label}`; })()}</td>}{/* // d3 multi */}
-                    <td style={{ ...cell, ...numCell, textAlign: 'right', fontWeight: r.suggestedPacks > 0 ? 700 : 400, color: r.suggestedPacks > 0 ? 'var(--acc)' : 'var(--t4)' }}>{r.sp ? r.suggestedPacks : '—'}{r.sp && r.fc && r.suggestedPacks > 0 && (() => { const nd = displayInUnits(r.expected, uom); return <div style={{ fontSize: 15, fontWeight: 400, color: 'var(--t3)', marginTop: 3, whiteSpace: 'nowrap' }} title="What the sales forecast needs over the days this order covers, through your recipes">needs {r2(nd.qty)} {nd.label} in {r.effCover}d</div>; })()}</td>
                     <td style={{ ...cell, textAlign: 'right' }}>
                       {r.sp
                         ? <input type="number" min="0" value={n} onChange={e => setQty(q => ({ ...q, [r.it.id]: e.target.value }))} disabled={!!r.paused} placeholder="0" style={{ ...field, ...numCell, width: 64, textAlign: 'right' }} />
@@ -561,21 +500,12 @@ function OrderPadScreen({ siteId = null } = {}) {
           {basketCount === 0 ? activeText('Nothing in the [[basket]] yet') : <><b>{basketCount}</b> line{basketCount === 1 ? '' : 's'} · <b>{supplierCount}</b> supplier{supplierCount === 1 ? '' : 's'} · <b style={numCell}>{money(basketTotal)}</b> <span style={{ color: 'var(--t3)' }}>{tw.exTax}{basketVat > 0.005 ? ` · ${tw.Tax} ${money(basketVat)} · pay ${money(basketTotal + basketVat)}` : ''}</span></>}
         </div>
         {supplierCount > 0 && <div style={{ fontSize:15, color: 'var(--t3)' }}>{Object.entries(basket).map(([sid, ls]) => `${supName(sid)} (${ls.length})`).join(' · ')}</div>}
-        {multi && <MultiBasket basket={basket} ctx={ctx} supName={supName} spNet={spNet} itemName={itemName} symbol={symbol} />}{/* // d3 multi */}
-        {/* --amber is only declared under [data-skin="servos"], so keep reportKit's fallback. */}
-        {!multi && (<>{/* // d3 multi */}
-        {minWarnings.length > 0 && <div style={{ fontSize:15, color: 'var(--amber, #F5A623)', padding: '5px 10px', borderRadius: 9, background: 'color-mix(in srgb, var(--amber, #F5A623) 14%, transparent)' }}><Icon name="warn" size={13} style={{ display: 'inline-block', verticalAlign: '-2px', marginRight: 6 }} />below min order: {minWarnings.map(w => `${w.name} ${money(w.val)}/${money(w.min)}`).join(' · ')}</div>}
-        </>)}{/* // d3 multi */}
-        {!multi && ( // d3 multi
-        <button onClick={createOrders} disabled={busy || basketCount === 0} style={{ marginLeft: 'auto', padding: '11px 22px', borderRadius: 12, background: basketCount ? 'var(--grn)' : 'var(--bg3)', color: basketCount ? '#0b0c10' : 'var(--t4)', border: 0, fontFamily: 'inherit', fontSize:17, fontWeight: 700, cursor: basketCount ? 'pointer' : 'default', flexShrink: 0 }}>
-          {busy ? 'Creating…' : `Create ${supplierCount || ''} order${supplierCount === 1 ? '' : 's'}`}
-        </button>
-        )}{/* // d3 multi */}
-        {multi && <span style={{ marginLeft: 'auto' }} />}{/* // d3 multi */}
-        {multi && <SavedListsMenu lists={ctx?.lists || []} onPick={(l) => fillFrom(l.lines)} onSave={() => setListName('')} onRepeat={repeatLast} canSave={basketCount > 0} canRepeat={supplierFilter !== 'all'} />}{/* // d3 multi */}
-        {multi && <Btn kind="primary" onClick={createOrders} disabled={busy || basketCount === 0} style={{ padding: '11px 22px', fontSize:17 }}>{busy ? 'Sending…' : PAD_WORDS.sendOrder}</Btn>}{/* // d3 multi */}
+        <MultiBasket basket={basket} ctx={ctx} supName={supName} spNet={spNet} itemName={itemName} symbol={symbol} minOf={(sid) => supById[sid]?.minOrderValue} many={many} />
+        <span style={{ marginLeft: 'auto' }} />
+        <SavedListsMenu lists={ctx?.lists || []} onPick={(l) => fillFrom(l.lines)} onSave={() => setListName('')} onRepeat={repeatLast} canSave={basketCount > 0} canRepeat={supplierFilter !== 'all'} />
+        <Btn kind="primary" onClick={createOrders} disabled={busy || basketCount === 0} style={{ padding: '11px 22px', fontSize:17 }}>{busy ? 'Sending…' : !many && supplierCount > 1 ? `Send ${supplierCount} orders` : PAD_WORDS.sendOrder}</Btn>
       </div>
-      {multi && listName !== null && <Modal title={PAD_WORDS.saveAsList} onClose={() => setListName(null)} width={420} footer={<><Btn onClick={() => setListName(null)}>Cancel</Btn><Btn kind="primary" onClick={saveList}>Save list</Btn></>}><input autoFocus aria-label="List name" value={listName} onChange={(e) => setListName(e.target.value)} placeholder="Monday dry goods" style={ui.input} /></Modal>}{/* // d3 multi */}
+      {listName !== null && <Modal title={PAD_WORDS.saveAsList} onClose={() => setListName(null)} width={420} footer={<><Btn onClick={() => setListName(null)}>Cancel</Btn><Btn kind="primary" onClick={saveList}>Save list</Btn></>}><input autoFocus aria-label="List name" value={listName} onChange={(e) => setListName(e.target.value)} placeholder="Monday dry goods" style={ui.input} /></Modal>}
     </div>
   );
 }

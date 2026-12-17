@@ -79,7 +79,8 @@ export default function StockTransfers({ orgCtx = null, siteId = null }) {
   const [filter, setFilter] = useState('all');
   const byName = orgCtx?.userName || null;
   // v5.11.96 (multi site stock Drop 3): requests, reasons, saved lists, In transit and Short, disputes, // d3 multi
-  // lot and use by. Every line added for it carries the marker; a one site company runs today's screen. // d3 multi
+  // lot and use by. All of those need a second site. 5.12.318: one site moves stock between its own areas, // d3 multi
+  // and is never shown a button or a word for a venue it does not have. // d3 multi
   const sc = useStockScope(); // d3 multi
   const [extras, setExtras] = useState({}); // d3 multi
 
@@ -128,7 +129,7 @@ export default function StockTransfers({ orgCtx = null, siteId = null }) {
           <div className="sv-where">Inventory</div>
           <h1 className="sv-h1">Transfers</h1>
           <div className="sv-sub">
-            Stock moved between areas (cellar to fridge) or to another venue. Every move is two ledger rows, out of one place and into the other, so each area's holding stays right.
+            {sc.multi ? 'Stock moved between areas (cellar to fridge) or to another venue.' : 'Stock moved between your areas (cellar to fridge, store to bar).'} Every move is two ledger rows, out of one place and into the other, so each area's holding stays right.
           </div>
         </div>
         {ready && view.kind === 'list' && <button style={accBtn} onClick={() => setView({ kind: 'new' })}>+ New transfer</button>}
@@ -136,7 +137,7 @@ export default function StockTransfers({ orgCtx = null, siteId = null }) {
       </div>
       {ready === false && <div style={{ fontSize:16, color: 'var(--t3)' }}>{NEEDS_UPDATE_TEXT}</div>}
       {ready && view.kind === 'new' && (
-        <NewTransfer locId={locId} areas={liveAreas} items={items} itemsById={itemsById} suppliers={suppliers} holdings={holdings} venues={venues.venues} byName={byName} multi={sc.multi} onRequest={() => setView({ kind: 'request' })}
+        <NewTransfer locId={locId} areas={liveAreas} items={items} itemsById={itemsById} suppliers={suppliers} holdings={holdings} venues={venues.venues} byName={byName} multi={sc.multi} onAreas={sc.canOpen?.('stock-areas') ? () => sc.go('stock-areas') : null} onRequest={() => setView({ kind: 'request' })}
           onDone={async (text) => { showToast?.(text, 'success'); setView({ kind: 'list' }); await reload(); }}
           onError={(text) => showToast?.(text, 'error')} />
       )}
@@ -156,7 +157,7 @@ export default function StockTransfers({ orgCtx = null, siteId = null }) {
             {(sc.multi ? transferFilters({ multi: true }) : TRANSFER_FILTERS).map(f => <button key={f.id} style={chip(filter === f.id)} onClick={() => setFilter(f.id)}>{f.label}</button>)}
             <span style={{ marginLeft: 'auto', fontSize:15, color: 'var(--t3)', alignSelf: 'center' }}>{shown.length} of {rows.length}</span>
           </div>
-          {shown.length === 0 && <div style={{ fontSize:16, color: 'var(--t3)' }}>{rows.length ? 'No transfers match this filter.' : 'No transfers yet. New transfer moves stock from one area to another, or sends it to another venue.'}</div>}
+          {shown.length === 0 && <div style={{ fontSize:16, color: 'var(--t3)' }}>{rows.length ? 'No transfers match this filter.' : (sc.multi ? 'No transfers yet. New transfer moves stock from one area to another, or sends it to another venue.' : 'No transfers yet. New transfer moves stock from one area to another.')}</div>}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {shown.map(t => {
               const dir = transferDirection(t, locId);
@@ -188,7 +189,7 @@ export default function StockTransfers({ orgCtx = null, siteId = null }) {
 }
 
 // ── New transfer ──────────────────────────────────────────────────────────────
-function NewTransfer({ locId, areas, items, itemsById, suppliers, holdings, venues, byName, onDone, onError, multi = false, onRequest = null }) {
+function NewTransfer({ locId, areas, items, itemsById, suppliers, holdings, venues, byName, onDone, onError, multi = false, onRequest = null, onAreas = null }) {
   const { money } = useSiteMoney(locId);
   const receiving = areas.find(a => a.isReceiving)?.id || '';
   const [mode, setMode] = useState('within');
@@ -256,11 +257,17 @@ function NewTransfer({ locId, areas, items, itemsById, suppliers, holdings, venu
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: 16, alignItems: 'start' }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div style={card}>
-          <div style={{ display: 'flex', gap: 5, marginBottom: 12 }}>
+          {!multi && areas.length < 2 && ( // d3 multi: one site: a move needs two of its own areas
+            <div style={{ fontSize:16, color: 'var(--t2)', marginBottom: 12 }}>
+              A transfer needs two areas to move between, such as Cellar and Bar.
+              {onAreas && <button style={{ ...btn, marginLeft: 10 }} onClick={onAreas}>Set up stock areas</button>}
+            </div>
+          )}
+          {multi && <div style={{ display: 'flex', gap: 5, marginBottom: 12 }}>
             <button style={chip(mode === 'within')} onClick={() => setMode('within')}>Within this venue</button>
             <button style={chip(mode === 'venue')} onClick={() => setMode('venue')} disabled={!venues.length} title={venues.length ? '' : 'No other venue of your company is open to this login'}>To another venue</button>
             {multi && onRequest && <button style={chip(false)} onClick={onRequest}>Request from another venue</button>}{/* d3 multi */}
-          </div>
+          </div>}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             <div>
               <span style={lbl}>From area</span>

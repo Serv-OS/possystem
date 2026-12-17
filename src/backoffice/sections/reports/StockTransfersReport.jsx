@@ -8,7 +8,7 @@
 // snapshot's (the rules line says so).
 
 import { useState } from 'react';
-import { StockReportFrame, SiteTotalsTable, DrillTable, StockLoading, StockError, useStockReport } from './_stockKit';
+import { StockReportFrame, SiteTotalsTable, DrillTable, StockLoading, StockError, useStockReport, useOneSite } from './_stockKit';
 import { TabBar, Btn, EmptyLine, Segmented } from '../stock/stockUi';
 import { useExportFlow } from './ExportStatus';
 import { col, withSites, siteNameOf, toggleSort, sortLoaded, notesOf, whenAt, initialPick, initialSite } from '../../../lib/stock/reportView.js';
@@ -17,6 +17,12 @@ import { activeWord } from '../../../lib/venueWords.js';   // 5.12.313: UK and U
 
 const TITLE = 'Transfers and central kitchen';
 const SUB = 'What moved between sites, what is still on the road, shorts and disputes, the central kitchen\'s fill rate and margin, and recharges between companies.';
+// 5.12.318: one site: the moves between its own areas. Requests, shorts, disputes, the central kitchen and
+// recharges all need a second site, so those tabs are not drawn.
+const TITLE_ONE = 'Transfers between areas';
+const SUB_ONE = 'Stock moved between your areas (cellar to fridge, store to bar), at cost. A move never changes what your stock is worth.';
+const TOTALS_ONE = [col('sent_out', 'Moved between areas', 'money'), col('transfers', 'Transfers', 'int')];
+const LIST_COLS_ONE = [col('reference', 'Transfer'), col('_at', 'When', 'text'), col('lines', 'Lines', 'int'), col('value', 'Value', 'money')];
 
 const TOTALS = [
   col('sent_out', 'Sent out', 'money', { hint: 'at the sender\'s cost' }), col('received_in', 'Received in', 'money', { hint: 'at the price paid' }),
@@ -47,19 +53,21 @@ const STATUSES = [
   { value: 'DISPUTED', label: 'Disputed' }, { value: 'REQUESTED', label: 'Requested' },
 ];
 const KIND_WORDS = { transfer: 'Transfer', request: 'Request', central_kitchen: 'Central kitchen' };
-const SORT_KEYS = { _kind: 'kind', _sent: 'sent_at', _received: 'received_at' };
+const SORT_KEYS = { _kind: 'kind', _sent: 'sent_at', _received: 'received_at', _at: 'at' };
 
 export default function StockTransfersReport({ orgId, sites, siteById, range, compare, layout, initialOpts, onExport, onShare, api }) {
-  const [tab, setTab] = useState(() => initialPick(initialOpts, 'level', TABS.map((tb) => tb.id), 'site'));
-  const [status, setStatus] = useState(() => initialPick(initialOpts, 'status', STATUSES.map((x) => x.value).filter(Boolean), ''));
-  const [site, setSite] = useState(() => initialSite(initialOpts, sites));
+  const one = useOneSite();
+  const title = one ? TITLE_ONE : TITLE;
+  const [tab, setTab] = useState(() => (one ? 'list' : initialPick(initialOpts, 'level', TABS.map((tb) => tb.id), 'site')));
+  const [status, setStatus] = useState(() => (one ? '' : initialPick(initialOpts, 'status', STATUSES.map((x) => x.value).filter(Boolean), '')));
+  const [site, setSite] = useState(() => (one ? null : initialSite(initialOpts, sites)));
   const [sort, setSort] = useState(null);
 
   const opts = { level: tab, site: site || undefined, status: tab === 'list' && status ? status : undefined };
   const args = { orgId, sites, from: range.fromDay, to: range.toDay, opts, compare };
   const rep = useStockReport(api, 'transfers', args) || {};
   const { meta, totals, rows, next, loading, error, then, thenLoaded, capped, more, moreBusy } = rep;
-  const ex = useExportFlow({ api, report: 'transfers', label: TITLE, args, meta, totals, rows, next, onExport });
+  const ex = useExportFlow({ api, report: 'transfers', label: title, args, meta, totals, rows, next, onExport });
   const share = () => onShare?.(opts);
 
   const nameOf = (id) => siteNameOf(meta, siteById, id);
@@ -68,6 +76,7 @@ export default function StockTransfersReport({ orgId, sites, siteById, range, co
     from_site: r.from_site || (r.from_location_id ? nameOf(r.from_location_id) : ''),
     to_site: r.to_site || (r.to_location_id ? nameOf(r.to_location_id) : ''),
     kitchen: r.kitchen || (r.kitchen_location_id ? nameOf(r.kitchen_location_id) : ''),
+    _at: whenAt(meta, r.from_location_id, r.at),
     _kind: KIND_WORDS[r.kind] || r.kind || '',
     _sent: whenAt(meta, r.from_location_id, r.sent_at),
     _received: whenAt(meta, r.to_location_id, r.received_at),
@@ -76,27 +85,27 @@ export default function StockTransfersReport({ orgId, sites, siteById, range, co
   // (location_id equals kitchen_location_id): two tables.
   const kitchenSelf = tab === 'kitchen' ? shownRows.filter((r) => r.kitchen_location_id && String(r.location_id) === String(r.kitchen_location_id)) : [];
   const kitchenSites = tab === 'kitchen' ? shownRows.filter((r) => !(r.kitchen_location_id && String(r.location_id) === String(r.kitchen_location_id))) : [];
-  const cols = tab === 'grid' ? GRID_COLS : tab === 'list' ? LIST_COLS : tab === 'recharges' ? RECHARGE_COLS : KITCHEN_COLS;
+  const cols = one ? LIST_COLS_ONE : tab === 'grid' ? GRID_COLS : tab === 'list' ? LIST_COLS : tab === 'recharges' ? RECHARGE_COLS : KITCHEN_COLS;
   const drillRows = tab === 'kitchen' ? kitchenSites : shownRows;
   const notes = notesOf(meta);
   const transitTotal = (totals || []).filter((t) => t.location_id == null && Number(t.in_transit) > 0);
 
   return (
-    <StockReportFrame title={TITLE} sub={SUB} meta={meta} extraLines={notes} onExport={ex.run} exportLabel={ex.atOnce ? 'Export CSV' : 'Export all rows as a file'} onShare={onShare ? share : undefined}>
-      <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
+    <StockReportFrame title={title} sub={one ? SUB_ONE : SUB} meta={meta} extraLines={notes} onExport={ex.run} exportLabel={ex.atOnce ? 'Export CSV' : 'Export all rows as a file'} onShare={onShare ? share : undefined}>
+      {!one && <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
         <TabBar tabs={TABS} value={tab} onChange={(t) => { setTab(t); setSort(null); }} />
         {tab === 'list' && <Segmented small value={status} options={STATUSES} onChange={(v) => { setStatus(v); setSort(null); }} />}
-      </div>
+      </div>}
 
       {error && <StockError error={error} />}
-      {loading && !totals && !error && <StockLoading words="Reading transfers between sites" />}
+      {loading && !totals && !error && <StockLoading words={one ? 'Reading transfers' : 'Reading transfers between sites'} />}
 
       {totals && (
         <>
-          <SiteTotalsTable meta={meta} totals={totals} columns={TOTALS} layout={layout}
+          <SiteTotalsTable meta={meta} totals={totals} columns={one ? TOTALS_ONE : TOTALS} layout={layout}
             onSite={(id) => { setSite(id); if (tab === 'site') setTab('list'); setSort(null); }}
             then={then?.totals || null} thenLoaded={thenLoaded} compare={compare} />
-          {transitTotal.map((t, i) => (
+          {!one && transitTotal.map((t, i) => (
             <div key={t.currency || i} style={{ fontSize:16, color: 'var(--t3)', margin: '8px 2px' }}>
               {money(t.in_transit, t.currency)} of stock is on the road between sites at the end of the period: it has left the sender and is not yet received.
             </div>

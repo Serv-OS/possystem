@@ -4,8 +4,8 @@
  * No React, no database: the screens in src/backoffice/sections/stock/items/ call these, and
  * itemListRules.test.js drives every one of them.
  *
- * A one site company never reaches any of this: it keeps today's Stock items screen
- * (stock/items/StockItemsSplit.jsx).
+ * 5.12.318: every company reads these, one site or many. A one site company gets the same list, tools
+ * and modals in words for one site (the `one` and `multi` arguments below).
  *
  * Shapes: a "row" is one stock_items_page row (contract 1.7). A "scope" is `{ sites: [{ id, name,
  * status, currency }], siteName(id) }`, the sites in the picker's scope in screen order.
@@ -148,23 +148,28 @@ const COLS = {
   cost_here: { key: 'cost_here', label: 'Cost here', right: true },
   on_hand: { key: 'on_hand', label: 'On hand', right: true },
   par: { key: 'par', label: 'Par', right: true },
+  area: { key: 'area', label: 'Area' },
 };
+// 5.12.318: with one site there is nowhere else for a price, a cost or a supplier to be
+const ONE_LABELS = { supplier_here: 'Supplier', price_here: 'Price', cost_here: 'Cost' };
 
 /**
  * The list's columns (contract 4.2). One site view (a multi site company with one site picked):
  * Name, Category, Supplier here, Price here, Cost here, On hand, Par, Stock value. Company view:
  * Name, Category, Type, Main supplier, Price, Sites, Stock value (no Sites column when not multi).
+ * 5.12.318: a one site company (multi false) reads Supplier, Price and Cost; area adds the Area column
+ * to the one site view, when that site has stock areas.
  */
-export function listColumns({ oneSite = null, multi = true } = {}) {
+export function listColumns({ oneSite = null, multi = true, area = false } = {}) {
   const keys = oneSite
-    ? ['name', 'category', 'supplier_here', 'price_here', 'cost_here', 'on_hand', 'par', 'stock_value']
+    ? ['name', 'category', 'supplier_here', 'price_here', 'cost_here', 'on_hand', 'par', ...(area ? ['area'] : []), 'stock_value']
     : ['name', 'category', 'type', 'main_supplier', 'price', ...(multi ? ['sites'] : []), 'stock_value'];
-  return keys.map((k) => ({ ...COLS[k] }));
+  return keys.map((k) => ({ ...COLS[k], ...(!multi && ONE_LABELS[k] ? { label: ONE_LABELS[k] } : {}) }));
 }
 
-/** The filter boxes as the screen holds them. */
+/** The filter boxes as the screen holds them. how ('PURCHASED', 'MADE') and area are the browser's own (oneSiteItem.js). */
 export const BLANK_FILTERS = Object.freeze({
-  category: '', type: '', supplier: '', notAt: '',
+  category: '', type: '', supplier: '', notAt: '', how: '', area: '',
   paused: false, runningOut: false, local: false, archived: false,
 });
 
@@ -197,10 +202,13 @@ export const FILTER_CHIPS = Object.freeze([
   { key: 'archived', label: 'Archived' },
 ]);
 
+/** The chips a company sees: no Local chip with one site (a local item is one that other sites do not have). */
+export const filterChips = (multi = true) => FILTER_CHIPS.filter((c) => multi || c.key !== 'local');
+
 /** True when any filter box or chip is set (the empty words then say "match"). */
 export function filtersActive(ui) {
   const f = { ...BLANK_FILTERS, ...(ui || {}) };
-  return !!(f.category || f.type || f.supplier || f.notAt || f.paused || f.runningOut || f.local || f.archived);
+  return !!(f.category || f.type || f.supplier || f.notAt || f.how || f.area || f.paused || f.runningOut || f.local || f.archived);
 }
 
 /**
@@ -307,9 +315,35 @@ const yesNo = (link) => (!link ? 'Not here' : link.on ? 'Yes' : 'No');
  * The loaded rows (at most 1,000) as CSV columns for reports/_csv.js toCsv: the item, its main
  * supplier and company price, the Sites words, the stock value, then for each site in scope On,
  * Price here, On hand and Par. Numbers stay plain numbers (base units for on hand and par).
+ * 5.12.318: one (a one site company) names no site: Price is what it pays, then On hand, Cost and Par.
  */
-export function exportRows(rows, scope) {
+export function exportRows(rows, scope, { one = false } = {}) {
   const sites = scope?.sites || [];
+  if (one) {
+    const at = (r) => linkAt(r, sites[0]?.id);
+    const n = (v) => (isNum(v) ? Number(v) : '');
+    return {
+      headers: [
+        { label: 'Name', key: (r) => r.name + (r.name_suffix ? ` ${r.name_suffix}` : '') },
+        { label: 'Category', key: (r) => r.category || '' },
+        { label: 'Type', key: (r) => typeLabel(r.type) },
+        { label: 'Base unit', key: (r) => r.base_unit || '' },
+        { label: 'SKU', key: (r) => r.sku || '' },
+        { label: 'Barcode', key: (r) => r.barcode || '' },
+        { label: 'Supplier', key: (r) => at(r)?.supplier_here?.supplier_name || r.main?.supplier_name || '' },
+        { label: 'Supplier pack', key: (r) => r.main?.pack_description || '' },
+        { label: 'Price', key: (r) => n(at(r)?.price_here ?? r.main?.pack_price) },
+        { label: 'Currency', key: (r) => r.main?.currency || '' },
+        { label: 'On hand', key: (r) => n(at(r)?.on_hand) },
+        { label: 'Cost', key: (r) => n(at(r)?.unit_cost) },
+        { label: 'Par', key: (r) => n(at(r)?.par_level) },
+        { label: 'Reorder at', key: (r) => n(at(r)?.reorder_point) },
+        { label: 'Stock value', key: (r) => n(r.stock_value) },
+        { label: 'Archived', key: (r) => (r.archived_at || at(r)?.on === false ? 'Yes' : '') },
+      ],
+      rows: (rows || []).slice(0, MAX_ROWS),
+    };
+  }
   const headers = [
     { label: 'Name', key: (r) => r.name + (r.name_suffix ? ` ${r.name_suffix}` : '') },
     { label: 'Category', key: (r) => r.category || '' },
@@ -342,19 +376,23 @@ export const exportFileName = (todayIso) => `stock-items-${String(todayIso || ''
 
 // ── bulk tools ───────────────────────────────────────────────────────────────
 
-/** The bulk bar's buttons in the mockup's order (contract 3.2 kinds); `sites` ones need multi. */
+/**
+ * The bulk bar's buttons in the mockup's order (contract 3.2 kinds). 5.12.318: `sites` ones need a
+ * second site (Add to sites; Remove from sites, which with one site is Archive); every other one is there
+ * for a one site company too, in its own words (`one`).
+ */
 export const BULK_ACTIONS = Object.freeze([
   { kind: 'add_sites', label: 'Add to sites', sites: true },
   { kind: 'remove_sites', label: 'Remove from sites', sites: true },
-  { kind: 'run_out', label: 'Stop ordering, run out', sites: true },
-  { kind: 'set_par', label: 'Set par at sites', sites: true },
+  { kind: 'run_out', label: 'Stop ordering, run out' },
+  { kind: 'set_par', label: 'Set par at sites', one: 'Set par' },
   { kind: 'category', label: 'Change category' },
   { kind: 'pause', label: 'Pause' },
   { kind: 'prices', label: 'Change prices' },
   { kind: 'archive', label: 'Archive' },
   { kind: 'export', label: 'Export' },
 ]);
-export const bulkActions = (multi) => BULK_ACTIONS.filter((a) => multi || !a.sites);
+export const bulkActions = (multi) => BULK_ACTIONS.filter((a) => multi || !a.sites).map((a) => (!multi && a.one ? { ...a, label: a.one } : a));
 
 /** Item ids from rows, ids or a mix, once each, in order. */
 export function itemIdsOf(items) {
@@ -507,9 +545,9 @@ export function untickFacts(detail, siteId) {
 /**
  * Bulk bar progress from stockApi.queueJobs rows (one job per site): `{ line, failed, finished }`.
  * line '<done> of <total> sites done', or 'Done.' when every job is done; failed lists
- * '<site> did not finish: <last_error>.' for each failed job.
+ * '<site> did not finish: <last_error>.' for each failed job. one (a one site company): no count of sites.
  */
-export function jobsProgress(rows, ids, siteName = () => '') {
+export function jobsProgress(rows, ids, siteName = () => '', { one = false } = {}) {
   const want = (ids || []).map(String);
   const byId = new Map((rows || []).map((r) => [String(r.id), r]));
   const list = want.map((id) => byId.get(id) || { id, status: 'waiting' });
@@ -518,10 +556,10 @@ export function jobsProgress(rows, ids, siteName = () => '') {
   const failedRows = list.filter((r) => r.status === 'failed');
   const failed = failedRows.map((r) => ({
     id: r.id,
-    words: `${(r.location_id && siteName(r.location_id)) || 'A site'} did not finish: ${String(r.last_error || 'it stopped').replace(/\.\s*$/, '')}.`,
+    words: `${one ? 'It' : (r.location_id && siteName(r.location_id)) || 'A site'} did not finish: ${String(r.last_error || 'it stopped').replace(/\.\s*$/, '')}.`,
   }));
   const finished = total > 0 && done + failedRows.length === total;
-  const line = !total ? '' : done === total ? 'Done.' : `${done} of ${total} sites done`;
+  const line = !total ? '' : done === total ? 'Done.' : one ? (finished ? '' : 'Still saving') : `${done} of ${total} sites done`;
   return { line, failed, finished };
 }
 
@@ -529,7 +567,8 @@ export function jobsProgress(rows, ids, siteName = () => '') {
 export const jobIdsOf = (queued) => (queued || []).map((q) => q?.job_id).filter((id) => id != null);
 
 /** 'Saved. <n> sites catch up within a minute.' (contract 4.5), or '' when nothing was queued. */
-export function queuedWords(queued) {
+export function queuedWords(queued, { one = false } = {}) {
+  if (one) return (queued || []).length ? 'Saved. It catches up within a minute.' : '';
   const sites = new Set((queued || []).map((q) => q?.location_id).filter(Boolean));
   const n = sites.size || (queued || []).length;
   if (!n) return '';
@@ -587,7 +626,7 @@ export function addItemPlan(form, { local = false, siteIds = [], localSiteId = n
   const ticked = local ? [localSiteId].filter(Boolean) : [...new Set(siteIds || [])];
   if (!ticked.length) return { error: local ? 'Pick the site this local item is for.' : 'Check at least one site.' };
   const item = { location_id: ticked[0], name, base_unit: baseUnit };
-  if (f.categoryId) item.category_id = f.categoryId;
+  if (f.categoryId && !String(f.categoryId).startsWith('__')) item.category_id = f.categoryId;   // '__new_category__': the form makes it first
   if (ITEM_TYPES.some((t) => t.value === f.type)) item.type = f.type;
   // made here (a batch or prep item) at every site it starts at; purchased is what a new item is anyway
   if (f.kind === 'MADE') item.site = { kind: 'MADE' };
@@ -622,7 +661,8 @@ export function addItemPlan(form, { local = false, siteIds = [], localSiteId = n
 }
 
 /** '<item> saved. It is on <n> sites' count sheets and Order pads now.' (contract 4.2). */
-export function addItemSavedWords(name, n) {
+export function addItemSavedWords(name, n, { one = false } = {}) {
+  if (one) return `${name} saved. It is on the count sheet and Order pad now.`;
   if (n === 1) return `${name} saved. It is on 1 site's count sheet and Order pad now.`;
   return `${name} saved. It is on ${n} sites' count sheets and Order pads now.`;
 }

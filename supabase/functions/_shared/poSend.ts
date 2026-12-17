@@ -226,18 +226,15 @@ export async function sendPurchaseOrder(admin: any, { poId, locationId, supabase
   }
   if (!supplier?.email) return { ok: false, status: 422, error: 'supplier_has_no_email', final: true };
 
-  // Multi site company? (stock_co_settings.multi_since set). A database without it is one site.
-  let multi = false;
-  if (locRow?.org_id) {
-    const { data: co, error: coErr } = await admin.from('stock_co_settings').select('multi_since').eq('org_id', locRow.org_id).maybeSingle();
-    multi = !coErr && !!co?.multi_since;
-  }
+  // 5.12.318 (Peter: every function for every company, one site too): the order rules (approval limit,
+  // maximum, fee), the CC addresses and the CSV are for every company. It used to ask for 2 or more sites.
+  const company = !!locRow?.org_id;
 
-  // Drop 3: a multi site company's DRAFT goes out only by the database's order rule (stock_po_submit as
+  // Drop 3: a company's DRAFT goes out only by the database's order rule (stock_po_submit as
   // the service role: paused lines, the maximum, the fee, and the site's approval limit for this
   // supplier). Over the limit with no approval yet, the approval is raised now and nothing is emailed.
   // A database before Drop 3 has no such function: today's send.
-  if (multi && po.status === 'DRAFT') {
+  if (company && po.status === 'DRAFT') {
     const { data: sub, error: subErr } = await admin.rpc('stock_po_submit', {
       p_po: poId, p_section: 'purchasing', p_actor: { location_id: locationId, uid: by?.uid || null, name: by?.name || null },
     });
@@ -259,8 +256,8 @@ export async function sendPurchaseOrder(admin: any, { poId, locationId, supabase
   const ref = po.reference || String(poId).slice(0, 8);
   const fee = feeOf(po);
   const html = poEmailHtml({ venue, ref, po, supplier, locRow, lines, skuBySp, anyCode, fee, currency });
-  const cc = multi ? ccList(supplier.cc_emails, supplier.email) : [];
-  const attachments = multi
+  const cc = company ? ccList(supplier.cc_emails, supplier.email) : [];
+  const attachments = company
     ? [{ filename: csvName(ref), content_base64: b64utf8(csvText(poCsvRows(lines, { skuBySp, deliveryFee: fee, currency }))), mime: 'text/csv' }]
     : [];
 

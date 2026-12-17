@@ -3,7 +3,8 @@
 // MULTI SITE STOCK Drop 1 (mockup scrItem 'usedin'): every recipe and batch recipe that uses this
 // item, with the sites where each is on. stock_item_used_in, 100 a page, keyset paged, 'Show more'
 // (a staple at 3,000 recipes by 50 sites would pass the 1,000 row cap as plain rows). A recipe
-// name opens Produce > Recipes with the picker on a site where that recipe is on.
+// name opens Produce > Recipes with the picker on a site where that recipe is on. With one site there is
+// no Sites column (5.12.318).
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useStockScope } from '../../../StockScope';
@@ -56,7 +57,7 @@ export default function ItemUsedInTab({ detail }) {
   const openRecipe = (row) => {
     const on = (row.sites || []).filter((s) => s && s.on_here !== false).map((s) => s.location_id);
     const here = sc.oneSite?.id && on.includes(sc.oneSite.id) ? sc.oneSite.id : on.find((id) => scopeIds.includes(id));
-    if (here) sc.setChoice({ kind: 'site', id: here });
+    if (here && sc.multi) sc.setChoice({ kind: 'site', id: here });
     // Drop 2: the recipe opens on its own page, on the Ingredients tab, at the site picked here.
     sc.go('recipes', { open: { recipeId: row.recipe_id, tab: 'ingredients', siteId: here || null } });
   };
@@ -65,9 +66,9 @@ export default function ItemUsedInTab({ detail }) {
     <div>
       <ErrorLine error={error} />
       {!error && !busy && rows.length === 0 ? <div style={ui.card}><EmptyLine>Not used in a recipe yet</EmptyLine></div> : (
-        <TableWrap minWidth={640}>
+        <TableWrap minWidth={sc.multi ? 640 : 420}>
           <thead>
-            <tr><Th>Recipe</Th><Th>Amount</Th><Th>Sites where it is on</Th></tr>
+            <tr><Th>Recipe</Th><Th>Amount</Th>{sc.multi && <Th>Sites where it is on</Th>}</tr>
           </thead>
           <tbody>
             {rows.map((row) => (
@@ -79,7 +80,7 @@ export default function ItemUsedInTab({ detail }) {
                   {KIND_WORDS[row.kind] && <Pill tone="neutral" style={{ marginLeft: 6 }}>{KIND_WORDS[row.kind]}</Pill>}
                 </Td>
                 <Td num>{trim(row.qty)} {row.pack_name || row.unit || ''}</Td>
-                <Td>{whereOn(row)}</Td>
+                {sc.multi && <Td>{whereOn(row)}</Td>}
               </tr>
             ))}
           </tbody>

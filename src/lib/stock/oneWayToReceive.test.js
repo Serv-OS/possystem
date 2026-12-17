@@ -37,7 +37,8 @@ const PANEL = 'backoffice/sections/purchasing/ReceivePanel.jsx';
 // the screens a person receives from, one site and many sites
 const SCREENS = {
   deliveries: 'backoffice/sections/purchasing/StockDeliveries.jsx', // Purchasing > Deliveries, every company
-  orders: 'backoffice/sections/purchasing/PurchaseOrdersSite.jsx', // Purchasing > Orders, a one site company
+  orders: 'backoffice/sections/purchasing/PurchaseOrdersSite.jsx', // Purchasing > Orders when the scope could not be read
+  ordersCompany: 'backoffice/sections/purchasing/OrdersCompany.jsx', // Purchasing > Orders, every company (5.12.318)
 };
 // code with the comments taken out (a word in a comment is not a call)
 const code = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').split('\n').map((l) => l.replace(/(^|[^:'"`])\/\/.*$/, '$1')).join('\n');
@@ -329,6 +330,7 @@ test('Deliveries and Orders open the receive panel with the same props: no scree
   }
   assert.deepEqual(props.deliveries, ['onClose', 'onDone', 'po']);
   assert.deepEqual(props.orders, props.deliveries, 'Orders passes exactly what Deliveries passes');
+  assert.deepEqual(props.ordersCompany, props.deliveries, 'the company Orders list too');
   // and the panel takes nothing else: no prop can switch a rule for one screen
   assert.match(read(PANEL), /^export default function ReceivePanel\(\{ po, onDone, onClose \}\) \{$/m);
   // the helper itself, on a made up text

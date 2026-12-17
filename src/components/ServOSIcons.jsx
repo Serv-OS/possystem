@@ -24,12 +24,13 @@ import {
   Store, Sunrise, Tablet, Target, ThumbsUp, Ticket, Trash2, TrendingUp,
   Trophy, Truck, Tv, Umbrella, Upload, Users, Wallet, Wheat,
   Wrench, Zap,
-  GripVertical, Copy, CirclePlay, Heading, ImagePlus, ListOrdered,
+  GripVertical, Copy, CirclePlay, Printer, Heading, ImagePlus, ListOrdered,
 } from 'lucide-react';
 import { emojiName } from '../lib/emojiIcons';
 
 // Lucide icons (ISC licence) for meanings the ServOS set does not draw yet. Same 24 grid and line weight.
 const LUCIDE = {
+  printer: Printer,
   grip: GripVertical,
   copy: Copy,
   play: CirclePlay,

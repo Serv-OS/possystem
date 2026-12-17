@@ -12,6 +12,7 @@
 // reads the device clock.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useStockScope } from '../../StockScope';
 import { Btn, Pill, ShowMore, TableWrap, Th, Td, ui } from '../stock/stockUi';
 import { Tag } from './reportKit';
 import { CompareChip, ExportBtn } from './_charts';
@@ -23,13 +24,27 @@ import {
   metaLines, currencyBlocks, layoutRows, cellWords, countedWords, withSiteColumns, columnsToCsv, exportFileName,
   siteOf, matchingRow, CAP_LINE,
 } from '../../../lib/stock/reportRules';
+import { oneSiteColumns, oneSiteRow, oneSiteText } from '../../../lib/stock/oneSiteReports';
 
 const NUMERIC = new Set(['money', 'pct', 'qty']);
 const COUNTED_OF = { opening_value: 'opening_counted', closing_value: 'closing_counted', stock_value: 'counted' };
 
+/**
+ * 5.12.318: is this a company with ONE site? The same reports then read for that site alone: no Site
+ * column, no company row beside an identical site row, no words about other sites. Every figure stays.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function useOneSite() {
+  const sc = useStockScope();
+  return sc.company === true && !sc.multi;
+}
+
 /** The grey rules line under a report's title: the lines metaLines gives, dot separated. */
 export function RulesLine({ meta, extra = [] }) {
-  const lines = [...metaLines(meta), ...(extra || []).filter(Boolean)];
+  const one = useOneSite();
+  const said = [...metaLines(meta, { one }), ...(extra || []).filter(Boolean)];
+  // a one site company: the database's notes without head office or the site's own name, each said once
+  const lines = one ? [...new Set(said.map((l) => oneSiteText(l, meta?.sites?.[0]?.name)).filter(Boolean))] : said;
   if (!lines.length) return null;
   return (
     <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 6, lineHeight: 1.6 }} data-testid="stock-rules-line">
@@ -110,12 +125,52 @@ export function StockLoading({ words = 'Loading the report' }) {
 
 /** The error words of a failed report call: NEEDS_UPDATE for a missing function, else the database's words. */
 export function StockError({ error }) {
+  const one = useOneSite();
   if (!error) return null;
   if (error.needsUpdate || error.code === 'needs_update') return <NeedsUpdateLine />;
-  return <div role="alert" style={{ ...ui.err, padding: '8px 0' }}>{error.message || String(error)}</div>;
+  return <div role="alert" style={{ ...ui.err, padding: '8px 0' }}>{one ? oneSiteText(error.message || String(error)) : (error.message || String(error))}</div>;
 }
 
 const cellStyle = (c) => (NUMERIC.has(c.kind) ? { textAlign: 'right' } : {});
+
+const figCard = { background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 14, padding: '6px 18px' };
+const figGrid = { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', columnGap: 24 };
+const figCell = { display: 'flex', flexDirection: 'column', gap: 4, padding: '12px 0', minWidth: 0 };
+
+/**
+ * 5.12.318: the totals of a one site company as a plain list of figures, in place of a table with one
+ * site row and the same figures again as a company total. Same cells, colours, Counted words and compare
+ * as the table, and it never scrolls sideways.
+ */
+function OneSiteFigures({ totals, columns, rag, then, thenLoaded, compare }) {
+  const row = oneSiteRow(totals);
+  if (!row) return <div style={{ padding: '18px 4px', fontSize:17, color: 'var(--t3)' }}>Nothing to show for these days.</div>;
+  const prev = then ? matchingRow(row, then) : null;
+  return (
+    <div style={figCard} data-testid="stock-one-site-figures">
+      {row.demo_sales === true && <div style={{ paddingTop: 12 }}><Tag label={DEMO_SALES_LINE} tone="warn" /></div>}
+      <div style={figGrid}>
+        {columns.map((c) => {
+          const value = row[c.key];
+          const words = row.demo_sales === true && value == null ? '' : cellWords(c, value, row.currency || undefined);
+          const metric = rag && rag[c.key];
+          const colour = metric && row.rag ? row.rag[metric] : (c.kind === 'rag' ? value : null);
+          const countedKey = COUNTED_OF[c.key];
+          return (
+            <div key={c.key} style={figCell}>
+              <span style={{ fontSize:15, color: 'var(--t3)' }}>{c.label || c.key}</span>
+              <span style={{ fontSize: 19, fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: 'var(--t1)' }}>
+                {words === '' ? <span style={{ color: 'var(--t4)', fontWeight: 400, fontSize:17 }}>Not known</span> : ragTone(colour) ? <Pill tone={ragTone(colour)} style={{ fontSize: 17, padding: '3px 12px' }}>{words}</Pill> : words}
+              </span>
+              {countedKey && value != null && <span style={{ fontSize:15, color: 'var(--t4)' }}>{countedWords(row[countedKey])}</span>}
+              {then && NUMERIC.has(c.kind) && words !== '' && <span><CompareDelta now={value} then={prev?.[c.key]} kind={c.kind} vs={compare} loaded={thenLoaded && !!prev} noun={c.noun || 'figures'} /></span>}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 /**
  * The site totals: site rows then the company rows, one table per currency (two currencies are
@@ -125,9 +180,12 @@ const cellStyle = (c) => (NUMERIC.has(c.kind) ? { textAlign: 'right' } : {});
  * when `then` (the compare call's totals) is given.
  *   layout  'side' (sites then company) or 'total' (company rows only)
  *   onSite  (location_id) => void: a site name click
+ * A one site company gets OneSiteFigures: the same columns as a plain list.
  */
 export function SiteTotalsTable({ meta, totals, columns, layout = 'side', rag = {}, onSite, then = null, thenLoaded = true, compare = null }) {
+  const one = useOneSite();
   const cols = (columns || []).filter((c) => c && c.key && c.key !== 'site' && c.key !== 'currency' && c.key !== 'location_id');
+  if (one) return <OneSiteFigures totals={totals} columns={oneSiteColumns(cols)} rag={rag} then={then} thenLoaded={thenLoaded} compare={compare} />;
   const blocks = currencyBlocks(layoutRows(totals, layout));
   if (!blocks.length) return <div style={{ padding: '18px 4px', fontSize:16, color: 'var(--t3)' }}>Nothing to show for these sites and days.</div>;
   return (
@@ -198,7 +256,8 @@ export function SiteTotalsTable({ meta, totals, columns, layout = 'side', rag = 
  *   currencyOf  (location_id) => currency, for rows that carry no currency of their own
  */
 export function DrillTable({ columns, rows, next, onMore, onRow, sort, onSort, busy = false, empty = 'Nothing to show.', currencyOf = null, capped = false }) {
-  const cols = (columns || []).filter((c) => c && c.key);
+  const one = useOneSite();
+  const cols = one ? oneSiteColumns(columns) : (columns || []).filter((c) => c && c.key);   // 5.12.318: no Site column for one site
   const list = Array.isArray(rows) ? rows : [];
   return (
     <div>

@@ -1,5 +1,6 @@
 /**
- * The bulk bar on the company Stock items list (multi site stock Drop 1, mockup .bulk): shown to
+ * The bulk bar on the Stock items list (multi site stock Drop 1, mockup .bulk; 5.12.318: every company,
+ * a one site company with no Add to sites or Remove from sites, and no count of sites): shown to
  * company editors while rows are ticked. '<n> ticked', then one button per bulk tool, then Clear.
  *
  * A big change (over 200 rows or 5 sites) is done by the save queue: `jobs` are its job ids, and
@@ -28,7 +29,7 @@ export default function BulkBar({ count, multi, onAction, onClear, jobs = [], on
     return () => { if (typeof stop === 'function') stop(); };
   }, [jobKey]);
 
-  const progress = useMemo(() => jobsProgress(seen, jobs, (id) => sc.siteName(id)), [seen, jobs, sc]);
+  const progress = useMemo(() => jobsProgress(seen, jobs, (id) => sc.siteName(id), { one: !sc.multi }), [seen, jobs, sc]);
 
   return (
     <div role="region" aria-label="Checked items"

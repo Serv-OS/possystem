@@ -112,7 +112,7 @@ test('the Order pad gets each item\'s need per day in its base unit, made item u
   assert.deepEqual(needByItem(null), {});
   const scr = fs.readFileSync(new URL('../../backoffice/sections/OrderPad.jsx', import.meta.url), 'utf8');
   assert.match(scr, /stockApi\.forecastPlan\(loc, null, 14\)\.then\(\(fp\) => setPlanNeed\(fp\.error \? \{\} : needByItem\(fp\.data\)\)\)\.catch\(\(\) => setPlanNeed\(\{\}\)\);/);
-  assert.match(scr, /needByDay: planNeed\[it\.id\] \|\| null, \.\.\.multiSug\(it, sp\)/);
+  assert.match(scr, /needByDay: planNeed\[it\.id\] \|\| null, \.\.\.parSug\(it, sp\)/);
 });
 
 // 20270127a: the forecast counts add ons. Synthetic: Margherita 100 on a Friday, 30 with Extra mozzarella

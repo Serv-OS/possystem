@@ -36,9 +36,8 @@
  * through as before). The guard reads data only, so it is the same for a company with one site and
  * a company with many: an item is refused only where its site row says Made to order.
  *
- * NEVER STUCK: a one site company gets Made to order only through a recipe import's How column; it has
- * no Batch and prep grid and no recipe Sites tab. So its Batches screen reads How too (BatchesSiteHow,
- * for every company), says when an item is made to order, and offers Set to Made here (setMadeHere:
+ * NEVER STUCK: the Batches screen reads How too (BatchesSiteHow, for every company, one site or many), says
+ * when an item is made to order, and offers Set to Made here (setMadeHere:
  * stock_batch_set_how, the call the grid makes) to anyone who may change it.
  */
 
@@ -123,9 +122,8 @@ export function prepTickNote(r, itemName = '') {
 /**
  * The one line under the recipe box: { tone, words } or null when there is nothing to say.
  * who: { canChange, editors } from the stock scope (BatchesSiteHow). Only a company editor can change
- * How (stock_batch_set_how needs company rights), and the How choice is not on this page with one
- * site picked: it is on All sites (the Batch and prep grid) or the Sites tab of the recipe. Everyone
- * else is told who to ask.
+ * How (stock_batch_set_how needs company rights): Set to Made here beside the line, How each is made on the
+ * strip (5.12.318), or the recipe's Sites tab. Everyone else is told who to ask.
  */
 export function howNote(recipe, modes, itemName = '', who = {}) {
   const how = howOf(recipe, modes);

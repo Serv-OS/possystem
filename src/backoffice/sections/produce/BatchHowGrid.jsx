@@ -9,8 +9,8 @@
  * cannot switch to Made to order: the database refuses and the Not yet modal says why. Nothing
  * else moves: the drainer reads the choice on the next sale.
  *
- * Pages of 100 from stock_batch_how (keyset), Show more for the next page. One site companies
- * never see this screen (produce/BatchesSite.jsx is theirs).
+ * Pages of 100 from stock_batch_how (keyset), Show more for the next page. oneSite (5.12.318): the same
+ * list for one site, under the Batches strip (BatchSiteTools), for every company.
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -30,8 +30,9 @@ const small = { fontSize:15, color: 'var(--t4)', marginTop: 3, whiteSpace: 'nowr
 const selectStyle = { ...ui.input, width: 'auto', minWidth: 126, padding: '6px 9px' };
 const EMPTY = 'No batch or prep recipes here yet. Make one under Recipes with the kind Batch or Prep.';
 
-export default function BatchHowGrid({ orgCtx }) {
+export default function BatchHowGrid({ orgCtx, oneSite = false }) {
   const sc = useStockScope();
+  const single = !sc.multi;
   const showToast = useStore((s) => s.showToast);
   const toast = useCallback((words, type = 'success') => { try { showToast?.(words, type); } catch { /* a toast never breaks a save */ } }, [showToast]);
 
@@ -81,7 +82,7 @@ export default function BatchHowGrid({ orgCtx }) {
       return;
     }
     setPage((p) => ({ ...p, rows: applyHow(p.rows, row.recipe_id, site.id, r.data) }));
-    toast(howSavedWords(site.name, row.name, r.data?.how || how));
+    toast(single ? `${row.name}: ${howLabel(r.data?.how || how)}.` : howSavedWords(site.name, row.name, r.data?.how || how));
   };
 
   // Make a batch and the Prep list belong to one site: the picker moves there and the one site
@@ -98,18 +99,18 @@ export default function BatchHowGrid({ orgCtx }) {
 
   return (
     <div style={ui.page}>
-      <PageHead title={BATCH_TITLE} sub={BATCH_SUB}>
-        <Btn kind="soft" onClick={makeBatch}>Make a batch</Btn>
-        <Btn kind="soft" onClick={prepList}>Prep list</Btn>
+      <PageHead title={oneSite ? 'How each is made' : BATCH_TITLE} sub={oneSite ? `Choose how ${single ? 'you get' : `${sites[0]?.name || 'this site'} gets`} each batch and prep item.` : BATCH_SUB}>
+        {!oneSite && <Btn kind="soft" onClick={makeBatch}>Make a batch</Btn>}
+        {!oneSite && <Btn kind="soft" onClick={prepList}>Prep list</Btn>}
       </PageHead>
 
       <div style={{ marginBottom: 12 }}>
         <Notice tone="info">
-          {BATCH_STRIP.map(([b, words], i) => <span key={b}>{i > 0 ? ' ' : ''}<b>{b}</b>: {words}</span>)}
+          {BATCH_STRIP.map(([b, words], i) => <span key={b}>{i > 0 ? ' ' : ''}<b>{b}</b>: {single && i === 0 ? 'from a supplier.' : words}</span>)}
         </Notice>
       </div>
 
-      {!editor && <div style={{ marginBottom: 12 }}><LockLine kind="company" /></div>}
+      {!editor && <div style={{ marginBottom: 12 }}>{single ? <div style={ui.lockline}>Your sign in does not let you change these.</div> : <LockLine kind="company" />}</div>}
 
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 10, flexWrap: 'wrap' }}>
         <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search batch recipes" aria-label="Search batch recipes"
@@ -123,12 +124,12 @@ export default function BatchHowGrid({ orgCtx }) {
       {!loading && !page.error && page.rows.length === 0 && <EmptyLine>{q ? 'No batch recipe matches that.' : EMPTY}</EmptyLine>}
 
       {!loading && page.rows.length > 0 && (
-        <TableWrap minWidth={gridMinWidth(sites.length)}>
+        <TableWrap minWidth={oneSite ? undefined : gridMinWidth(sites.length)}>
           <thead>
             <tr>
               <Th sticky>Batch recipe</Th>
               <Th>Yield</Th>
-              {sites.map((s) => <Th key={s.id}>{s.name}</Th>)}
+              {sites.map((s) => <Th key={s.id}>{single ? 'How' : s.name}</Th>)}
             </tr>
           </thead>
           <tbody>
@@ -147,7 +148,7 @@ export default function BatchHowGrid({ orgCtx }) {
                   return (
                     <Td key={s.id}>
                       {editor ? (
-                        <select value={cell.how} disabled={saving} aria-label={`How ${s.name} gets ${row.name}`} style={selectStyle}
+                        <select value={cell.how} disabled={saving} aria-label={single ? `How you get ${row.name}` : `How ${s.name} gets ${row.name}`} style={selectStyle}
                           onChange={(e) => setHow(row, s, e.target.value)}>
                           {HOW_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                         </select>

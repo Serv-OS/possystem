@@ -16,8 +16,13 @@
 // (stock_set_recipe_restricted): the recipe is then made only at that kitchen, its method and cost
 // sit where site managers cannot read them, and the method box saves through stock_save_recipe_secret.
 // Other logins see 'Made by <kitchen>. The method is kept by the kitchen.'
+//
+// 5.12.318: one set of screens for every company. A one site company has no Multi site menu and no central
+// kitchen, so those two boxes are not shown to it; everything else is, in its own words. The Made item box
+// lists what this site makes, a unit of the same kind is kept when one is picked (10 l stays 10 l), and the
+// line under it says when another recipe here makes the same item: all three from the older one site screen.
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../../../store';
 import { useStockScope } from '../../StockScope';
 import { headOfficeGpTarget } from '../../../lib/hq/targets';
@@ -29,7 +34,9 @@ import {
   KIND_CHOICES, FOOD_KIND_CHOICES, detailsDraft, detailsPatch, recipeFields, conflictRows, costSiteOf, withKind,
 } from '../../../lib/stock/recipeRules';
 import { PORTIONS_WAIT_WORDS } from '../../../lib/stock/portionsRule';
+import { yieldUnitForMade, madeItemSharedWords, costNotWorkedOut } from '../../../lib/stock/oneSiteRecipeTools';
 import usePortionsRule from './usePortionsRule';
+import useSiteRecipes from './useSiteRecipes';
 import { Btn, Field, uiSv as ui } from '../stock/stockUi';
 import SavedFirstModal from '../stock/SavedFirstModal';
 import AddItemModal from '../stock/items/AddItemModal';
@@ -59,9 +66,14 @@ function UnitSelect({ value, onChange, disabled = false, style }) {
 /**
  * The Details fields, shared by the tab and create mode (RecipePage NewRecipe). draft is
  * recipeRules.detailsDraft's shape; onChange gets the whole next draft. menuProduct: the current
- * { id, name, menu_name } for the Menu product box's words.
+ * { id, name, menu_name } for the Menu product box's words. site: useSiteRecipes of the one site in view.
+ * recipeId: the open recipe's company id. part: 'all', or 'main' (what a new recipe needs) and 'more'.
  */
-export function RecipeDetailsFields({ draft, onChange, locked = false, orgId = null, orgCtx = null, sitesOn = [], menuProduct = null, onSteps = null }) {
+const MAIN = new Set(['name', 'kind', 'made', 'yield', 'shelf', 'target']);
+export function RecipeDetailsFields({ draft, onChange, locked = false, orgId = null, orgCtx = null, sitesOn = [], menuProduct = null, onSteps = null, site = null, recipeId = null, part = 'all' }) {
+  const sc = useStockScope();
+  const single = !sc.multi;
+  const has = (k) => part === 'all' || MAIN.has(k) === (part === 'main');
   const [addItem, setAddItem] = useState(false);
   const [menuName, setMenuName] = useState(menuProduct?.name ? `${menuProduct.name}${menuProduct.menu_name ? ` (${menuProduct.menu_name})` : ''}` : '');
   const d = draft || detailsDraft(null);
@@ -73,7 +85,14 @@ export function RecipeDetailsFields({ draft, onChange, locked = false, orgId = n
   const portionsLocked = locked || !yieldLive;
   // 5.12.204: an empty Target GP means the Head office target (the company band) is used
   const hoRows = useHeadOfficeTargets(orgId);
-  const hoTarget = hoRows ? headOfficeGpTarget(hoRows, null) : null;
+  const hoTarget = hoRows ? headOfficeGpTarget(hoRows, single ? sc.oneSite?.id || null : null) : null;
+  const siteMade = single && site?.ready ? site.made : null;
+  const searchMade = useMemo(() => (siteMade ? async (text) => siteMade.filter((m) => !text || m.name.toLowerCase().includes(text.toLowerCase())) : null), [siteMade]);
+  const shared = site?.ready ? madeItemSharedWords(
+    { recipeType: made ? 'PREP' : 'MENU', id: recipeId, outputItemId: d.output_item_id },
+    site.recipes.map((r) => ({ ...r, id: r.companyRef || r.id, outputItemId: site.companyItemOf(r.outputItemId) })),
+    () => d.output_item_name,
+  ) : null;
   const searchMenuProducts = useMemo(() => async (text) => {
     if (typeof stockApi.menuProducts !== 'function') return [];
     const r = await stockApi.menuProducts(orgId, text || null, null);
@@ -83,37 +102,38 @@ export function RecipeDetailsFields({ draft, onChange, locked = false, orgId = n
   return (
     <>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0 16px' }}>
-        <Field label="Name"><input value={d.name} disabled={locked} onChange={(e) => upd('name', e.target.value)} style={field} aria-label="Name" /></Field>
-        <Field label="Kind">
+        {has('name') && <Field label="Name"><input value={d.name} disabled={locked} onChange={(e) => upd('name', e.target.value)} style={field} aria-label="Name" /></Field>}
+        {has('kind') && <Field label="Kind">
           <select value={d.kind} disabled={locked} onChange={(e) => onChange?.(withKind(d, e.target.value, yieldLive))} style={field} aria-label="Kind">
             {KIND_CHOICES.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
           </select>
-        </Field>
-        <Field label="Type">
+        </Field>}
+        {has('type') && <Field label="Type">
           <select value={d.food_kind || ''} disabled={locked} onChange={(e) => upd('food_kind', e.target.value)} style={field} aria-label="Type">
             <option value="">Not set</option>
             {FOOD_KIND_CHOICES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
           </select>
-        </Field>
-        {d.food_kind === 'meal_deal' && (
+        </Field>}
+        {has('type') && d.food_kind === 'meal_deal' && (
           <Field label="Food %" hint="How much of the deal is food; the rest is drink.">
             <input type="number" min="0" max="100" step="any" value={d.meal_food_pct} disabled={locked} onChange={(e) => upd('meal_food_pct', e.target.value)} style={field} aria-label="Food %" />
           </Field>
         )}
-        {made && (
+        {has('made') && made && (
           <Field label="Made item" hint="The stock item this batch produces. Its cost rolls up from this recipe.">
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'stretch' }}>
               <div style={{ minWidth: 0 }}>
-                <ItemSearch orgId={orgId} label={d.output_item_name || ''} disabled={locked} placeholder="Search the company stock items"
-                  onPick={(it) => onChange?.({ ...d, output_item_id: it?.id || null, output_item_name: it?.name || '', yield_unit: it?.base_unit || d.yield_unit })} />
+                <ItemSearch orgId={orgId} label={d.output_item_name || ''} disabled={locked} search={searchMade} placeholder={single ? 'Search the items you make' : null}
+                  onPick={(it) => onChange?.({ ...d, output_item_id: it?.id || null, output_item_name: it?.name || '', yield_unit: it?.base_unit ? yieldUnitForMade(d.yield_unit, it.base_unit) : d.yield_unit })} />
               </div>
+              {shared && <div style={{ fontSize: 15, color: 'var(--amber, #F5A623)', lineHeight: 1.45 }}>{shared}</div>}
               {!locked && <Btn small kind="soft" onClick={() => setAddItem(true)} style={{ alignSelf: 'flex-start' }}>Make a new item</Btn>}
             </div>
           </Field>
         )}
         {/* 5.12.304 (the owner's rule, 14 Dec 2026): a recipe's Yield is how many portions it makes. A dish's is
             always a count, so a sale of 1 takes each amount divided by it; a batch or prep keeps its unit. */}
-        {made ? (
+        {has('yield') && (made ? (
           <Field label="Yield" hint="How much one batch makes (10 l, 20 each).">
             <div style={{ display: 'flex', gap: 6 }}>
               <input type="number" min="0" step="any" value={d.yield_qty} disabled={locked} onChange={(e) => upd('yield_qty', e.target.value)} style={{ ...field, width: 90 }} aria-label="Yield" />
@@ -127,32 +147,32 @@ export function RecipeDetailsFields({ draft, onChange, locked = false, orgId = n
               <span style={ui.sub}>{Number(d.yield_qty) === 1 ? 'portion' : 'portions'}</span>
             </div>
           </Field>
-        )}
-        <Field label="Portion weight (g)" hint="One portion as served. Kcal a portion comes from this.">
+        ))}
+        {has('weight') && <Field label="Portion weight (g)" hint="One portion as served. Kcal a portion comes from this.">
           <input type="number" min="0" step="any" value={d.portion_weight_g} disabled={locked} onChange={(e) => upd('portion_weight_g', e.target.value)} style={field} aria-label="Portion weight (g)" />
-        </Field>
-        <Field label="Cooking yield (%)" hint="What is left after cooking: 80 means a fifth cooks away.">
+        </Field>}
+        {has('weight') && <Field label="Cooking yield (%)" hint="What is left after cooking: 80 means a fifth cooks away.">
           <input type="number" min="0" max="100" step="any" value={d.cooking_yield_pct} disabled={locked} onChange={(e) => upd('cooking_yield_pct', e.target.value)} style={field} aria-label="Cooking yield (%)" />
-        </Field>
-        <Field label={activeText('[[Wastage]] (%)')} hint="Added to the cost for trim and spills.">
+        </Field>}
+        {has('wastage') && <Field label={activeText('[[Wastage]] (%)')} hint="Added to the cost for trim and spills.">
           <input type="number" min="0" max="100" step="any" value={d.wastage_pct} disabled={locked} onChange={(e) => upd('wastage_pct', e.target.value)} style={field} aria-label={activeText('[[Wastage]] (%)')} />
-        </Field>
-        <Field label="Shelf life (days)" hint="Sets the use by on labels.">
+        </Field>}
+        {(part === 'all' || (part === 'main') === made) && <Field label="Shelf life (days)" hint={made ? 'Sets the use by on labels. Prep never makes it further ahead than this.' : 'Sets the use by on labels.'}>
           <input type="number" min="0" step="1" value={d.shelf_life_days} disabled={locked} onChange={(e) => upd('shelf_life_days', e.target.value)} style={field} aria-label="Shelf life (days)" />
-        </Field>
-        <Field label="Target GP (%)" hint={hoTarget != null ? `Leave empty to use the Head office target (${hoTarget}%).` : undefined}>
+        </Field>}
+        {has('target') && <Field label="Target GP (%)" hint={hoTarget != null ? `Leave empty to use the ${single ? 'standard' : 'Head office'} target (${hoTarget}%).` : undefined}>
           <input type="number" min="0" max="100" step="any" value={d.gp_target_pct} disabled={locked} onChange={(e) => upd('gp_target_pct', e.target.value)} style={field} aria-label="Target GP (%)"
-            placeholder={hoTarget != null ? `${hoTarget} (Head office)` : undefined} />
-        </Field>
-        <Field label="Menu product" hint={MENU_PRODUCT_NOTE}>
+            placeholder={hoTarget != null ? `${hoTarget} (${single ? 'standard' : 'Head office'})` : undefined} />
+        </Field>}
+        {sc.multi && has('menu') && <Field label="Menu product" hint={MENU_PRODUCT_NOTE}>
           <SearchPick label={menuName} placeholder="Search the Multi site menu" search={searchMenuProducts} disabled={locked} allowClear clearWords="No menu product"
             onPick={(r) => { setMenuName(r ? `${r.name}${r.row?.menu_name ? ` (${r.row.menu_name})` : ''}` : ''); upd('msm_product_id', r?.id || null); }} />
-        </Field>
-        <Field label="Photo link" hint="A web link to the photo on the recipe card.">
+        </Field>}
+        {has('photo') && <Field label="Photo link" hint="A web link to the photo on the recipe card.">
           <input value={d.photo} disabled={locked} onChange={(e) => upd('photo', e.target.value)} style={field} aria-label="Photo link" placeholder="https://" />
-        </Field>
+        </Field>}
       </div>
-      {onSteps ? (
+      {has('method') && (onSteps ? (
         <Field label="Method">
           <div style={{ ...ui.row, flexWrap: 'wrap' }}>
             <Btn kind="soft" onClick={onSteps}>Open the steps</Btn>
@@ -161,16 +181,16 @@ export function RecipeDetailsFields({ draft, onChange, locked = false, orgId = n
         </Field>
       ) : <Field label="Method" hint="One step per line. Once the recipe is saved you can add photos and videos under Steps.">
         <textarea value={d.method} disabled={locked} onChange={(e) => upd('method', e.target.value)} style={{ ...field, minHeight: 90, resize: 'vertical' }} aria-label="Method" />
-      </Field>}
+      </Field>)}
       {addItem && (
         <AddItemModal orgCtx={orgCtx} local={false} presetSites={sitesOn || []} onClose={() => setAddItem(false)}
-          onSaved={(made) => { setAddItem(false); if (made?.id) onChange?.({ ...d, output_item_id: made.id, output_item_name: made.item?.name || 'New item', yield_unit: made.item?.base_unit || d.yield_unit }); }} />
+          onSaved={(made) => { setAddItem(false); if (made?.id) onChange?.({ ...d, output_item_id: made.id, output_item_name: made.item?.name || 'New item', yield_unit: made.item?.base_unit ? yieldUnitForMade(d.yield_unit, made.item.base_unit) : d.yield_unit }); }} />
       )}
     </>
   );
 }
 
-export default function RecipeDetailsTab({ detail, editable = false, reload, orgCtx = null, onSteps = null }) {
+export default function RecipeDetailsTab({ detail, editable = false, reload, orgCtx = null, onSteps = null, onDirty = null }) {
   const sc = useStockScope();
   const showToast = useStore((s) => s.showToast);
   const recipe = useMemo(() => detail?.recipe || {}, [detail]);
@@ -179,6 +199,10 @@ export default function RecipeDetailsTab({ detail, editable = false, reload, org
   const [draft, setDraft] = useState(() => detailsDraft(recipe));
   const [saving, setSaving] = useState(false);
   const [conflict, setConflict] = useState(null);
+  const site = useSiteRecipes(sc.oneSite?.id || null);
+  const [savedAs, setSavedAs] = useState(null);   // what the last save sent: not unsaved while the recipe is read again
+  const dirty = editable && JSON.stringify(draft) !== JSON.stringify(detailsDraft(recipe)) && JSON.stringify(draft) !== savedAs;
+  useEffect(() => { onDirty?.(dirty); return () => onDirty?.(false); }, [dirty, onDirty]);
   const say = (words, tone = 'success') => { try { showToast?.(words, tone); } catch { /* no toast, no harm */ } };
   const sitesOn = useMemo(() => (detail?.sites || []).filter((s) => s.on).map((s) => s.location_id), [detail]);
   const costSite = costSiteOf(detail, sc.homeSite);
@@ -229,8 +253,12 @@ export default function RecipeDetailsTab({ detail, editable = false, reload, org
     if (r.conflict) { await openConflict(r.conflict, again && !onTop); return false; }
     if (r.error) { say(r.error.message, 'error'); return false; }
     const note = queuedNote(r.queued);
-    if (!onTop) say(`Saved. Changed at every site straight away.${note ? ` ${note}` : ''}`);
+    const costWords = costNotWorkedOut(r.data);
+    if (costWords) say(`Saved. ${costWords}`, 'warning');
+    else if (!onTop) say(sc.multi ? `Saved. Changed at every site straight away.${note ? ` ${note}` : ''}` : 'Saved.');
+    site.reload();
     setConflict(null);
+    setSavedAs(JSON.stringify(draft));
     reload?.();
     return true;
   };
@@ -240,7 +268,7 @@ export default function RecipeDetailsTab({ detail, editable = false, reload, org
       {showKitchen && (
         <KitchenOnly recipe={recipe} editable={editable} kitchens={kitchens} restricted={restricted} kitchenName={kitchenName} reload={reload} say={say} />
       )}
-      <RecipeDetailsFields draft={draft} onChange={setDraft} locked={locked || saving} orgId={orgId} orgCtx={orgCtx} sitesOn={sitesOn} onSteps={onSteps} menuProduct={detail?.menu_product || null} />
+      <RecipeDetailsFields draft={draft} onChange={setDraft} locked={locked || saving} orgId={orgId} orgCtx={orgCtx} sitesOn={sc.multi ? sitesOn : [sc.oneSite?.id].filter(Boolean)} site={site} recipeId={recipe.id} onSteps={onSteps} menuProduct={detail?.menu_product || null} />
       {editable && (
         <div style={{ ...ui.row, marginTop: 4 }}>
           <Btn kind="primary" onClick={() => save()} disabled={saving}>{saving ? 'Saving…' : 'Save'}</Btn>

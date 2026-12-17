@@ -59,6 +59,7 @@ import { useLayout } from './useLayout';
 import ManagerStock from './ManagerStock';
 // v5.11.93 (multi site stock Drop 2): recipe cards for staff on the phone.
 import ManagerRecipeCard from './ManagerRecipeCard';
+import BatchLabelButton from '../../components/BatchLabelButton';   // 5.12.318: a label for what was just made
 import StepsButton from '../../components/StepsButton';   // 5.12.317: the steps, from a Prep today line
 import { supabase } from '../../lib/supabase';
 // v5.11.96 (multi site stock Drop 3): the new phone sheets.
@@ -95,6 +96,10 @@ const r2 = (v) => Math.round((Number(v) || 0) * 100) / 100;
 const venueDay = (snap) => snap?.today || (snap?.tz ? new Intl.DateTimeFormat('en-CA', { timeZone: snap.tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()) : '');
 const isPinErr = (msg) => /pin|not allowed|approve/i.test(msg || '');
 const fileToBase64 = (f) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = () => rej(new Error('Could not read the photo')); r.readAsDataURL(f); });
+
+/** The batch of a Prep today line made last, for its label, and its amount in the item's own unit, tidied. */
+const lastMade = (row) => [...(row?.made?.batches || [])].sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')))[0] || null;
+const labelQty = (qty) => Math.round(Number(qty) * 100) / 100;
 
 export default function ManagerKitchen({ ctx }) {
   const { snap, snapErr: err, loc, operator, refreshSnap } = ctx;
@@ -323,6 +328,7 @@ export default function ManagerKitchen({ ctx }) {
           {!note && b.madeToOrder === true && state !== 'done' && <div style={{ fontSize: 11, color: 'var(--amb,#e8a020)', fontWeight: 700, marginTop: 3, lineHeight: 1.4 }}>{TO_ORDER_QUEUE}</div>}
         </div>
         {b.recipeId && <StepsButton client={supabase} locationId={loc} recipeId={b.recipeId} title={b.name} make={{ qty: recQty[b.id] ?? b.plannedQty, unit: b.unit }} />}
+        {state === 'done' && b.recipeId && <BatchLabelButton client={supabase} locationId={loc} recipeId={b.recipeId} name={b.name} qty={b.actualQty ?? b.plannedQty} unit={b.unit} madeAt={b.completedAtMs ? new Date(b.completedAtMs).toISOString() : null} />}
         {state !== 'done' && (
           <>
             {numInput(recQty[b.id] ?? (b.plannedQty ?? ''), (v) => setRecQty((m) => ({ ...m, [b.id]: v })), 64)}
@@ -400,7 +406,7 @@ export default function ManagerKitchen({ ctx }) {
       {d3 && atKitchen && sheetBtn('orders', 'Orders in', `${snap.kitchen.ordersIn.orders || 0} site order${snap.kitchen.ordersIn.orders === 1 ? '' : 's'} today${snap.kitchen.ordersIn.toPick ? `, ${snap.kitchen.ordersIn.toPick} to pick` : ''}`, 'manager-kitchen-orders-in')}
       {d3 && atKitchen && sheetBtn('plan', 'Production plan', 'What to make today, with Done check marks', 'manager-kitchen-plan')}
       {d3 && atKitchen && sheetBtn('pick', 'Pick and send', 'Amounts sent per site order, then Send', 'manager-kitchen-pick')}
-      {d3 && sheetBtn('transfers', 'Transfers', transfersIn ? `${transfersIn} waiting to be received` : 'Receive, send or request stock', 'manager-transfers-open')}
+      {d3 && ((snap?.kitchen?.transfers?.sites || []).length > 0 || transfersIn > 0) && sheetBtn('transfers', 'Transfers', transfersIn ? `${transfersIn} waiting to be received` : 'Receive, send or request stock', 'manager-transfers-open')}
       {d3 && sheetBtn('shop', 'Shop buy', 'Bought at a shop: book it into stock with the receipt', 'manager-shop-buy-open')}
       {d3 && closedownCount > 0 && sheetBtn('closedown', 'End of day', `${closedownCount} short life item${closedownCount === 1 ? '' : 's'} to close down`, 'manager-closedown-open')}
       {d3 && sheetBtn('forecast', 'Forecast', 'The sales forecast for the next 7 days', 'manager-forecast-open')}
@@ -675,6 +681,11 @@ export default function ManagerKitchen({ ctx }) {
                       {today.made > 0 && <div style={{ fontSize: 15, color: 'var(--grn)', marginTop: 4 }}>{today.words}{allMade ? '' : ' so far'}</div>}
                       {unreadableWords(row) && <div style={{ fontSize: 15, color: 'var(--red)', marginTop: 4, lineHeight: 1.4 }}>{unreadableWords(row)} Record it under Batch cooks.</div>}
                       <StepsButton client={supabase} locationId={loc} {...followingOf(row, 0, { on: prepQty[row.recipeId] != null, typed: prepQty[row.recipeId] })} style={{ minHeight: 48, fontSize: 17, fontWeight: 700, marginTop: 10 }} />
+                      {lastMade(row) && (
+                        <div style={{ marginTop: 10, display: 'flex', flexWrap: 'wrap' }}>
+                          <BatchLabelButton client={supabase} locationId={loc} recipeId={row.recipeId} name={row.name} qty={labelQty(lastMade(row).qty)} unit={row.unit} madeAt={lastMade(row).at} madeBy={lastMade(row).byName || null} />
+                        </div>
+                      )}
                       {!allMade && today.left > 0.0001 && (
                         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 10 }}>
                           <input type="text" inputMode="decimal" aria-label={`How much ${row.name} was made`} value={prepQty[row.recipeId] ?? boxValue(today.left, row)}

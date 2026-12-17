@@ -247,7 +247,8 @@ export function transferWords(list, nameOf, fmtUse = null) {
 }
 
 /** 'Leeds catching up' after a Fix. */
-export function fixWords(siteName) {
+export function fixWords(siteName, { one = false } = {}) {
+  if (one) return 'Catching up';
   return `${siteName || 'Site'} catching up`;
 }
 
@@ -283,11 +284,15 @@ export function maxAbs(rows, key) {
   return m;
 }
 
-/** The drill crumbs: [{ id, label }] from a drill state, the company first. */
-export function crumbsFor(drill, nameOf, labels = {}) {
-  const out = [{ id: 'company', label: labels.company || 'All sites' }];
+/**
+ * The drill crumbs: [{ id, label }] from a drill state, the company first. one: the words the first
+ * crumb says for a one site company ('All items'): there is no company level, so the site's own list
+ * comes first and no site is named.
+ */
+export function crumbsFor(drill, nameOf, labels = {}, { one = null } = {}) {
+  const out = one ? [{ id: 'site', label: one }] : [{ id: 'company', label: labels.company || 'All sites' }];
   if (!drill) return out;
-  if (drill.site) out.push({ id: 'site', label: typeof nameOf === 'function' ? nameOf(drill.site) : String(drill.site) });
+  if (drill.site && !one) out.push({ id: 'site', label: typeof nameOf === 'function' ? nameOf(drill.site) : String(drill.site) });
   if (drill.category_name || drill.category_id) out.push({ id: 'category', label: drill.category_name || 'Category' });
   if (drill.item_name || drill.item_id) out.push({ id: 'item', label: drill.item_name || 'Item' });
   return out;

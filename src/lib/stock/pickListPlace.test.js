@@ -49,7 +49,7 @@ test('up to 50 matches, with a line saying so when there are more', () => {
   assert.equal(PICK_ROWS, 50);
   assert.match(src, /setRows\(list\.slice\(0, PICK_ROWS\)\)/);
   assert.match(src, /Showing the first \{PICK_ROWS\}\. Type more of the name to narrow it down\./);
-  for (const f of ['RecipeIngredientsTab.jsx', 'RecipePage.jsx']) {
+  for (const f of ['useSiteRecipes.js']) {   // 5.12.318: one search for the Ingredients tab and a new recipe
     const s = readFileSync(new URL(`../../backoffice/sections/produce/${f}`, import.meta.url), 'utf8');
     assert.match(s, /stockApi\.itemsPage\(\{[^}]*limit: 50 \}\)/, f);
   }

@@ -17,6 +17,7 @@ import { useRecipeCard, buildRows, cardKcalWords, useByWords, portionHeading, ca
 // useByFrom is a plain date helper, not a hook: renamed here so the hooks lint does not read it as one.
 import { ppdsLabelDoc, useByFrom as labelUseByDate, labelCols } from '../../lib/stock/batchLabel.js';
 import { printLabel } from '../../lib/labelPrint.js';
+import { useLabelPrinter } from '../../components/LabelPrinterPicker';
 import { stepsOf } from '../../lib/recipeSteps';
 import FollowRecipe from '../../components/FollowRecipe';
 import RecipeStepsList from '../../components/RecipeStepsList';
@@ -33,13 +34,16 @@ export default function KdsRecipeCard({ locationId, menuItemId, onClose, onPrint
   const [printing, setPrinting] = useState(false);
   const [follow, setFollow] = useState(false);   // 5.12.317: one step at a time
 
+  const { pick, picker } = useLabelPrinter({ siteId: locationId, client, dark: true });   // 5.12.318: which printer
+
   const print = async () => {
     if (!card || printing) return;
     const madeAt = new Date();
-    const doc = ppdsLabelDoc({
+    const build = (cols) => ppdsLabelDoc({
       name: card.name, ingredientsText: card.ingredients_text || '', allergens: card.allergens || [],
       madeAt, useBy: labelUseByDate(madeAt, card.use_by_days, null), venueTz: null, signedOff: card.signed_off === true,
-    }, { cols: labelCols(null) });
+    }, { cols });
+    const doc = build(labelCols(null));
     if (!doc || doc.error) {
       const words = doc?.error || 'The label could not be built.';
       setPrintWords(words);
@@ -47,11 +51,13 @@ export default function KdsRecipeCard({ locationId, menuItemId, onClose, onPrint
       return;
     }
     setPrinting(true);
+    const choice = await pick();
+    if (!choice?.printer) { setPrinting(false); setPrintWords(choice?.error || ''); return; }
     setPrintWords('Printing');
     let r;
-    try { r = await printLabel(doc, { label: `PPDS ${card.name}` }); } catch (e) { r = { ok: false, error: e?.message || 'The label did not print.' }; }
+    try { r = await printLabel((p, spec) => build(labelCols({ ...p, cols: spec?.cols })), { label: `PPDS ${card.name}`, printer: choice.printer, locationId }); } catch (e) { r = { ok: false, error: e?.message || 'The label did not print.' }; }
     setPrinting(false);
-    setPrintWords(r?.ok ? 'Label sent to the printer.' : (r?.error || 'The label did not print.'));
+    setPrintWords(r?.ok ? `Label sent to ${r.printer || 'the printer'}.` : (r?.error || 'The label did not print.'));
     if (onPrintLabel) onPrintLabel(r);
   };
 
@@ -67,6 +73,7 @@ export default function KdsRecipeCard({ locationId, menuItemId, onClose, onPrint
       position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, background: C.modal, zIndex: 2,
       display: 'flex', flexDirection: 'column', animation: 'kdsKfade .16s ease',
     }}>
+      {picker}
       <div style={{ padding: '24px 32px 18px', display: 'flex', alignItems: 'flex-start', gap: 20, borderBottom: `1px solid ${C.line}`, flex: 'none' }}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={monoLabel}>RECIPE CARD</div>

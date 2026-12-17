@@ -72,7 +72,8 @@ const WARN = 'var(--amber, #F5A623)';
 const packsWords = (n) => `${n} pack${Number(n) === 1 ? '' : 's'}`;
 
 // po: { po_id, location_id, reference, supplier_name, site_name, internal }. internal may be left out: the
-// panel then asks whether the supplier is the central kitchen itself.
+// panel then asks whether the supplier is the central kitchen itself. site_name is left out by a company with
+// one site (5.12.318): the panel then names the supplier alone.
 export default function ReceivePanel({ po, onDone, onClose }) {
   const showToast = useStore((s) => s.showToast);
   const loc = po?.location_id;
@@ -226,7 +227,7 @@ export default function ReceivePanel({ po, onDone, onClose }) {
   };
 
   return (
-    <Sheet title={`Receive ${po.reference || 'order'}`} sub={`${po.supplier_name || ''} at ${po.site_name || 'this site'}`} onClose={onClose} width={780}
+    <Sheet title={`Receive ${po.reference || 'order'}`} sub={po.site_name ? `${po.supplier_name || ''} at ${po.site_name}` : po.supplier_name || ''} onClose={onClose} width={780}
       footer={<>
         <span style={{ fontSize:16 }}>Received value <b>{moneyWords(total, symbol)}</b> {tw.exTax}</span>
         <span style={{ marginLeft: 'auto' }} />

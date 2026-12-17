@@ -10,15 +10,19 @@
 // is the xero-stock-journal edge function's.
 
 import { useEffect, useState } from 'react';
-import { StockReportFrame, SiteTotalsTable, DrillTable, StockLoading, StockError, useStockReport } from './_stockKit';
+import { StockReportFrame, SiteTotalsTable, DrillTable, StockLoading, StockError, useStockReport, useOneSite } from './_stockKit';
 import { TabBar, Btn, Pill, EmptyLine, Notice, useConfirm } from '../stock/stockUi';
 import { useExportFlow } from './ExportStatus';
 import { useStockScope } from '../../StockScope';
 import { col, withSites, siteNameOf, toggleSort, sortLoaded, notesOf, whenWords, monthOf, monthWords, recentMonths, initialPick } from '../../../lib/stock/reportView.js';
 import { money } from '../../../lib/currency';
+import { oneSiteColumns, oneSiteTabs, oneSiteText } from '../../../lib/stock/oneSiteReports.js';
 
 const TITLE = 'Month end pack';
 const SUB = 'For the accountant, per legal company, from the locked month: closing stock, purchases, transfers and recharges, waste, goods received not invoiced and credits still outstanding.';
+// 5.12.318: one site: no transfers between sites, nothing on the road, no recharges
+const SUB_ONE = 'For the accountant, from the locked month: closing stock, purchases, waste, goods received not invoiced and credits still outstanding.';
+const ONE_DROP = ['transfers_in', 'transfers_out', 'recharges_in', 'recharges_out', 'in_transit', 'legal_company'];
 
 const TOTALS = [
   col('_locked', 'Month locked'), col('opening_value', 'Opening stock', 'money'), col('closing_value', 'Closing stock', 'money'), col('movement', 'Movement', 'money'),
@@ -51,6 +55,7 @@ const isMonthStart = (v) => typeof v === 'string' && /^\d{4}-\d{2}-01$/.test(v);
 /** One legal company's closing stock journal: the status, a preview, the two accounts and Send. */
 function JournalBox({ row, orgId, from, to, api, onSent }) {
   const scope = useStockScope();
+  const one = useOneSite();
   const [confirm, dialog] = useConfirm();
   const [preview, setPreview] = useState(null);
   const [accounts, setAccounts] = useState({ stockAccount: '', movementAccount: '' });
@@ -110,11 +115,11 @@ function JournalBox({ row, orgId, from, to, api, onSent }) {
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
         <b style={{ fontSize:17 }}>{row.legal_company || 'Not connected to Xero'}</b>
         <Pill tone={status === 'sent' ? 'good' : status === 'ready' ? 'neutral' : 'warn'}>{status === 'sent' ? 'Draft in Xero' : status === 'ready' ? 'Ready' : 'Not yet'}</Pill>
-        <span style={{ fontSize:16, color: 'var(--t3)' }}>Closing stock journal, {monthWords(from)}: movement {money(serverAmount || 0, cur)}{Array.isArray(row.sites) ? `, ${row.sites.length} ${row.sites.length === 1 ? 'site' : 'sites'}` : ''}</span>
+        <span style={{ fontSize:16, color: 'var(--t3)' }}>Closing stock journal, {monthWords(from)}: movement {money(serverAmount || 0, cur)}{!one && Array.isArray(row.sites) ? `, ${row.sites.length} ${row.sites.length === 1 ? 'site' : 'sites'}` : ''}</span>
       </div>
-      <div style={{ fontSize:16, color: 'var(--t2)' }}>{(status === j.status && j.words) || JOURNAL_WORDS[status] || ''}</div>
+      <div style={{ fontSize:16, color: 'var(--t2)' }}>{one ? oneSiteText((status === j.status && j.words) || JOURNAL_WORDS[status] || '') : ((status === j.status && j.words) || JOURNAL_WORDS[status] || '')}</div>
       {status === 'not_locked' && missing.length > 0 && (
-        <div style={{ fontSize:16, color: 'var(--t3)' }}>Not locked yet: {missing.join(', ')}. Lock it in Inventory, Counts (head office).</div>
+        <div style={{ fontSize:16, color: 'var(--t3)' }}>{one ? 'Lock it in Inventory, Stock counts, with the Lock period button.' : `Not locked yet: ${missing.join(', ')}. Lock it in Inventory, Counts (head office).`}</div>
       )}
       {status === 'needs_reconnect' && (
         <div><Btn small kind="soft" onClick={() => scope?.go?.('xero')}>Open Xero settings to reconnect</Btn></div>
@@ -141,20 +146,22 @@ function JournalBox({ row, orgId, from, to, api, onSent }) {
           )}
         </>
       )}
-      {error && <div role="alert" style={{ fontSize:16, color: 'var(--red)' }}>{error.message || String(error)}</div>}
+      {error && <div role="alert" style={{ fontSize:16, color: 'var(--red)' }}>{one ? oneSiteText(error.message || String(error)) : (error.message || String(error))}</div>}
       {dialog}
     </div>
   );
 }
 
 export default function StockMonthEnd({ orgId, sites, siteById, range, compare, layout, initialOpts, onExport, onShare, api }) {
+  const one = useOneSite();
+  const tabs = one ? oneSiteTabs(TABS, { legal: 'Closing stock journal' }).reverse() : TABS;   // category first, then the journal
   const months = recentMonths(range.toDay, 13);
   const thisMonth = monthOf(range.toDay);
   const [monthPick, setMonthPick] = useState(() => {
     const m = initialPick(initialOpts, 'month', null, null);
     return isMonthStart(m) ? m : null;
   });
-  const [tab, setTab] = useState(() => initialPick(initialOpts, 'level', TABS.map((tb) => tb.id), 'site'));
+  const [tab, setTab] = useState(() => initialPick(initialOpts, 'level', tabs.map((tb) => tb.id), tabs[0].id));
   const [sort, setSort] = useState(null);
   const [tick, setTick] = useState(0);
 
@@ -202,7 +209,7 @@ export default function StockMonthEnd({ orgId, sites, siteById, range, compare, 
     : [];
 
   return (
-    <StockReportFrame title={TITLE} sub={SUB} meta={meta} extraLines={notes} onExport={ex.run} exportLabel={ex.atOnce ? 'Export CSV' : 'Export all rows as a file'} onShare={onShare ? share : undefined}>
+    <StockReportFrame title={TITLE} sub={one ? SUB_ONE : SUB} meta={meta} extraLines={notes} onExport={ex.run} exportLabel={ex.atOnce ? 'Export CSV' : 'Export all rows as a file'} onShare={onShare ? share : undefined}>
       <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
         <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize:16, color: 'var(--t3)' }}>
           Month
@@ -211,7 +218,7 @@ export default function StockMonthEnd({ orgId, sites, siteById, range, compare, 
             {options.map((m) => <option key={m.from} value={m.from}>{m.label}</option>)}
           </select>
         </label>
-        <TabBar tabs={TABS} value={tab} onChange={(t) => { setTab(t); setSort(null); }} />
+        <TabBar tabs={tabs} value={tab} onChange={(t) => { setTab(t); setSort(null); }} />
       </div>
       <Notice>{DRAFT_LINE}</Notice>
 
@@ -221,20 +228,20 @@ export default function StockMonthEnd({ orgId, sites, siteById, range, compare, 
       {totals && (
         <>
           <div style={{ marginTop: 12 }}>
-            <SiteTotalsTable meta={meta} totals={shownTotals} columns={TOTALS} layout={layout} onSite={() => { setTab('category'); setSort(null); }}
+            <SiteTotalsTable meta={meta} totals={shownTotals} columns={one ? oneSiteColumns(TOTALS, ONE_DROP) : TOTALS} layout={layout} onSite={() => { setTab('category'); setSort(null); }}
               then={then?.totals || null} thenLoaded={thenLoaded} compare={compare} />
           </div>
           {tab === 'legal' && (
             <div style={{ display: 'grid', gap: 12, margin: '14px 0' }}>
-              {serverLegal.error && <EmptyLine>{serverLegal.error.message || String(serverLegal.error)}</EmptyLine>}
+              {serverLegal.error && <EmptyLine>{one ? oneSiteText(serverLegal.error.message || String(serverLegal.error)) : (serverLegal.error.message || String(serverLegal.error))}</EmptyLine>}
               {!serverLegal.error && serverLegal.rows && legalRows.length === 0 && <EmptyLine>No legal company in this company.</EmptyLine>}
-              {!serverLegal.error && serverLegal.rows && <div style={{ fontSize:16, color: 'var(--t3)' }}>Each legal company counts every one of its sites, whatever sites are picked above.</div>}
+              {!one && !serverLegal.error && serverLegal.rows && <div style={{ fontSize:16, color: 'var(--t3)' }}>Each legal company counts every one of its sites, whatever sites are picked above.</div>}
               {legalRows.map((r) => (
                 <JournalBox key={r.tenant_id || 'none'} row={r} orgId={orgId} from={month.from} to={month.to} api={api} onSent={() => setTick((n) => n + 1)} />
               ))}
             </div>
           )}
-          {tab !== 'site' && (
+          {tab !== 'site' && !(one && tab === 'legal') && (
             <DrillTable columns={tab === 'legal' ? LEGAL_COLS : CATEGORY_COLS} rows={sortLoaded(tab === 'legal' ? legalRows : shownRows, sort, SORT_KEYS)} next={tab === 'legal' ? null : next} onMore={more} busy={moreBusy} capped={capped}
               sort={sort} onSort={(k) => setSort((s) => toggleSort(s, k))} empty="Nothing to show for this month." />
           )}

@@ -406,7 +406,7 @@ test('company id: Swap, the Recipe missing tab and its list all use it; many sit
   // the list: the scope's company first, the one given second
   assert.match(MISSING_FILE, /export default function RecipeMissing\(\{ onOpen = null, orgId: companyOrg = null \} = \{\}\)/);
   assert.match(MISSING_FILE, /const orgId = sc\.orgId \|\| companyOrg \|\| null;/);
-  assert.match(LIST_FILE, /<RecipeMissing orgCtx=\{orgCtx\} onOpen=\{onOpen\} \/>/, 'many sites: unchanged, the scope\'s company');
+  assert.match(LIST_FILE, /<RecipeMissing orgCtx=\{orgCtx\} onOpen=\{openIt\} \/>/, 'the list works in the scope\'s company');
   // the list and Swap send that company id to the database, which checks it (stock_recipe_missing, recipes page)
   const c = fakeClient({ stock_recipe_missing: { data: { rows: [] }, error: null } });
   await createStockApi(c).recipeMissing({ orgId: ORG, sites: [LOC] });

@@ -2,6 +2,7 @@
 // contract 3.2 and 4.2, mockup INFO prices, map 4.15). Every price change at every site, from invoices,
 // edits, dated prices and the company price; coming prices say when; a rise over 5% has the Price rose
 // pill; head office can make one site's price the company price (every site that follows it moves).
+// 5.12.318: with one site there is one price, so no Site column and nothing to make the company price.
 
 import { useCallback, useMemo, useState } from 'react';
 import { useStore } from '../../../store';
@@ -31,7 +32,8 @@ export default function SupplierPricesTab({ orgCtx = null, focus = null }) {
   const filters = useMemo(() => { const f = {}; if (risesOnly) f.rise_over_pct = 5; if (source) f.source = source; return Object.keys(f).length ? f : null; }, [risesOnly, source]);
   const fetchPage = useCallback((after) => stockApi.priceChangesPage({ orgId: sc.orgId, sites, filters, after }), [sc.orgId, sites, filters]);
   const p = usePaged(fetchPage, `${sc.orgId}|${sites ? sites.join(',') : 'all'}|${JSON.stringify(filters)}`);
-  const editor = sc.canEditCompany('purchasing');
+  const one = !sc.multi;
+  const editor = !one && sc.canEditCompany('purchasing'); // Make this the company price: 2 or more sites
   const makeCompany = async (r) => {
     if (!(await confirm({ title: 'Make this the company price?', words: `${r.item_name} from ${r.supplier_name} becomes ${moneyWords(r.new, symbolOf(r.location_id, r.currency))} for every site that follows the company price.`, yes: 'Make it the company price' }))) return;
     setBusy(`${r.supplier_item_id}:${r.location_id}`);
@@ -49,20 +51,20 @@ export default function SupplierPricesTab({ orgCtx = null, focus = null }) {
         <label style={{ fontSize:16, display: 'inline-flex', gap: 6, alignItems: 'center' }}><input type="checkbox" checked={risesOnly} onChange={(e) => setRisesOnly(e.target.checked)} /> Rises over 5% only</label>
         <select value={source} onChange={(e) => setSource(e.target.value)} style={{ ...ui.input, width: 170 }} aria-label="From">
           <option value="">From anywhere</option>
-          {Object.entries(SOURCES).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+          {Object.entries(SOURCES).filter(([id]) => !one || id !== 'company').map(([id, label]) => <option key={id} value={id}>{label}</option>)}
         </select>
       </div>
       <ErrorLine error={p.error} />
       {p.loading ? <EmptyLine>Loading…</EmptyLine> : !p.rows.length && !p.error ? <EmptyLine>No price changes here.</EmptyLine> : (
-        <TableWrap minWidth={1040}>
-          <thead><tr><Th>When</Th><Th>Site</Th><Th>Item</Th><Th>Supplier</Th><Th>Pack</Th><Th right>Old</Th><Th right>New</Th><Th right>%</Th><Th right>Cost effect (4 weeks)</Th><Th>From</Th><Th> </Th></tr></thead>
+        <TableWrap minWidth={one ? 840 : 1040}>
+          <thead><tr><Th>When</Th>{!one && <Th>Site</Th>}<Th>Item</Th><Th>Supplier</Th><Th>Pack</Th><Th right>Old</Th><Th right>New</Th><Th right>%</Th><Th right>Cost effect (4 weeks)</Th><Th>From</Th>{!one && <Th> </Th>}</tr></thead>
           <tbody>
             {p.rows.map((r) => {
               const k = `${r.supplier_item_id}:${r.location_id}:${r.at}`;
               return (
                 <tr key={k} style={isFocus(r) ? { outline: '2px solid var(--acc)' } : undefined}>
                   <Td grey>{r.coming ? <Pill tone={PILLS.coming.tone}>{comingWords(String(r.from_day || '').slice(0, 10))}</Pill> : dayWords(String(r.at || '').slice(0, 10))}</Td>
-                  <Td>{r.site_name || (r.location_id ? sc.siteName(r.location_id) : 'Company')}</Td>
+                  {!one && <Td>{r.site_name || (r.location_id ? sc.siteName(r.location_id) : 'Company')}</Td>}
                   <Td strong>{r.item_name}</Td>
                   <Td>{r.supplier_name}</Td>
                   <Td grey>{r.pack_label || ''}</Td>
@@ -71,7 +73,7 @@ export default function SupplierPricesTab({ orgCtx = null, focus = null }) {
                   <Td num>{pctWords(r.pct)}{priceRose(r.pct) && <> <Pill tone={PILLS.priceRose.tone}>{PILLS.priceRose.text}</Pill></>}</Td>
                   <Td num>{r.cost_effect_4w != null ? moneyWords(r.cost_effect_4w, symbolOf(r.location_id, r.currency)) : ''}</Td>
                   <Td grey>{SOURCES[r.source] || r.source || ''}</Td>
-                  <Td right>{editor && r.location_id && !r.coming && r.source !== 'company' && <Btn small disabled={busy === `${r.supplier_item_id}:${r.location_id}`} onClick={() => makeCompany(r)}>Make this the company price</Btn>}</Td>
+                  {!one && <Td right>{editor && r.location_id && !r.coming && r.source !== 'company' && <Btn small disabled={busy === `${r.supplier_item_id}:${r.location_id}`} onClick={() => makeCompany(r)}>Make this the company price</Btn>}</Td>}
                 </tr>
               );
             })}

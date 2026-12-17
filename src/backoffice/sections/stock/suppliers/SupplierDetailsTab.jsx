@@ -10,6 +10,11 @@
  * back to "Yours", and both changes are in the log). When nothing of theirs clashes, the screen
  * simply saves again on their version.
  * Not an editor: the fields are greyed under the lock line, never hidden.
+ *
+ * 5.12.318 (one set of screens): with one site this form is the whole supplier. The site's own account number,
+ * order email, CC emails, minimum, delivery fee and approval limit are on it (there is one value for each, the
+ * one orders use), and a save writes the company's row and the site's row together (oneSiteRow, oneSitePayload
+ * in lib/stock/supplierListRules.js). The approval limit has its own save in the database, so it goes second.
  */
 
 import { useMemo, useState } from 'react';
@@ -17,20 +22,28 @@ import { useStore } from '../../../../store';
 import { useStockScope } from '../../../StockScope';
 import { stockApi } from '../../../../lib/stock/stockApi';
 import { getActiveCurrencyCode } from '../../../../lib/currency';
-import { DETAILS_FIELDS, ORDER_METHODS, detailsDraft, detailsPayload, onTopPlan, savedWords } from '../../../../lib/stock/supplierListRules';
+import {
+  DETAILS_FIELDS, ORDER_METHODS, detailsDraft, detailsPayload, onTopPlan, savedWords, oneSiteRow, oneSiteDraft, oneSitePayload, oneSitePatch,
+} from '../../../../lib/stock/supplierListRules';
+import { ONE_SITE_WORDS } from '../../../../lib/stock/purchasingWords';
 import { Btn, Field, uiSv as ui, ErrorLine, useConfirm } from '../stockUi';
 import LockLine from '../LockLine';
 import SavedFirstModal from '../SavedFirstModal';
 
 const labelOf = (key) => DETAILS_FIELDS.find((f) => f.key === key)?.label || key;
 
-export default function SupplierDetailsTab({ detail, editable, reload, onArchived = null }) {
+// read: the supplier again without showing it (SupplierPage's own read), for Someone saved first
+export default function SupplierDetailsTab({ detail, editable, reload, onArchived = null, read = null }) {
   const sc = useStockScope();
   const showToast = useStore((s) => s.showToast);
-  const s = detail?.supplier || {};
+  const one = !sc.multi;
+  const siteId = one ? sc.oneSite?.id || null : null;
+  const rowOf = (d) => (one ? oneSiteRow(d, siteId) : d?.supplier || {});
+  const draftOf = (r) => (r?.link ? oneSiteDraft(r) : detailsDraft(r)); // one site it can be ordered at: its own fields too
+  const s = rowOf(detail);
   // SupplierPage remounts this tab on a new row_version, so the form always starts from the row read
   const [loaded] = useState(s);
-  const [form, setForm] = useState(() => detailsDraft(s));
+  const [form, setForm] = useState(() => draftOf(s));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [clash, setClash] = useState(null); // { byName, at, rows, patch, version }
@@ -43,12 +56,13 @@ export default function SupplierDetailsTab({ detail, editable, reload, onArchive
   const placeOf = s.local_location_id || (detail?.sites || []).find((d) => d && d.site_supplier_id)?.location_id || null;
   const where = placeOf ? { location_id: placeOf } : {};
 
-  const dirty = useMemo(() => JSON.stringify(detailsDraft(loaded)) !== JSON.stringify(form), [loaded, form]);
+  const dirty = useMemo(() => JSON.stringify(draftOf(loaded)) !== JSON.stringify(form), [loaded, form]);
   const set = (k) => (e) => { const v = e?.target ? e.target.value : e; setForm((f) => ({ ...f, [k]: v })); };
 
-  const send = async (supplier, v) => {
+  // site: the one site's own values that changed, in the same save (never sent with 2 or more sites)
+  const send = async (supplier, v, site = null) => {
     setBusy(true); setError(null);
-    const body = { id: s.id, ...where, ...supplier };
+    const body = { id: s.id, ...where, ...supplier, ...(site && Object.keys(site).length ? { site } : {}) };
     // 5.12.174: before 20261228a is run the row has no delivery_time and the save would refuse the
     // field, so it is only sent once the database has it.
     if (!('delivery_time' in s)) delete body.delivery_time;
@@ -58,28 +72,42 @@ export default function SupplierDetailsTab({ detail, editable, reload, onArchive
   };
 
   const save = async () => {
-    const checked = detailsPayload(form);
+    const checked = loaded.link ? oneSitePayload(form, loaded) : detailsPayload(form);
     if (!checked.ok) { setError(new Error(checked.error)); return; }
-    const r = await send(checked.supplier, version);
+    const r = await send(checked.supplier, version, checked.site);
     if (r.conflict) {
-      const fresh = await stockApi.supplierDetail(s.id);
-      const theirs = fresh.data?.supplier || null;
+      const fresh = read ? await read() : await stockApi.supplierDetail(s.id);
+      const theirs = fresh.data?.supplier ? rowOf(fresh.data) : null;
       if (!theirs) { setError(r.error); return; }
       const plan = onTopPlan(loaded, checked.supplier, theirs, currency);
       const freshVersion = fresh.data?.row_version ?? theirs.row_version ?? null;
+      // this screen's values against the site's row as it is now, and the account number and CC typed here
+      const { account_number: account, cc_emails: cc } = checked.site || {};
+      const site = theirs.link ? { ...oneSitePatch(plan.patch, theirs.link), ...(account !== undefined ? { account_number: account } : {}), ...(cc !== undefined ? { cc_emails: cc } : {}) } : null;
       if (!plan.rows.length) {
         // nothing of theirs clashes with this screen: save it again on their version, no question
-        const again = await send(plan.patch, freshVersion);
+        const again = await send(plan.patch, freshVersion, site);
         if (again.error) { setError(again.error); return; }
-        showToast?.(savedWords(again.queued), 'success');
-        await reload();
+        await done(again, checked.approval, theirs.link);
         return;
       }
-      setClash({ byName: r.conflict.by_name || 'Someone', at: r.conflict.at || null, rows: plan.rows, patch: plan.patch, version: freshVersion });
+      setClash({ byName: r.conflict.by_name || 'Someone', at: r.conflict.at || null, rows: plan.rows, patch: plan.patch, version: freshVersion, site, approval: checked.approval, link: theirs.link || null });
       return;
     }
     if (r.error) { setError(r.error); return; }
-    showToast?.(savedWords(r.queued), 'success');
+    await done(r, checked.approval, loaded.link);
+  };
+  // After the supplier saved: the one site's approval limit when it was changed (its own call), the words, and
+  // the supplier read again. quiet: the Someone saved first window says its own words.
+  const done = async (r, approval, link, { quiet = false } = {}) => {
+    let failed = null;
+    if (approval !== undefined && link) {
+      setBusy(true);
+      failed = (await stockApi.saveSupplierSite(s.id, siteId, { approval_limit: approval }, link.link_row_version ?? null)).error;
+      setBusy(false);
+    }
+    if (failed) showToast?.(`Saved, but not the approval limit: ${failed.message}`, 'error');
+    else if (!quiet) showToast?.(one ? 'Saved.' : savedWords(r.queued), 'success');
     await reload();
   };
 
@@ -96,11 +124,12 @@ export default function SupplierDetailsTab({ detail, editable, reload, onArchive
   // with no error: a refused save never gets a toast.
   const saveOnTop = async () => {
     if (!clash) return false;
-    const r = await send(clash.patch, clash.version);
+    const { approval, link } = clash;
+    const r = await send(clash.patch, clash.version, clash.site);
     setClash(null);
     // refused: the form keeps what was typed and says why (no reload, which would wipe it)
     if (r.error) { setError(r.error); return { error: r.error }; }
-    await reload();
+    await done(r, approval, link, { quiet: true });
     return true;
   };
 
@@ -109,7 +138,7 @@ export default function SupplierDetailsTab({ detail, editable, reload, onArchive
   const archive = async () => {
     const yes = await confirm({
       title: `Archive ${s.name}?`,
-      words: 'No site can order from it after this. Its orders, invoices and price history are kept.',
+      words: one ? 'You cannot order from it after this. Its orders, invoices and price history are kept, and you can bring it back any time.' : 'No site can order from it after this. Its orders, invoices and price history are kept.',
       yes: 'Archive', no: 'Go back', danger: true,
     });
     if (!yes) return;
@@ -138,6 +167,13 @@ export default function SupplierDetailsTab({ detail, editable, reload, onArchive
     </Field>
   );
 
+  // the site's own three, with one site (2 or more sites: each site's row on the Sites tab)
+  const own = (key, label, extra = {}) => ('link' in s && s.link && (
+    <Field label={label} hint={extra.hint}>
+      <input value={form[key] ?? ''} onChange={set(key)} disabled={locked || busy} style={box} inputMode={extra.inputMode} placeholder={extra.placeholder} aria-label={label} />
+    </Field>
+  ));
+
   return (
     <div>
       {confirmDialog}
@@ -146,6 +182,8 @@ export default function SupplierDetailsTab({ detail, editable, reload, onArchive
         {text('name')}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', columnGap: 16 }}>
           {text('email', { placeholder: 'orders@example.com', inputMode: 'email' })}
+          {own('cc_emails', 'CC emails', { placeholder: 'chef@example.com, office@example.com', inputMode: 'email' })}
+          {own('account_number', 'Account number/name')}
           {text('phone', { inputMode: 'tel' })}
           {text('contact_name')}
           {text('payment_terms_days', { inputMode: 'numeric' })}
@@ -158,6 +196,7 @@ export default function SupplierDetailsTab({ detail, editable, reload, onArchive
           <input type="checkbox" checked={s.fee_waived_over_min === true} disabled={locked || busy} onChange={(e) => saveWaiver(e.target.checked)} />
           <span>No delivery fee over the minimum</span>
         </label>
+        {own('approval_limit', 'Approval limit', { inputMode: 'decimal', hint: ONE_SITE_WORDS.approvalHint })}
         <Field label={labelOf('order_method')}>
           <div style={{ display: 'grid', gap: 6 }}>
             {ORDER_METHODS.map((m) => (
@@ -177,13 +216,13 @@ export default function SupplierDetailsTab({ detail, editable, reload, onArchive
             onChange={(e) => setForm((f) => ({ ...f, accepts_price_changes: e.target.checked }))} />
           <span>Accept price changes from this supplier</span>
         </label>
-        <div style={{ ...ui.sub, marginTop: 6 }}>Unchecked means agreed prices: each item carries an Agreed until date and an Allowed difference %.</div>
+        <div style={{ ...ui.sub, marginTop: 6 }}>Unchecked means agreed prices: each item carries an Agreed until date and an Allowed difference %. An invoice above it raises a credit request.</div>
 
         {error && <div style={{ marginTop: 12 }}><ErrorLine error={error} /></div>}
         {!locked && (
           <div style={{ ...ui.row, marginTop: 18, flexWrap: 'wrap' }}>
             <Btn kind="primary" onClick={save} disabled={busy || !dirty}>{busy ? 'Saving…' : 'Save'}</Btn>
-            {dirty && <Btn onClick={() => { setForm(detailsDraft(loaded)); setError(null); }} disabled={busy}>Cancel</Btn>}
+            {dirty && <Btn onClick={() => { setForm(draftOf(loaded)); setError(null); }} disabled={busy}>Cancel</Btn>}
             <span style={{ flex: 1 }} />
             {s.archived_at
               ? <Btn onClick={restore} disabled={busy}>Bring it back</Btn>

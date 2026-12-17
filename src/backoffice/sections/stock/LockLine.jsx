@@ -9,6 +9,9 @@
 //   kind 'sites'       the Sites tab for a 'sites' login: what they can change at their own sites
 //   kind 'sites_full'  the same for a 'sites_full' login (adds the supplier here and the price here)
 //
+// 5.12.318: a ONE SITE company has no head office and no Stock control levels: the only rule is the login's
+// Back Office section, so one line says which section (kind 'sites' and 'sites_full' say the same).
+//
 // Suggest a change writes one activity feed row for head office (stock_suggest_change); it is a
 // message, never an edit, and never read as authority.
 
@@ -23,6 +26,9 @@ import { Icon } from '../../../components/ServOSIcons';
 
 const strip = { display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', padding: '10px 14px', borderRadius: 8, background: 'var(--bg2)', color: 'var(--t3)', fontSize:16, lineHeight: 1.45 };
 
+// the section that changes each record (the same as the save functions ask for)
+const SECTION_OF = Object.freeze({ item: 'Inventory', recipe: 'Produce', supplier: 'Purchasing' });
+
 export default function LockLine({ entity = null, id = null, recordName = '', kind = 'company' }) {
   const sc = useStockScope();
   const showToast = useStore((s) => s.showToast);
@@ -32,6 +38,10 @@ export default function LockLine({ entity = null, id = null, recordName = '', ki
   const [error, setError] = useState(null);
   const siteNames = listWords((sc.sites || []).map((s) => s.name)) || 'your sites';
 
+  const one = !sc.multi;
+  const oneWords = SECTION_OF[entity] ? `Only a login that can change ${SECTION_OF[entity]} can change this.` : 'This login can look at this, not change it.';
+
+  if (one && kind !== 'company') return <div style={strip} data-testid="stock-lock-line">{oneWords}</div>;
   if (kind === 'sites') {
     return <div style={strip} data-testid="stock-lock-line">You can change par, reorder, minimum, area and counted here for {siteNames}. Prices and the supplier here come from head office.</div>;
   }
@@ -47,13 +57,13 @@ export default function LockLine({ entity = null, id = null, recordName = '', ki
     const r = await stockApi.suggestChange(entity, id, words);
     setBusy(false);
     if (r.error) { setError(r.error.message || 'It did not send. Try again.'); return; }
-    showToast?.('Sent to head office.', 'success');
+    showToast?.(one ? 'Sent.' : 'Sent to head office.', 'success');
     setOpen(false); setText('');
   };
   return (
     <div style={{ display: 'grid', gap: 8 }} data-testid="stock-lock-line">
       <div style={strip}>
-        <span style={{ flex: '1 1 260px', minWidth: 0, display: 'inline-flex', alignItems: 'center', gap: 6 }}><Icon name="lock" size={14}/>Set by head office. Ask {sc.editorsText || 'head office'} to change it.</span>
+        <span style={{ flex: '1 1 260px', minWidth: 0, display: 'inline-flex', alignItems: 'center', gap: 6 }}><Icon name="lock" size={14}/>{one ? oneWords : `Set by head office. Ask ${sc.editorsText || 'head office'} to change it.`}</span>
         {canSuggest && !open && <Btn small kind="soft" onClick={() => setOpen(true)}>Suggest a change</Btn>}
       </div>
       {canSuggest && open && (

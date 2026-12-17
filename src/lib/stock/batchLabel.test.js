@@ -16,8 +16,8 @@ const latin = (u8) => Array.from(u8, (b) => String.fromCharCode(b)).join('');
 // ── words ──
 test('the three fixed lines are the contract words, with no long dash anywhere in the file', () => {
   assert.equal(L.PPDS_NOT_SIGNED_OFF, 'Check the allergens first. The label prints once the recipe is checked.');
-  assert.equal(L.NO_LABEL_PRINTER, 'No label printer set up. Add one under Hardware, Printers, with the Label printer role.');
-  assert.equal(L.LABEL_ROLE_WORDS, 'Labels print on the Label printer role (Hardware, Printers).');
+  assert.equal(L.NO_LABEL_PRINTER, 'No printer is set up at this site. Add one in Hardware, Printers.');
+  assert.equal(L.LABEL_ROLE_WORDS, 'Press Print, then choose the printer.');
   const src = fs.readFileSync(new URL('./batchLabel.js', import.meta.url), 'utf8');
   assert.doesNotMatch(src, /[\u2013\u2014]/, 'no em or en dash');
 });

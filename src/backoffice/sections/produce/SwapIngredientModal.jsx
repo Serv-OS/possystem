@@ -10,6 +10,7 @@
 // 5.12.304 (review): notice, when given, shows at the top in amber: the one site screen names the recipes
 // a swap cannot change yet (no company record, joinBeforeSwap), so the count after Apply is never read as
 // every recipe.
+// 5.12.318: at a one site company nothing names or counts sites.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../../../store';
@@ -72,12 +73,12 @@ export default function SwapIngredientModal({ orgId, fromItem = null, notice = n
       return;
     }
     setBusy(null);
-    say(`${changed} recipe${changed === 1 ? '' : 's'} changed. Costs and allergens at every site follow the new ingredient.`);
+    say(`${changed} recipe${changed === 1 ? '' : 's'} changed. Costs and allergens${sc.multi ? ' at every site' : ''} follow the new ingredient.`);
     onDone?.(r.data);
   };
 
   const sitesOf = (rows) => rows.reduce((a, x) => a + (Number(x.sites_on) || 0), 0);
-  const words = preview ? (preview.words || swapWords({ recipes: preview.total, sites: sitesOf(preview.rows) })) : '';
+  const words = preview ? (sc.multi ? preview.words || swapWords({ recipes: preview.total, sites: sitesOf(preview.rows) }) : swapWords({ recipes: preview.total, single: true })) : '';
   const problems = preview ? preview.rows.filter((x) => x.problem).length : 0;
   const progress = jobs ? jobsProgress(jobs.rows, jobs.ids, sc.siteName) : null;
 
@@ -140,7 +141,7 @@ export default function SwapIngredientModal({ orgId, fromItem = null, notice = n
         {problem && <Notice tone="bad">{problem}</Notice>}
         {progress && (
           <Notice tone={progress.failed.length ? 'bad' : 'info'}>
-            {progress.line || `${jobs.ids.length} job${jobs.ids.length === 1 ? '' : 's'} waiting.`}
+            {!sc.multi ? (progress.finished ? 'Done.' : 'Changing the rest of the recipes…') : progress.line || `${jobs.ids.length} job${jobs.ids.length === 1 ? '' : 's'} waiting.`}
             {progress.failed.map((f) => <div key={f.id}>{f.words}</div>)}
           </Notice>
         )}
@@ -148,15 +149,15 @@ export default function SwapIngredientModal({ orgId, fromItem = null, notice = n
           <div style={{ display: 'grid', gap: 8 }}>
             <div style={{ fontSize:17, fontWeight: 700 }}>{words}{problems ? ` · ${problems} line${problems === 1 ? '' : 's'} cannot change` : ''}</div>
             {preview.rows.length === 0 ? <div style={ui.sub}>No recipe uses this ingredient.</div> : (
-              <TableWrap minWidth={640}>
-                <thead><tr><Th>Recipe</Th><Th>Before</Th><Th>After</Th><Th right>Sites</Th></tr></thead>
+              <TableWrap minWidth={sc.multi ? 640 : undefined}>
+                <thead><tr><Th>Recipe</Th><Th>Before</Th><Th>After</Th>{sc.multi && <Th right>Sites</Th>}</tr></thead>
                 <tbody>
                   {preview.rows.map((x) => (
                     <tr key={x.recipe_id}>
                       <Td strong>{x.name}</Td>
                       <Td>{lineWords(x.line_before)}</Td>
                       <Td>{x.problem ? <span style={{ color: 'var(--red)' }}>{x.problem}</span> : lineWords(x.line_after)}</Td>
-                      <Td right num>{x.sites_on ?? ''}</Td>
+                      {sc.multi && <Td right num>{x.sites_on ?? ''}</Td>}
                     </tr>
                   ))}
                 </tbody>

@@ -48,14 +48,16 @@ test('Forecast screen: borrowing another site\'s sales needs a second site, so t
   assert.doesNotMatch(src, /if \(!sc\.multi\) return/, 'nothing sends a one site company away');
 });
 
-test('Batches: a one site company gets today\'s screen under a strip with the Prep list and Print labels buttons', () => {
+test('Batches: one strip for one site and for a picked site, with Prep list, Print labels and How each is made (5.12.318)', () => {
   const router = read('backoffice/sections/Batches.jsx');
   // gap C: through BatchesSiteHow (the How line and Set to Made here), the same screen under the strip
-  assert.match(router, /if \(!sc\.multi\) return <BatchSiteTools siteId=\{siteId \|\| sc\.oneSite\?\.id \|\| null\} orgCtx=\{orgCtx\}><BatchesSiteHow siteId=\{siteId\} \/><\/BatchSiteTools>;/);
+  assert.match(router, /const id = sc\.multi \? sc\.oneSite\.id : siteId \|\| sc\.oneSite\?\.id \|\| null;\n  return <BatchSiteTools siteId=\{id\} orgCtx=\{orgCtx\}><BatchesSiteHow key=\{id\} siteId=\{id\} \/><\/BatchSiteTools>;/);
   const tools = read('backoffice/sections/produce/BatchSiteTools.jsx');
-  assert.doesNotMatch(tools, /if \(!sc\.multi\) return children;/, 'the one site strip is no longer skipped');
-  const one = tools.slice(tools.indexOf('if (!sc.multi) {'), tools.indexOf("const siteName = sc.siteName(siteId) || 'this site';"));
-  assert.ok(one.length > 100, 'the one site branch is there');
+  assert.doesNotMatch(tools, /if \(!sc\.multi\)/, 'one layout: no branch of its own for a one site company to fall behind in');
+  const one = tools.slice(tools.indexOf('export default function BatchSiteTools'));
+  assert.match(one, /\{how \? 'Back to batches' : 'How each is made'\}<\/Btn>/);
+  assert.match(one, /display: how \? 'none' : undefined \}\}>\{children\}<\/div>/, 'what is typed in New batch is kept under it');
+  assert.match(one, /\{how && <div[^\n]*<BatchHowGrid orgCtx=\{orgCtx\} oneSite \/><\/div>\}/);
   // 5.12.308: Prep list opens Produce > Prep
   assert.match(one, /<Btn small kind="soft" onClick=\{\(\) => sc\.go\('prep'\)\}>Prep list<\/Btn>/);
   // 5.12.305 (Peter, 15 Dec 2026): a one site kitchen prints batch labels too, the same labels screen
@@ -125,11 +127,11 @@ test('one site Order pad: the delivery day\'s par tops the order up; an item wit
   assert.ok(need.needBase >= 50, 'never less than the par asks for');
 });
 
-test('one site Order pad: reads its pars by day, and a multi site company is untouched by the one site rule', () => {
+test('the Order pad, every company: the pars by day, for tomorrow when the supplier has no delivery days (5.12.318)', () => {
   const pad = read('backoffice/sections/OrderPad.jsx');
-  assert.match(pad, /if \(!multi && loc\) stockApi\.orderPadContext\(loc\)\.then\(\(cx\) => \{ setDayPars\(cx\.error \? \{\} : Object\.fromEntries/);
-  assert.match(pad, /\.catch\(\(\) => \{ setDayPars\(\{\}\); setOneBudget\(null\); \}\);/, 'a failed read leaves the pad as it was');
-  assert.match(pad, /if \(multi \|\| !sp\) return \{\};/);
-  assert.match(pad, /return oneSiteParExtras\(x, \{ deliveryDow: nx\?\.deliveryDow \?\? null, todayDow: now\.isoDay % 7 \}\);/);
-  assert.match(pad, /\.\.\.multiSug\(it, sp\), \.\.\.oneSug\(it, sp\) \}\);/);
+  assert.match(pad, /const cx = await stockApi\.orderPadContext\(loc\);/, 'one read, one site or many');
+  assert.match(pad, /setCtx\(cx\.error \? null : \(cx\.data \|\| null\)\);/, 'a failed read leaves the pad on the par and past use');
+  assert.match(pad, /\.\.\.oneSiteParExtras\(ctxItems\.get\(it\.id\), \{ deliveryDow: nx\?\.deliveryDow \?\? null, todayDow: buildScheduleCtx\(venueTz\)\.isoDay % 7 \}\)/);
+  assert.match(pad, /needByDay: planNeed\[it\.id\] \|\| null, \.\.\.parSug\(it, sp\) \}\);/);
+  assert.match(pad, /parForDay\(x\?\.par_by_weekday, nx\?\.deliveryDow \?\? \(buildScheduleCtx\(venueTz\)\.isoDay \+ 1\) % 7\)/, 'the Par column shows the same day');
 });

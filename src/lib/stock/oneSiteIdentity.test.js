@@ -65,17 +65,19 @@ test('the moved file imports nothing new: no picker, no stock API, no company sc
   assert.doesNotMatch(moved.slice(head.length), /StockScope|stockApi|itemListRules|siteScope|CompanyItemList|ItemPage/);
 });
 
-test('the router: Loading while the scope loads, then today\'s screen for a one site company before anything else', () => {
+test('the router: Loading while the scope loads, then the older screen only for a scope that could not be read (5.12.318)', () => {
   const src = fs.readFileSync(ROUTER, 'utf8');
   assert.match(src, /export default function StockItems\(\{ orgCtx = null, siteId = null \}\) \{/);
   const body = src.slice(src.indexOf('export default function StockItems('));
-  const lines = body.split('\n').slice(1, 5).map((l) => l.trim());
+  const lines = body.split('\n').filter((l) => !l.trim().startsWith('//')).slice(1, 6).map((l) => l.trim());
   assert.deepEqual(lines, [
     'const sc = useStockScope();',
     'const [open, setOpen] = useState(null); // { itemId, tab, siteId }',
     "if (!sc.ready) return <div style={{ padding: 16, color: 'var(--t3)', fontSize:16 }}>Loading…</div>;",
-    'if (!sc.multi) return <OneSiteStockItems orgCtx={orgCtx} siteId={siteId} />;', // 14 Dec 2026: Import for a one site company (OneSiteStockItems wraps StockItemsSplit)
-  ], 'no other hook or render runs before the one site branch');
+    'if (sc.failed) return <CompanyNotRead />;',
+    'if (!sc.company) return <OneSiteStockItems orgCtx={orgCtx} siteId={siteId} />;',
+  ], 'no other hook or render runs before it');
+  assert.doesNotMatch(body, /sc\.multi/, 'one site or many never picks the screen');
   assert.match(src, /if \(open\) return <ItemPage itemId=\{open\.itemId\} startTab=\{open\.tab \|\| 'sites'\} focusSiteId=\{open\.siteId \|\| null\} orgCtx=\{orgCtx\} onBack=\{\(\) => setOpen\(null\)\} onOpenItem=\{\(itemId, opts = \{\}\) => setOpen\(\{ itemId, \.\.\.opts \}\)\} \/>;/);
   assert.match(src, /return <CompanyItemList orgCtx=\{orgCtx\} onOpen=\{\(itemId, opts = \{\}\) => setOpen\(\{ itemId, \.\.\.opts \}\)\} \/>;/);
   assert.match(src, /import OneSiteStockItems from '\.\/stock\/items\/OneSiteStockItems';/);

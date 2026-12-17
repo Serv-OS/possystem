@@ -142,12 +142,13 @@ test('Wastage: the PIN prompt is behind the answer; End of day is for every comp
   assert.match(src, /useWasteReasons\(locId, stockApi\)/, 'the company reasons, for one site and many sites');
 });
 
-test('Stock counts and Transfers: the company pieces are behind sc.multi (and head office for plans)', () => {
+test('Stock counts: plans, templates, the due strip and Lock period are for every company (5.12.318); Transfers: only what needs a second site is behind sc.multi', () => {
   const counts = fs.readFileSync(at('StockCounts.jsx'), 'utf8');
-  assert.match(counts, /const editor = sc\.multi && !!sc\.canEditCompany\?\.\('inventory'\);/);
-  assert.match(counts, /\{sc\.multi && <CountDueStrip siteId=\{locId\} \/>\}/);
-  assert.match(counts, /if \(!sc\.multi \|\| !sc\.orgId\) return/, 'a one site company never reads plans or templates');
+  assert.match(counts, /const editor = sc\.company && !!sc\.canEditCompany\?\.\('inventory'\);/);
+  assert.match(counts, /\{sc\.company && <CountDueStrip siteId=\{locId\} \/>\}/);
+  assert.match(counts, /if \(!sc\.company \|\| !sc\.orgId\) return/, 'plans and templates are read for one site and many');
+  assert.match(counts, /templates=\{sc\.company \? templates : null\}/, 'From a template is offered to every company');
   const tr = unmarkWords(fs.readFileSync(at('StockTransfers.jsx'), 'utf8'));
-  assert.match(tr, /if \(!sc\.multi \|\| !rows\.length\) return/, 'a one site company never reads the new columns');
+  assert.match(tr, /if \(!sc\.multi \|\| !rows\.length\) return/, 'reasons, requests and disputes belong to a transfer to another venue');
   for (const word of ["'Fulfil'", "'Refuse'", "'Dispute'", "'Resolve'"]) assert.ok(tr.includes(`>${word.slice(1, -1)}</button>`), word);
 });

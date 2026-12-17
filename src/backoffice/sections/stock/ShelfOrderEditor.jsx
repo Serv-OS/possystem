@@ -15,6 +15,7 @@ import { Sheet, Btn, uiSv as ui, ErrorLine, EmptyLine } from './stockUi';
 export default function ShelfOrderEditor({ templateId, siteId, onClose }) {
   const sc = useStockScope();
   const showToast = useStore((s) => s.showToast);
+  const one = !sc.multi;   // 5.12.318: one site: its own list and its own shelves
   const [items, setItems] = useState(null);     // [{ itemId, name, area }]
   const [missing, setMissing] = useState(0);
   const [error, setError] = useState(null);
@@ -46,12 +47,12 @@ export default function ShelfOrderEditor({ templateId, siteId, onClose }) {
   };
 
   return (
-    <Sheet title={`Shelf order at ${sc.siteName(siteId) || 'this site'}`} sub="The company sets the list once. Each site drags items into its own shelf order." width={520} onClose={onClose} dirty={dirty && !busy}
+    <Sheet title={one ? 'Shelf order' : `Shelf order at ${sc.siteName(siteId) || 'this site'}`} sub={one ? 'Put the items in the order you walk your shelves. Counts from this template follow it.' : 'The company sets the list once. Each site drags items into its own shelf order.'} width={520} onClose={onClose} dirty={dirty && !busy}
       footer={<><Btn onClick={onClose} disabled={busy} style={{ marginLeft: 'auto' }}>Cancel</Btn><Btn kind="primary" onClick={save} disabled={busy || !dirty}>{busy ? 'Saving...' : 'Save'}</Btn></>}>
       <ErrorLine error={error} />
       {items === null && <div style={{ fontSize:16, color: 'var(--t3)' }}>Loading…</div>}
-      {items && items.length === 0 && !error && <EmptyLine>None of this template's items are at this site.</EmptyLine>}
-      {missing > 0 && <div style={{ ...ui.sub, marginBottom: 10 }}>{missing} item{missing === 1 ? ' is' : 's are'} on the template but not at this site.</div>}
+      {items && items.length === 0 && !error && <EmptyLine>{one ? "None of this template's items are in use." : "None of this template's items are at this site."}</EmptyLine>}
+      {missing > 0 && <div style={{ ...ui.sub, marginBottom: 10 }}>{missing} item{missing === 1 ? ' is' : 's are'} on the template but {one ? 'no longer in use' : 'not at this site'}.</div>}
       {(items || []).map((x, i) => (
         <div key={x.itemId} draggable onDragStart={() => setDrag(i)} onDragOver={(e) => e.preventDefault()} onDrop={() => { if (drag != null) move(drag, i); setDrag(null); }}
           style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', border: '1px solid var(--bdr)', borderRadius: 8, marginBottom: 4, background: drag === i ? 'var(--bg2)' : 'var(--bg1)', cursor: 'grab' }}>

@@ -79,7 +79,7 @@ export default function ManagerReports({ ctx }) {
         </div>
       )}
       <div style={{ fontSize: 11, color: 'var(--t3)', marginTop: 16, lineHeight: 1.5, ...mono, ...L.s.span }}>
-        {taxText('Net sales are ex-VAT.', snap?.currency || m?.currency)} This venue only — multi-site reporting lives in Back Office.
+        {taxText('Net sales are ex-VAT.', snap?.currency || m?.currency)} This venue only.
       </div>
     </div>
   );

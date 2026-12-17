@@ -1,8 +1,7 @@
 /**
  * BatchesSite: the one site Batches screen (Produce, Batches), today's src/backoffice/sections/
- * Batches.jsx moved here whole in multi site stock Drop 2 (v5.11.93). A one site company sees exactly
- * this screen; Batches.jsx is now the router that sends it here, and shows a multi site company the
- * Batch and prep grid (every site) or this screen inside the site tools (one site picked).
+ * Batches.jsx moved here whole in multi site stock Drop 2 (v5.11.93). Batches.jsx is the router: one site,
+ * the only one or the one picked, is this screen inside the site tools; All sites is the Batch and prep grid.
  *
  * Production runs: produce a made here stock item from its PREP recipe: pick the recipe, enter the
  * actual output, and the batch consumes the component stock and adds the made item to stock at real
@@ -26,6 +25,7 @@ import { planBatch, produceBatch, fetchBatches , ensureTodaysPlannedBatches, com
 import { PageHeader, PrimaryBtn, ReportTable, Tag } from '../reports/reportKit';
 import { Money } from '../stock/SiteMoney';
 import StepsButton from '../../../components/StepsButton';
+import BatchLabels from './BatchLabels';
 import { blockedByHow, howNote, madeHereWords, SET_HERE_LABEL, TO_ORDER_TAG, TO_ORDER_QUEUE, isToMake as toMakeHere, queueBlocked, neededHere } from '../../../lib/stock/batchHowRules';
 
 const field = { width: '100%', background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 6, padding: '8px 10px', fontSize:16, outline: 'none', boxSizing: 'border-box' };
@@ -41,6 +41,7 @@ const lbl = { display: 'block', fontSize:15, fontWeight: 700, color: 'var(--t3)'
 // made to order item: a one site company has no other screen for How. Left out, the screen is exactly
 // what it was. Every company is guarded where it counts: lib/stock/production.js refuses the batch (gap C).
 export default function BatchesSite({ siteId = null, loadHow = null, howWho = null, onSetMadeHere = null } = {}) {
+  const [labelFor, setLabelFor] = useState(null);   // 5.12.318: the done batch whose label is being printed
   // 5.12.57: this site's money (its own currency, not the signed in venue's), in place of the imports.
   const { money, currencySymbol, code: cur } = useSiteMoney(siteId);
   // v5.5.931 — "needed today" suggestion inputs
@@ -199,6 +200,8 @@ export default function BatchesSite({ siteId = null, loadHow = null, howWho = nu
     { key: 'lot', label: 'Lot', render: b => <span style={{ color: 'var(--t3)' }}>{b.lotCode || ''}</span> },
     { key: 'expiry', label: 'Use-by', render: b => <span style={{ color: 'var(--t3)' }}>{b.expiryAt ? fmtYmd(String(b.expiryAt).slice(0, 10)) : ''}</span> },
     { key: 'status', label: 'Status', render: b => (b.status ? <Tag label={b.status} tone={b.status === 'COMPLETED' ? 'good' : 'neutral'} /> : null) },
+    // 5.12.318: a label for any batch ever made, not only today's
+    { key: 'label', label: 'Label', render: b => (b.status === 'COMPLETED' ? <button type="button" onClick={() => setLabelFor(b)} style={{ padding: '6px 12px', borderRadius: 8, background: 'transparent', border: '1px solid var(--bdr2)', color: 'var(--t1)', fontSize: 16, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer', whiteSpace: 'nowrap' }}>Print label</button> : null) },
   ], [itemName, venueTz, cur, currencySymbol]);
 
   // a made to order item back to Made here at this site (the button beside the line), then read again
@@ -225,6 +228,7 @@ export default function BatchesSite({ siteId = null, loadHow = null, howWho = nu
     showToast?.(`Produced ${actualQty} ${recipe.yieldUnit} of ${itemName(recipe.outputItemId)}`, 'success');
     setQty(''); setLot(''); setExpiry('');
     await reload();
+    loadQueue();   // 5.12.318: the batch just made shows under Done at once, with its label
   };
 
   return (
@@ -270,7 +274,9 @@ export default function BatchesSite({ siteId = null, loadHow = null, howWho = nu
                   </span>)
                 : <button onClick={() => { setCompleting(b); setActualIn(String(b.plannedQty ?? '')); }}
                     style={{ padding: '6px 14px', borderRadius: 7, background: 'var(--bg2)', border: '1px solid var(--acc)', color: 'var(--acc)', fontSize:17, fontWeight: 700, cursor: 'pointer' }}>Complete…</button>)
-              : <Tag label="done" tone="good" />}
+              : (b.status === 'COMPLETED'
+                ? <button type="button" onClick={() => setLabelFor(b)} style={{ padding: '6px 14px', borderRadius: 7, background: 'var(--bg2)', border: '1px solid var(--bdr2)', color: 'var(--t1)', fontSize: 17, fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer' }}>Print label</button>
+                : <Tag label="done" tone="good" />)}
           </div>
         ))}
       </div>
@@ -301,7 +307,7 @@ export default function BatchesSite({ siteId = null, loadHow = null, howWho = nu
       <div style={{ background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 12, padding: 18, marginBottom: 26 }}>
         <div style={{ fontSize:17, fontWeight: 700, color: 'var(--t1)', marginBottom: 14 }}>New batch</div>
         {recipes.length === 0 && !loading && (
-          <div style={{ fontSize:16, color: 'var(--t3)' }}>No prep recipes yet. Create one in <b>Produce → Recipes</b> (type “Prep / sub-recipe”) that produces a made-here stock item.</div>
+          <div style={{ fontSize:16, color: 'var(--t3)' }}>No prep recipes yet. Make one in <b>Produce, Recipes</b> with the kind Batch or Prep. It makes an item you keep in stock.</div>
         )}
         {recipes.length > 0 && (
           <>
@@ -367,6 +373,8 @@ export default function BatchesSite({ siteId = null, loadHow = null, howWho = nu
           </>
         )}
       </div>
+
+      {labelFor && <BatchLabels siteId={locId} startBatch={labelFor} onClose={() => setLabelFor(null)} />}
 
       {/* History */}
       <div style={{ fontSize:17, fontWeight: 700, color: 'var(--t1)', marginBottom: 10 }}>Batch history</div>

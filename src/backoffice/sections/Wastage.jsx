@@ -189,7 +189,7 @@ export default function Wastage({ siteId = null } = {}) {
         <h1 className="sv-h1">{activeWord('Wastage')}</h1>
         <p className="sv-sub">Record spoilage, breakage and over production. It comes off stock, is valued at cost, and counts as explained loss, so it never shows up as a mystery in The Gap.</p>
       </div>
-      {/* v5.11.92 (Drop 4a, contract 2.4): the link renders nothing for a one site company (canOpenReports false), so its HTML is today's. */}
+      {/* v5.11.92 (Drop 4a, contract 2.4): the link to the waste report, for every company that can open Stock and GP (5.12.318: one site too). */}
       {canOpenReports && locId && (
         <button type="button" onClick={() => openReport({ report: 'stock_waste', sites: { kind: 'sites', ids: [locId] }, period: 'last-week' })}
           style={{ minHeight: 48, padding: '0 20px', borderRadius: 12, background: 'transparent', border: '1px solid var(--bdr2)', color: 'var(--acc)', fontSize:17, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>See the report</button>

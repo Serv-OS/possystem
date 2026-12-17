@@ -1,13 +1,22 @@
 /**
- * Inventory > Stock items for a MULTI SITE company (multi site stock Drop 1, mockup scrItems).
+ * Inventory > Stock items for every company (multi site stock Drop 1, mockup scrItems; 5.12.318: one
+ * site companies too, the owner's rule "all functions available across all companies").
  *
  *  - Company view (the picker on All sites or a group): one company list with a Sites column
  *    ('All 7', '5 of 7', 'Leeds', 'Local to Leeds'); click it to tick sites. List or Sites grid.
  *  - One site view (the picker on one site): what that site stocks, at its own price, cost and par.
  *
  * Pages of 100 from the server (stock_items_page, keyset), 'Show more' for the next page. Every
- * change goes through a save function (stockApi) and shows only after the database answers. A
- * one site company never sees this screen (stock/items/StockItemsSplit.jsx is theirs).
+ * change goes through a save function (stockApi) and shows only after the database answers.
+ *
+ * ONE SITE COMPANY (`one`): the one site view of its one site. No site is named or asked for, no Sites
+ * column, grid, "Not at" box, Copy a site or Add to sites; every other tool is here. A price is what it
+ * pays, an archived item is one that is archived or no longer in use at its site.
+ *
+ * What the older one site list had and this one did not, now for every company with one site on screen:
+ * the Bought or made and Area boxes, the Area of each item changed on its row (its stock moves with it),
+ * the red dot on an item an area holds below zero. And for every view: a search that also finds an item by
+ * its supplier's code or its category (oneSiteItem.searchMore).
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -19,11 +28,16 @@ import { stockApi } from '../../../../lib/stock/stockApi';
 import { pauseWords } from '../../../../lib/stock/pauseRules';
 import { packPrice, countPackOf } from '../../../../lib/stock/packPrice';
 import {
-  BLANK_FILTERS, FILTER_CHIPS, ITEM_TYPES, MAX_ROWS, supplierWords, madeAskChunks, bulkOutcome, checklistGroups, exportFileName,
+  BLANK_FILTERS, ITEM_TYPES, MAX_ROWS, supplierWords, madeAskChunks, bulkOutcome, checklistGroups, exportFileName,
   exportRows, filtersActive, filtersToServer, isLow, itemsWords, jobIdsOf, linkAt, listColumns,
   onHandText, pageSites, priceInput, queuedWords, replaceRows, rowPause, runLimited, runningOut, siteList,
-  sortSites, typeLabel, importFinishedToast,
+  sortSites, typeLabel, importFinishedToast, filterChips,
 } from '../../../../lib/stock/itemListRules';
+import { needsEveryRow, searchMore, siteFilterRows } from '../../../../lib/stock/oneSiteItem';
+import { fetchSiteItemFacts, itemIdsBySupplierCode } from '../../../../lib/stock/siteItemReads';
+import { areasReady, fetchAreas, fetchItemAreas, fetchAreaHoldings } from '../../../../lib/stock/areas';
+import { areasBelowZero } from '../../../../lib/stock/areaRules';
+import { KIND_CHOICES } from '../../../../lib/stock/itemPageRules';
 import { toCsv, downloadCsv } from '../../reports/_csv';
 import { useStockScope } from '../../../StockScope';
 import NewSiteBanner from '../NewSiteBanner';
@@ -50,11 +64,19 @@ import CopySiteModal from './CopySiteModal';
 import { activeWord } from '../../../../lib/venueWords.js';   // 5.12.314: UK and US words
 
 const PAGE = 100;
+const NO_FACTS = Object.freeze({ site: null, kinds: null, areas: {}, list: [], low: new Set() });
 
 const linkBtn = { background: 'none', border: 'none', padding: 0, color: 'var(--t1)', fontWeight: 700, cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit', fontSize:17 };
 const pickStyle = { ...ui.input, width: 'auto', minWidth: 132, padding: '7px 10px' };
 const grey = { color: 'var(--t4)' };
 const card = { ...ui.card, padding: '4px 16px' };
+
+/** A loaded page with rows the server's own search left out put after it, once each. */
+function withMore(p, extra) {
+  const have = new Set(p.rows.map((r) => r.id));
+  const add = extra.filter((r) => !have.has(r.id));
+  return add.length ? { ...p, rows: [...p.rows, ...add], extra: new Set(add.map((r) => r.id)), total: p.total == null ? null : Number(p.total) + add.length } : p;
+}
 
 /** The company price of the main supplier, in the pack people use ('£1.38 a bottle'). */
 function companyPrice(row) {
@@ -72,6 +94,7 @@ export default function CompanyItemList({ orgCtx, onOpen }) {
   const [confirm, confirmDialog] = useConfirm();
 
   const orgId = sc.orgId;
+  const one = !sc.multi;   // 5.12.318: a one site company: the same screen, in words for one site
   const oneId = sc.oneSite?.id || null;
   const oneName = oneId ? sc.siteName(oneId) : '';
   const editor = !!sc.canEditCompany('inventory');
@@ -88,7 +111,6 @@ export default function CompanyItemList({ orgCtx, onOpen }) {
   const openSites = useMemo(() => sortSites(siteList(sc.sites, sc.siteName)), [sc.sites, sc.siteName]);
   const openGroups = useMemo(() => checklistGroups(sc.groups, openSites.map((s) => s.id)), [sc.groups, openSites]);
   const cur = (oneId ? sites.find((s) => s.id === oneId)?.currency : sites[0]?.currency) || undefined;
-  const columns = listColumns({ oneSite: oneId, multi: true });
 
   const [mode, setMode] = useState('list');
   const [search, setSearch] = useState('');
@@ -108,6 +130,26 @@ export default function CompanyItemList({ orgCtx, onOpen }) {
   // v5.12.289: the items on screen a recipe makes. They read "Made in house" under Supplier.
   const [made, setMade] = useState(() => new Set());
   const madeAsked = useRef(new Set());
+  // 5.12.318: what the rows of the one site on screen do not carry: bought or made there, its stock areas,
+  // where each item lives, and the items an area holds below zero
+  const [facts, setFacts] = useState(NO_FACTS);
+  const [factsTick, setFactsTick] = useState(0);
+  useEffect(() => {
+    if (!oneId) return undefined;
+    let live = true;
+    (async () => {
+      const ready = await areasReady(oneId);
+      const none = { data: null };
+      const [k, list, at, held] = await Promise.all([
+        fetchSiteItemFacts(oneId), ready ? fetchAreas(oneId) : none, ready ? fetchItemAreas(oneId) : none, ready ? fetchAreaHoldings(oneId) : none,
+      ]);
+      if (live) setFacts({ site: oneId, kinds: k.error ? null : k.data?.kinds || {}, areas: at.data || {}, list: list.data || [], low: new Set(areasBelowZero(held.data || {}).map((b) => b.itemId)) });
+    })().catch(() => { /* the boxes stay away; the list itself is read elsewhere */ });
+    return () => { live = false; };
+  }, [oneId, factsTick]);
+  const siteFacts = facts.site === oneId ? facts : NO_FACTS;
+  const hasAreas = !!oneId && siteFacts.list.length > 0;
+  const columns = listColumns({ oneSite: oneId, multi: sc.multi, area: hasAreas });
 
   useEffect(() => { const h = setTimeout(() => setQ(search.trim()), 300); return () => clearTimeout(h); }, [search]);
 
@@ -122,22 +164,54 @@ export default function CompanyItemList({ orgCtx, onOpen }) {
     return () => { live = false; };
   }, [clockSite]);
 
-  const filters = useMemo(() => filtersToServer({ ...filt, notAt: oneId ? '' : filt.notAt, onAt: oneId }), [filt, oneId]);
+  // one site company, Archived: its archived items whether or not they were still in use (no on_at); the
+  // ones taken out of use but not archived yet are read beside them (moreRows)
+  const onAt = one && filt.archived ? '' : oneId;
+  const filters = useMemo(() => filtersToServer({ ...filt, notAt: oneId ? '' : filt.notAt, onAt }), [filt, oneId, onAt]);
   const sitesArg = useMemo(() => pageSites({ isAll: !!sc.isAll && !oneId, showClosed: !!sc.showClosed, scopeIds: siteIds }), [sc.isAll, sc.showClosed, oneId, siteIds]);
-  const key = JSON.stringify([orgId, sitesArg, q, filters]);
+  // the Bought or made and Area boxes are answered here, so they need every row (at most 1,000)
+  const wantAll = !!oneId && needsEveryRow(filt);
+  const key = JSON.stringify([orgId, sitesArg, q, filters, wantAll]);
   const keyRef = useRef(key);
   useEffect(() => { keyRef.current = key; }, [key]);
+
+  // The rows the server's page leaves out (kept after it, never counted twice): what the search finds by a
+  // supplier's code or a category name, and, for one site on Archived, the items taken out of use.
+  const moreRows = useCallback(async (have) => {
+    const ids = have.map((r) => r.id);
+    const out = q ? await searchMore(stockApi, { orgId, sites: sitesArg, q, filters, cats, byCode: itemIdsBySupplierCode, have: ids }) : [];
+    if (one && oneId && filt.archived) {
+      const r = await stockApi.itemsPage({ orgId, sites: sitesArg, search: q || null, filters: { ...filters, archived: false, not_at: oneId }, after: null, limit: PAGE });
+      const seen = new Set([...ids, ...out.map((x) => x.id)]);
+      out.push(...(r.data?.rows || []).filter((x) => !seen.has(x.id)));
+    }
+    return out;
+  }, [orgId, sitesArg, q, filters, cats, one, oneId, filt.archived]);
+  const moreRef = useRef(moreRows);
+  useEffect(() => { moreRef.current = moreRows; }, [moreRows]);
 
   // The first page for this scope, search and filters (state is set only when the answer lands).
   useEffect(() => {
     if (!orgId) return undefined;
     let live = true;
-    stockApi.itemsPage({ orgId, sites: sitesArg, search: q || null, filters, after: null, limit: PAGE }).then((r) => {
+    (async () => {
+      const r = await stockApi.itemsPage({ orgId, sites: sitesArg, search: q || null, filters, after: null, limit: PAGE });
+      const all = [...(r.data?.rows || [])];
+      let next = r.data?.next || null;
+      let error = r.error || null;
+      while (live && wantAll && next && all.length < MAX_ROWS) {
+        const p = await stockApi.itemsPage({ orgId, sites: sitesArg, search: q || null, filters, after: next, limit: PAGE });
+        if (p.error) { error = p.error; break; }
+        all.push(...(p.data?.rows || []));
+        next = p.data?.next || null;
+      }
       if (!live) return;
-      setPage({ key, rows: r.data?.rows || [], next: r.data?.next || null, total: r.data?.total ?? null, error: r.error || null });
-    });
+      setPage({ key, rows: all, next, total: r.data?.total ?? null, error });
+      const extra = r.error ? [] : await moreRef.current(all);
+      if (live && extra.length) setPage((p) => (p.key === key ? withMore(p, extra) : p));
+    })();
     return () => { live = false; };
-  }, [orgId, sitesArg, q, filters, key]);
+  }, [orgId, sitesArg, q, filters, key, wantAll]);
 
   // Categories and suppliers for the filter boxes.
   useEffect(() => {
@@ -165,7 +239,8 @@ export default function CompanyItemList({ orgCtx, onOpen }) {
   }, [orgId, sitesArg]);
 
   const loading = page.key !== key;
-  const rows = useMemo(() => (loading ? [] : page.rows), [loading, page.rows]);
+  const rows = useMemo(() => (loading ? [] : siteFilterRows(page.rows, oneId ? filt : null, siteFacts, oneId)), [loading, page.rows, filt, siteFacts, oneId]);
+  const total = wantAll ? rows.length : page.total;
   const tickedRows = useMemo(() => rows.filter((r) => ticked.has(r.id)), [rows, ticked]);
 
   /**
@@ -184,8 +259,11 @@ export default function CompanyItemList({ orgCtx, onOpen }) {
       if (r.error) { if (keyRef.current === at) setPage((p) => ({ ...p, error: r.error })); return; }
       got.push(...(r.data?.rows || []));
     }
+    // a row found by its supplier's code or its category never fits the server's own search: read it by id alone
+    const left = want.filter((id) => page.extra?.has(id) && !got.some((x) => x.id === id)).slice(0, PAGE);
+    if (left.length) got.push(...((await stockApi.itemsPage({ orgId, sites: sitesArg, search: null, filters: { ids: left }, after: null, limit: PAGE })).data?.rows || []));
     if (keyRef.current === at) setPage((p) => (p.key === at ? { ...p, ...replaceRows(p, want, got), error: null } : p));
-  }, [key, orgId, sitesArg, q, filters]);
+  }, [key, orgId, sitesArg, q, filters, page.extra]);
 
   /** Read again every row on screen (the pages already loaded, at most 1,000), keeping the place. */
   // Ask once per item which of the loaded rows a recipe makes (100 ids a call, the rows only).
@@ -221,6 +299,9 @@ export default function CompanyItemList({ orgCtx, onOpen }) {
       if (!next || got.length >= want) break;
     }
     if (keyRef.current === at) setPage({ key: at, rows: got, next, total, error: null });
+    setFactsTick((t) => t + 1);
+    const extra = await moreRef.current(got);
+    if (keyRef.current === at && extra.length) setPage((p) => (p.key === at ? withMore(p, extra) : p));
   }, [page.rows.length, key, orgId, sitesArg, q, filters]);
 
   const more = async () => {
@@ -239,7 +320,7 @@ export default function CompanyItemList({ orgCtx, onOpen }) {
 
   const afterQueued = (queued, again = null, rowIds = []) => {
     const ids = jobIdsOf(queued);
-    if (ids.length) { setJobs(ids); setRetry(() => again); setRetryRows(rowIds); toast(queuedWords(queued), 'info'); }
+    if (ids.length) { setJobs(ids); setRetry(() => again); setRetryRows(rowIds); toast(queuedWords(queued, { one }), 'info'); }
   };
 
   // ── one cell at a time (Sites column and Sites grid) ──
@@ -284,13 +365,32 @@ export default function CompanyItemList({ orgCtx, onOpen }) {
     return null;
   };
 
+  // 5.12.318: the area an item lives in, changed on its row; what it holds there moves with it.
+  const setAreaHere = async (row, areaId) => {
+    const link = linkAt(row, oneId);
+    const next = areaId || null;
+    if (!link || next === (siteFacts.areas[link.site_item_id] || null)) return;
+    setSavingKey(`${row.id}|area`);
+    const r = await stockApi.saveItemSite(row.id, oneId, { area_id: next, move_holding: true, by_name: orgCtx?.userName || null }, link.row_version ?? null);
+    setSavingKey(null);
+    const name = siteFacts.list.find((a) => a.id === next)?.name || 'No area';
+    if (r.error) toast(`${row.name}: the area did not change. ${r.error.message}`, 'error');
+    else {
+      setFacts((f) => ({ ...f, areas: { ...f.areas, [link.site_item_id]: next } }));
+      const moved = Number(r.data?.moved_qty) || 0;
+      toast(moved > 0 ? `${row.name} moved to ${name} with its ${onHandText(moved, countPackOf(row))}.` : `${row.name} moved to ${name}.`);
+    }
+    setFactsTick((t) => t + 1);
+    await refreshRows([row.id]);
+  };
+
   // ── header buttons ──
   const startCount = async () => {
     const id = await sc.askWhichSite('Start a count');
     if (id) sc.go('stock-counts', { openNew: true });
   };
   const addItem = async () => {
-    if (editor) { setModal({ kind: 'add_item', local: false, presetSites: siteIds }); return; }
+    if (editor || one) { setModal({ kind: 'add_item', local: false, presetSites: siteIds }); return; }
     const id = oneId || await sc.askWhichSite('Add a local item');
     if (id) setModal({ kind: 'add_item', local: true, presetSites: [id] });
   };
@@ -305,9 +405,10 @@ export default function CompanyItemList({ orgCtx, onOpen }) {
         list.push(...(r.data?.rows || []));
         after = r.data?.next || null;
       }
+      list = siteFilterRows([...new Map(list.map((r) => [r.id, r])).values()], oneId ? filt : null, siteFacts, oneId);
       if (after || list.length > MAX_ROWS) toast(`Exported the first ${MAX_ROWS.toLocaleString('en-GB')} items. Narrow the list to export the rest.`, 'info');
     }
-    const { headers, rows: out } = exportRows(list, scope);
+    const { headers, rows: out } = exportRows(list, scope, { one });
     // 5.12.57 (batch 8): the site's day, else the active venue's; a file name with no venue zone yet takes the device's day, never London's
     downloadCsv(exportFileName(ymdInTz(new Date(), zoneOr(tz) || Intl.DateTimeFormat().resolvedOptions().timeZone)), toCsv(out, headers));
   };
@@ -323,7 +424,7 @@ export default function CompanyItemList({ orgCtx, onOpen }) {
   const archiveTicked = async (items) => {
     const ok = await confirm({
       title: items.length === 1 ? `Archive ${items[0].name}?` : `Archive ${items.length} items?`,
-      words: 'Only when no site holds it. Archived items keep their history.',
+      words: one ? 'Only when you hold none of it and no recipe uses it. Archived items keep their history.' : 'Only when no site holds it. Archived items keep their history.',
       yes: 'Archive', danger: true,
     });
     if (!ok) return;
@@ -348,7 +449,9 @@ export default function CompanyItemList({ orgCtx, onOpen }) {
   // opening an item or another section and coming back shows the strip and every note again, until OK.
   // These screens use no browser storage, so a reload forgets the strip; the import itself still finishes.
   const { bgImport, startBgImport, endBgImport, firstFinish } = useKeptImport('items');
-  const sub = oneId
+  const sub = one
+    ? 'What you stock, what you pay for it, and how much you hold.'
+    : oneId
     ? `What ${oneName} stocks, at its own price, cost and par.`
     : 'One company list. The Sites column shows where each item is stocked. Click it to change.';
 
@@ -356,15 +459,16 @@ export default function CompanyItemList({ orgCtx, onOpen }) {
     const p = rowPause(row, scope);
     return (
       <>
-        {row.local_location_id && <Pill tone="blue" style={{ marginLeft: 6 }}>Local</Pill>}
-        {row.archived_at && <Pill style={{ marginLeft: 6 }}>Archived</Pill>}
+        {!one && row.local_location_id && <Pill tone="blue" style={{ marginLeft: 6 }}>Local</Pill>}
+        {(row.archived_at || (one && linkAt(row, oneId)?.on === false)) && <Pill style={{ marginLeft: 6 }}>Archived</Pill>}
         {!oneId && runningOut(row, scope) && <Pill style={{ marginLeft: 6 }}>Running out</Pill>}
-        {p && <Pill tone="warn" style={{ marginLeft: 6 }}>{pauseWords(p)}</Pill>}
+        {p && <Pill tone="warn" style={{ marginLeft: 6 }}>{pauseWords(one ? { until: p.until } : p)}</Pill>}
       </>
     );
   };
   const nameCell = (row) => (
     <Td strong>
+      {oneId && siteFacts.low.has(linkAt(row, oneId)?.site_item_id) && <span role="img" aria-label="An area holds this below zero" title="An area holds this item below zero: a transfer or a count puts it right" style={{ color: 'var(--red)', marginRight: 6 }}>●</span>}
       <button type="button" style={linkBtn} onClick={() => onOpen(row.id, { tab: 'sites', siteId: oneId })}>{row.name}</button>
       {row.name_suffix && <span style={grey}> {row.name_suffix}</span>}
       {pills(row)}
@@ -393,7 +497,7 @@ export default function CompanyItemList({ orgCtx, onOpen }) {
       <>
         <Td>{row.category || <span style={grey}>None</span>}</Td>
         <Td>{supplierWords(link?.supplier_here?.supplier_name || row.main?.supplier_name, row.id, made) || <span style={grey}>None</span>}</Td>
-        <Td right num grey={link?.price_here == null} strong={link?.price_here != null}>{packPrice(link?.unit_price, pack, c)}</Td>
+        <Td right num grey={!one && link?.price_here == null} strong={!one && link?.price_here != null}>{packPrice(link?.unit_price, pack, c)}</Td>
         <Td right num>{packPrice(link?.unit_cost, pack, c)}</Td>
         <Td right num>
           {onHandText(link?.on_hand, pack)}
@@ -401,6 +505,16 @@ export default function CompanyItemList({ orgCtx, onOpen }) {
           {link?.stop_ordering_at && <Pill style={{ marginLeft: 6 }}>Running out</Pill>}
         </Td>
         <Td right num>{onHandText(link?.par_level, pack)}</Td>
+        {hasAreas && (
+          <Td>
+            <select value={siteFacts.areas[link?.site_item_id] || ''} aria-label={`Area of ${row.name}`} title="The area this item lives in"
+              disabled={!link?.on || savingKey === `${row.id}|area` || (one ? !editor : !sc.canEditSite(oneId, 'site_facts'))}
+              onChange={(e) => setAreaHere(row, e.target.value)} style={{ ...ui.input, minWidth: 112, padding: '6px 8px' }}>
+              <option value="">No area</option>
+              {siteFacts.list.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+            </select>
+          </Td>
+        )}
         <Td right num>{row.stock_value != null ? money(row.stock_value, cur) : ''}</Td>
       </>
     );
@@ -409,6 +523,7 @@ export default function CompanyItemList({ orgCtx, onOpen }) {
   const searching = !!q || filtersActive(filt);
   const emptyWords = searching
     ? 'No stock items match. Clear the search or a filter to see more.'
+    : one ? (editor ? 'No stock items yet. Press + Add item to add one (a crate of cans, a bag of flour, a prep batch), or Import to bring in a file.' : 'No stock items yet.')
     : `No stock items here yet. Press ${editor ? '+ Add item' : '+ Add a local item'} to add one.`;
   const importItems = [
     { label: 'Import CSV', hint: 'Items, suppliers, prices or pars from a spreadsheet.', onClick: () => setModal({ kind: 'import', source: 'csv' }) },
@@ -429,8 +544,8 @@ export default function CompanyItemList({ orgCtx, onOpen }) {
         {editor && <Btn onClick={() => setModal({ kind: 'categories' })}>Categories</Btn>}
         {editor && <MenuButton label="Import" items={importItems} small={false} />}
         {editor && <Btn onClick={() => exportCsv()}>Export</Btn>}
-        {editor && <Btn onClick={() => setModal({ kind: 'copy_site' })}>Copy a site</Btn>}
-        <Btn kind="primary" onClick={addItem}>{editor ? '+ Add item' : '+ Add a local item'}</Btn>
+        {editor && sc.multi && <Btn onClick={() => setModal({ kind: 'copy_site' })}>Copy a site</Btn>}
+        {(editor || sc.multi) && <Btn kind="primary" onClick={addItem}>{editor ? '+ Add item' : '+ Add a local item'}</Btn>}
       </PageHead>
 
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', margin: '14px 0 12px' }}>
@@ -449,17 +564,30 @@ export default function CompanyItemList({ orgCtx, onOpen }) {
           <option value="">Supplier: any</option>
           {sups.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select>
+        {oneId && siteFacts.kinds && (
+          <select value={filt.how} onChange={(e) => setF('how', e.target.value)} aria-label="Purchased or made" style={pickStyle}>
+            <option value="">Purchased or made: any</option>
+            {KIND_CHOICES.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
+          </select>
+        )}
+        {hasAreas && (
+          <select value={filt.area} onChange={(e) => setF('area', e.target.value)} aria-label="Area" style={pickStyle}>
+            <option value="">Area: any</option>
+            {siteFacts.list.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+            <option value="none">No area</option>
+          </select>
+        )}
         {!oneId && (
           <select value={filt.notAt} onChange={(e) => setF('notAt', e.target.value)} aria-label="Not at" style={pickStyle}>
             <option value="">Not at: any site</option>
             {sites.map((s) => <option key={s.id} value={s.id}>Not at {s.name}</option>)}
           </select>
         )}
-        {FILTER_CHIPS.map((c) => (
+        {filterChips(sc.multi).map((c) => (
           <Btn key={c.key} small kind={filt[c.key] ? 'soft' : 'ghost'} aria-pressed={!!filt[c.key]} onClick={() => setF(c.key, !filt[c.key])}
             style={filt[c.key] ? { borderColor: 'var(--acc)', color: 'var(--t1)' } : undefined}>{c.label}</Btn>
         ))}
-        {!loading && page.total != null && <span style={{ ...ui.sub, marginLeft: 'auto' }}>{page.total.toLocaleString('en-GB')} {page.total === 1 ? 'item' : 'items'}</span>}
+        {!loading && total != null && <span style={{ ...ui.sub, marginLeft: 'auto' }}>{Number(total).toLocaleString('en-GB')} {Number(total) === 1 ? 'item' : 'items'}</span>}
       </div>
 
       {bgImport && (
@@ -470,7 +598,7 @@ export default function CompanyItemList({ orgCtx, onOpen }) {
 
       {editor && (ticked.size > 0 || jobs.length > 0) && (
         <div style={{ marginBottom: 12 }}>
-          <BulkBar count={ticked.size} multi onAction={onAction}
+          <BulkBar count={ticked.size} multi={sc.multi} onAction={onAction}
             onClear={() => { setTicked(new Set()); setJobs([]); setRetry(null); setRetryRows([]); }}
             jobs={jobs} onRetry={retry ? async () => { const r = await retry(); afterQueued(r?.queued, retry, retryRows); await refreshRows(retryRows); } : null} />
         </div>
@@ -491,7 +619,7 @@ export default function CompanyItemList({ orgCtx, onOpen }) {
         </>
       ) : (
         loading ? <div style={card}><EmptyLine>Loading…</EmptyLine></div> : !rows.length ? <div style={card}><EmptyLine>{emptyWords}</EmptyLine></div> : (
-          <TableWrap minWidth={oneId ? 980 : 940}>
+          <TableWrap minWidth={oneId ? (hasAreas ? 1000 : 920) : 940}>
             <thead>
               <tr>
                 {editor && <Th><input type="checkbox" checked={allTicked} onChange={flipAll} aria-label="Check every item on screen" /></Th>}
@@ -520,7 +648,13 @@ export default function CompanyItemList({ orgCtx, onOpen }) {
       {modal?.kind === 'pause' && <PauseModal items={tickedRows} sites={sites} groups={groups} onDone={bulkDone} onClose={closeModal} />}
       {modal?.kind === 'prices' && <ChangePricesModal target={{ itemIds: tickedRows.map((r) => r.id) }} sites={sites} orgId={orgId} onDone={bulkDone} onClose={closeModal} />}
       {modal?.kind === 'categories' && <CategoriesModal orgId={orgId} onClose={() => { closeModal(); setCatsTick((t) => t + 1); refresh(); }} />}
-      {modal?.kind === 'add_item' && <AddItemModal orgCtx={orgCtx} local={!!modal.local} presetSites={modal.presetSites} onSaved={() => { closeModal(); refresh(); }} onClose={closeModal} />}
+      {modal?.kind === 'add_item' && <AddItemModal orgCtx={orgCtx} local={!!modal.local} presetSites={modal.presetSites} onClose={closeModal}
+        onSaved={(made) => {
+          closeModal();
+          // one site: the new item stays open, as it always did there, to count it in and set its par (a made item: its recipe)
+          if (one && made?.id) { onOpen(made.id, { tab: made.kind === 'MADE' ? 'recipe' : 'sites', siteId: oneId }); return; }
+          refresh();
+        }} />}
       {modal?.kind === 'import' && <ImportModal orgId={orgId} sites={sites} source={modal.source} onStarted={startBgImport} onClose={() => { closeModal(); refresh(); }} />}
       {modal?.kind === 'copy_site' && <CopySiteModal sites={allSites} onClose={() => { closeModal(); refresh(); }} />}
     </div>

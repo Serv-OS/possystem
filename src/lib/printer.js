@@ -33,6 +33,7 @@ import {
 } from './printerDialects.js';
 import { printEnvironment, printSentFromWords } from './printPathWords.js';
 import { VERSION } from './version.js';
+import { NO_LABEL_PRINTER } from './stock/batchLabel.js';
 import { receiptOrderType, usWords } from '../../supabase/functions/_shared/venueWords.js';
 
 // ─── Builders ─────────────────────────────────────────────────────────────────
@@ -505,6 +506,10 @@ class PrintService {
     const payload = btoa(String.fromCharCode(...bytes));
     const idempotencyKey = opts.idempotencyKey || genIdempotencyKey();
     const metadata = opts.metadata || null;
+    // 5.12.318: a job for a printer at another site (opts.locationId) is never dialled from here: its
+    // address is on that site's own network. It goes to that site's print queue instead.
+    const elsewhere = !!opts.locationId && String(opts.locationId) !== String(await getLocationId().catch(() => null) || '');
+    const canDialHere = isNativeBridgeAvailable() && !elsewhere;
 
     // ── MASTER FAST PATH — dispatch FIRST, persist in the background ────────────
     // If this device can print directly (native bridge), send the bytes to the printer
@@ -514,7 +519,7 @@ class PrintService {
     // point of the master being the print host. Durability is preserved: a FAILED dispatch
     // is persisted (+ offline-queued) for PrintRetrier; a SUCCESS writes a 'done' audit row
     // in the background. An in-memory key window dedupes double-fires without the DB.
-    if (isNativeBridgeAvailable() && ip) {
+    if (canDialHere && ip) {
       if (this._isRecentlyDispatched(idempotencyKey)) return { ok: true, transport: 'idempotent', printer: printer.name };
       this._markDispatched(idempotencyKey);
       try {
@@ -543,7 +548,7 @@ class PrintService {
     // isn't in SUBSCRIBED state. We MUST await subscription before the first
     // send. Subsequent sends fire instantly because the channel stays open.
     try {
-      const fastLocId = await getLocationId();
+      const fastLocId = opts.locationId || await getLocationId();
       if (supabase && fastLocId) {
         const ch = await this._ensureFastChannel(fastLocId);
         if (ch) {
@@ -575,7 +580,7 @@ class PrintService {
     let jobId = null;
     if (supabase) {
       try {
-        const locationId = await getLocationId();
+        const locationId = opts.locationId || await getLocationId();
         if (locationId) {
           const row = {
             location_id:     locationId,
@@ -615,7 +620,7 @@ class PrintService {
     if (!jobId) {
       try {
         const { queueWrite } = await import('../sync/OfflineQueue.js');
-        const locationId = (await getLocationId().catch(() => null));
+        const locationId = opts.locationId || (await getLocationId().catch(() => null));
         await queueWrite({
           type: 'insert',
           table: 'print_jobs',
@@ -642,7 +647,7 @@ class PrintService {
     }
 
     // ── Step 2: Try to dispatch immediately via native bridge (fast path) ───────
-    if (isNativeBridgeAvailable() && ip) {
+    if (canDialHere && ip) {
       const deviceId = getDeviceId();
       if (jobId && supabase) {
         // Claim the job so retrier won't race us
@@ -997,15 +1002,19 @@ class PrintService {
   // (PrinterRegistry 'label'). `doc` is a printDoc document, or a function (printer, spec) that
   // builds one at that printer's column count (lib/labelPrint.js passes the batch and PPDS label
   // builders of lib/stock/batchLabel.js). Same transport, retry and audit row as every other job.
+  // 5.12.318: the person picks the printer (LabelPrinterPicker), so the printer itself is handed in
+  // (opts.printer, read from the site's own printers) with the site it stands at (opts.locationId): the
+  // job then goes to THAT site's print queue, not the queue of the venue this browser is signed in to.
   async printLabelDoc(doc, printerId = null, opts = {}) {
-    const printer = this._printerForRole('label', printerId);
-    if (!printer?.address) return { ok: false, error: 'No label printer set up. Add one under Hardware, Printers, with the Label printer role.' };
+    const printer = opts.printer || this._printerForRole('label', printerId);
+    if (!printer?.address) return { ok: false, error: NO_LABEL_PRINTER };
     const built = typeof doc === 'function' ? doc(printer, resolvePrinterSpec(printer)) : doc;
     const bytes = await encodeDocForPrinter(built, printer);
     return this._submitJob(printer, 'label', bytes, {
       idempotencyKey: opts.idempotencyKey,
       metadata: { type: 'label', ...opts.metadata },
       label: opts.label || 'Label',
+      locationId: opts.locationId || null,
     });
   }
 

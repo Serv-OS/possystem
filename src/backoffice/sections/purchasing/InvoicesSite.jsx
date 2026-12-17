@@ -5,9 +5,13 @@
  *
  * v5.11.96 (multi site stock Drop 3, contract 3.2): moved here whole from sections/Invoices.jsx. The
  * router (sections/Invoices.jsx) shows this screen for a one site company, exactly as before.
+ *
+ * 5.12.318 (one set of screens): this is Invoices > Scan or upload for EVERY company (InvoicesCompany.jsx gives
+ * it `inTab`: no second page title, and `from`: an inbox file to read straight away, { inboxId, file }). On its
+ * own, with its title, it is only for a scope that could not be read.
  */
 
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { photoInputProps } from '../../../lib/cameraCapture';
 import { useStore } from '../../../store';
 import { supabase, getActiveLocationSync, getLocationId } from '../../../lib/supabase';
@@ -33,6 +37,7 @@ import { useSiteStockContext } from '../../../lib/stock/siteContext';
 import { stockTaxWords, purchaseRateDec } from '../../../lib/stock/stockRegion';
 import { knownCode } from '../../../lib/stock/siteMoney';
 
+const SCAN_WORDS = 'Snap or upload an invoice or delivery note. It is read for you, you check it, then it updates stock and costs.';
 const field = { width: '100%', background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 6, padding: '8px 10px', fontSize:16, outline: 'none', boxSizing: 'border-box' };
 const lbl = { display: 'block', fontSize:15, fontWeight: 700, color: 'var(--t3)', marginBottom: 5 };
 
@@ -50,7 +55,7 @@ const guessMatch = (line, cands) => matchScannedLine(line, cands).match?.item ||
 // v5.11.89 (multi site stock Drop 1): siteId is the picker's site (the signed in venue for a one site
 // company). Another site's invoice is worked out on THAT site's tax rates (siteContext.js), never the
 // signed in venue's: their ids never match and every line would post at 0% VAT.
-export default function InvoicesSite({ siteId = null } = {}) {
+export default function InvoicesSite({ siteId = null, inTab = false, from = null, onPosted = null } = {}) {
   const showToast = useStore(s => s.showToast);
   const { taxRates } = useSiteStockContext(siteId);
   // 5.12.57: this site's money (its own currency, not the signed in venue's), in place of the imports.
@@ -72,6 +77,7 @@ export default function InvoicesSite({ siteId = null } = {}) {
   const [suppliers, setSuppliers] = useState([]);
   const [items, setItems] = useState([]);
   const [history, setHistory] = useState([]);
+  const [ready, setReady] = useState(false);              // the suppliers and items are in: a file can be matched
   const [scanning, setScanning] = useState(false);
   const [review, setReview] = useState(null);   // { header, lines }
   const [posting, setPosting] = useState(false);
@@ -96,7 +102,7 @@ export default function InvoicesSite({ siteId = null } = {}) {
       fetchSuppliers(loc), fetchInventoryItems(loc), fetchInvoices(loc),
       areasOn ? fetchAreas(loc) : Promise.resolve({ data: [] }),
     ]);
-    setSuppliers(s || []); setItems(it || []); setHistory(h || []);
+    setSuppliers(s || []); setItems(it || []); setHistory(h || []); setReady(true);
     setAreas(areaRes.data || []); setLandArea((areaRes.data || []).find(a => a.isReceiving)?.id || '');
     // 5.12.73: bills the 15 minute job sent (or could not) show their mark here too, not only
     // the ones pushed from this screen in this visit.
@@ -126,6 +132,11 @@ export default function InvoicesSite({ siteId = null } = {}) {
   const onFile = (e) => {
     const f = e.target.files?.[0];
     if (!f) return;
+    readFile(f);
+    e.target.value = '';
+  };
+  // inboxId: the file came from the invoice inbox, which is marked Posted when this invoice is
+  const readFile = (f, inboxId = null) => {
     setPendingFile(f);
     const reader = new FileReader();
     reader.onload = async () => {
@@ -139,7 +150,7 @@ export default function InvoicesSite({ siteId = null } = {}) {
       const cands = candidatesFor(items, sup?.id || null);
       setReview({
         // v5.11.79: this invoice's own id, made once per scan, so a retry after a lost answer is a repeat, never a second posting
-        header: { clientId: newUuid(), supplierId: sup?.id || '', supplierName: data.supplier_name, invoiceNumber: data.invoice_number || '', invoiceDate: data.invoice_date || '', subtotal: data.subtotal, tax: data.tax, total: data.total, ocrConfidence: data.confidence != null ? Math.round(Number(data.confidence) * 100) : null, rawJson: data },
+        header: { clientId: newUuid(), ...(inboxId ? { inboxId } : {}), supplierId: sup?.id || '', supplierName: data.supplier_name, invoiceNumber: data.invoice_number || '', invoiceDate: data.invoice_date || '', subtotal: data.subtotal, tax: data.tax, total: data.total, ocrConfidence: data.confidence != null ? Math.round(Number(data.confidence) * 100) : null, rawJson: data },
         lines: (data.lines || []).map(l => {
           const m = guessMatch(l, cands);
           return { matchedItemId: m?.id || '', description: l.description || '', qty: Number(l.qty) || 0, unit: l.unit || (m?.baseUnit) || 'each', unitPrice: Number(l.unit_price) || 0, lineTotal: l.line_total != null ? Number(l.line_total) : null, purchaseTaxRateId: tw.keptInCost ? '' : (m?.purchaseTaxRateId || ''), priceIncludesTax: false, ...(tw.keptInCost ? { taxPct: '' } : {}) };
@@ -147,8 +158,16 @@ export default function InvoicesSite({ siteId = null } = {}) {
       });
     };
     reader.readAsDataURL(f);
-    e.target.value = '';
   };
+  // 5.12.318: Post on an inbox file reads it here at once, when the suppliers and items are in (it used to open
+  // this tab empty, and the same file had to be picked again).
+  const fromRef = useRef(false);
+  useEffect(() => {
+    if (!from?.file || !ready || fromRef.current) return;
+    fromRef.current = true;
+    readFile(from.file, from.inboxId || null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [from, ready]);
 
   const itemById = useCallback((id) => items.find(i => i.id === id), [items]);
   const updLine = (i, k, v) => setReview(r => ({ ...r, lines: r.lines.map((l, j) => j === i ? { ...l, [k]: v } : l) }));
@@ -218,6 +237,7 @@ export default function InvoicesSite({ siteId = null } = {}) {
     if (error) { showToast?.(error.message, 'error'); return; }
     showToast?.(text || `Posted invoice, ${matched.length} line${matched.length === 1 ? '' : 's'} received`, 'success');
     setReview(null); setPendingFile(null); await reload();
+    onPosted?.();
   };
 
   const supplierNameOf = useCallback((inv) => suppliers.find(s => s.id === inv.supplierId)?.name || '', [suppliers]);
@@ -254,11 +274,8 @@ export default function InvoicesSite({ siteId = null } = {}) {
   ], [supplierNameOf, xeroOn, xeroPush, venueTz, cur]);
 
   return (
-    <div style={{ height: '100%', overflowY: 'auto', background: 'var(--bg0)', padding: '28px 32px 48px', boxSizing: 'border-box' }}>
-      <PageHeader
-        title="Supplier invoices"
-        subtitle="Snap or upload an invoice or delivery note. It is read for you, you check it, then it updates stock and costs."
-      />
+    <div style={inTab ? undefined : { height: '100%', overflowY: 'auto', background: 'var(--bg0)', padding: '28px 32px 48px', boxSizing: 'border-box' }}>
+      {inTab ? <div style={{ fontSize: 17, color: 'var(--t2)', marginBottom: 14 }}>{SCAN_WORDS}</div> : <PageHeader title="Supplier invoices" subtitle={SCAN_WORDS} />}
 
       {!review && (
         <label style={{ display: 'inline-flex', alignItems: 'center', gap: 10, padding: '11px 18px', borderRadius: 12, background: 'var(--acc)', color: '#0b0c10', fontSize:17, fontWeight: 700, cursor: scanning ? 'default' : 'pointer', opacity: scanning ? 0.6 : 1 }}>

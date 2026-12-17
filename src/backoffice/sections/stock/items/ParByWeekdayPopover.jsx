@@ -40,7 +40,7 @@ export default function ParByWeekdayPopover({ item, site, onSave, onClose, onSug
     onClose?.();
   };
   return (
-    <Modal title={`Par by day: ${item?.name || ''}`} sub={`At ${site?.name || 'this site'}. The par for the delivery day wins on the Order pad.`} onClose={onClose} width={480}
+    <Modal title={`Par by day: ${item?.name || ''}`} sub={site?.name ? `At ${site.name}. The par for the delivery day wins on the Order pad.` : 'The par for the delivery day wins on the Order pad.'} onClose={onClose} width={480}
       footer={<><Btn onClick={onClose}>Cancel</Btn><span style={{ marginLeft: 'auto' }} /><Btn kind="primary" disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save'}</Btn></>}>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
         {DAYS.map(([d, name]) => (
