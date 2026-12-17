@@ -32,7 +32,7 @@ import { ALLERGENS } from '../../../data/seed';
 import { DIET_TAGS, toggleDietTag } from '../../../lib/dietary';
 import { categoryTree, categoryPath, priceInput, price2, defaultFor, noPriceWords } from '../../../lib/msm/msmGrid';
 import {
-  productUpdate, newProductChanges, newCategoryChange, siteActiveChange, sitePriceChange,
+  productUpdate, newProductChanges, newCategoryChange, categoryTwin, siteActiveChange, sitePriceChange,
   removeProductChange, restoreProductChange, taxChoices, productProblems, renameFields,
 } from '../../../lib/msm/msmEdit';
 import * as groupEdit from '../../../lib/msm/msmGroupEdit';
@@ -380,6 +380,11 @@ export default function MsmProductSheet({ live, eff, ix, sites, ctx, stage, edit
   };
   const picked = (form.modifier_groups || []).map(gidOf).filter(Boolean);
   const dirty = !!newCat || JSON.stringify(form) !== JSON.stringify(startForm) || JSON.stringify(siteForm) !== JSON.stringify(startSites);
+  // The category of that name already in that place: one press puts the product in it.
+  const sameName = newCat ? categoryTwin(eff, newCat.label, newCat.parent_id || null) : null;
+  const catTwin = sameName && !sameName.archived ? sameName : null;
+  // Why it cannot be added, beside the button. Not while a new product is still being filled in.
+  const whyHere = dirty && !!plan.words && (!create || !!newCat);
   const usedAsOption = p ? groupEdit.optionsUsingProduct(ctx, p.id) : [];
   const subChanged = !!p && usedAsOption.length > 0 && (form.name !== startForm.name || form.default_price !== startForm.default_price);
   const isSizeForm = !!form.parent_product_id;
@@ -432,8 +437,11 @@ export default function MsmProductSheet({ live, eff, ix, sites, ctx, stage, edit
       sub={create ? 'Goes into the draft. It reaches the POS when the draft is published, now or at a time you choose.' : `${categoryPath(ix, p.category_id) || (isSub ? 'Sub item' : 'No category')}${p.archived ? ' · removed' : ''}`}
       footer={editable ? (
         <>
+          {/* 5.12.320: why it cannot be added, beside the button. It was only at the foot of a long sheet, while the
+              button said "No changes yet" (a new category with the name of one that was already there). */}
+          {whyHere && <div style={{ flexBasis: '100%' }} data-testid="msm-product-why-not"><Notice tone="bad">{plan.words}</Notice></div>}
           <Btn kind="primary" disabled={sheetSaveBlocked({ saving, problems: create && problems.length > 0, words: plan.words, changes: plan.changes.length, create, ready, salesReading: sales === undefined })} onClick={save} data-testid="msm-product-save">
-            {saving ? 'Adding…' : create ? 'Add to draft' : plan.changes.length ? `Add to draft: ${draftCount(plan.changes, eff).words}` : 'No changes yet'}
+            {saving ? 'Adding…' : create ? 'Add to draft' : plan.changes.length ? `Add to draft: ${draftCount(plan.changes, eff).words}` : whyHere ? 'Cannot be added yet' : 'No changes yet'}
           </Btn>
           <Btn onClick={onClose}>Cancel</Btn>
           <div style={{ flex: 1 }} />
@@ -505,6 +513,12 @@ export default function MsmProductSheet({ live, eff, ix, sites, ctx, stage, edit
                     </select>
                     <div style={{ ...ui.sub, fontSize:15, marginBottom: 6 }}>Its tickets go to the same printers and kitchen screens as that category, at every site.</div>
                   </>
+                )}
+                {catTwin && (
+                  <div style={{ marginBottom: 6 }}>
+                    <div style={{ ...ui.sub, fontSize: 15, marginBottom: 6 }}>{categoryPath(ix, catTwin.id) || catTwin.label} is already there.</div>
+                    <Btn small kind="soft" data-testid="msm-use-that-category" onClick={() => { set('category_id', catTwin.id); setNewCat(null); }}>Put it in {catTwin.label}</Btn>
+                  </div>
                 )}
                 <Btn small kind="link" onClick={() => setNewCat(null)}>Use an existing category</Btn>
               </div>
@@ -893,7 +907,7 @@ export default function MsmProductSheet({ live, eff, ix, sites, ctx, stage, edit
 
       {editable && dirty && (
         <div style={{ display: 'grid', gap: 10, marginTop: 16 }}>
-          {plan.words ? <Notice tone="bad">{plan.words}</Notice> : <SummaryBox lines={lines} empty={<div style={ui.sub}>{plan.changes.length ? 'These changes go into the draft.' : 'Nothing changed yet.'}</div>} />}
+          {plan.words ? (whyHere ? null : <Notice tone="bad">{plan.words}</Notice>) : <SummaryBox lines={lines} empty={<div style={ui.sub}>{plan.changes.length ? 'These changes go into the draft.' : 'Nothing changed yet.'}</div>} />}
           {!plan.words && <ConfirmTicks risks={risks} ticked={ticked} onChange={setTicked} />}
           {sales === undefined && <div style={ui.sub}>Checking last week's sales, a few seconds.</div>}
         </div>
