@@ -34,7 +34,7 @@ flowchart TB
   subgraph Ext["External services"]
     STRIPE["Stripe"]
     RYFT["Ryft"]
-    HUBRISE["HubRise (3PO in)"]
+    URBANPIPER["UrbanPiper (3PO in)"]
     STUART["Stuart (courier)"]
     RESEND["Resend (email)"]
     TWILIO["Twilio (SMS)"]
@@ -51,7 +51,7 @@ flowchart TB
   SPA --> ST
   EF --> OPS & PLAT
   EF --> STRIPE & RYFT & STUART & RESEND & TWILIO
-  HUBRISE -->|inbound webhook| EF
+  URBANPIPER -->|inbound webhook| EF
   STUART -->|status webhook| EF
   STRIPE & RYFT -->|payment webhook| EF
   SPA --> MAPBOX
@@ -85,7 +85,7 @@ sequenceDiagram
   participant EF as Edge Functions
   participant DB as Ops DB
   participant PAY as Stripe/Ryft
-  participant COUR as Stuart / HubRise
+  participant COUR as Stuart
 
   C->>SPA: Build order (menu, mods, address)
   SPA->>EF: quote (delivery) — address→geocode→courier price
@@ -117,7 +117,7 @@ flowchart TB
   end
   subgraph Data["Postgres"]
     RLS["RLS-protected operational tables<br/>(filtered by location_id)"]
-    SR["Service-role-only tables<br/>(delivery, hubrise, workforce PII)<br/>RLS on · no client policies"]
+    SR["Service-role-only tables<br/>(delivery, urbanpiper, workforce PII)<br/>RLS on · no client policies"]
   end
   UI -->|JWT| RT1 --> RLS
   UI -->|JWT| RA --> SR & RLS
@@ -125,7 +125,7 @@ flowchart TB
   UI -. blocked .-x SR
 ```
 
-*Secrets (Stripe/Ryft/Twilio/Resend/Stuart/HubRise) and per-tenant courier credentials live behind
+*Secrets (Stripe/Ryft/Twilio/Resend/Stuart/UrbanPiper) and per-tenant courier credentials live behind
 the edge tier and are never returned to the browser.*
 
 ---
@@ -138,8 +138,8 @@ flowchart LR
   MODE -->|self| KITCHEN["Fires to POS/KDS<br/>venue delivers"]
   MODE -->|courier| BACKEND{dispatch_backend}
   BACKEND -->|stuart| STUART["Stuart — per-location account<br/>quote · schedule · dispatch · track"]
-  BACKEND -.->|uber_api / hubrise_bridge<br/>(parked)| PARKED["Retired/parked seam"]
-  INBOUND["Deliveroo / Uber Eats / Just Eat"] -->|HubRise webhook| HUB["Inbound 3PO orders<br/>→ Orders Hub + KDS"]
+  BACKEND -.->|uber_api / hubrise_bridge<br/>(retired)| PARKED["Retired seam (old rows only)"]
+  INBOUND["Deliveroo / Uber Eats / Just Eat / DoorDash / Grubhub"] -->|UrbanPiper webhook| HUB["Inbound 3PO orders<br/>→ Orders Hub + KDS"]
 ```
 
 ---

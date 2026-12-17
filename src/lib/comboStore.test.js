@@ -130,7 +130,7 @@ test('kitchen: the Combo\'s own line reaches no ticket, docket, sticker or notic
   // The table moved notice.
   assert.match(action('transferTable', 'setActiveTableId'), /const sentItems = fromItems\.filter\(i => i\.status === 'sent' && !i\.voided && !i\.noKitchen\);/);
   // An order sent again from Orders (the channel path), its fallback centre included.
-  const route = between('  routeKioskOrderPrints: async', '\n  printHubriseReceipt: async');
+  const route = between('  routeKioskOrderPrints: async', '\n  printDeliveryAppReceipt: async');
   assert.match(route, /order\.items\.forEach\(item => \{[\s\S]{0,400}if \(item\?\.noKitchen\) return;/);
   assert.match(route, /const unrouted = order\.items\.filter\(it => !it\?\.noKitchen && /);
 });

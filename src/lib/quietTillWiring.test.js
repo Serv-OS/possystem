@@ -39,7 +39,7 @@ const between = (s, from, to) => {
 const codeOf = (s) => s.split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n');
 
 const STORE = read('store/index.js');
-const ROUTE = between(STORE, 'routeKioskOrderPrints: async', '\n  printHubriseReceipt: async');
+const ROUTE = between(STORE, 'routeKioskOrderPrints: async', '\n  printDeliveryAppReceipt: async');
 const CODE = codeOf(ROUTE);
 const CLAIM_END = ".select('ref, type');";
 const TOAST_CALL = /\bshow(?:Delayed)?Toast\s*(?:\?\.)?\(/g;
@@ -75,7 +75,7 @@ test('every message the action can raise, listed: seven, each one a problem, and
   // After the claim, each with its words and its type as written.
   const kept = [
     // One of the two toasts on a line that had no kitchen screen: a delivery app item that is not in our menu.
-    "showToast?.(`${srcLabel} ${order.ref}: ${unknown.length} item(s) not in our menu (${unknown.map(i => i.name).join(', ')}), sent to the default ${activeWord('centre')}. ${order.source === 'hubrise' ? 'Re-push the HubRise catalog.' : 'Send the menu again from the Back Office.'}`, 'warning');",
+    "showToast?.(`${srcLabel} ${order.ref}: ${unknown.length} item(s) not in our menu (${unknown.map(i => i.name).join(', ')}), sent to the default ${activeWord('centre')}. Send the menu again from the Back Office.`, 'warning');",
     "useStore.getState().showToast?.(`${order.ref} did NOT reach the kitchen screen \u2014 ${kdsErr.message}`, 'error');",
     "showToast?.(`${srcLabel} ${order.ref} did not print: ${reason}`, 'error');",
     // The order type fallback warning.

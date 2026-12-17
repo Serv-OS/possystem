@@ -68,7 +68,7 @@ schemas for workforce (`wf_*`), operations/HACCP, delivery (`courier_deliveries`
 | Backend | Supabase: Postgres + RLS, Realtime, Storage, Auth, Edge Functions (Deno/TypeScript) |
 | Payments | Stripe Terminal + Stripe Checkout; Ryft (dual processor) |
 | Email / SMS | Resend (email), Twilio (SMS) via edge functions |
-| Delivery | Stuart (own courier, per-location); HubRise (inbound aggregators) |
+| Delivery | Stuart (own courier, per-location); UrbanPiper (inbound aggregators; replaced HubRise) |
 | Address | Mapbox (autocomplete + POI), postcodes.io (free postcode geocode) |
 | AI | Anthropic Claude API via Vercel serverless proxy |
 | Mobile | Android WebView (Sunmi), self-updating sideloaded APK |
@@ -83,7 +83,7 @@ See [TECH_STACK.md](TECH_STACK.md) for the full vendor register.
 
 - **Tenant key:** `location_id` on every operational row; `company_id`/org for higher-level grouping.
 - **Isolation enforcement (defence in depth):**
-  1. **Postgres RLS** — operational tables enable RLS; sensitive tables (delivery, HubRise, workforce
+  1. **Postgres RLS** — operational tables enable RLS; sensitive tables (delivery, UrbanPiper, workforce
      PII) are **service-role-only** (RLS on, no client policies) and reachable only through edge
      functions.
   2. **Edge-function authorisation** — `requireToken` (any authenticated/anon session) for
@@ -105,7 +105,7 @@ See [TECH_STACK.md](TECH_STACK.md) for the full vendor register.
 |---|---|---|---|
 | **Stripe** | Out | Terminal SDK + Checkout + webhooks | Card-present + online; refunds |
 | **Ryft** | Out | API + webhooks | Second processor behind a `processor` seam; disputes |
-| **HubRise** | **In** | Webhook (HMAC, idempotent on `event_id`) + catalog/86 push | Deliveroo / Uber Eats / Just Eat inbound orders |
+| **UrbanPiper** | **In** | Webhook (secret header, idempotent on the event) + menu/86 push | Deliveroo / Uber Eats / Just Eat (UK), DoorDash / Uber Eats / Grubhub (US) inbound orders. HubRise did this until it was removed. |
 | **Stuart** | Out | OAuth2; live pricing → dispatch → status; webhook (`?key=`) + server-side polling fallback | Per-location accounts; scheduled pickup; secrets never in the browser |
 | **Resend** | Out | Edge function (`send-receipt`) + message-template merge | Receipts, confirmations, e-sign |
 | **Twilio** | Out | Edge function (`send-sms`) | OTP, receipts, tracking, waitlist, marketing |

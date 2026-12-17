@@ -28,7 +28,7 @@ const LONG_DASH = new RegExp('[' + String.fromCharCode(0x2013, 0x2014) + ']');
 const SCREENS = {
   UberDirect: '../backoffice/sections/UberDirect.jsx',
   DeliveriesBoard: '../backoffice/sections/DeliveriesBoard.jsx',
-  HubRise: '../backoffice/sections/HubRise.jsx',
+  DeliveryApps: '../backoffice/sections/DeliveryApps.jsx',   // 3rd Party orders (was HubRise.jsx)
   CateringSettings: '../backoffice/sections/CateringSettings.jsx',
   OnlineOrdering: '../backoffice/sections/OnlineOrdering.jsx',
 };
@@ -77,15 +77,14 @@ test('Deliveries (live): a US venue sees the heading and the one line, and the b
   assert.ok(src.indexOf('if (usVenue) {') < src.indexOf("if (rows === null) return"));
 });
 
-test('HubRise: a US venue reads "your delivery apps", never Deliveroo, Uber Eats or Just Eat', () => {
-  const src = read(SCREENS.HubRise);
+test('3rd Party orders: a US venue reads the US delivery apps, never Deliveroo or Just Eat', () => {
+  const src = read(SCREENS.DeliveryApps);
   const usLines = src.split('\n').filter((l) => l.includes('usVenue') || l.trim().startsWith('? \''));
   assert.ok(usLines.length >= 2);
   const usCopy = usLines.join('\n');
   // UrbanPiper Stage 4: the header names the US apps UrbanPiper brings (Uber Eats runs in the US
   // too; HubRise never did, which is why the old words said "your delivery apps").
   assert.match(usCopy, /Take DoorDash, Uber Eats and Grubhub orders straight into the Orders Hub/);
-  assert.match(usCopy, /a per-menu tier for one delivery app/);
   // The US words name no UK only app.
   for (const l of usLines) {
     const usWords = l.replace(/: '[^']*'/g, '');   // drop the UK branch of a ternary
@@ -131,9 +130,8 @@ test('a UK venue reads the Stuart words exactly as before', () => {
   assert.ok(ud.includes("Quote the delivery fee from the customer's address at order time, surcharge it under your policy, and dispatch a Stuart courier with live tracking. Used identically across POS, online and catering."));
   assert.ok(ud.includes("['uber', 'car', 'Stuart courier', \"A Stuart courier is dispatched automatically with a live price + ETA and a tracking link. Connect this venue's Stuart account below.\"],"));
   assert.ok(ud.includes("<h2 style={S.h2}>{form.stuart_connected ? '✓ This venue is connected to Stuart' : 'Connect this venue to Stuart'}</h2>"));
-  const hr = read(SCREENS.HubRise);
+  const hr = read(SCREENS.DeliveryApps);
   // UrbanPiper Stage 4: the page header talks about the delivery apps, not HubRise.
   assert.ok(hr.includes("'Take Deliveroo, Uber Eats and Just Eat orders straight into the Orders Hub and the kitchen, send them your menu, and keep sold out items in step. Each order tells the app how it is going as staff move it on.'"));
-  assert.ok(hr.includes("'a per-menu “Deliveroo +0.50” tier'"));
   assert.ok(read(SCREENS.DeliveriesBoard).includes("Couriers dispatched for delivery orders. Status updates live from the courier."));
 });

@@ -7,7 +7,7 @@
 // have landed per-payment fees — the margin after what Adyen charges us.
 //
 // HONESTY RULES, deliberately visible in the UI:
-//   · SaaS (v5.7.4): itemized per venue — plan fee + extra devices + HubRise —
+//   · SaaS (v5.7.4): itemized per venue — plan fee + extra devices + Delivery apps —
 //     from the server catalog, with quiet advisory notes where the volume band
 //     or device count disagrees with the chosen plan. A venue on Free at 0 is
 //     a legitimately configured state, not a warning.
@@ -92,12 +92,17 @@ const PLAN_ORDER = ['starter', 'growth', 'scale', 'free'];
 const CUR_ORDER = ['GBP', 'USD'];
 const sortCurrencies = (keys) => [...keys].sort((a, b) => (CUR_ORDER.indexOf(a) + 1 || 99) - (CUR_ORDER.indexOf(b) + 1 || 99) || a.localeCompare(b));
 
+// The Delivery apps add on (was the HubRise add on): the server's new names, or the old ones
+// while a server from before is still deployed.
+const appsOn = (s) => !!(s?.delivery_apps ?? s?.hubrise);
+const appsFee = (s) => Number(s?.delivery_apps_fee ?? s?.hubrise_fee ?? 0) || 0;
+
 function saasBreakdown(s, planLabel) {
   if (!s) return null;
   const cur = s.currency || 'GBP';
   const parts = [`${s.plan_label || planLabel(s.plan, cur)} plan${s.plan_fee != null ? ` ${major(s.plan_fee, cur)}` : ''}`];
   if (s.extra_devices > 0) parts.push(`${s.extra_devices} extra device${s.extra_devices === 1 ? '' : 's'} ${major(s.device_fee, cur)}${s.device_price_to_confirm ? ' (price to confirm)' : ''}`);
-  if (s.hubrise) parts.push(`HubRise ${major(s.hubrise_fee, cur)}`);
+  if (appsOn(s)) parts.push(`Delivery apps ${major(appsFee(s), cur)}`);
   if (s.stale) parts.push('stored fee differs from plan pricing, re-save the venue in Processing');
   return parts.join(' · ');
 }
@@ -158,7 +163,7 @@ export default function AdminRevenue() {
       ...TIERS.flatMap(t => [`${t.label} count`, `${t.label} volume`, `${t.label} commission`]),
       'Unclassified count', 'Unclassified volume',
       'Commission total', 'Processor fees (where known)', 'Margin (where known)',
-      'SaaS plan', 'SaaS plan fee', 'SaaS extra devices', 'SaaS device fee', 'SaaS HubRise', 'SaaS HubRise fee', 'SaaS total', 'Platform revenue',
+      'SaaS plan', 'SaaS plan fee', 'SaaS extra devices', 'SaaS device fee', 'SaaS Delivery apps', 'SaaS Delivery apps fee', 'SaaS total', 'Platform revenue',
     ];
     const lines = [header.map(esc).join(',')];
     for (const r of rows) {
@@ -178,8 +183,8 @@ export default function AdminRevenue() {
         r.saas?.plan_fee == null ? '' : Number(r.saas.plan_fee).toFixed(2),
         r.saas?.extra_devices ?? '',
         r.saas == null ? '' : Number(r.saas.device_fee || 0).toFixed(2),
-        r.saas == null ? '' : (r.saas.hubrise ? 'yes' : 'no'),
-        r.saas == null ? '' : Number(r.saas.hubrise_fee || 0).toFixed(2),
+        r.saas == null ? '' : (appsOn(r.saas) ? 'yes' : 'no'),
+        r.saas == null ? '' : appsFee(r.saas).toFixed(2),
         r.saas_fee_minor == null ? '' : p2(r.saas_fee_minor),
         p2(r.revenue_minor),
       ].map(esc).join(','));
@@ -192,8 +197,8 @@ export default function AdminRevenue() {
         s?.plan_fee == null ? '' : Number(s.plan_fee).toFixed(2),
         s?.extra_devices ?? '',
         s == null ? '' : Number(s.device_fee || 0).toFixed(2),
-        s == null ? '' : (s.hubrise ? 'yes' : 'no'),
-        s == null ? '' : Number(s.hubrise_fee || 0).toFixed(2),
+        s == null ? '' : (appsOn(s) ? 'yes' : 'no'),
+        s == null ? '' : appsFee(s).toFixed(2),
         (Number(u.monthly_fee) || 0).toFixed(2),
         (Number(u.monthly_fee) || 0).toFixed(2),
       ].map(esc).join(','));
@@ -278,7 +283,7 @@ export default function AdminRevenue() {
           )}
           {saas.typed === false && (
             <div style={S.note}>
-              SaaS plan details (extra devices and the HubRise add-on) are not stored yet: apply migration 20260822_saas_plans.sql on the Ops database.
+              SaaS plan details (extra devices and the Delivery apps add on) are not stored yet: apply migration 20260822_saas_plans.sql on the Ops database.
               Until then the SaaS column shows each venue's stored monthly fee without the breakdown.
             </div>
           )}
@@ -360,7 +365,7 @@ export default function AdminRevenue() {
                       <td style={{ ...S.td, color: r.saas_fee_minor ? 'var(--t2)' : 'var(--t4)' }}
                         title={r.saas ? saasBreakdown(r.saas, planLabel) : (r.saas_plan ? `Plan: ${r.saas_plan}` : 'No subscription mapped to this venue')}>
                         {r.saas_fee_minor == null ? '—' : money(r.saas_fee_minor, r.saas_currency || rcur)}
-                        {r.saas && (r.saas.extra_devices > 0 || r.saas.hubrise) && (
+                        {r.saas && (r.saas.extra_devices > 0 || appsOn(r.saas)) && (
                           <div style={{ fontSize: 10, color: 'var(--t4)', whiteSpace: 'nowrap' }}>{saasBreakdown(r.saas, planLabel)}</div>
                         )}
                       </td>

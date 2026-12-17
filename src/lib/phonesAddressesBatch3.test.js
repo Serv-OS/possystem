@@ -18,7 +18,6 @@ import fs from 'node:fs';
 
 import { toE164 as sharedToE164 } from '../../supabase/functions/_shared/regionPack.js';
 import { toE164 as manifestToE164, buildManifest } from './delivery/manifest.js';
-import { buildHubriseOrder } from './delivery/hubriseOrder.js';
 import { buildStorePayload, US_STATES } from '../../supabase/functions/_shared/adyenStorePayload.js';
 import { getDefaultTemplate, orderReadyDefaultSms } from '../../supabase/functions/_shared/message-types.ts';
 
@@ -59,15 +58,6 @@ test('buildManifest reads both phones with the quote currency (a US venue quotes
   }
   const uk = buildManifest({ order: { ref: 'R1', items: [], customer: { phone: UK_TYPED } }, quote: { currency: 'GBP' }, pickup: {} });
   assert.equal(uk.dropoff.phone, UK_E164);
-});
-
-test('buildHubriseOrder reads the customer phone with the order currency', () => {
-  for (const raw of US_TYPED) {
-    const b = buildHubriseOrder({ order: { ref: 'R1', items: [], customer: { name: 'Sam', phone: raw } }, quote: {}, currency: 'USD' });
-    assert.equal(b.customer.phone, US_E164, raw);
-  }
-  const uk = buildHubriseOrder({ order: { ref: 'R1', items: [], customer: { phone: UK_TYPED } }, quote: {} });
-  assert.equal(uk.customer.phone, UK_E164);
 });
 
 test('the browser reader (dispatch.js tracking text) follows the active venue', () => {

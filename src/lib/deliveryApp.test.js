@@ -5,13 +5,13 @@
 // (the store, the screens, the edge function) is read as text.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import fs, { readFileSync } from 'node:fs';
 
 import {
   DELIVERY_APP_SOURCE, DELIVERY_APP_SOURCES, isDeliveryAppSource, isDeliveryAppOrder, providerOf,
   deliveryProvider, channelCheckId, deliveryAppFallbackName, deliveryAppName,
 } from '../../supabase/functions/_shared/deliveryApp.js';
-import { createDeliveryAppPush, URBANPIPER_FUNCTIONS, urbanpiperConnectedKey } from './deliveryAppRouter.js';
+import { createDeliveryAppPush, URBANPIPER_FUNCTIONS, urbanpiperConnectedKey, DELIVERY_PROVIDERS } from './deliveryAppRouter.js';
 import { autoRoutable, noticeLines } from './channelRouteGate.js';
 import { fallbackTypeForChannel, applyQueueLookup, parseLegacyTicket, kdsTypeKey, buildTicketMeta, CHANNEL_SOURCE } from './kds/kdsTicket.js';
 import { stickerHeader, stickerHeadline } from './itemSticker.js';
@@ -78,38 +78,25 @@ test('the name when there is no platform name: HubRise as before, Delivery app f
 
 // ── the push router ──────────────────────────────────────────────────────────
 
-function fakeRouter({ hubriseOn = false, upOn = false, failUp = false } = {}) {
+function fakeRouter({ upOn = false, failUp = false } = {}) {
   const calls = [];
   const store = new Map();
   if (upOn) store.set(urbanpiperConnectedKey('loc-1'), '1');
-  const hubrise = {
-    pushStatus: (...a) => { calls.push(['hubrise.status', ...a]); return Promise.resolve({ ok: true }); },
-    pushStock: (...a) => { calls.push(['hubrise.stock', ...a]); return Promise.resolve({ ok: true }); },
-    resyncStock: (...a) => { calls.push(['hubrise.resync', ...a]); return Promise.resolve({ ok: true }); },
-    pushCatalog: (...a) => { calls.push(['hubrise.menu', ...a]); return Promise.resolve({ ok: true }); },
-    isConnected: (loc) => hubriseOn && loc === 'loc-1',
-    isAutoReceipt: () => true,
-  };
   const invoke = (fn, body) => {
     calls.push(['invoke', fn, body]);
     return failUp ? Promise.reject(new Error('Function not found')) : Promise.resolve({ ok: true });
   };
   const storage = { get: (k) => (store.has(k) ? store.get(k) : null), set: (k, v) => store.set(k, v) };
-  return { calls, store, r: createDeliveryAppPush({ invoke, hubrise, storage, getLocation: () => 'loc-device' }) };
+  return { calls, store, r: createDeliveryAppPush({ invoke, storage, getLocation: () => 'loc-device' }) };
 }
 
-test('router: a HubRise order status goes to the HubRise wrapper with exactly the arguments it always had', async () => {
-  const { calls, r } = fakeRouter();
-  await r.pushOrderStatus(HR, 'accept', { locationId: 'loc-1' });
-  await r.pushOrderStatus(HR, 'accept', { locationId: 'loc-1', delay_minutes: 10 });
-  await r.pushOrderStatus(HR, 'cancel', { locationId: 'loc-1', reason: 'Voided: x' });
-  await r.pushOrderStatus(HR, 'ready');   // no venue given: this device's
-  assert.deepEqual(calls, [
-    ['hubrise.status', 'loc-1', HR.ref, 'accept', {}],
-    ['hubrise.status', 'loc-1', HR.ref, 'accept', { delay_minutes: 10 }],
-    ['hubrise.status', 'loc-1', HR.ref, 'cancel', { reason: 'Voided: x' }],
-    ['hubrise.status', 'loc-device', HR.ref, 'ready', {}],
-  ]);
+test('router: an old HubRise order pushes nothing (HubRise is gone; the order is history only)', async () => {
+  const { calls, r } = fakeRouter({ upOn: true });
+  assert.equal(await r.pushOrderStatus(HR, 'accept', { locationId: 'loc-1' }), null);
+  assert.equal(await r.pushOrderStatus(HR, 'cancel', { locationId: 'loc-1', reason: 'Voided: x' }), null);
+  assert.equal(await r.pushOrderStatus(HR, 'ready'), null);
+  assert.deepEqual(calls, []);
+  assert.deepEqual([...DELIVERY_PROVIDERS], ['urbanpiper']);
 });
 
 test('router: an UrbanPiper order status goes to urbanpiper-order-status; an unknown pipe pushes nothing', async () => {
@@ -125,28 +112,22 @@ test('router: an UrbanPiper order status goes to urbanpiper-order-status; an unk
   assert.equal(calls.length, 2);
 });
 
-test('router: stock, resync and menu go to every connected pipe; one failing never stops the other', async () => {
-  const both = fakeRouter({ hubriseOn: true, upOn: true, failUp: true });
-  assert.deepEqual(both.r.connectedProviders('loc-1'), ['hubrise', 'urbanpiper']);
-  assert.equal(both.r.isDeliveryAppConnected('loc-1'), true);
-  const res = await both.r.pushStock('loc-1', [{ itemId: 'i1', is86: true }]);
-  assert.deepEqual(res.map((x) => [x.provider, x.ok]), [['hubrise', true], ['urbanpiper', false]]);
-  assert.equal(res[1].error, 'Function not found', 'a function not deployed yet settles quietly');
-  await both.r.resyncStock('loc-1');
-  await both.r.pushMenu('loc-1');
-  assert.deepEqual(both.calls, [
-    ['hubrise.stock', 'loc-1', [{ itemId: 'i1', is86: true }]],
+test('router: stock, resync and menu go to the connected pipe; a failure settles quietly', async () => {
+  const up = fakeRouter({ upOn: true, failUp: true });
+  assert.deepEqual(up.r.connectedProviders('loc-1'), ['urbanpiper']);
+  assert.equal(up.r.isDeliveryAppConnected('loc-1'), true);
+  const res = await up.r.pushStock('loc-1', [{ itemId: 'i1', is86: true }]);
+  assert.deepEqual(res.map((x) => [x.provider, x.ok]), [['urbanpiper', false]]);
+  assert.equal(res[0].error, 'Function not found', 'a function not deployed yet settles quietly');
+  await up.r.resyncStock('loc-1');
+  await up.r.pushMenu('loc-1');
+  assert.deepEqual(up.calls, [
     // Stage 4: the POS shape [{ itemId, is86 }] goes up in the SERVER API shape [{ id, available }].
     ['invoke', 'urbanpiper-stock-push', { ops_location_id: 'loc-1', changes: [{ id: 'i1', available: false }] }],
-    ['hubrise.resync', 'loc-1'],
     ['invoke', 'urbanpiper-stock-push', { ops_location_id: 'loc-1', full: true }],
-    ['hubrise.menu', 'loc-1'],
     ['invoke', 'urbanpiper-menu-push', { ops_location_id: 'loc-1' }],
   ]);
-  // HubRise only: exactly the one HubRise push as before.
-  const hr = fakeRouter({ hubriseOn: true });
-  await hr.r.pushStock('loc-1', [{ itemId: 'i1', is86: false }]);
-  assert.deepEqual(hr.calls, [['hubrise.stock', 'loc-1', [{ itemId: 'i1', is86: false }]]]);
+  const both = up;
   // Nothing connected (or no venue): nothing is sent.
   const none = fakeRouter();
   assert.equal(none.r.isDeliveryAppConnected('loc-1'), false);
@@ -155,17 +136,17 @@ test('router: stock, resync and menu go to every connected pipe; one failing nev
   assert.equal(none.calls.length, 0);
 });
 
-test('router: the UrbanPiper flags live beside the HubRise ones; the receipt setting follows the order pipe', () => {
+test('router: the UrbanPiper flags; the receipt setting follows the order pipe', () => {
   const { r, store } = fakeRouter();
   r.setUrbanpiperConnected('loc-1', true);
   assert.equal(store.get('rpos-urbanpiper-connected-loc-1'), '1');
   assert.equal(r.isUrbanpiperConnected('loc-1'), true);
   r.setUrbanpiperConnected('loc-1', false);
   assert.equal(r.isUrbanpiperConnected('loc-1'), false);
-  assert.equal(r.isUrbanpiperAutoReceipt('loc-1'), true, 'default on, like HubRise');
+  assert.equal(r.isUrbanpiperAutoReceipt('loc-1'), true, 'default on');
   r.setUrbanpiperAutoReceipt('loc-1', false);
   assert.equal(r.isDeliveryAutoReceipt(UP, 'loc-1'), false);
-  assert.equal(r.isDeliveryAutoReceipt(HR, 'loc-1'), true, 'a HubRise order reads the HubRise setting');
+  assert.equal(r.isDeliveryAutoReceipt(HR, 'loc-1'), false, 'an old HubRise order: no setting left, no automatic receipt');
   assert.equal(r.isDeliveryAutoReceipt({ source: 'online' }, 'loc-1'), false);
 });
 
@@ -286,22 +267,23 @@ test('wiring: every swapped site asks the one rule, and no delivery app branch s
   const store = read('src/store/index.js');
   for (const s of [
     "if (locId && isDeliveryAppConnected(locId)) deliveryAppPushStock(locId, [{ itemId: id, is86: !is86 }]).catch(() => {});",
-    'id: channelCheckId(o) || `chk-hr-${o.ref}`,',
-    "source: isDeliveryAppSource(o.source) ? o.source : 'hubrise',",
+    'id: channelCheckId(o) || `chk-da-${o.ref}`,',
+    "source: isDeliveryAppSource(o.source) ? o.source : 'delivery_app',",
     "pushOrderStatus(o, collectedAction(o), { locationId: record.locationId }).catch(() => {});",
     'pushOrderStatus(o, action, { locationId: getActiveLocationSync(), reason: `Voided: ${reason}` }).catch(() => {});',
     "hubrise: 'HubRise', delivery_app: 'Delivery app'",
     "|| isDeliveryAppSource(order.source);",
     'appCode: isDeliveryAppSource(order.source) ? order.customer?.collectionCode',
     'source: isDeliveryAppSource(order.source) ? (order.customer?.channel || srcLabel)',
-    'if (isDeliveryAutoReceipt(o, locId) && !receiptAtKitchenTime(o)) get().printHubriseReceipt?.(o, { manual: true });',
+    'if (isDeliveryAutoReceipt(o, locId) && !receiptAtKitchenTime(o)) get().printDeliveryAppReceipt?.(o, { manual: true });',
     "pushOrderStatus(o, 'accept', { locationId: locId, ...(delayMinutes ? { delay_minutes: delayMinutes } : {}) }).catch(() => {});",
     'if (!o || !isDeliveryAppSource(o.source) || !supabase || isTrainingMode()) return;',
     'id: channelCheckId(o), ref: o.ref, location_id: locId,',
     'source: o.source,\n      }, { tag: \'bookChannelSale\' });',
     "const push = pushOrderStatus(o, 'reject', { locationId: locId, reason: 'Rejected by store', ...(reasonCode ? { reason_code: reasonCode } : {}) });",
   ]) assert.ok(store.includes(s), s);
-  assert.doesNotMatch(store, /\.source === 'hubrise'(?! \? 'Re-push)/, 'the store asks isDeliveryAppSource');
+  assert.doesNotMatch(store, /\.source === 'hubrise'/, 'the store asks isDeliveryAppSource');
+  assert.doesNotMatch(store, /printHubriseReceipt|tooOldToAutoPrint\(order, 'hubrise'\)|\|\| 'hubrise'/, 'HubRise is gone from the store names and fallbacks');
   assert.doesNotMatch(store, /source !== 'hubrise'/);
   assert.doesNotMatch(store, /from '\.\.\/lib\/hubrise'/, 'the store pushes through lib/deliveryAppPush');
 
@@ -309,11 +291,12 @@ test('wiring: every swapped site asks the one rule, and no delivery app branch s
   for (const s of [
     "if (isDeliveryAppSource(o.source) && !training) {",
     "if (action) pushOrderStatus(o, action, { locationId: getActiveLocationSync() }).catch(() => {});",
-    "if (isDeliveryAppSource(o.source) && !training) bookHubriseSale(o);",
+    "if (isDeliveryAppSource(o.source) && !training) bookDeliveryAppSale(o);",
     "if (isDeliveryAppSource(o.source)) {\n        const f = buildChannelCloseFields(o, { menuItems: [], taxRates: [] });",
-    "const isHubriseNew = isDeliveryAppSource(order.source) && order.status === 'received' && needsDeliveryDecision(order);",
+    "const isDeliveryAppNew = isDeliveryAppSource(order.source) && order.status === 'received' && needsDeliveryDecision(order);",
   ]) assert.ok(hub.includes(s), s);
   assert.doesNotMatch(hub, /source === 'hubrise'(?! \? 'HUBRISE')/, 'only the badge fallback word still names HubRise');
+  assert.doesNotMatch(hub, /bookHubriseSale|acceptHubrise|rejectHubrise|isHubriseNew/, 'no HubRise names left in the Orders Hub');
 
   const kds = read('src/surfaces/kds/KDSSurface.jsx');
   assert.ok(kds.includes("if (isDeliveryAppSource(oq.data?.source)) pushOrderStatus({ ...oq.data, ref: key.ref }, step.to, { locationId }).catch(() => {});"));
@@ -342,10 +325,11 @@ test('wiring: every swapped site asks the one rule, and no delivery app branch s
   assert.ok(read('src/lib/printDoc.js').includes('/^(online|kiosk|qr|table|hubrise|delivery app)\\s/i.test(table)'));
 });
 
-test('the push router file wires the HubRise wrappers unchanged and the UrbanPiper functions by name', () => {
+test('the push router file wires the UrbanPiper functions by name, and no HubRise wrapper is left', () => {
   const src = read('src/lib/deliveryAppPush.js');
-  for (const s of ['pushStatus: hubrisePushStatus', 'pushStock: hubrisePushStock', 'resyncStock: hubriseResyncStock',
-    'pushCatalog: hubrisePushCatalog', 'isConnected: isHubriseConnected', 'isAutoReceipt: isHubriseAutoReceipt']) assert.ok(src.includes(s), s);
+  assert.doesNotMatch(src, /hubrise/i);
+  assert.doesNotMatch(read('src/lib/deliveryAppRouter.js'), /hubrise\.|'hubrise'/);
+  assert.equal(fs.existsSync(new URL('../lib/hubrise.js', import.meta.url)), false, 'lib/hubrise.js is deleted');
   assert.deepEqual({ ...URBANPIPER_FUNCTIONS }, { status: 'urbanpiper-order-status', stock: 'urbanpiper-stock-push', menu: 'urbanpiper-menu-push', connect: 'urbanpiper-connect' });
   // The rule has no imports and no Deno or browser API, so src and the edge functions share it.
   const rule = read('supabase/functions/_shared/deliveryApp.js');

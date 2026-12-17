@@ -18,7 +18,6 @@ const exists = (p) => fs.existsSync(new URL(`../../../${p}`, import.meta.url));
 export const WIRED_AT_TOP = [
   'adyen-create-session', 'adyen-financial', 'adyen-modify', 'booking-charge', 'booking-host', 'adyen-onboard', 'adyen-terminal-admin', 'adyen-terminal-charge',
   'challenge21-counter', 'create-user', 'customer-import', 'ezcater-connect', 'gift-fulfill',
-  'hubrise-catalog-push', 'hubrise-connect', 'hubrise-inventory-push', 'hubrise-order-status',
   'location-admin', 'manager-approve', 'manager-snapshot',
   // 5.12.224 to 5.12.226: the server side AI (assistant, action items, the morning brief's and the Device doctor's manual runs)
   'ai-assistant', 'ai-actions', 'ai-morning-brief', 'ai-device-doctor',

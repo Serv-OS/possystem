@@ -14,7 +14,6 @@ import fs from 'node:fs';
 import {
   buildUpMenu, VARIANT_GROUP_PREFIX, OPTION_REF_SEPARATOR, MASTER_FLUSH_DEFAULT, STORE_FLUSH_DEFAULT, TITLE_MAX,
 } from '../../../supabase/functions/_shared/urbanpiper-map.ts';
-import { buildCatalog } from '../../../supabase/functions/_shared/hubrise-map.ts';
 import { menuInput, ITEMS } from './menuFixture.js';
 
 const fixture = (n) => JSON.parse(fs.readFileSync(new URL(`./fixtures/${n}`, import.meta.url), 'utf8'));
@@ -65,10 +64,11 @@ test('ref_id is our own id: items, categories, option groups and options', () =>
 });
 
 test('publishes exactly what HubRise published: archived, Delivery off, not sold for delivery, Combo with steps and parts stay off', () => {
+  // HubRise is gone: the number of products its catalogue published for this menu, pinned.
+  const HUBRISE_PRODUCT_COUNT = 9;
   const sent = new Set(master().payload.items.map((i) => i.ref_id));
   for (const id of ['item-archived', 'item-no-delivery', 'item-not-sold-delivery', 'item-combo', 'item-oat-milk', 'item-brown-sauce', 'item-latte-reg']) assert.ok(!sent.has(id), `${id} is not sent`);
-  const hr = buildCatalog({ categories: menuInput().categories, items: ITEMS, modifierGroups: menuInput().modifierGroups, currency: 'GBP' });
-  assert.equal(hr.products.length, sent.size, 'same number of products as the HubRise catalogue');
+  assert.equal(sent.size, HUBRISE_PRODUCT_COUNT, 'same number of products as the HubRise catalogue had');
 });
 
 test('categories: one parent level only, specials and empty ones left out', () => {

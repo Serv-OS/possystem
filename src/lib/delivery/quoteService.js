@@ -47,7 +47,7 @@ export async function getDeliveryQuote({ opsLocationId, dropoff, orderSubtotalMi
   const q = normalizeUberQuote(resp.raw, now);
   if (!q) return { available: false, reason: 'no_quote' };
 
-  // `configured` = no live courier cost (self / HubRise Bridge / scheduled / fallback): the
+  // `configured` = no live courier cost (self / scheduled / fallback): the
   // venue's flat fee IS the customer price, so the markup policy is not applied to it.
   const sc = computeSurcharge({ uberFeeMinor: q.feeMinor, policy: resp.policy, orderSubtotalMinor, configured: !!resp.configured });
 

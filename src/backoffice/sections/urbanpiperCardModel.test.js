@@ -204,17 +204,17 @@ test('times in words', () => {
 
 // ── the card and the page (text pins) ────────────────────────────────────────
 
-test('page: the UrbanPiper card sits above the HubRise card; the header talks about delivery apps', () => {
-  const page = read('src/backoffice/sections/HubRise.jsx');
+test('page: the UrbanPiper card heads the 3rd Party orders page (HubRise is gone); the header talks about delivery apps', () => {
+  const page = read('src/backoffice/sections/DeliveryApps.jsx');
   const card = page.indexOf('<UrbanPiperCard locationId={locId}');
-  const hubrise = page.indexOf('<div style={S.h2}>Connection</div>');
-  assert.ok(card > 0 && hubrise > card, 'card first');
+  assert.ok(card > 0, 'the card is on the page');
+  assert.ok(!page.includes('<div style={S.h2}>Connection</div>'), 'no HubRise connection card');
   assert.ok(page.includes("import UrbanPiperCard from './UrbanPiperCard';"));
   assert.ok(page.includes('3rd Party orders</h1>'));
   assert.ok(page.includes("'Take Deliveroo, Uber Eats and Just Eat orders straight into the Orders Hub"));
   assert.ok(page.includes("'Take DoorDash, Uber Eats and Grubhub orders straight into the Orders Hub"));
   assert.doesNotMatch(page, /3rd Party orders \u2014 HubRise/);
-  assert.ok(read('src/backoffice/BackOfficeApp.jsx').includes("{section === 'hubrise'    && <HubRise />}"), 'section key kept');
+  assert.ok(read('src/backoffice/BackOfficeApp.jsx').includes("{section === 'hubrise'    && <DeliveryApps />}"), 'section key kept');
 });
 
 test('card: sets the POS flags after status, has every section, and follows the house rules', () => {

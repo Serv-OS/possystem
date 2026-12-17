@@ -71,7 +71,7 @@ test('minimum order value is flagged but does not itself change the fee', () => 
   assert.equal(r2.belowMinimum, false);
 });
 
-test('configured (self / HubRise Bridge): flat fee is charged as-is, markup NOT applied', () => {
+test('configured (self / scheduled): flat fee is charged as-is, markup NOT applied', () => {
   // A markup policy must NOT inflate the merchant's own configured fee (no live courier cost).
   const r = computeSurcharge({ uberFeeMinor: 500, configured: true, policy: { mode: 'markup', markupPct: 20, markupFixedMinor: 100 } });
   assert.equal(r.customerFeeMinor, 500);

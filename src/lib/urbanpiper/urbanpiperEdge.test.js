@@ -742,17 +742,13 @@ test('fault 4: an empty store is never sent; the automatic push never drops more
   assert.equal(manual.status, 200, JSON.stringify(manual.body));
 });
 
-test('fault 7: a Biz Id another company uses is refused; so is a site with a HubRise connection', async () => {
+test('fault 7: a Biz Id another company uses is refused (HubRise is gone, so no HubRise check is left)', async () => {
   const other = await call('urbanpiper-connect', { ops_location_id: L3, action: 'connect', biz_id: '1463290724' }, { token: SERVICE });
   assert.equal(other.status, 409);
   assert.equal(other.body.error, 'This UrbanPiper business is already connected to another company. Check the Biz Id.');
-  rows('hubrise_connections').push({ location_id: L3 });
-  const hr = await call('urbanpiper-connect', { ops_location_id: L3, action: 'connect', biz_id: '999' }, { token: SERVICE });
-  assert.equal(hr.status, 409);
-  assert.equal(hr.body.error, 'Disconnect HubRise first. A site uses one delivery app connection.');
   assert.equal(conn(L3), undefined);
+  assert.doesNotMatch(fs.readFileSync(new URL('../../../supabase/functions/urbanpiper-connect/index.ts', import.meta.url), 'utf8'), /hubrise_connections/);
   // the same company: allowed
-  db.hubrise_connections = [];
   rows('locations').find((l) => l.id === L3).org_id = 'org-1';
   const same = await call('urbanpiper-connect', { ops_location_id: L3, action: 'connect', biz_id: '1463290724' }, { token: SERVICE });
   assert.equal(same.status, 200, JSON.stringify(same.body));
@@ -785,7 +781,7 @@ test('fault 9: a refused status push is not tried again', async () => {
   assert.ok(al.body.alerts.some((a) => a.kind === 'order_failed' && /Uber Eats did not take the change to order UP-7700003/.test(a.message)));
 });
 
-test('fault 10: a customer email is matched as itself, never as a pattern (UrbanPiper and HubRise)', async () => {
+test('fault 10: a customer email is matched as itself, never as a pattern', async () => {
   rows('customers').push({ id: 'cust-other', org_id: 'org-1', email: 'axb@x.test', name: 'Someone else', phone: null, sources: [] });
   const o = fixture('hand_deliveroo_worked_example.json');
   o.customer.phone = ''; o.customer.email = 'a_b@x.test';
@@ -793,9 +789,8 @@ test('fault 10: a customer email is matched as itself, never as a pattern (Urban
   const other = rows('customers').find((c) => c.id === 'cust-other');
   assert.deepEqual(other.sources, [], 'the other customer is untouched');
   assert.ok(rows('customers').some((c) => c.email === 'a_b@x.test'), 'a customer of its own');
-  const hr = fs.readFileSync(new URL('../../../supabase/functions/_shared/hubrise-ingest.ts', import.meta.url), 'utf8');
-  assert.match(hr, /ilike\('email', exactIlike\(email\)\)/);
-  assert.doesNotMatch(hr, /ilike\('email', email\)/);
+  const up = fs.readFileSync(new URL('../../../supabase/functions/_shared/urbanpiper-ingest.ts', import.meta.url), 'utf8');
+  assert.doesNotMatch(up, /ilike\('email', email\)/);
 });
 
 test('contract: auto accept, rider, Dispatched by the platform rider, delivered, cancel reasons', async () => {

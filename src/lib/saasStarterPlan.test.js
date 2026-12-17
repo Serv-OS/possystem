@@ -7,7 +7,7 @@
 // 27 Oct 2026, US prices: the catalog is per currency (GBP and USD), picked by the venue's Ops
 // locations.currency. US plans Starter $149, Growth $299, Full $399 (same keys starter / growth /
 // scale); Free stays an old plan at 0 in both. Extra devices keep 39 for USD, marked price to
-// confirm; the delivery apps add on (stored as hubrise) is GBP 59 / USD 99. Revenue never adds dollars
+// confirm; the Delivery apps add on (was HubRise) is GBP 59 / USD 99. Revenue never adds dollars
 // to pounds. The later tests run the real payments-admin handler against a stand in database.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -99,9 +99,10 @@ test('the USD catalog: Starter $149, Growth $299, Full $399, Free kept as an old
   assert.equal(usd.extra_device_monthly, 39);
   assert.equal(usd.extra_device_price_to_confirm, true);
   assert.equal(C.SAAS_CATALOGS.GBP.extra_device_price_to_confirm, false);
-  // The delivery apps add on (stored as hubrise): GBP 59, USD 99 (Peter, 17 Dec 2026).
-  assert.equal(usd.hubrise_monthly, 99);
-  assert.equal(C.SAAS_CATALOGS.GBP.hubrise_monthly, 59);
+  // The Delivery apps add on (was HubRise): GBP 59, USD 99 (Peter, 17 Dec 2026).
+  assert.equal(usd.delivery_apps_monthly, 99);
+  assert.equal(C.SAAS_CATALOGS.GBP.delivery_apps_monthly, 59);
+  assert.equal('hubrise_monthly' in usd, false);
 });
 
 test('the UK catalog is unchanged: Starter £99, Growth £149, Scale £299, Free £0', () => {
@@ -130,15 +131,17 @@ test('each venue is priced from its own currency: fees, bands and the currency r
   }
 });
 
-test('the Admin plan row shows each venue in its own currency and hides HubRise where not offered', () => {
+test('the Admin plan row shows each venue in its own currency and hides Delivery apps where not offered', () => {
   const ui = read('src/admin/sections/AdminBillingManager.jsx');
   const row = ui.slice(ui.indexOf('function SaasVenueRow'), ui.indexOf('// ─── Compact venue row'));
   assert.doesNotMatch(row, /\bGBP\b(?!'\))/, 'no hard coded GBP in the plan row');
   assert.doesNotMatch(row, /£/);
   assert.ok(row.includes('`${p.label} ${planPrice(p.monthly, cur)}`'));
-  assert.ok(row.includes('const hubriseOffered = catalog?.hubrise_monthly != null;'));
-  assert.ok(row.includes('{hubriseOffered && ('));
-  assert.ok(row.includes('hubrise: hubOn'));
+  assert.ok(row.includes('const appsOffered = appsPrice(catalog) != null;'));
+  assert.ok(row.includes('{appsOffered && ('));
+  assert.ok(row.includes('delivery_apps: appsOn'));
+  assert.ok(row.includes('Delivery apps add on</label>'));
+  assert.doesNotMatch(row, /HubRise/);
   assert.ok(row.includes('(price to confirm)'));
   assert.ok(ui.includes('catalog={data.catalogs?.[venue.currency] ?? data.catalog}'));
 });
@@ -194,7 +197,7 @@ function makeDb(tables) {
     };
     return q;
   };
-  return { from, writes, auth: { getUser: async () => ({ data: { user: { id: 'admin-1' } } }) } };
+  return { from, writes, tables, auth: { getUser: async () => ({ data: { user: { id: 'admin-1' } } }) } };
 }
 
 let dbs = {};
@@ -235,7 +238,7 @@ function world({ ukSub = { plan: 'starter', monthly_fee: '99.00' }, usSub = { pl
       { id: 's-uk', location_id: 'ops-uk', org_id: 'org-1', extra_devices: 0, hubrise: false, ...ukSub },
       { id: 's-us', location_id: 'ops-us', org_id: 'org-2', extra_devices: 0, hubrise: false, ...usSub },
     ],
-    devices: [], hubrise_connections: [],
+    devices: [], urbanpiper_connections: [],
   });
   const platform = makeDb({
     locations: [
@@ -250,7 +253,7 @@ function world({ ukSub = { plan: 'starter', monthly_fee: '99.00' }, usSub = { pl
 
 test('saas_pricing set: a USD venue on Starter is stored at 149.00 (dollars)', async () => {
   const { ops } = world();
-  const r = await call({ action: 'saas_pricing', set: true, location_id: 'ops-us', plan: 'starter', extra_devices: 0, hubrise: false });
+  const r = await call({ action: 'saas_pricing', set: true, location_id: 'ops-us', plan: 'starter', extra_devices: 0, delivery_apps: false });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal(r.body.monthly_fee, 149);
   assert.equal(r.body.currency, 'USD');
@@ -261,24 +264,43 @@ test('saas_pricing set: a USD venue on Starter is stored at 149.00 (dollars)', a
 
 test('saas_pricing set: Full for a USD venue with 1 extra device is 399 + 39 (price to confirm)', async () => {
   const { ops } = world();
-  const r = await call({ action: 'saas_pricing', set: true, location_id: 'ops-us', plan: 'scale', extra_devices: 1, hubrise: false });
+  const r = await call({ action: 'saas_pricing', set: true, location_id: 'ops-us', plan: 'scale', extra_devices: 1, delivery_apps: false });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal(ops.writes.find((x) => x.table === 'subscriptions').payload.monthly_fee, '438.00');
 });
 
-test('saas_pricing set: a USD venue can have the delivery apps add on (149 + 99)', async () => {
+test('saas_pricing set: a USD venue can have Delivery apps (149 + 99)', async () => {
   const { ops } = world();
-  const r = await call({ action: 'saas_pricing', set: true, location_id: 'ops-us', plan: 'starter', extra_devices: 0, hubrise: true });
+  const r = await call({ action: 'saas_pricing', set: true, location_id: 'ops-us', plan: 'starter', extra_devices: 0, delivery_apps: true });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal(ops.writes.find((x) => x.table === 'subscriptions').payload.monthly_fee, '248.00');
 });
 
-test('saas_pricing set: a GBP venue keeps pounds and the delivery apps add on (99 + 59)', async () => {
+test('saas_pricing set: a GBP venue keeps pounds and Delivery apps (99 + 59), stored in the old hubrise column', async () => {
   const { ops } = world();
-  const r = await call({ action: 'saas_pricing', set: true, location_id: 'ops-uk', plan: 'starter', extra_devices: 0, hubrise: true });
+  const r = await call({ action: 'saas_pricing', set: true, location_id: 'ops-uk', plan: 'starter', extra_devices: 0, delivery_apps: true });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal(r.body.currency, 'GBP');
-  assert.equal(ops.writes.find((x) => x.table === 'subscriptions').payload.monthly_fee, '158.00');
+  assert.equal(r.body.delivery_apps, true);
+  const w = ops.writes.find((x) => x.table === 'subscriptions').payload;
+  assert.equal(w.monthly_fee, '158.00');
+  assert.equal(w.hubrise, true, 'no column rename: subscriptions.hubrise holds the add on');
+  // A screen from before HubRise was removed still sends hubrise: read the same.
+  world();
+  const old = await call({ action: 'saas_pricing', set: true, location_id: 'ops-uk', plan: 'starter', extra_devices: 0, hubrise: true });
+  assert.equal(old.status, 200, JSON.stringify(old.body));
+  assert.equal(old.body.monthly_fee, 158);
+});
+
+test('saas_pricing get: Delivery apps connected is read from the UrbanPiper connections', async () => {
+  const { ops } = world();
+  ops.tables.urbanpiper_connections.push({ location_id: 'ops-uk', status: 'connected' });
+  const r = await call({ action: 'saas_pricing' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const byId = Object.fromEntries(r.body.venues.map((v) => [v.location_id, v]));
+  assert.equal(byId['ops-uk'].delivery_apps_detected, true);
+  assert.equal(byId['ops-us'].delivery_apps_detected, false);
+  assert.equal(byId['ops-uk'].delivery_apps, false);
 });
 
 test('saas_pricing get: each venue names its currency and both catalogs are sent', async () => {

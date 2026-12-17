@@ -87,7 +87,6 @@ function fakeRouter(answer = { ok: true }) {
   const store = new Map();
   const r = createDeliveryAppPush({
     invoke: (fn, body) => { calls.push([fn, body]); return typeof answer === 'function' ? answer(fn, body) : Promise.resolve(answer); },
-    hubrise: { pushStatus: () => Promise.resolve(), pushStock: () => Promise.resolve(), resyncStock: () => Promise.resolve(), pushCatalog: () => Promise.resolve(), isConnected: () => false, isAutoReceipt: () => true },
     storage: { get: (k) => (store.has(k) ? store.get(k) : null), set: (k, v) => store.set(k, v) },
     getLocation: () => 'loc-1',
     onBlocked: (sentence, order, action) => shown.push([sentence, order.ref, action]),
@@ -105,7 +104,7 @@ test('router: a blocked answer reaches the screen (onBlocked) and still resolves
   await ok.r.pushOrderStatus(UP(), 'ready');
   assert.deepEqual(ok.shown, [], 'nothing to show when it went');
   // A handler that throws never breaks the push.
-  const bad = createDeliveryAppPush({ invoke: () => Promise.resolve(blocked), hubrise: {}, storage: { get: () => null, set: () => {} }, onBlocked: () => { throw new Error('x'); } });
+  const bad = createDeliveryAppPush({ invoke: () => Promise.resolve(blocked), storage: { get: () => null, set: () => {} }, onBlocked: () => { throw new Error('x'); } });
   assert.deepEqual(await bad.pushOrderStatus(UP(), 'cancel', { locationId: 'l' }), blocked);
 });
 
@@ -246,7 +245,7 @@ test('wiring: the popup, the Orders cards and realtime ask the one rule', () => 
   assert.ok(app.includes('<Icon name="check" size={18} />{acceptedText}'));
 
   const hub = read('src/surfaces/OrdersHub.jsx');
-  assert.ok(hub.includes("const isHubriseNew = isDeliveryAppSource(order.source) && order.status === 'received' && needsDeliveryDecision(order);"));
+  assert.ok(hub.includes("const isDeliveryAppNew = isDeliveryAppSource(order.source) && order.status === 'received' && needsDeliveryDecision(order);"));
   assert.ok(hub.includes('const acceptedOnTablet = platformAcceptedText(order);'));
   assert.ok(hub.includes('{acceptedOnTablet && <div data-platform-accepted'));
   assert.ok(hub.includes('<DeliveryPauseControl />'));

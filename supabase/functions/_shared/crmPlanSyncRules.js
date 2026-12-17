@@ -2,7 +2,9 @@
 //
 // Peter: "once a site goes live and starts raising invoices can it update this?" The ServOS CRM
 // (posupject) holds each venue's monthly invoice. Once a day, and whenever that invoice is saved,
-// the CRM sends ServOS what it bills: { venue_code, plan, extra_devices, hubrise, currency }.
+// the CRM sends ServOS what it bills: { venue_code, plan, extra_devices, delivery_apps, currency }.
+// The Delivery apps add on was the HubRise add on: a CRM that still sends `hubrise` is read the
+// same (delivery_apps wins when both are sent), and the stored column stays subscriptions.hubrise.
 // payments-admin (action crm_plan_sync, the shared secret CRM_BILLING_SECRET) finds the venue by
 // its code and writes the plan with the same catalog and fee sum the admin Plan box uses.
 //
@@ -27,11 +29,11 @@ export function sameSecret(a, b) {
 
 /**
  * What to do for one venue.
- *   entry    what the CRM bills: { plan, extra_devices, hubrise, currency }
+ *   entry    what the CRM bills: { plan, extra_devices, delivery_apps (or the old name hubrise), currency }
  *   venueCur the venue's own SaaS currency ('GBP' | 'USD')
  *   catalog  that currency's catalog (payments-admin SAAS_CATALOGS[cur])
- *   current  the venue's subscriptions row, or null
- * @returns {{ action: 'skip', reason: string } | { action: 'unchanged' } | { action: 'set', plan, extra_devices, hubrise }}
+ *   current  the venue's subscriptions row, or null (its hubrise column is the Delivery apps add on)
+ * @returns {{ action: 'skip', reason: string } | { action: 'unchanged' } | { action: 'set', plan, extra_devices, delivery_apps }}
  */
 export function decideCrmPlan(entry, venueCur, catalog, current) {
   if (!entry || typeof entry !== 'object') return { action: 'skip', reason: 'bad_entry' };
@@ -53,13 +55,14 @@ export function decideCrmPlan(entry, venueCur, catalog, current) {
   }
   const n = Number(entry.extra_devices);
   const extra_devices = Number.isInteger(n) && n >= 0 && n <= 500 ? n : 0;
-  // HubRise is UK only: a catalog with no HubRise price never gets it switched on.
-  const hubrise = entry.hubrise === true && catalog.hubrise_monthly != null;
+  // A catalog with no Delivery apps price never gets it switched on.
+  const asked = typeof entry.delivery_apps === 'boolean' ? entry.delivery_apps : entry.hubrise === true;
+  const delivery_apps = asked === true && catalog.delivery_apps_monthly != null;
   const sameFee = monthly_fee == null || Number(current?.monthly_fee) === monthly_fee;
-  if (current && current.plan === plan && Number(current.extra_devices ?? 0) === extra_devices && !!current.hubrise === hubrise && sameFee) {
+  if (current && current.plan === plan && Number(current.extra_devices ?? 0) === extra_devices && !!current.hubrise === delivery_apps && sameFee) {
     return { action: 'unchanged' };
   }
-  return { action: 'set', plan, extra_devices, hubrise, monthly_fee };
+  return { action: 'set', plan, extra_devices, delivery_apps, monthly_fee };
 }
 
 // ── Billing warning, part 1 (v5.12.217, 4 Dec 2026) ─────────────────────────────────────────

@@ -173,19 +173,19 @@ test('booking pre orders: the store prices them on the menu at the booking slot,
 });
 
 // ── Allowed differences (a platform prices on its own side), each stated ─────────────────────────
-test('allowed: a HubRise or ezCater order is booked at the price the platform charged, never repriced from our menu', () => {
+test('allowed: a delivery app or ezCater order is booked at the price the platform charged, never repriced from our menu', () => {
   const hub = readRepo('src/surfaces/OrdersHub.jsx');
-  // HubRise: the till's copy of a channel order strips itemId so no rule reprices it; the sale is
-  // booked from the queue row (channelMoney.buildChannelCloseFields), the channel's own prices.
+  // Delivery apps (HubRise orders before, UrbanPiper now): the till's copy of a channel order strips
+  // itemId so no rule reprices it; the sale is booked from the queue row
+  // (channelMoney.buildChannelCloseFields), the channel's own prices.
   assert.match(hub, /const lock = \{ itemId: null, status: 'sent', fired: true, voided: false \};/);
   // ezCater: line totals are ezCater's (ezcaterCatering.js ezcaterClosedCheck copies them).
   const ez = readRepo('supabase/functions/_shared/ezcaterCatering.js');
   assert.match(ez, /export function ezcaterClosedCheck\(row/);
-  // HubRise's catalog carries ONE price per product, the delivery price (hubrise-catalog-push), so a
-  // Deliveroo collection order is priced at the delivery price: the platform's rule, not ours.
-  // (v5.11.81: the push lives in _shared/hubrise-catalog.ts, shared with the reconcile run.)
-  assert.match(readRepo('supabase/functions/_shared/hubrise-catalog.ts'), /channel: 'delivery'/);
-  assert.match(readRepo('supabase/functions/hubrise-catalog-push/index.ts'), /import \{ pushCatalog \} from '\.\.\/_shared\/hubrise-catalog\.ts';/);
+  // The UrbanPiper menu is read at the delivery price (a collection price rides as its own
+  // fulfillment_mode_prices entry only when the item has one).
+  assert.match(readRepo('supabase/functions/_shared/urbanpiper-sync.ts'), /channel: 'delivery'/);
+  assert.match(readRepo('supabase/functions/_shared/urbanpiper-map.ts'), /fulfillment_mode_prices = \[\{ fulfillment_mode: 'delivery', price \}/);
 });
 
 // ── A row with no price set never sells for 0.00 (v5.11.81, confirmed minor) ──────────────────────

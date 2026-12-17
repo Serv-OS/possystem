@@ -34,7 +34,7 @@ import {
   autoAcceptFor, venueFacts, type RefMaps, type EnvGet,
 } from './urbanpiper-ingest.ts';
 import { sendOrderAction } from './urbanpiper-status.ts';
-import { catalogPayloadKey, catalogSyncStep, MAX_PUSHES_PER_RUN } from './hubriseAutoSync.js';
+import { catalogPayloadKey, catalogSyncStep, MAX_PUSHES_PER_RUN } from './menuAutoSync.js';
 import { mergeStockFacts } from './menuStockFacts.js';
 import { groupsShownOn } from './soldAs.js';
 import { decideDeviceAccess, fenceStateFrom, isMissingSchema } from './deviceAuthority.ts';
@@ -144,7 +144,7 @@ export async function outOfStockRefs(sb: any, loc: string, maps: RefMaps): Promi
 
 // -- Menu input ---------------------------------------------------------------
 
-/** A menu input in the shape hubrise-catalog.ts builds for buildCatalog, with every id turned into
+/** A menu input in the shape the old HubRise menu push built, with every id turned into
  *  its ref (the central id for a site on the Multi site menu). */
 export function inputToRefs(input: any, maps: RefMaps) {
   if (!maps.msm) return input;
@@ -183,7 +183,7 @@ export function inputToRefs(input: any, maps: RefMaps) {
 }
 
 /**
- * One site's menu, read the way hubrise-catalog.ts reads it (every row page by page, the chosen
+ * One site's menu, read the way the old HubRise menu push read it (every row page by page, the chosen
  * menus, the stock facts), for the screen key 'delivery_app' (lib/soldAs.js groupsShownOn: an option
  * whose product head office hides on Online or Delivery is left out; buildUpMenu applies the same
  * "Visible on" and "Sold as" rules to products as lib/channelMenu.js channelVisible(item,
@@ -559,14 +559,14 @@ export async function checkMenuPush(sb: any, conn: any, env: EnvGet): Promise<st
   return 'timed out';
 }
 
-/** The automatic menu push (the HubRise rules, hubriseAutoSync.js catalogSyncStep): only a site whose
+/** The automatic menu push (menuAutoSync.js catalogSyncStep, the rules HubRise had): only a site whose
  *  menu went once by Send menu, never switched off, once the menu has been still for 90 seconds. */
 export async function autoMenu(sb: any, conn: any, env: EnvGet, budget: { pushes: number }): Promise<string> {
   if (conn.auto_menu === false || !conn.menu_done_at) return 'off';
   if (conn.menu_state === 'sending' || conn.menu_state === 'waiting') return 'busy';
   const fp = await upMenuFingerprint(sb, String(conn.location_id));
   const view = {
-    status: conn.status, access_token: 'up', hubrise_catalog_id: 'up', catalog_pushed_at: conn.menu_done_at,
+    status: conn.status, catalog_pushed_at: conn.menu_done_at,
     auto_catalog: conn.auto_menu, menu_fingerprint: conn.menu_fingerprint, menu_fingerprint_at: conn.menu_fingerprint_at,
     catalog_fingerprint: conn.menu_pushed_fingerprint,
     catalog_push_error: conn.menu_state === 'failed' ? (conn.menu_error || 'failed') : null,

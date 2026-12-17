@@ -49,7 +49,7 @@ const sourceFiles = () => {
 const STORE = read('store/index.js');
 const APP = read('App.jsx');
 const REALTIME = read('lib/realtime.js');
-const ROUTE = between(STORE, 'routeKioskOrderPrints: async', '\n  printHubriseReceipt: async');
+const ROUTE = between(STORE, 'routeKioskOrderPrints: async', '\n  printDeliveryAppReceipt: async');
 const SWEEP = between(STORE, 'releaseDueCateringOrders: async', 'fireCourse: (courseNum)');
 const CLAIM_END = ".select('ref, type');";
 

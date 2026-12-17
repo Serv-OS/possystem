@@ -337,8 +337,7 @@ export default function OnlineCheckout({ cart, theme, location, orderType, loyal
       retax: (ls) => computeOrderTaxUnified(ls, taxCtx || { taxRates }, orderType || 'collection'),
     });
   }, [taxBreakdown, autoDiscountMinor, subtotalMinor, discountedSubtotalMinor, onlineTaxLines, autoDiscounts, taxCtx, taxRates, orderType]);
-  // v5.5.648: live delivery quote (Uber Direct, or the configured fee for HubRise-bridge
-  // venues): fold the customer fee into the amount payable so it's charged + shown.
+  // v5.5.648: live delivery quote (the courier's live price, or the venue's configured fee): fold the customer fee into the amount payable so it's charged + shown.
   // 5.12.35: the quote is re run here whenever the address or the basket changes, through the
   // same shared helper the page's address sheet used, and lands on the page's delivery object
   // (only if the address is still the one it was asked for).
@@ -1561,7 +1560,7 @@ export default function OnlineCheckout({ cart, theme, location, orderType, loyal
       decrementOnlineStock(cart, opsLocationId);
 
       // v5.5.648: delivery surcharge log + courier dispatch (edge fn routes by venue
-      // dispatch_backend: Uber API or HubRise Bridge). Fire-and-forget — never blocks
+      // dispatch_backend: Stuart or the Uber API). Fire-and-forget — never blocks
       // the customer's confirmation.
       if (isDelivery && deliveryQuote?.available) {
         const dq = { ...deliveryQuote, dropoff: customer.address };

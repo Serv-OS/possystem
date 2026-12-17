@@ -16,7 +16,6 @@ import {
   upOrderToQueueRow, upMoneyCheck, upChargeType, upTimeLabel, channelName, upOrderAck,
   UP_SOURCE, UP_PROVIDER, TABLET_ACCEPTED_PLATFORMS,
 } from '../../../supabase/functions/_shared/urbanpiper-map.ts';
-import { orderToQueueRow as hubriseOrderToQueueRow } from '../../../supabase/functions/_shared/hubrise-map.ts';
 import { isDeliveryAppSource, deliveryProvider, channelCheckId } from '../../../supabase/functions/_shared/deliveryApp.js';
 import { buildChannelCloseFields, lineGross } from '../channelMoney.js';
 
@@ -96,18 +95,20 @@ test('BUILD.md worked example: Deliveroo, 2 Flat White (one with Oat milk) and 1
   assert.deepEqual(upOrderAck(7700001), { order_ref_id: 'UP-7700001' });
 });
 
-test('the row has exactly the columns hubrise-ingest writes (QueueSync safe set); everything else rides in customer', () => {
+// What a HubRise order row carried (pinned when HubRise was removed): its columns, bar the top level
+// paid it never wrote, and every customer key it decoded, bar its own hubrise_ ids.
+const HUBRISE_ROW_COLUMNS = ['collection_time', 'created_at', 'customer', 'is_asap', 'items', 'location_id', 'ref', 'source', 'status', 'total', 'type'];
+const HUBRISE_CUSTOMER_KEYS = ['name', 'phone', 'phoneRaw', 'phoneAccessCode', 'email', 'address', 'notes', 'deliveryNotes', 'marketingPrefs',
+  'channel', 'collectionCode', 'serviceType', 'paid', 'payments', 'paidAmount', 'due', 'charges', 'discounts', 'source_label', 'expectedTime'];
+
+test('the row has exactly the columns hubrise-ingest wrote (QueueSync safe set); everything else rides in customer', () => {
   const SAFE = ['ref', 'location_id', 'type', 'customer', 'items', 'total', 'status', 'source', 'is_asap', 'collection_time', 'created_at'];
   for (const key of Object.keys(ORDERS)) assert.deepEqual(Object.keys(map(key).row).sort(), [...SAFE].sort(), key);
-  // the HubRise row, minus its top level paid (hubrise-ingest never writes it), has the same columns
-  const hr = hubriseOrderToQueueRow({ id: 'x1', total: '1.00 GBP', items: [], payments: [], customer: {}, service_type: 'delivery' }, { locationId: 'l' }).row;
-  assert.deepEqual(Object.keys(hr).filter((k) => k !== 'paid').sort(), [...SAFE].sort());
-  // and every customer key HubRise decoded is decoded here too (bar its own ids)
+  // the HubRise row had the same columns
+  assert.deepEqual([...HUBRISE_ROW_COLUMNS].sort(), [...SAFE].sort());
+  // and every customer key HubRise decoded is decoded here too
   const up = map('ubereats').row.customer;
-  for (const k of Object.keys(hubriseOrderToQueueRow({ id: 'x1', total: '1.00 GBP', items: [], payments: [{ name: 'p', amount: '1.00 GBP' }], charges: [{ name: 'Delivery', price: '1.00 GBP' }], discounts: [{ name: 'd', price_off: '1.00 GBP' }], customer: {}, service_type: 'delivery' }, { locationId: 'l' }).row.customer)) {
-    if (/^hubrise_/.test(k)) continue;
-    assert.ok(k in up, `customer.${k}`);
-  }
+  for (const k of HUBRISE_CUSTOMER_KEYS) assert.ok(k in up, `customer.${k}`);
   // line shape
   const line = map('ubereats').row.items[0];
   assert.deepEqual(Object.keys(line).sort(), ['dealLabel', 'itemId', 'mods', 'name', 'notes', 'price', 'qty']);

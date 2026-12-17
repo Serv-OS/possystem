@@ -88,33 +88,17 @@ test('reports tile: UK names the UK apps, US the US apps', () => {
   assert.ok(s.includes("descUs:'Sales by POS/surface and each delivery app (DoorDash, Uber Eats, Grubhub)'"));
 });
 
-// ── 3. The HubRise card ─────────────────────────────────────────────────────────────────────────────
+// ── 3. The 3rd Party orders page (was the HubRise card; HubRise is gone) ─────────────────────────────
 
-test('HubRise card: hidden at a US venue and at a site on UrbanPiper, kept while HubRise is connected', () => {
-  const s = read('src/backoffice/sections/HubRise.jsx');
-  // The rule itself, run from the file's own text (the page is JSX, node cannot import it).
-  const start = s.indexOf('function showHubriseCard(');
-  const end = s.indexOf('\n}\n', start);
-  assert.ok(start > 0 && end > start, 'the rule is in the page');
-  const showHubriseCard = new Function(`${s.slice(start, end + 2)}; return showHubriseCard;`)();
-  const cases = [
-    [{ usVenue: false, urbanpiperConnected: false, hubriseConnected: false }, true],
-    [{ usVenue: true, urbanpiperConnected: false, hubriseConnected: false }, false],
-    [{ usVenue: false, urbanpiperConnected: true, hubriseConnected: false }, false],
-    [{ usVenue: true, urbanpiperConnected: true, hubriseConnected: false }, false],
-    [{ usVenue: true, urbanpiperConnected: false, hubriseConnected: true }, true],
-    [{ usVenue: false, urbanpiperConnected: true, hubriseConnected: true }, true],
-  ];
-  for (const [input, want] of cases) assert.equal(showHubriseCard(input), want, JSON.stringify(input));
-  // The page reads the UrbanPiper card's connected flag and gates the HubRise card on the rule.
-  assert.ok(s.includes("import { isUrbanpiperConnected, URBANPIPER_STATUS_EVENT } from '../../lib/deliveryAppPush';"));
-  assert.ok(s.includes('window.addEventListener(URBANPIPER_STATUS_EVENT, read);') && !s.includes('setInterval(read'), 'it listens for the flag, no polling');
-  assert.ok(s.includes('const read = () => setUpConnected(!!isUrbanpiperConnected(locId));'));
-  assert.ok(s.includes('const showHubrise = showHubriseCard({ usVenue, urbanpiperConnected: upConnected, hubriseConnected: connected });'));
-  assert.ok(s.includes('{showHubrise && (\n      <div style={S.card}>'));
-  // The UrbanPiper card and ezCater stay as they were.
+test('3rd Party orders page: the UrbanPiper card and ezCater, no HubRise card, the old section key kept', () => {
+  const s = read('src/backoffice/sections/DeliveryApps.jsx');
+  assert.doesNotMatch(s.replace(/\/\/[^\n]*/g, ''), /hubrise/i, 'no HubRise code on the page');
   assert.ok(s.includes("<UrbanPiperCard locationId={locId} country={usVenue ? 'US' : 'GB'} />"));
   assert.ok(s.includes('{ezShow && ('));
+  const bo = read('src/backoffice/BackOfficeApp.jsx');
+  assert.ok(bo.includes("import DeliveryApps from './sections/DeliveryApps';"));
+  assert.ok(bo.includes("{section === 'hubrise'    && <DeliveryApps />}"), 'saved section access may hold the key hubrise');
+  assert.ok(read('src/lib/boSections.js').includes("['hubrise','3rd Party orders'"));
 });
 
 // ── 4. Order screen keys, JS and SQL in step ────────────────────────────────────────────────────────
@@ -213,6 +197,5 @@ test('no long dash in the words this change wrote', () => {
   assert.doesNotMatch(demo.slice(demo.indexOf('Made up delivery app sales')), LONG_DASH);
   const help = read('src/lib/msm/msmPublishHelp.js');
   assert.doesNotMatch(help.slice(help.indexOf('REMINDER_APPS')), LONG_DASH);
-  const hr = read('src/backoffice/sections/HubRise.jsx');
-  for (const l of hr.split('\n').filter((x) => /showHubrise|upConnected|UP_FLAG_EVERY_MS|UrbanPiper round 2/.test(x))) assert.doesNotMatch(l, LONG_DASH, l);
+  assert.doesNotMatch(read('src/backoffice/sections/DeliveryApps.jsx').replace(/\/\/[^\n]*/g, ''), LONG_DASH);
 });

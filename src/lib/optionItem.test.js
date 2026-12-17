@@ -16,7 +16,7 @@ import { optionAllergenList, kioskPickedOptionIds } from './kioskAllergens.js';
 import { buildModsArray } from './kioskOptionGroups.js';
 import { kioskLineNeed } from './kioskLine.js';
 import { buildSiteMenu, lookupModItem } from './reportSiteMenu.js';
-import { buildCatalog } from '../../supabase/functions/_shared/hubrise-map.ts';
+import { buildUpMenu } from '../../supabase/functions/_shared/urbanpiper-map.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -122,16 +122,16 @@ test('reports (Item trend, multi site Product mix): a pick counts against the it
   assert.equal(lookupModItem({ id: 'o-mayo', name: 'Hot Chick Miso Mayo', item_id: 'm-b' }, site).id, 'm-b');
 });
 
-test('delivery platforms (HubRise catalogue): a raw option linked by item_id shares the second item\'s ref', () => {
+test('delivery platforms (UrbanPiper menu): a raw option linked by item_id shares the second item\'s ref', () => {
   const rows = [
     { id: 'p-burger', name: 'Hot Chick Burger', cat: 'c1', type: 'modifiable', pricing: { base: 9 }, assigned_modifier_groups: [{ groupId: 'g-sauce' }] },
     { id: 'm-a', name: 'Hot Chick Miso Mayo', type: 'subitem', sold_alone: true, pricing: { base: 0.5 } },
     { id: 'm-b', name: 'Hot Chick Miso Mayo', type: 'subitem', sold_alone: true, pricing: { base: 0.5 } },
   ];
   const group = { id: 'g-sauce', name: 'Sauce', min: 0, max: 1, options: [{ id: 'o-mayo', name: 'Hot Chick Miso Mayo', price: 0.5, item_id: 'm-b' }] };
-  const out = buildCatalog({ categories: [{ id: 'c1', name: 'Burgers' }], items: rows, modifierGroups: [group], currency: 'GBP' });
-  const list = out.option_lists.find((l) => l.ref === 'g-sauce');
-  assert.equal(list.options[0].ref, 'm-b');
+  const out = buildUpMenu({ categories: [{ id: 'c1', name: 'Burgers' }], items: rows, modifierGroups: [group] }, { platforms: ['deliveroo'] }).payload;
+  const opts = out.options.filter((o) => (o.opt_grp_ref_ids || []).includes('g-sauce'));
+  assert.equal(opts[0].ref_id, 'm-b');
 });
 
 test('wiring: every screen that turns an option into an item asks the one rule', () => {

@@ -7786,7 +7786,7 @@ export const useStore = create((set, get) => ({
         const { staff, menuItems, taxRates } = get();
         const f = buildChannelCloseFields(o, { menuItems: menuItems || [], taxRates: taxRates || [], taxCtx: get().getTaxContext() });
         const record = {
-          id: channelCheckId(o) || `chk-hr-${o.ref}`,   // deterministic — same id as the prepaid booking path
+          id: channelCheckId(o) || `chk-da-${o.ref}`,   // deterministic — same id as the prepaid booking path
           ref: o.ref,
           tableId: null,
           tableLabel: `${deliveryAppName(o)} ${o.customer?.collectionCode || o.ref}`,
@@ -7826,7 +7826,7 @@ export const useStore = create((set, get) => ({
           closedAt: Date.now(),
           status: 'paid',
           refunds: [],
-          source: isDeliveryAppSource(o.source) ? o.source : 'hubrise',
+          source: isDeliveryAppSource(o.source) ? o.source : 'delivery_app',
         };
         set(s => ({ closedChecks: capClosedChecks([record, ...s.closedChecks]) }));
         get().removeFromQueue(o.ref);      // local + DB delete
@@ -9422,7 +9422,7 @@ export const useStore = create((set, get) => ({
       // its dispatch receipt prints now, not on arrival. manual: the age gate must not stop it.
       if (!opts?.force && receiptAtKitchenTime(order) && isDeliveryAutoReceipt(order, locId)) {
         // Round 4: the route order has no total: the queue copy (or the lines) gives it, so it never prints 0.00.
-        get().printHubriseReceipt?.(receiptOrder(order, (get().orderQueue || []).find((q) => q.ref === order.ref)), { manual: true });
+        get().printDeliveryAppReceipt?.(receiptOrder(order, (get().orderQueue || []).find((q) => q.ref === order.ref)), { manual: true });
       }
       // v5.11.52 (the quiet till): we are now COMMITTED to sending this order on this device,
       // and from here on the till speaks only when something needs attention. The "Routing"
@@ -9577,7 +9577,7 @@ export const useStore = create((set, get) => ({
       if (isDeliveryAppSource(order.source)) {
         const unknown = order.items.filter(i => !allMenuItems.find(m => m.id === (i.itemId || i.id)));
         if (unknown.length) {
-          showToast?.(`${srcLabel} ${order.ref}: ${unknown.length} item(s) not in our menu (${unknown.map(i => i.name).join(', ')}), sent to the default ${activeWord('centre')}. ${order.source === 'hubrise' ? 'Re-push the HubRise catalog.' : 'Send the menu again from the Back Office.'}`, 'warning');
+          showToast?.(`${srcLabel} ${order.ref}: ${unknown.length} item(s) not in our menu (${unknown.map(i => i.name).join(', ')}), sent to the default ${activeWord('centre')}. Send the menu again from the Back Office.`, 'warning');
         }
       }
       const sentAt = order.sentAt || Date.now();
@@ -9875,16 +9875,16 @@ export const useStore = create((set, get) => ({
     }
   },
 
-  // Print a customer/dispatch receipt for a HubRise delivery order — order number +
+  // Print a customer/dispatch receipt for a delivery app order — order number +
   // channel + customer/address details + itemised totals + PAID. Triggered on Accept
   // (or auto-accept) when the venue's "auto-print receipt" setting is on.
   // opts.manual = a person asked for this print; the age gate below is skipped.
-  printHubriseReceipt: async (order, opts = {}) => {
+  printDeliveryAppReceipt: async (order, opts = {}) => {
     try {
       if (!order) return;
       // Automatic path only. A stale order reaching this function means a screen was
       // opened/re-read, not that a customer is waiting at the counter.
-      if (!opts.manual && tooOldToAutoPrint(order, 'hubrise')) return;
+      if (!opts.manual && tooOldToAutoPrint(order, 'delivery app')) return;
       const c = order.customer || {};
       const items = (order.items || []).map(i => ({ ...i, voided: false }));
       const subtotal = items.reduce((s, it) => s + (Number(it.qty) || 1) * ((Number(it.price) || 0) + (it.mods || []).reduce((m, x) => m + (Number(x.price) || 0), 0)), 0);
@@ -9893,7 +9893,7 @@ export const useStore = create((set, get) => ({
       const addr = [a.line1, a.line2, [a.city, a.postcode].filter(Boolean).join(' '), a.country].filter(Boolean);
       const check = {
         ref: c.collectionCode || order.ref,
-        server: c.channel || (order.source === 'delivery_app' ? 'Delivery app' : 'HubRise'),
+        server: deliveryAppName(order),
         orderType: c.serviceType === 'delivery' ? 'Delivery' : c.serviceType === 'collection' ? 'Collection' : c.serviceType === 'drive-thru' ? 'Drive thru' : 'Order',
         method: c.paid ? 'card' : null,
         delivery: {
@@ -9909,11 +9909,11 @@ export const useStore = create((set, get) => ({
       // anywhere it prints nothing and warns rather than guessing.
       const result = await printService.printReceipt({ check, items, totals }, null);
       if (!result?.ok) get().showToast?.(`Receipt not printed: ${result?.error || 'no receipt printer set'}`, 'error');
-    } catch (e) { console.warn('[hubrise] receipt print failed:', e?.message); }
+    } catch (e) { console.warn('[delivery app] receipt print failed:', e?.message); }
   },
 
   // v5.5.670: on-request customer-receipt reprint for ANY queue order (online / kiosk / QR /
-  // catering / HubRise / walk-in). Same builder as printHubriseReceipt but source-neutral and
+  // catering / HubRise / walk-in). Same builder as printDeliveryAppReceipt but source-neutral and
   // training-gated. Used by the Orders Hub "Print receipt" button so staff can print on demand
   // even when the order profile is set to not auto-print.
   reprintOrderReceipt: async (order) => {
@@ -10137,7 +10137,7 @@ export const useStore = create((set, get) => ({
 
   // v5.5.561: Accept / Reject an incoming order by ref, from anywhere (the new-order
   // popup or the Orders Hub). Looks the order up in the live queue so callers only
-  // need the ref. Mirrors OrdersHub's acceptHubrise/rejectHubrise so the logic lives
+  // need the ref. Mirrors OrdersHub's acceptDeliveryApp/rejectDeliveryApp so the logic lives
   // in one place.
   //   Accept → print + KDS tickets + flip to 'prep'; HubRise orders also confirm a
   //            prep time back to the channel (+ optional dispatch receipt).
@@ -10153,7 +10153,7 @@ export const useStore = create((set, get) => ({
     if (!o) return;
     const locId = getActiveLocationSync();
     get().routeKioskOrderPrints?.({
-      ref: o.ref, source: o.source || 'hubrise',
+      ref: o.ref, source: o.source || 'delivery_app',
       type: o.type || o._raw?.type || null,                  // v5.8.63: production centres by order type
       items: o.items || [],
       customer: o.customer || null,
@@ -10165,7 +10165,7 @@ export const useStore = create((set, get) => ({
       // manual: staff pressed Accept. Accepting a channel order placed days ahead is a
       // deliberate act, so its receipt is not subject to the auto-print age gate.
       // Round 3: a scheduled order's dispatch receipt prints at its kitchen time (routeKioskOrderPrints).
-      if (isDeliveryAutoReceipt(o, locId) && !receiptAtKitchenTime(o)) get().printHubriseReceipt?.(o, { manual: true });
+      if (isDeliveryAutoReceipt(o, locId) && !receiptAtKitchenTime(o)) get().printDeliveryAppReceipt?.(o, { manual: true });
       get().updateQueueStatus(o.ref, 'prep');
       pushOrderStatus(o, 'accept', { locationId: locId, ...(delayMinutes ? { delay_minutes: delayMinutes } : {}) }).catch(() => {});
       // v5.5.854: a FULLY-PAID channel order is revenue the moment the venue accepts

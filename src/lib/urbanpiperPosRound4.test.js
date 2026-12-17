@@ -26,7 +26,7 @@ test('A: the scheduled dispatch receipt prints the order total (the worked examp
   assert.equal(receiptOrder(route, { ref: row.ref, total: 11.5, items: row.items, customer: row.customer }).total, 11.5, 'the queue copy wins');
   assert.equal(receiptOrder(route, { ref: 'OTHER', total: 99 }).total, 11.5, 'never another order');
   const st = read('src/store/index.js');
-  assert.ok(st.includes('get().printHubriseReceipt?.(receiptOrder(order, (get().orderQueue || []).find((q) => q.ref === order.ref)), { manual: true });'));
+  assert.ok(st.includes('get().printDeliveryAppReceipt?.(receiptOrder(order, (get().orderQueue || []).find((q) => q.ref === order.ref)), { manual: true });'));
 });
 
 test('B: void goes on when the app says the order is already finished; a real refusal keeps it', () => {

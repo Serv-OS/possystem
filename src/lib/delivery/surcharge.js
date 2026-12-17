@@ -49,7 +49,7 @@ const nonNeg = (n) => Math.max(0, int(n));
  * @param {object} [args.policy]            venue surcharge policy (see shape above)
  * @param {number} [args.orderSubtotalMinor] order subtotal in pennies (for free-over / min-order)
  * @param {boolean} [args.configured]       true when there is NO live courier cost (self-delivery
- *                                          or HubRise Bridge): uberFeeMinor is the merchant's own
+ *                                          or a scheduled order): uberFeeMinor is the merchant's own
  *                                          configured fee and IS the customer price — markup/
  *                                          subsidise/cap do not apply (they only make sense against
  *                                          a live Uber quote). free-over + min-order still apply.
@@ -79,7 +79,7 @@ export function computeSurcharge({ uberFeeMinor, policy, orderSubtotalMinor = 0,
     };
   }
 
-  // Configured-fee modes (self-delivery / HubRise Bridge) — no live courier cost exists, so
+  // Configured-fee modes (self-delivery / scheduled) — no live courier cost exists, so
   // the merchant's configured fee IS the customer price. Marking it up by a percentage meant
   // for a live courier cost would silently overcharge, so we charge it as-is.
   if (configured) {

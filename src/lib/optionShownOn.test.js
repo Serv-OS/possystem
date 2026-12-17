@@ -15,7 +15,7 @@ import {
 } from './soldAs.js';
 import { itemOptionGroups } from './menuRules.js';
 import { find86Target, propose86, confirm86 } from './ai86.js';
-import { buildCatalog } from '../../supabase/functions/_shared/hubrise-map.ts';
+import { buildUpMenu } from '../../supabase/functions/_shared/urbanpiper-map.ts';
 import { proposeImport, buildCentral } from '../../supabase/functions/_shared/msmImport.js';
 import { planSite, touchedFromChanges, lineWords } from '../../supabase/functions/_shared/msmPlan.js';
 import { applyChanges } from '../../supabase/functions/_shared/msmDiff.js';
@@ -81,21 +81,23 @@ test('the groups a screen asks: the hidden option is gone, the rest untouched, a
   assert.equal(groupsShownOn(null, items, 'online'), null);
 });
 
-test('the delivery platforms: a hidden option never goes into the catalogue, and a group never asks for more picks than it has left', () => {
+test('the delivery platforms: a hidden option never goes into the menu, and a group never asks for more picks than it has left', () => {
   const cat = [{ id: 'c1', name: 'Meals' }];
   const rows = [
     { id: 'p-meal', name: 'Meal deal', cat: 'c1', type: 'modifiable', pricing: { base: 10 }, assigned_modifier_groups: [{ groupId: 'g-bev' }] },
     { ...soda, pricing: { base: 0 } }, { ...water, pricing: { base: 0 } },
   ];
-  const out = buildCatalog({ categories: cat, items: rows, modifierGroups: [bev], currency: 'USD' });
-  const list = out.option_lists.find((l) => l.ref === 'g-bev');
-  assert.ok(list, 'the group is still published');
-  assert.deepEqual(list.options.map((o) => o.name), ['Bottled water', 'No drink']);
-  const one = buildCatalog({ categories: cat, items: rows, modifierGroups: [{ ...bev, min: 3 }], currency: 'USD' }).option_lists.find((l) => l.ref === 'g-bev');
-  assert.equal(one.min_selections, 2);
+  // The UrbanPiper menu (HubRise, which this was written for, is gone; the rule is the same).
+  const menu = (r, g) => buildUpMenu({ categories: cat, items: r, modifierGroups: [g] }, { platforms: ['doordash'] }).payload;
+  const optsOf = (m) => m.options.filter((o) => (o.opt_grp_ref_ids || []).includes('g-bev'));
+  const out = menu(rows, bev);
+  assert.ok(out.option_groups.find((l) => l.ref_id === 'g-bev'), 'the group is still published');
+  assert.deepEqual(optsOf(out).map((o) => o.title), ['Bottled water', 'No drink']);
+  const one = menu(rows, { ...bev, min: 3, max: 3 }).option_groups.find((l) => l.ref_id === 'g-bev');
+  assert.equal(one.min_selectable, 2);
   // Every switch off and no list: still an option on the platforms, as before.
-  const before = buildCatalog({ categories: cat, items: [rows[0], { ...soda, visibility: { ...OFF }, pricing: { base: 0 } }, rows[2]], modifierGroups: [bev], currency: 'USD' }).option_lists.find((l) => l.ref === 'g-bev');
-  assert.equal(before.options.length, 3);
+  const before = menu([rows[0], { ...soda, visibility: { ...OFF }, pricing: { base: 0 } }, rows[2]], bev);
+  assert.equal(optsOf(before).length, 3);
 });
 
 test('a publish from the Multi site menu writes ONLY the list on a sub item that is only an option', () => {

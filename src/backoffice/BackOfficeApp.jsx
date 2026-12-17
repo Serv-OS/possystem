@@ -113,7 +113,7 @@ import WebsiteReport from './sections/marketing/WebsiteReport';   // 5.12.67: th
 import CateringSettings from './sections/CateringSettings';
 import MenuAppearance from './sections/MenuAppearance';
 import CateringOrders from './sections/CateringOrders';
-import HubRise from './sections/HubRise';
+import DeliveryApps from './sections/DeliveryApps';
 import UberDirect from './sections/UberDirect';
 import DeliveriesBoard from './sections/DeliveriesBoard';
 import Compliance from './sections/marketing/Compliance';
@@ -1361,7 +1361,8 @@ export default function BackOfficeApp() {
           {section === 'catering'   && <CateringSettings />}
           {section === 'menu-appearance' && <MenuAppearance />}
           {section === 'catering-orders' && <CateringOrders />}
-          {section === 'hubrise'    && <HubRise />}
+          {/* key 'hubrise' kept: saved section access may hold it */}
+          {section === 'hubrise'    && <DeliveryApps />}
           {section === 'uber-direct' && <UberDirect />}
           {section === 'deliveries-live' && <DeliveriesBoard />}
           {section === 'menuboards' && <MenuBoards />}

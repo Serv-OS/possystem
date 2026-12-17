@@ -423,8 +423,8 @@ test('every place that finds or creates a customer by phone uses the one key', (
     '../../supabase/functions/loyalty-balance/index.ts',
     '../../supabase/functions/gift-fulfill/index.ts',
     '../../supabase/functions/booking-widget/index.ts',
-    '../../supabase/functions/_shared/hubrise-map.ts',
-    '../../supabase/functions/_shared/hubrise-ingest.ts',
+    '../../supabase/functions/_shared/urbanpiper-map.ts',
+    '../../supabase/functions/_shared/urbanpiper-ingest.ts',
   ];
   for (const rel of finders) {
     const src = read(rel);

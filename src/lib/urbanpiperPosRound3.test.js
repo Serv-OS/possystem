@@ -103,7 +103,7 @@ test('a scheduled order: no dispatch receipt on arrival or on Accept; it prints 
   assert.equal(receiptAtKitchenTime(UP()), false);
   assert.equal(receiptAtKitchenTime(HR()), false);
   const st = read('src/store/index.js');
-  assert.ok(st.includes('if (isDeliveryAutoReceipt(o, locId) && !receiptAtKitchenTime(o)) get().printHubriseReceipt?.(o, { manual: true });'));
+  assert.ok(st.includes('if (isDeliveryAutoReceipt(o, locId) && !receiptAtKitchenTime(o)) get().printDeliveryAppReceipt?.(o, { manual: true });'));
   const route = st.slice(st.indexOf('routeKioskOrderPrints: async (order, opts = {}) => {'));
   const claim = route.indexOf('const claimedRow = r.data?.[0] || null;');
   const print = route.indexOf("if (!opts?.force && receiptAtKitchenTime(order) && isDeliveryAutoReceipt(order, locId)) {");
@@ -114,7 +114,7 @@ test('a scheduled order: no dispatch receipt on arrival or on Accept; it prints 
 
 test('guide 1, 5: the words staff see: Send menu, no dashes, never channel or reconcile', () => {
   const st = read('src/store/index.js');
-  assert.ok(st.includes("'Send the menu again from the Back Office.'"));
+  assert.ok(st.includes("Send the menu again from the Back Office.`, 'warning');"));
   assert.ok(!st.includes('Push the menu to the delivery apps again.'));
   assert.ok(st.includes('`Accepted, kitchen running ${delayMinutes} min late. The delivery app has been told.`'));
   assert.ok(st.includes('`Delivery app order ${o.ref} was not booked to sales: ${error.message}`'));

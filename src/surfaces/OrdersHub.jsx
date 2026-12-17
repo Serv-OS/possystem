@@ -472,7 +472,7 @@ export default function OrdersHub() {
     }
     updateQueueStatus(o.ref, next);   // in-memory only in training (flushQueues is gated)
     const training = isTrainingMode();
-    // HubRise channel orders: mirror each advance to HubRise (server-side PATCH).
+    // Delivery app orders: mirror each advance to the platform (server-side, lib/deliveryAppPush).
     // Suppressed in training so a training till never pushes a real channel status.
     if (isDeliveryAppSource(o.source) && !training) {
       // Round 2: our own driver's order sends 'delivered' at the last step (Dispatched then Completed).
@@ -481,30 +481,30 @@ export default function OrdersHub() {
     }
     if (next === 'ready')     showToast(`${o.displayName} — ready!`, 'success');
     if (next === 'collected') {
-      if (isDeliveryAppSource(o.source) && !training) bookHubriseSale(o);   // record the sale in history/reports
+      if (isDeliveryAppSource(o.source) && !training) bookDeliveryAppSale(o);   // record the sale in history/reports
       showToast(`${shortOrderRef(o.ref)} ${activeWord('collected')}`, 'info');
       setTimeout(() => removeFromQueue(o.ref), 8000);
     }
   };
 
-  // HubRise accept/reject gate (before the normal prep→ready→collected flow).
+  // Delivery app accept/reject gate (before the normal prep→ready→collected flow).
   // Logic lives in the store (acceptOrderByRef/rejectOrderByRef) so the new-order
   // popup can run the exact same path from any surface.
-  const acceptHubrise = (o) => acceptOrderByRef(o.ref);
+  const acceptDeliveryApp = (o) => acceptOrderByRef(o.ref);
   // v5.5.849: accept but tell the channel the kitchen is running +mins behind
   // (edge fn sends confirmed_time = now + mins in store-local time).
-  const acceptHubriseDelay = (o, mins) => acceptOrderByRefWithDelay(o.ref, mins);
-  const rejectHubrise = (o) => {
+  const acceptDeliveryAppDelay = (o, mins) => acceptOrderByRefWithDelay(o.ref, mins);
+  const rejectDeliveryApp = (o) => {
     if (isUrbanpiperOrder(o)) { setReasonOrder(o); return; }
     if (!confirm(`Reject ${o.customer?.channel || 'this'} order ${shortOrderRef(o.ref)}? The delivery app will be told.`)) return;
     rejectOrderByRef(o.ref);
   };
 
-  // Book a completed HubRise order into closed_checks. v5.5.854: booking moved to the
+  // Book a completed delivery app order into closed_checks. v5.5.854: booking moved to the
   // store's bookChannelSale (paid orders book at ACCEPT now); this call on 'collected'
   // is the idempotent safety net — the deterministic check id makes double-booking
   // impossible, so orders accepted before accept-time booking shipped still land.
-  const bookHubriseSale = (o) => useStore.getState().bookChannelSale(o);
+  const bookDeliveryAppSale = (o) => useStore.getState().bookChannelSale(o);
 
   // v5.5.157: force-close a POOLED QR tab (multiple rounds aggregated by
   // payment_intent_id). Sums totals across all rounds, applies the auto-
@@ -1206,14 +1206,14 @@ export default function OrdersHub() {
             {tableOrders.length > 0 && (
               <Section title="Tables" icon="⬚" color="#3b82f6" count={tableOrders.length}>
                 <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fill,minmax(280px,1fr))', gap:10 }}>
-                  {tableOrders.map(o => <OrderCard key={o.id} order={o} onAdvance={()=>advance(o)} onAccept={()=>acceptHubrise(o)} onAcceptDelay={(mins)=>acceptHubriseDelay(o, mins)} onReject={()=>rejectHubrise(o)} onOpen={()=>openOrder(o)} onVoid={()=>setVoidOrder(o)} onForceClose={()=>forceCloseTab(o)} closingTab={closingTabRef === o.ref} knownIds={knownIds}/>)}
+                  {tableOrders.map(o => <OrderCard key={o.id} order={o} onAdvance={()=>advance(o)} onAccept={()=>acceptDeliveryApp(o)} onAcceptDelay={(mins)=>acceptDeliveryAppDelay(o, mins)} onReject={()=>rejectDeliveryApp(o)} onOpen={()=>openOrder(o)} onVoid={()=>setVoidOrder(o)} onForceClose={()=>forceCloseTab(o)} closingTab={closingTabRef === o.ref} knownIds={knownIds}/>)}
                 </div>
               </Section>
             )}
             {barOrders.length > 0 && (
               <Section title="Bar tabs" icon="cocktail" color="#a855f7" count={barOrders.length}>
                 <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fill,minmax(280px,1fr))', gap:10 }}>
-                  {barOrders.map(o => <OrderCard key={o.id} order={o} onAdvance={()=>advance(o)} onAccept={()=>acceptHubrise(o)} onAcceptDelay={(mins)=>acceptHubriseDelay(o, mins)} onReject={()=>rejectHubrise(o)} onOpen={()=>openOrder(o)} onVoid={()=>setVoidOrder(o)} onForceClose={()=>forceCloseTab(o)} closingTab={closingTabRef === o.ref} knownIds={knownIds}/>)}
+                  {barOrders.map(o => <OrderCard key={o.id} order={o} onAdvance={()=>advance(o)} onAccept={()=>acceptDeliveryApp(o)} onAcceptDelay={(mins)=>acceptDeliveryAppDelay(o, mins)} onReject={()=>rejectDeliveryApp(o)} onOpen={()=>openOrder(o)} onVoid={()=>setVoidOrder(o)} onForceClose={()=>forceCloseTab(o)} closingTab={closingTabRef === o.ref} knownIds={knownIds}/>)}
                 </div>
               </Section>
             )}
@@ -1241,7 +1241,7 @@ export default function OrdersHub() {
             {queueOrders.length > 0 && (
               <Section title={driveThruOn ? activeText('Walk-in / [[Takeaway]] / Drive thru / Delivery') : activeText('Walk-in / [[Takeaway]] / Delivery')} icon="tag" color="#22d3ee" count={queueOrders.length}>
                 <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fill,minmax(280px,1fr))', gap:10 }}>
-                  {queueOrders.map(o => <OrderCard key={o.id} order={o} onAdvance={()=>advance(o)} onAccept={()=>acceptHubrise(o)} onAcceptDelay={(mins)=>acceptHubriseDelay(o, mins)} onReject={()=>rejectHubrise(o)} onOpen={()=>openOrder(o)} onVoid={()=>setVoidOrder(o)} onForceClose={()=>forceCloseTab(o)} closingTab={closingTabRef === o.ref} knownIds={knownIds}/>)}
+                  {queueOrders.map(o => <OrderCard key={o.id} order={o} onAdvance={()=>advance(o)} onAccept={()=>acceptDeliveryApp(o)} onAcceptDelay={(mins)=>acceptDeliveryAppDelay(o, mins)} onReject={()=>rejectDeliveryApp(o)} onOpen={()=>openOrder(o)} onVoid={()=>setVoidOrder(o)} onForceClose={()=>forceCloseTab(o)} closingTab={closingTabRef === o.ref} knownIds={knownIds}/>)}
                 </div>
               </Section>
             )}
@@ -1249,7 +1249,7 @@ export default function OrdersHub() {
         ) : (
           // Flat filtered view
           <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fill,minmax(280px,1fr))', gap:10 }}>
-            {filtered.map(o => <OrderCard key={o.id} order={o} onAdvance={()=>advance(o)} onAccept={()=>acceptHubrise(o)} onAcceptDelay={(mins)=>acceptHubriseDelay(o, mins)} onReject={()=>rejectHubrise(o)} onOpen={()=>openOrder(o)} onVoid={()=>setVoidOrder(o)} onForceClose={()=>forceCloseTab(o)} closingTab={closingTabRef === o.ref} knownIds={knownIds}/>)}
+            {filtered.map(o => <OrderCard key={o.id} order={o} onAdvance={()=>advance(o)} onAccept={()=>acceptDeliveryApp(o)} onAcceptDelay={(mins)=>acceptDeliveryAppDelay(o, mins)} onReject={()=>rejectDeliveryApp(o)} onOpen={()=>openOrder(o)} onVoid={()=>setVoidOrder(o)} onForceClose={()=>forceCloseTab(o)} closingTab={closingTabRef === o.ref} knownIds={knownIds}/>)}
           </div>
         )}
       </div>
@@ -1640,16 +1640,16 @@ function OrderCardInner({ order, onAdvance, onAccept, onAcceptDelay, onReject, o
   // HubRise channel orders start at 'received' and must be Accepted/Rejected first
   // (which sends a confirmed prep time back to the channel) before the prep flow.
   // Stage 4 (UrbanPiper): an order accepted on the platform's own tablet never waits here.
-  const isHubriseNew = isDeliveryAppSource(order.source) && order.status === 'received' && needsDeliveryDecision(order);
+  const isDeliveryAppNew = isDeliveryAppSource(order.source) && order.status === 'received' && needsDeliveryDecision(order);
   const acceptedOnTablet = platformAcceptedText(order);
   // Round 2: who delivers, rider, platform state, access code, cutlery, scheduled time, replaces /
   // replaced by (an edited order's old card says so in grey).
   const upLines = deliveryInfoLines(order, { timeOf: (t) => localeTimeString(new Date(t), { hour: '2-digit', minute: '2-digit' }) });
-  const canAdvance = order._kind === 'queue' && !!NEXT[order.status] && !isHubriseNew;
+  const canAdvance = order._kind === 'queue' && !!NEXT[order.status] && !isDeliveryAppNew;
   // 30 Sep 2026 (Peter, Coffee Boy): every live queue order (kiosk, online, QR, a till order)
   // can be voided here with the till's own VoidModal. Tables void on the till, bar tabs on the
   // bar screen, open QR tabs release their hold, and a new HubRise order has Reject.
-  const canVoid = order._kind === 'queue' && !!onVoid && !isOpenTab && !isHubriseNew
+  const canVoid = order._kind === 'queue' && !!onVoid && !isOpenTab && !isDeliveryAppNew
     && !DONE_STATUSES.includes(order.status) && order.status !== 'ordering' && items.length > 0;
 
   return (
@@ -1700,7 +1700,7 @@ function OrderCardInner({ order, onAdvance, onAccept, onAcceptDelay, onReject, o
               {upLines.map(l => <div key={l.key} data-up-line={l.key} style={{ fontSize:11, fontWeight: l.tone === 'quiet' ? 600 : 700, color: l.tone === 'warn' ? '#d97706' : l.tone === 'quiet' ? 'var(--t4)' : 'var(--t2)' }}>{l.text}</div>)}
             </div>
           )}
-          {isHubriseNew && order.customer?.acceptBy && <div style={{ marginTop:4 }}><AcceptCountdown acceptBy={order.customer.acceptBy} /></div>}
+          {isDeliveryAppNew && order.customer?.acceptBy && <div style={{ marginTop:4 }}><AcceptCountdown acceptBy={order.customer.acceptBy} /></div>}
           {acceptedOnTablet && <div data-platform-accepted style={{ marginTop:4, fontSize:11, fontWeight:800, color:'#16a34a' }}><Icon name="check" size={12} style={ICON_INLINE} />{acceptedOnTablet}</div>}
           {ezcaterFlagText(order) && <div style={{ marginTop:4, fontSize:11, fontWeight:800, color:'#ef4444' }}><Icon name="warn" size={12} style={ICON_INLINE} />{activeWordsIn(ezcaterFlagText(order), ['Cancelled'])}</div>}
           <div style={{ display:'flex', gap:8, marginTop:3, flexWrap:'wrap' }}>
@@ -1795,7 +1795,7 @@ function OrderCardInner({ order, onAdvance, onAccept, onAcceptDelay, onReject, o
               {closingTab ? 'Capturing…' : <><Icon name="lock" size={12} style={ICON_INLINE} />Close & charge</>}
             </button>
           )}
-          {isHubriseNew && (
+          {isDeliveryAppNew && (
             <>
               <button onClick={onReject} style={{ padding:'4px 10px', borderRadius:7, cursor:'pointer', fontFamily:'inherit', background:'transparent', border:'1px solid #ef444455', color:'#ef4444', fontSize:11, fontWeight:700 }}>
                 Reject
