@@ -9,6 +9,7 @@
  *   Earlier days a day already passed, to read: what was made and by whom (PrepPast, 20270201a)
  *   change       any line's amount for a day (stock_prep_plan_set, kept with who and when)
  *   + Add a line an item made here that has nothing planned that day
+ *   Steps        the recipe one step at a time, with the amounts for what that line makes (FollowRecipe)
  *   Settings     per item: fixed schedule (prep_schedule rows: days and batches), prep par by day,
  *                Use the forecast, days made ahead, prep days (stock_prep_settings_save, 20270130a)
  *   Record made  today's ticked lines, each through the batch paths that already move stock
@@ -29,6 +30,9 @@ import { stockDayNow, ensureTodaysPlannedBatches, completePlannedBatch, produceB
 import { recordPrepLine } from '../../../lib/stock/prepRecord';
 import OpsPrepSchedule from '../operations/OpsPrepSchedule';
 import PrepPast from './PrepPast';
+import { supabase } from '../../../lib/supabase';
+import StepsButton from '../../../components/StepsButton';
+import { followingOf } from '../../../lib/stock/prepPlan';
 import { Icon } from '../../../components/ServOSIcons';
 import {
   WEEK_DAYS, addDays, addableItems, boxToQty, checkedQty, boxUnit, boxValue, canChange, changedWords, dayHead, dayName, dayRows, fromParts, hasBatch, keepChecks,
@@ -246,7 +250,10 @@ export default function PrepPage({ siteId }) {
                         <div style={{ maxWidth: 260, whiteSpace: 'normal' }}>{row.name}</div>
                         {factWords(row) && <div style={{ ...small, maxWidth: 280, fontWeight: 400, lineHeight: 1.4 }}>{factWords(row)}</div>}
                         <div className="prep-why-in"><Reasons row={row} k={k} days={days} /></div>
-                        {live && canEdit && <button type="button" style={linkBtn} onClick={() => setSetup({ row })}>Settings</button>}
+                        <div style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap', marginTop: 8, fontWeight: 400 }}>
+                          <StepsButton client={supabase} locationId={siteId} {...followingOf(row, k, made[row.recipeId])} />
+                          {live && canEdit && <button type="button" style={linkBtn} onClick={() => setSetup({ row })}>Settings</button>}
+                        </div>
                         {w && <div style={{ ...warn, maxWidth: 260 }}>{w}</div>}
                         {k === 0 && unreadableWords(row) && <div style={{ ...warn, maxWidth: 260 }}>{unreadableWords(row)}</div>}
                       </Td>

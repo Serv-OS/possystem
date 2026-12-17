@@ -28,7 +28,7 @@ export { isUuid };
 /** The storage buckets a venue's files can sit in, and the prefixes its files use. */
 export const STORAGE_BUCKETS = [
   'ops-files', 'wf-documents', 'invoice-scans', 'kiosk-assets', 'receipt-assets', 'web-assets',
-  'chat-photos', 'stock-invoice-inbox', 'report-exports', 'bucket_public',
+  'chat-photos', 'stock-invoice-inbox', 'report-exports', 'recipe-media', 'bucket_public',
 ];
 export function storagePrefixes(locationId) {
   const id = String(locationId ?? '').trim();

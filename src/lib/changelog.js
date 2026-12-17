@@ -1,5 +1,22 @@
 export const CHANGELOG = [
   {
+    v: '5.12.317',
+    date: '16 Dec 2026',
+    items: [
+      'Step by step recipes: a recipe now has Steps, with section headings like Prep, Cook and Cool, and a photo or a video on any step. Drag to change the order, copy or delete a step, or paste a whole method and each line becomes a step. It works the same for one site and many sites.',
+      'The kitchen follows a recipe one step at a time. Press Steps on a Prep line, in Back Office or the Manager app. It opens with the ingredients for the batches being made, weighed out before trim, then one step a page with its photo or video.',
+      'Steps is also on Batches, on the central kitchen production plan, and on both of those in the Manager app. An ingredient you make yourselves has its own Steps button, at the amount the recipe takes.',
+      'The recipe card on the POS, the kitchen screen and the Manager app shows the steps and has a Step by step button. Recipe cards on the Manager app now list everything made at the site, not only what is sold.',
+      'Long phone videos are made smaller by themselves before they upload, so they open quickly and play on every tablet.',
+      'Steps you have typed and not saved are kept if you leave the page, and come back when you open it again.',
+      'One site companies: Wastage in Back Office now offers the waste reasons you set on Stock settings, as the POS and the Manager app already did.',
+      'US venues: recipe cards say cup, pint, quart and gallon, where they showed the code the database uses.',
+      'Methods already typed become steps by themselves. No words are changed.',
+      'Clone and Make sizes copy the steps with their photos and videos. A recipe kept by one kitchen keeps its steps, photos and videos there too.',
+      'See it as the kitchen does shows the steps on the kitchen view before you save them.',
+    ],
+  },
+  {
     v: '5.12.316',
     date: '16 Dec 2026',
     items: [

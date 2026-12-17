@@ -13,6 +13,8 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { managerApprove } from '../../lib/manager/data';
+import { supabase } from '../../lib/supabase';
+import StepsButton from '../../components/StepsButton';
 import { planRow, bySiteWords, fillWords, qtyUnit, tickQty, tickWords, pickLines, shortLines, sentAsOrdered, ordersInStatus, lotWords } from '../../lib/stock/kitchenRules';
 import { SheetFrame, PinGate, box, btn, card } from './ManagerTransfers';
 import { mono } from './ui';
@@ -127,6 +129,7 @@ export default function ManagerKitchenCentral({ ctx, onClose, tab: firstTab = 'o
                   <div style={{ fontSize: 11, color: r.done >= r.make && r.make > 0 ? 'var(--grn)' : 'var(--t3)' }}>{fillWords(r)}</div>
                 </div>
               </div>
+              <StepsButton client={supabase} locationId={ctx.loc} recipeId={r.recipeId} title={r.name} make={{ qty: r.left > 0 ? r.left : r.make, unit: r.unit }} style={{ marginTop: 8 }} />
               {r.ticks.length > 0 && <div style={{ fontSize: 11, color: 'var(--t3)', marginTop: 6 }}>{r.ticks.map((t) => tickWords(t)).join(' · ')}</div>}
               {r.make > 0 && r.left > 0 && (
                 <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>

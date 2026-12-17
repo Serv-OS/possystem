@@ -39,9 +39,9 @@ const detail = () => ({
   ],
 });
 
-test('recipeTabs: the six tabs; no Sites tab when not multi; startTabOf falls back to Details', () => {
-  assert.deepEqual(recipeTabs(true).map((t) => t.label), ['Details', 'Ingredients', 'Sites', 'Allergens and nutrition', 'Recipe card', 'Changes']);
-  assert.deepEqual(recipeTabs(false).map((t) => t.id), ['details', 'ingredients', 'allergens', 'card', 'changes']);
+test('recipeTabs: the seven tabs; no Sites tab when not multi; startTabOf falls back to Details', () => {
+  assert.deepEqual(recipeTabs(true).map((t) => t.label), ['Details', 'Ingredients', 'Steps', 'Sites', 'Allergens and nutrition', 'Recipe card', 'Changes']);
+  assert.deepEqual(recipeTabs(false).map((t) => t.id), ['details', 'ingredients', 'steps', 'allergens', 'card', 'changes']);
   assert.equal(startTabOf(recipeTabs(true), 'sites'), 'sites');
   assert.equal(startTabOf(recipeTabs(false), 'sites'), 'details');
   assert.equal(startTabOf(recipeTabs(true), 'nonsense'), 'details');

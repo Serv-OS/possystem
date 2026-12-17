@@ -222,6 +222,9 @@ Deno.serve(async (req) => {
     }
     const org_report = await rpc(admin, 'admin_wipe_organisation', { p_org_id: orgId, p_org_name: String(body?.name_typed ?? ''), p_dry_run: false });
     if (org_report.error) return refusal(org_report.error, 'ops');
+    // 5.12.317: the files kept under the company itself, not one venue (recipe photos and videos, chat photos)
+    const own = await sweepStorage([orgId]);
+    storage.files += own.files; storage.errors.push(...own.errors);
     const loginIds: string[] = Array.isArray(org_report.data?.login_ids) ? org_report.data.login_ids.map(String) : [];
     const logins = await removeLogins(loginIds);
     let company: any = null;

@@ -64,7 +64,7 @@ test('the moved file imports nothing new and keeps every one site read, word and
   const head = moved.slice(0, moved.search(/^import /m));
   assert.doesNotMatch(head, /[\u2013\u2014]/, 'the rewritten top comment has no long dash');
   const imports = [...moved.matchAll(/^(?:import [^;]*?from|\} from) '([^']+)';$/gm)].map((m) => m[1]);
-  assert.equal(imports.length, 12, 'react, nine lib paths, reportKit and the batch how rules (gap C, pure)');
+  assert.equal(imports.length, 13, 'react, nine lib paths, reportKit, the batch how rules (gap C, pure) and the Steps button (5.12.317)');
   for (const p of imports) assert.ok(p === 'react' || p.startsWith('../../../') || p === '../reports/reportKit', p);
   for (const words of ['useState(siteId || getActiveLocationSync())', 'completePlannedBatch(completing.id, Number(actualIn), loc)', 'ensureTodaysPlannedBatches(loc)',
     'fetchBatches(loc, 300)', 'fetchUsageByWeekday(8, loc)']) {

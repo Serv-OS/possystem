@@ -987,7 +987,10 @@ Deno.serve(async (req) => {
         // 20261025a). target_id is the till
         // product. A staff PIN is enough, as for the other stock reads. Before 20261025a the
         // function is missing: said in words, never a throw. Nothing is written.
-        const { data, error } = await asCaller(caller).rpc('stock_recipe_card', { p_loc: loc, p_menu_item_id: String(target_id) });
+        // 5.12.317: 'recipe:<id>' is a batch or prep recipe made here, not a POS product
+        const made = /^recipe:([0-9a-f-]{36})$/i.exec(String(target_id))?.[1] || null;
+        const { data, error } = await asCaller(caller).rpc('stock_recipe_card', made
+          ? { p_loc: loc, p_menu_item_id: null, p_recipe: made } : { p_loc: loc, p_menu_item_id: String(target_id) });
         if (error) {
           const missing = /PGRST202|42883|could not find the function|does not exist/i.test(`${error.code || ''} ${error.message || ''}`);
           out = { error: missing ? 'Recipe cards need a database update (20261025a).' : (error.message || 'Could not read the recipe card') };

@@ -9,20 +9,25 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStockScope } from '../../StockScope';
 import { stockApi } from '../../../lib/stock/stockApi';
-import { allergenWords, cardSteps, costSiteOf } from '../../../lib/stock/recipeRules';
+import { allergenWords, costSiteOf } from '../../../lib/stock/recipeRules';
 import { cardPortionWords } from '../../../lib/recipeCard';
-import { Pill, ErrorLine, EmptyLine, uiSv as ui } from '../stock/stockUi';
+import { stepsOf } from '../../../lib/recipeSteps';
+import { supabase } from '../../../lib/supabase';
+import FollowRecipe from '../../../components/FollowRecipe';
+import RecipeStepsList from '../../../components/RecipeStepsList';
+import { Btn, Pill, ErrorLine, EmptyLine, uiSv as ui } from '../stock/stockUi';
 
 const NOTE = 'Shown from the item on the POS, on the KDS (tap the item) and on the phone.';
 const selectStyle = { ...ui.input, width: 'auto', minWidth: 160, padding: '6px 10px' };
 
-export default function RecipeCardTab({ detail, focusSiteId = null }) {
+export default function RecipeCardTab({ detail, focusSiteId = null, onSteps = null }) {
   const sc = useStockScope();
   const recipe = detail?.recipe || {};
   const sitesOn = useMemo(() => (detail?.sites || []).filter((s) => s && s.on), [detail]);
   const first = (focusSiteId && sitesOn.some((s) => s.location_id === focusSiteId)) ? focusSiteId : costSiteOf(detail, sc.homeSite);
   const [siteId, setSiteId] = useState(first);
   const [state, setState] = useState({ key: null, card: null, error: null });
+  const [follow, setFollow] = useState(false);
   const seq = useRef(0);
   const key = `${recipe.id}|${siteId}|${detail?.row_version ?? ''}`;
 
@@ -39,7 +44,7 @@ export default function RecipeCardTab({ detail, focusSiteId = null }) {
 
   const ready = state.key === key;
   const card = ready ? state.card : null;
-  const steps = card ? (Array.isArray(card.method) ? card.method : cardSteps(card.method)) : cardSteps(recipe.method);
+  const steps = stepsOf(card || recipe);
   const build = card?.build || [];
 
   return (
@@ -74,12 +79,13 @@ export default function RecipeCardTab({ detail, focusSiteId = null }) {
               </div>
 
               <div style={{ marginTop: 12 }}>
-                <div style={ui.label}>Method</div>
-                {card?.restricted && !steps.length ? <div style={ui.sub}>The method of a restricted recipe is not shown at this site.</div>
-                  : steps.length === 0 ? <div style={ui.sub}>No method written yet. Type one on the Details tab, one step per line.</div> : (
-                    <ol style={{ margin: 0, paddingLeft: 20, display: 'grid', gap: 4, fontSize:16, lineHeight: 1.5 }}>
-                      {steps.map((s, i) => <li key={i}>{s}</li>)}
-                    </ol>
+                <div style={ui.label}>Steps</div>
+                {card?.restricted && !steps.length ? <div style={ui.sub}>The steps are kept by the kitchen that makes this.</div>
+                  : steps.length === 0 ? <div style={ui.sub}>No steps written yet.{onSteps && <Btn small kind="link" onClick={onSteps}>Write the steps</Btn>}</div> : (
+                    <div style={{ display: 'grid', gap: 14, justifyItems: 'start' }}>
+                      <RecipeStepsList steps={steps} size={17} />
+                      <Btn kind="soft" onClick={() => setFollow(true)}>Step by step</Btn>
+                    </div>
                   )}
               </div>
 
@@ -100,6 +106,7 @@ export default function RecipeCardTab({ detail, focusSiteId = null }) {
         )}
       </div>
       <div style={ui.sub}>{NOTE}</div>
+      {follow && <FollowRecipe client={supabase} locationId={siteId} recipeId={recipe.id} title={card?.name || recipe.name} making={cardPortionWords(card)} onClose={() => setFollow(false)} />}
     </div>
   );
 }

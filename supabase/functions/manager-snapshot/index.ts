@@ -665,6 +665,7 @@ Deno.serve(async (req) => {
             actualQty: l?.actual_qty != null ? Number(l.actual_qty) : (doneByBatch && pb.actual_qty != null ? Number(pb.actual_qty) : null),
             assignee: l?.recorded_by_name || (doneByBatch ? 'Back Office' : null),
             madeToOrder: toOrder.has(String(s.id)),
+            recipeId: s.recipe_id || null,            // 5.12.317: its steps
             outputItemId: s.output_item_id || null,   // 5.12.308: the phone leaves a cook on the Prep today list out of this one
           };
         });
@@ -722,6 +723,26 @@ Deno.serve(async (req) => {
       kitchenRecipes = itemIds.filter((id) => rows[id]).map((id) => ({ menu_item_id: id, name: label(id) }))
         .sort((a, b) => a.name.localeCompare(b.name));
     } catch { kitchenRecipes = []; }
+
+    // ── 5.12.317: the batch and prep recipes made here: [{ recipe_id, name }], so the kitchen can open the
+    //    steps of anything it makes, on today's Prep or not. The name is the made item's, as on Prep. A cook
+    //    on the schedule with no recipe of its own gets the recipe that makes its item. ──
+    let kitchenMade: any[] = [];
+    try {
+      const { data: rs } = await sb.from('recipes').select('id, name, output_item_id').eq('location_id', loc)
+        .in('recipe_type', ['PREP', 'BATCH']).is('archived_at', null).order('id').limit(500);
+      const outIds = [...new Set((rs ?? []).map((r: any) => r.output_item_id).filter(Boolean).map(String))];
+      const nameOf: Record<string, string> = {};
+      for (let i = 0; i < outIds.length; i += 100) {
+        const { data: its } = await sb.from('inventory_items').select('id, name').eq('location_id', loc).in('id', outIds.slice(i, i + 100));
+        for (const it of (its ?? [])) nameOf[String(it.id)] = it.name || '';
+      }
+      const byItem: Record<string, string> = {};
+      for (const r of (rs ?? [])) if (r.output_item_id) byItem[String(r.output_item_id)] ??= String(r.id);
+      kitchenMade = (rs ?? []).map((r: any) => ({ recipe_id: String(r.id), name: nameOf[String(r.output_item_id)] || r.name || 'Recipe' }))
+        .sort((a: any, b: any) => a.name.localeCompare(b.name));
+      for (const b of kitchenBatches) if (!b.recipeId && b.outputItemId) b.recipeId = byItem[String(b.outputItemId)] || null;
+    } catch { kitchenMade = []; }
 
     // ── v5.11.96 (multi site stock Drop 3, contract 3.4): the stock blocks the phone's new sheets read.
     //    Each is isolated (a failure, or a database before Drop 3, gives null or [] and never breaks the
@@ -857,7 +878,7 @@ Deno.serve(async (req) => {
       money: full ? money : null,
       floor: full ? floor : null,
       team: full ? { punches, shifts: teamShifts, labourLive, pendingTimesheets, pendingTimeOff, pendingSwaps, breakPolicy } : null,
-      kitchen: { items: kitchenItems, deliveries: kitchenDeliveries.map((d: any) => (internalSup.has(String(d.supplierId)) ? { ...d, internal: true } : d)), batches: kitchenBatches, prepPlan: kitchenPrepPlan, trackedItems, recipes: kitchenRecipes,
+      kitchen: { items: kitchenItems, deliveries: kitchenDeliveries.map((d: any) => (internalSup.has(String(d.supplierId)) ? { ...d, internal: true } : d)), batches: kitchenBatches, prepPlan: kitchenPrepPlan, trackedItems, recipes: kitchenRecipes, madeRecipes: kitchenMade,
         orderBy: kitchenOrderBy, approvals: kitchenApprovals, transfers: kitchenTransfers, closedown: kitchenClosedown, ordersIn: kitchenOrdersIn, wasteReasons: kitchenWasteReasons },
       stock: { alerts: stockAlerts },
       ops: full ? ops : null,
