@@ -179,7 +179,7 @@ test('Options: shown under a saved dish only, through the company editor and sto
 
 test('Make sizes: the company modal, waiting for a save, through stock_make_sizes', async () => {
   assert.match(TOOLS_FILE, /<MakeSizesModal detail=\{detail\} oneSite /);
-  assert.match(TOOLS_FILE, /disabled=\{waits \|\| !\(detail\?\.lines \|\| \[\]\)\.length\} onClick=\{\(\) => setModal\('sizes'\)\}/);
+  assert.match(TOOLS_FILE, /disabled=\{waits \|\| stepsWait \|\| !\(detail\?\.lines \|\| \[\]\)\.length\} onClick=\{\(\) => setModal\('sizes'\)\}/);
   const c = fakeClient();
   const r = await createStockApi(c).makeSizes(CO, [{ name: 'Large', factor: 1.4 }], 3);
   assert.equal(c.calls[0].fn, 'stock_make_sizes');
@@ -343,14 +343,14 @@ test('a read of the recipes that failed keeps the lists, makes saving wait, and 
   assert.match(body, /const \[\{ data: recs, error: recsError \}, \{ data: its \}, c\] = await Promise\.all\(/);
   assert.match(body, /const after = afterRecipesRead\(\{ keep, failed: !!recsError \}\);/);
   assert.ok(body.indexOf('if (recsError) {') < body.indexOf('setRecipes('), 'a failed read returns before the lists are set');
-  assert.match(body, /if \(after\.closeDraft\) \{ setDraft\(null\); setSelectedKey\(null\); \}/);
+  assert.match(body, /if \(after\.closeDraft && !stepsDirty\.current\) \{ setDraft\(null\); setSelectedKey\(null\); \}/);
   assert.match(body, /showToast\?\.\(after\.toast, 'error'\);/);
   assert.match(SITE_FILE, /if \(locked \|\| readFailed\) return;/, 'Save waits');
   assert.match(SITE_FILE, /disabled=\{saving \|\| frozen\}/);
   // review: every box of the open recipe waits too (frozen), so Try again, which puts the saved recipe on
   // screen, never throws away what was typed while the read was failing
   assert.equal(RECIPES_NOT_READ, 'The recipes could not be read, so changes wait. Check the connection, then press Try again.');
-  assert.match(SITE_FILE, /const frozen = locked \|\| readFailed;/);
+  assert.match(SITE_FILE, /const frozen = locked \|\| readFailed \|\| stepsSaving;/);
   const editor = SITE_FILE.slice(SITE_FILE.indexOf('aria-label="Sells as"') - 200, SITE_FILE.indexOf('<OneSiteRecipeTools draft='));
   for (const box of ['aria-label="Sells as"', 'aria-label="Portions this recipe makes"', "upd('gpTargetPct'", "upd('name'", "upd('outputItemId'", "upd('yieldQty'", "upd('wastagePct'", "upd('shelfLifeDays'",
     "updLine(i, 'qty'", "updLine(i, 'unit'", "updLine(i, 'usablePct'", 'rmLine(i)', "updLine(i, 'orderTypes'", 'onPick={addLine}', "upd('method'"]) {
