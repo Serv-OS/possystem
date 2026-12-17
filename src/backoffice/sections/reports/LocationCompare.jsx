@@ -306,16 +306,11 @@ export default function LocationCompare({ range, period, periodLabelText, fmt, f
     return <EmptyState icon="mapPin" message="Sites could not be worked out. Choose the report again."/>;
   }
   if (!locations || locations.length === 0) {
-    return <EmptyState icon="mapPin" message="No locations accessible. Check that your user_locations junction has rows for your user."/>;
+    return <EmptyState icon="mapPin" message="Your sign in has no site yet. Ask the owner to add you to one."/>;
   }
   if (locations.length === 1) {
     return (
-      <div>
-        <EmptyState icon="mapPin" message={`Only one location accessible: ${locations[0].name}. Compare view kicks in once you have more than one site linked via user_locations.`}/>
-        <div style={{ marginTop:10, padding:'10px 12px', background:'var(--bg3)', border:'1px dashed var(--bdr)', borderRadius:8, fontSize:15, color:'var(--t4)' }}>
-          ⓘ Add additional sites under Settings → Locations (Wave 7) or directly via the user_locations table in Supabase.
-        </div>
-      </div>
+      <EmptyState icon="mapPin" message={`This report compares your sites with each other, and you have one: ${locations[0].name}. Sales summary has its figures.`}/>
     );
   }
   if (!anyRevenue) {

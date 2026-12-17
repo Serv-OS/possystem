@@ -30,6 +30,7 @@ import {
 } from '../../../lib/stock/dashboardRules';
 import { useOneSite } from './_stockKit';
 import { oneSiteText } from '../../../lib/stock/oneSiteReports.js';
+import { useStockScope } from '../../StockScope';
 import { activeText } from '../../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 const box = { width: 64, boxSizing: 'border-box', padding: '5px 8px', borderRadius: 7, fontSize:16, fontFamily: 'inherit', outline: 'none', textAlign: 'right', fontVariantNumeric: 'tabular-nums', background: 'var(--bg2)', border: '1px solid var(--bdr2)', color: 'var(--t1)' };
@@ -54,7 +55,9 @@ export default function StockTargetsPanel({ orgId, sites, siteById, level, api, 
   const showToast = useStore((s) => s.showToast);
   const [confirm, confirmDialog] = useConfirm();
   const one = useOneSite();   // 5.12.318: one site: one target a metric (the company row), as a plain form
-  const canEdit = level === 'all';
+  const sc = useStockScope();
+  // 5.12.318: one site: whoever may change Inventory (the database asks the same); 2 or more: Stock control All sites
+  const canEdit = one ? !!sc.canEditCompany('inventory') : level === 'all';
   const metrics = useMemo(() => metricList(TARGET_METRICS), []);
   // Keyed on the ids themselves, so a parent render with a new array of the same sites asks nothing again.
   const siteKey = (sites || []).filter(Boolean).map(String).join(',');

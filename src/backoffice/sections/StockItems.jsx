@@ -11,6 +11,7 @@
  */
 
 import { useEffect, useState } from 'react';
+import CompanyNotRead from '../components/CompanyNotRead';
 import { useStockScope } from '../StockScope';
 import OneSiteStockItems from './stock/items/OneSiteStockItems';
 import CompanyItemList from './stock/items/CompanyItemList';
@@ -29,8 +30,9 @@ export default function StockItems({ orgCtx = null, siteId = null }) {
   const sc = useStockScope();
   const [open, setOpen] = useState(null); // { itemId, tab, siteId }
   if (!sc.ready) return <div style={{ padding: 16, color: 'var(--t3)', fontSize:16 }}>Loading…</div>;
-  // 5.12.318: one set of screens for every company, one site or many. The older screen is only for a scope
-  // that could not be read (siteScope.js companyScreens).
+  // 5.12.318: one set of screens for every company, one site or many. A company that could not be read says so;
+  // the older screen is left only for demo mode, which has no company.
+  if (sc.failed) return <CompanyNotRead />;
   if (!sc.company) return <OneSiteStockItems orgCtx={orgCtx} siteId={siteId} />;
   if (!open && sc.peekOpen?.('stock-items')?.itemId) return <OpenOnArrival take={sc.takeOpen} onOpen={setOpen} />;
   if (open) return <ItemPage itemId={open.itemId} startTab={open.tab || 'sites'} focusSiteId={open.siteId || null} orgCtx={orgCtx} onBack={() => setOpen(null)} onOpenItem={(itemId, opts = {}) => setOpen({ itemId, ...opts })} />;

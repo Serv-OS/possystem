@@ -201,7 +201,7 @@ export default function BatchesSite({ siteId = null, loadHow = null, howWho = nu
     { key: 'expiry', label: 'Use-by', render: b => <span style={{ color: 'var(--t3)' }}>{b.expiryAt ? fmtYmd(String(b.expiryAt).slice(0, 10)) : ''}</span> },
     { key: 'status', label: 'Status', render: b => (b.status ? <Tag label={b.status} tone={b.status === 'COMPLETED' ? 'good' : 'neutral'} /> : null) },
     // 5.12.318: a label for any batch ever made, not only today's
-    { key: 'label', label: 'Label', render: b => (b.status === 'COMPLETED' ? <button type="button" onClick={() => setLabelFor(b.id)} style={{ padding: '6px 12px', borderRadius: 8, background: 'transparent', border: '1px solid var(--bdr2)', color: 'var(--t1)', fontSize: 16, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer', whiteSpace: 'nowrap' }}>Print label</button> : null) },
+    { key: 'label', label: 'Label', render: b => (b.status === 'COMPLETED' ? <button type="button" onClick={() => setLabelFor(b)} style={{ padding: '6px 12px', borderRadius: 8, background: 'transparent', border: '1px solid var(--bdr2)', color: 'var(--t1)', fontSize: 16, fontWeight: 600, fontFamily: 'inherit', cursor: 'pointer', whiteSpace: 'nowrap' }}>Print label</button> : null) },
   ], [itemName, venueTz, cur, currencySymbol]);
 
   // a made to order item back to Made here at this site (the button beside the line), then read again
@@ -275,7 +275,7 @@ export default function BatchesSite({ siteId = null, loadHow = null, howWho = nu
                 : <button onClick={() => { setCompleting(b); setActualIn(String(b.plannedQty ?? '')); }}
                     style={{ padding: '6px 14px', borderRadius: 7, background: 'var(--bg2)', border: '1px solid var(--acc)', color: 'var(--acc)', fontSize:17, fontWeight: 700, cursor: 'pointer' }}>Complete…</button>)
               : (b.status === 'COMPLETED'
-                ? <button type="button" onClick={() => setLabelFor(b.id)} style={{ padding: '6px 14px', borderRadius: 7, background: 'var(--bg2)', border: '1px solid var(--bdr2)', color: 'var(--t1)', fontSize: 17, fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer' }}>Print label</button>
+                ? <button type="button" onClick={() => setLabelFor(b)} style={{ padding: '6px 14px', borderRadius: 7, background: 'var(--bg2)', border: '1px solid var(--bdr2)', color: 'var(--t1)', fontSize: 17, fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer' }}>Print label</button>
                 : <Tag label="done" tone="good" />)}
           </div>
         ))}
@@ -374,7 +374,7 @@ export default function BatchesSite({ siteId = null, loadHow = null, howWho = nu
         )}
       </div>
 
-      {labelFor && <BatchLabels siteId={locId} startBatchId={labelFor} onClose={() => setLabelFor(null)} />}
+      {labelFor && <BatchLabels siteId={locId} startBatch={labelFor} onClose={() => setLabelFor(null)} />}
 
       {/* History */}
       <div style={{ fontSize:17, fontWeight: 700, color: 'var(--t1)', marginBottom: 10 }}>Batch history</div>

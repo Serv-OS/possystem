@@ -39,6 +39,25 @@ begin
 end
 $patch$;
 
+do $vat$
+declare
+  v_def text := pg_get_functiondef('public.stock_post_invoice(uuid,jsonb,jsonb,jsonb,uuid)'::regprocedure);
+begin
+  if position('as tax_up' in v_def) = 0 then
+    return;
+  end if;
+  v_def := replace(v_def, $q$sis.supplier_item_id, sis.price_here,
+           -- 20270203a: 1.2 for a pack priced with 20% tax in it, else 1 (the invoice line is always without tax)
+           case when sp.price_includes_tax then 1 + coalesce((select tr.rate from tax_rates tr where tr.id = coalesce(sp.purchase_tax_rate_id,
+                  (select i.purchase_tax_rate_id from inventory_items i where i.id = sp.inventory_item_id))), 0) else 1 end as tax_up,
+$q$, $q$sis.supplier_item_id, sis.price_here,
+$q$);
+  v_def := replace(v_def, $q$v_new := round(v_l.line_total / v_packs * v_l.tax_up, 4);$q$, $q$v_new := round(v_l.line_total / v_packs, 4);$q$);
+  v_def := replace(v_def, $q$'charged', round(v_new / v_l.tax_up, 4), 'agreed', round(v_agreed / v_l.tax_up, 4), 'amount', round(v_packs * (v_new - v_agreed) / v_l.tax_up, 2)$q$, $q$'charged', v_new, 'agreed', v_agreed, 'amount', round(v_packs * (v_new - v_agreed), 2)$q$);
+  execute v_def;
+end
+$vat$;
+
 do $two$
 declare
   v_def text;
@@ -75,13 +94,13 @@ begin
   v_def := pg_get_functiondef('public.stock_co__po_submit_core(uuid,uuid,text,boolean)'::regprocedure);
   if position($q$  -- 20270203a: an order that waited and is now inside the limit needs nobody: its waiting mark goes, or the
   -- email would go out and the order could never be marked sent
-  delete from stock_po_approvals a where a.po_id = p_po and a.status in ('waiting', 'sent_back');
-  return jsonb_build_object('ok', true, 'send', true, 'po_id', p_po);
+  delete from stock_po_approvals a where a.po_id = p_po;
+  return jsonb_build_object('ok', true, 'send', true, 'po_id', p_po, 'cleared', true);
 $q$ in v_def) > 0 then
     execute replace(v_def, $q$  -- 20270203a: an order that waited and is now inside the limit needs nobody: its waiting mark goes, or the
   -- email would go out and the order could never be marked sent
-  delete from stock_po_approvals a where a.po_id = p_po and a.status in ('waiting', 'sent_back');
-  return jsonb_build_object('ok', true, 'send', true, 'po_id', p_po);
+  delete from stock_po_approvals a where a.po_id = p_po;
+  return jsonb_build_object('ok', true, 'send', true, 'po_id', p_po, 'cleared', true);
 $q$, $q$  return jsonb_build_object('ok', true, 'send', true, 'po_id', p_po);
 $q$);
   end if;

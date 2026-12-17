@@ -36,7 +36,7 @@ export const BY_TYPE_ACTUAL_NOTE = 'Actual cost by type comes with counts by typ
 export const BUDGET_LATER = 'no budget set';
 export const READ_ONLY_TARGETS = 'Only a Stock control All sites login can change targets and key items. You can read them.';
 // 5.12.318: one site has no Stock control levels to name: the owner changes them.
-export const READ_ONLY_TARGETS_ONE = 'Only the owner can change targets and key items. You can read them. Ask the owner to change one.';
+export const READ_ONLY_TARGETS_ONE = 'Only a login that can change Inventory can change targets. You can read them.';
 export const REPORTS_NOTE_ONE = 'Same controls on every one: period, compare, drill down, export';
 export const KEY_ITEMS_FULL = 'That is 20 key items. Archive one first.';
 export const MAX_KEY_ITEMS = 20;

@@ -91,12 +91,13 @@ test('the router: Loading, the older screen only for a scope that could not be r
   const src = fs.readFileSync(ROUTER, 'utf8');
   assert.match(src, /export default function Recipes\(\{ orgCtx = null, siteId = null \} = \{\}\) \{/);
   const body = src.slice(src.indexOf('export default function Recipes('));
-  const lines = body.split('\n').slice(1, 8).map((l) => l.trim()).filter((l) => !l.startsWith('//'));
+  const lines = body.split('\n').slice(1, 9).map((l) => l.trim()).filter((l) => !l.startsWith('//'));
   assert.deepEqual(lines, [
     'const sc = useStockScope();',
     "const [open, setOpen] = useState(null); // { recipeId, tab, siteId, start } ('new' for a new recipe)",
     'const [kept, setKept] = useState(null); // the list as it was left',
     "if (!sc.ready) return <div style={{ padding: 16, color: 'var(--t3)', fontSize:16 }}>Loading…</div>;",
+    'if (sc.failed) return <CompanyNotRead />;',
     'if (!sc.company) return <RecipesSite siteId={siteId} />;',
   ], 'the scope decides, and never by how many sites there are');
   assert.doesNotMatch(body, /sc\.multi/, 'one site or many: the same screens');
@@ -105,7 +106,7 @@ test('the router: Loading, the older screen only for a scope that could not be r
   assert.match(src, /return <RecipeList orgCtx=\{orgCtx\} kept=\{kept\} onKeep=\{setKept\} onOpen=\{\(recipeId, opts = \{\}\) => setOpen\(\{ recipeId, \.\.\.opts \}\)\} \/>;/);
   assert.match(src, /import RecipesSite from '\.\/produce\/RecipesSite';/);
   assert.match(src, /const o = take\?\.\('recipes'\); if \(o\?\.recipeId\) onOpen\(o\);/, 'taken once, opened only with its id');
-  assert.equal(count(body, 'return '), 5, 'five answers: loading, one site, a recipe asked for, a recipe page, the list');
+  assert.equal(count(body, 'return '), 6, 'six answers: loading, not read, demo mode, a recipe asked for, a recipe page, the list');
   assert.ok(!/<RecipesSite[^/]*\/>\s*<\//.test(body), 'RecipesSite is never inside another element');
   assert.doesNotMatch(src.slice(src.search(/^import /m)), /StockSiteGate/, 'no gate: the router shows the company view on All sites');
   for (const f of [ROUTER, SITE]) assert.doesNotMatch(fs.readFileSync(f, 'utf8').slice(0, 2000), /window\.confirm/, 'never window.confirm');

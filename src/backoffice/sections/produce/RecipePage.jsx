@@ -38,6 +38,7 @@ import { Btn, Pill, PageHead, TabBar, CatchingUp, ErrorLine, EmptyLine, Field, M
 import LockLine from '../stock/LockLine';
 import { Icon } from '../../../components/ServOSIcons';
 import RecipeDetailsTab, { RecipeDetailsFields } from './RecipeDetailsTab';
+import BatchLabels from './BatchLabels';
 import RecipeIngredientsTab from './RecipeIngredientsTab';
 import RecipeLinesEditor from './RecipeLinesEditor';
 import RecipeStepsTab from './RecipeStepsTab';
@@ -65,6 +66,7 @@ export default function RecipePage({ recipeId, startTab = 'sites', focusSiteId =
   const [costAt, setCostAt] = useState('avg');
   const [cloneOpen, setCloneOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [labelOpen, setLabelOpen] = useState(null);   // when Print label was pressed (the Made time on it)
   const [stepsOpen, setStepsOpen] = useState(startTab === 'steps');   // 5.12.317: the Steps tab stays as it was left while another tab is read
   const [stepsDirty, setStepsDirty] = useState(false);
   const [formDirty, setFormDirty] = useState(false);   // the open Details or Ingredients tab holds changes that are not saved
@@ -160,6 +162,7 @@ export default function RecipePage({ recipeId, startTab = 'sites', focusSiteId =
     if (t === 'steps') setStepsOpen(true);
   };
   const unsaved = stepsDirty || formDirty;
+  const labelBatch = { id: 'recipe-page', fromRecipe: true, companyRecipeId: recipe.id, outputName: recipe.output_item_name || recipe.name, actualQty: recipe.yield_qty ?? '', outputUnit: recipe.yield_unit || '', producedAt: labelOpen || null, status: 'COMPLETED' };
   const common = { detail, editable, reload: load, focusSiteId, orgCtx, onDirty: setFormDirty, onTab: openTab };
   const title = (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -174,9 +177,13 @@ export default function RecipePage({ recipeId, startTab = 'sites', focusSiteId =
       <PageHead title={title} sub={subLine(recipe, soldAs, single)} back="‹ Recipes" onBack={leave}>
         <CatchingUp entityIds={[recipe.id]} />
         {companyEditor && <Btn disabled={busy || unsaved} title={unsaved ? `${formDirty ? 'Save' : 'Save the steps'} first: Clone copies what is saved` : undefined} onClick={() => setCloneOpen(true)}>Clone</Btn>}
+        {/* 5.12.318: a label for what this recipe makes, at the one site being looked at */}
+        {(recipe.kind === 'batch' || recipe.kind === 'prep') && !recipe.archived_at && sc.oneSite?.id && <Btn onClick={() => setLabelOpen(new Date().toISOString())}>Print label</Btn>}
         {editable && <Btn disabled={busy} onClick={archive}>{recipe.archived_at ? 'Restore' : 'Archive'}</Btn>}
         {sc.multi && isLocal && companyEditor && <Btn kind="soft" disabled={busy} onClick={makeCompany}>Make it a company recipe</Btn>}
       </PageHead>
+
+      {labelOpen && <BatchLabels siteId={sc.oneSite.id} madeBy={orgCtx?.userName || null} startBatch={labelBatch} onClose={() => setLabelOpen(null)} />}
 
       <div style={{ marginTop: 14 }}>
         <TabBar tabs={tabs} value={tab} onChange={openTab} />

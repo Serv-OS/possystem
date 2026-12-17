@@ -29,9 +29,9 @@ const US_LIST = unitPickList('USD', Object.keys(ALL_UNITS)).list;
 const sameDimUnits = (baseUnit) => { const dim = unitDimension(baseUnit); return (US_UNITS[baseUnit] ? US_LIST : UK_UNITS).filter((u) => u.dimension === dim).map((u) => u.code); };
 const packsOfItem = (it) => (it?.packaging || []).map((f) => ({ id: f.id, name: f.name, qtyInBase: f.qtyInBase }));
 
-export default function ItemRecipeTab({ detail, siteId = null, reload }) {
+export default function ItemRecipeTab({ detail, siteId = null, reload, onDirty = null }) {
   const sc = useStockScope();
-  return sc.multi ? <CompanyRecipes detail={detail} /> : <RecipeHere key={siteRow(detail, siteId)?.site_item_id || 'none'} detail={detail} siteId={siteId} reload={reload} />;
+  return sc.multi ? <CompanyRecipes detail={detail} /> : <RecipeHere key={siteRow(detail, siteId)?.site_item_id || 'none'} detail={detail} siteId={siteId} reload={reload} onDirty={onDirty} />;
 }
 
 /** Many sites: the company recipes that make the item, each a link to its own page. */
@@ -58,7 +58,7 @@ function CompanyRecipes({ detail }) {
 }
 
 /** One site: the recipe itself, edited here. */
-function RecipeHere({ detail, siteId, reload }) {
+function RecipeHere({ detail, siteId, reload, onDirty }) {
   const sc = useStockScope();
   const showToast = useStore((s) => s.showToast);
   const item = detail?.item || {};
@@ -90,6 +90,13 @@ function RecipeHere({ detail, siteId, reload }) {
     });
     return () => { live = false; };
   }, [read, madeId, baseUnit]);
+
+  // what is typed and not saved: the page asks before it is left
+  const typed = JSON.stringify([yieldQty, yieldUnit, lines]);
+  const [saved, setSaved] = useState(null);
+  if (recipe !== null && saved === null) setSaved(typed);
+  const dirty = saved !== null && saved !== typed;
+  useEffect(() => { onDirty?.(dirty); return () => onDirty?.(false); }, [dirty, onDirty]);
 
   const components = items.filter((i) => !i.archivedAt && i.id !== madeId);
   const addLine = () => setLines((ls) => [...ls, { componentItemId: '', qty: '', unit: '' }]);
@@ -124,6 +131,7 @@ function RecipeHere({ detail, siteId, reload }) {
     if (bad || !res.data) { say(bad?.message || 'The recipe did not save. Try again.', 'error'); return; }
     // the next save from this tab carries the recipe it just wrote (a new recipe is not added twice)
     setRecipe((r) => ({ ...(r || {}), id: res.data.id, rowVersion: res.data.rowVersion ?? null }));
+    setSaved(typed);
     if (res.costOk !== false) say('Recipe saved. Cost updated from its ingredients.');
     else say('Recipe saved, but the cost was NOT worked out again: check every ingredient has a price and a unit it understands.', 'warning');
     reload?.();

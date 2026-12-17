@@ -56,7 +56,7 @@ export default function SupplierDetailsTab({ detail, editable, reload, onArchive
   const placeOf = s.local_location_id || (detail?.sites || []).find((d) => d && d.site_supplier_id)?.location_id || null;
   const where = placeOf ? { location_id: placeOf } : {};
 
-  const dirty = useMemo(() => JSON.stringify(loaded.link ? oneSiteDraft(loaded) : detailsDraft(loaded)) !== JSON.stringify(form), [loaded, form]);
+  const dirty = useMemo(() => JSON.stringify(draftOf(loaded)) !== JSON.stringify(form), [loaded, form]);
   const set = (k) => (e) => { const v = e?.target ? e.target.value : e; setForm((f) => ({ ...f, [k]: v })); };
 
   // site: the one site's own values that changed, in the same save (never sent with 2 or more sites)
@@ -222,7 +222,7 @@ export default function SupplierDetailsTab({ detail, editable, reload, onArchive
         {!locked && (
           <div style={{ ...ui.row, marginTop: 18, flexWrap: 'wrap' }}>
             <Btn kind="primary" onClick={save} disabled={busy || !dirty}>{busy ? 'Saving…' : 'Save'}</Btn>
-            {dirty && <Btn onClick={() => { setForm(detailsDraft(loaded)); setError(null); }} disabled={busy}>Cancel</Btn>}
+            {dirty && <Btn onClick={() => { setForm(draftOf(loaded)); setError(null); }} disabled={busy}>Cancel</Btn>}
             <span style={{ flex: 1 }} />
             {s.archived_at
               ? <Btn onClick={restore} disabled={busy}>Bring it back</Btn>

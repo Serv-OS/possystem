@@ -99,6 +99,23 @@ begin
     k::text || ' / ' || coalesce((select string_agg(reason || ':' || amount, ',') from stock_credit_requests where location_id = solo), 'none'));
   perform pg_temp.ok('F3 and the agreed price stays', (select pack_price from supplier_products where id = pack) = 9.60);
 
+  -- F4. a pack priced with 20% VAT in it: the invoice line (without VAT) is the same price, so nothing moves
+  perform set_config('servos.stock_co_write', txid_current()::text, true);
+  update stock_co_suppliers set accepts_price_changes = true where id = co_sup;
+  update inventory_items set purchase_tax_rate_id = (select id from tax_rates where location_id = solo and rate = 0.2 limit 1) where id = water;
+  update stock_co_supplier_items set price_includes_tax = true, purchase_vat_rate = 0.2, pack_price = 12 where id = co_pack;
+  update supplier_products set price_includes_tax = true, pack_price = 12 where id = pack;
+  update stock_co_supplier_item_sites set price_here = 12 where site_supplier_product_id = pack;
+  k := pg_temp.tried(format('select public.stock_post_invoice(%L, %L, %L, %L)', solo, jsonb_build_object('client_id', gen_random_uuid(), 'supplier_id', sup, 'invoice_number', 'T-2', 'invoice_date', current_date, 'total', 24),
+         jsonb_build_array(jsonb_build_object('description', 'Water', 'qty', 2, 'unit_price', 10, 'line_total', 20, 'supplier_product_id', pack, 'matched_item_id', water)),
+         jsonb_build_array(jsonb_build_object('item_id', water, 'qty_base', 48, 'unit_cost', 0.41667, 'line_index', 0))));
+  perform pg_temp.ok('F4 12.00 with VAT, invoiced at 10.00 without: the price stays 12.00', (select pack_price from supplier_products where id = pack) = 12 and k #>> '{price_rule,0,rule}' = 'none', k::text);
+  k := pg_temp.tried(format('select public.stock_post_invoice(%L, %L, %L, %L)', solo, jsonb_build_object('client_id', gen_random_uuid(), 'supplier_id', sup, 'invoice_number', 'T-3', 'invoice_date', current_date, 'total', 26.4),
+         jsonb_build_array(jsonb_build_object('description', 'Water', 'qty', 2, 'unit_price', 11, 'line_total', 22, 'supplier_product_id', pack, 'matched_item_id', water)),
+         jsonb_build_array(jsonb_build_object('item_id', water, 'qty_base', 48, 'unit_cost', 0.45833, 'line_index', 0))));
+  perform pg_temp.ok('F5 invoiced at 11.00 without: the price becomes 13.20 with VAT, and one is worth 0.4583', (select pack_price from supplier_products where id = pack) = 13.2
+    and round((select current_cost from inventory_items where id = water), 4) = 0.4583, k::text || ' / ' || (select current_cost::text from inventory_items where id = water));
+
   -- G. counts: a plan, the second approval, locking a period
   k := pg_temp.tried(format('select public.stock_save_count_plan(%L)', jsonb_build_object('org_id', org, 'name', 'Test weekly count', 'count_type', 'FULL', 'every', 'week', 'dows', jsonb_build_array(1), 'due_by', '10:00', 'sites', jsonb_build_array(solo), 'active', true)));
   perform pg_temp.ok('G1 a count plan', not k ? 'error', k::text);

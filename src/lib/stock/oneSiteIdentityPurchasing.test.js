@@ -78,6 +78,7 @@ test('the three routers: Loading, the company screen for every company, the olde
       `export default function ${name}({ orgCtx = null, siteId = null } = {}) {`,
       'const sc = useStockScope();',
       "if (!sc.ready) return <div style={{ padding: 16, color: 'var(--t3)', fontSize:16 }}>Loading…</div>;",
+      'if (sc.failed) return <CompanyNotRead />;',
       `if (!sc.company) return <${site} siteId={siteId} />;`,
       `return <${company} orgCtx={orgCtx} />;`,
       '}',

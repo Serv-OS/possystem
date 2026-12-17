@@ -150,11 +150,11 @@ test('a report leaves out for one site only what compares or names sites', () =>
   }
 });
 
-test('the rights: one site follows what the database asks: targets and locking the owner (level all), everything else the Inventory rule', () => {
+test('the rights: one site follows what the database asks: locking a month level all (the owner, or a login the owner made the same), everything else, targets too, the Inventory rule', () => {
   const bo = read(`${BO}BOReports.jsx`);
   assert.match(bo, /const stockReady = !!stock\.ready && !!stock\.company;/);
   assert.match(bo, /canFix: stockOne \? !!stock\.canEditCompany\?\.\('inventory'\) : stock\.level === 'all',/);
-  assert.match(read(`${BO}reports/StockTargetsPanel.jsx`), /const canEdit = level === 'all';/);
+  assert.match(read(`${BO}reports/StockTargetsPanel.jsx`), /const canEdit = one \? !!sc\.canEditCompany\('inventory'\) : level === 'all';/);
   const lock = read(`${BO}stock/LockPeriodModal.jsx`);
   assert.match(lock, /const canLock = sc\.level === 'all';/);
   assert.match(lock, /Only the owner can lock or unlock a period\. Ask the owner\./);
@@ -428,13 +428,13 @@ test('one site: the figures are a plain list, the first useful tab is open, and 
   assert.ok(!many.includes('stock-one-site-figures'));
 });
 
-test('the dashboard for one site: its cards, the other figures, Fix, Targets, 20 reports; the owner changes targets', { skip: transformSync ? false : NO_ROLLDOWN }, async () => {
+test('the dashboard for one site: its cards, the other figures, Fix, Targets, 20 reports', { skip: transformSync ? false : NO_ROLLDOWN }, async () => {
   const h = await draw('stock_home', 'one');
   const text = textOf(h);
   for (const words of ['Stock dashboard · North Cafe', 'Sales', 'Stock value now', 'More figures', 'Last full count', 'Below par', 'Items out of step', 'Milk per milk drink', 'Transfers between areas', 'All 20 reports', 'Targets']) assert.ok(text.includes(words), words);
   assert.ok(/<button[^>]*>Fix<\/button>/.test(h), 'Fix is there');
   assert.ok(!h.includes('stock-site-league'), 'no league of one row');
-  assert.ok(textOf(await draw('stock_home', 'one', { level: 'sites' })).includes('Targets (read only)'));
+  assert.ok(!textOf(await draw('stock_home', 'one', { level: 'sites' })).includes('Targets (read only)'), 'a manager of the one site who may change Inventory changes targets, as the database lets them');
   const many = textOf(await draw('stock_home', 'many'));
   for (const words of ['Head office dashboard · All sites', 'Site league', 'Sites out of step', 'All 20 reports']) assert.ok(many.includes(words), `many sites: ${words}`);
 

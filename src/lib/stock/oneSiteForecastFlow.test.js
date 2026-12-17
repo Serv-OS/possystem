@@ -56,7 +56,8 @@ test('Batches: one strip for one site and for a picked site, with Prep list, Pri
   assert.doesNotMatch(tools, /if \(!sc\.multi\)/, 'one layout: no branch of its own for a one site company to fall behind in');
   const one = tools.slice(tools.indexOf('export default function BatchSiteTools'));
   assert.match(one, /\{how \? 'Back to batches' : 'How each is made'\}<\/Btn>/);
-  assert.match(one, /\{how \? <BatchHowGrid orgCtx=\{orgCtx\} oneSite \/> : children\}/);
+  assert.match(one, /display: how \? 'none' : undefined \}\}>\{children\}<\/div>/, 'what is typed in New batch is kept under it');
+  assert.match(one, /\{how && <div[^\n]*<BatchHowGrid orgCtx=\{orgCtx\} oneSite \/><\/div>\}/);
   // 5.12.308: Prep list opens Produce > Prep
   assert.match(one, /<Btn small kind="soft" onClick=\{\(\) => sc\.go\('prep'\)\}>Prep list<\/Btn>/);
   // 5.12.305 (Peter, 15 Dec 2026): a one site kitchen prints batch labels too, the same labels screen

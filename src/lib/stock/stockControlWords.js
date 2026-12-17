@@ -9,7 +9,9 @@
 //   The database decides again in set_stock_control, whatever the screen shows.
 //   Location settings: the Site groups card (who sees it, the editor's checks).
 //
-// Shown only in a multi site company: a one site company never sees any of this. Pure: unit tested
+// 5.12.318: a one site company has the Stock control line too, in words for one site and with two choices: the
+// owner can hand a manager the jobs only an owner had there (lock a month, cancel somebody else's waiting
+// order, price rise alerts). The Site groups card stays with 2 or more sites. Pure: unit tested
 // in stockControlWords.test.js.
 
 import { stockLevelOf } from '../../../supabase/functions/_shared/boSectionRules.js';
@@ -21,16 +23,24 @@ export const STOCK_CONTROL_CHOICES = Object.freeze([
   Object.freeze({ level: 'all', label: 'All sites', words: 'Edits the company stock list in the sections checked above.' }),
 ]);
 
+/** The two choices at a company with one site: the same stored levels, what they change there. */
+export const ONE_SITE_CONTROL_CHOICES = Object.freeze([
+  Object.freeze({ level: 'sites', label: 'Day to day', words: 'Everything in the sections checked above: items, recipes, suppliers, prices, orders, counts and waste.' }),
+  Object.freeze({ level: 'all', label: 'Same as the owner', words: 'All of that, plus lock and unlock a month, cancel an order somebody else sent for approval, and the price rise and weekly stock emails.' }),
+]);
+export const controlChoices = (one) => (one ? ONE_SITE_CONTROL_CHOICES : STOCK_CONTROL_CHOICES);
+
 const LABELS = Object.freeze({ sites: 'Their sites', sites_full: 'Their sites, full control', all: 'All sites' });
 
 /** A level in words: 'Their sites', 'Their sites, full control', 'All sites' (anything else: 'Their sites'). */
-export function levelLabel(level) {
+export function levelLabel(level, one = false) {
+  if (one) return level === 'all' ? ONE_SITE_CONTROL_CHOICES[1].label : ONE_SITE_CONTROL_CHOICES[0].label;
   return LABELS[level] || LABELS.sites;
 }
 
 /** The toast after a save: 'Stock control saved: Their sites, full control.' */
-export function savedWords(level) {
-  return `Stock control saved: ${levelLabel(level)}.`;
+export function savedWords(level, one = false) {
+  return `Stock control saved: ${levelLabel(level, one)}.`;
 }
 
 const sameOrg = (a, b) => typeof a === 'string' && typeof b === 'string' && a !== '' && a.toLowerCase() === b.toLowerCase();
@@ -52,15 +62,15 @@ const UNKNOWN = Object.freeze({ words: 'Not known', canChangeWhy: 'Could not rea
  * Answer { words, canChangeWhy, level }: canChangeWhy is null when the login itself can be changed
  * (who is ASKING is checked by canChangeStockControl).
  */
-export function stockControlLine({ profile, companyOrgId } = {}) {
+export function stockControlLine({ profile, companyOrgId, one = false } = {}) {
   if (!profile || typeof profile !== 'object' || orgOf(profile) === undefined || !companyOrgId) return { ...UNKNOWN };
-  if (profile.role === 'super_admin') return { words: 'All sites', canChangeWhy: 'ServOS staff always have All sites.', level: 'all' };
+  if (profile.role === 'super_admin') return one ? { words: 'Same as the owner', canChangeWhy: 'ServOS staff always have this.', level: 'all' } : { words: 'All sites', canChangeWhy: 'ServOS staff always have All sites.', level: 'all' };
   if (!sameOrg(orgOf(profile), companyOrgId)) {
     return { words: 'Their sites (belongs to another company)', canChangeWhy: 'This login belongs to another company.', level: 'sites' };
   }
-  if (profile.role === 'owner') return { words: 'All sites (owner)', canChangeWhy: 'An owner always has All sites.', level: 'all' };
+  if (profile.role === 'owner') return one ? { words: 'Owner', canChangeWhy: 'An owner can always do everything.', level: 'all' } : { words: 'All sites (owner)', canChangeWhy: 'An owner always has All sites.', level: 'all' };
   const level = stockLevelOf(profile, companyOrgId);
-  return { words: levelLabel(level), canChangeWhy: null, level };
+  return { words: levelLabel(level, one), canChangeWhy: null, level };
 }
 
 /**

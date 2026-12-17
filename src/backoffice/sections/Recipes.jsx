@@ -14,6 +14,7 @@
  */
 
 import { useEffect, useState } from 'react';
+import CompanyNotRead from '../components/CompanyNotRead';
 import { useStockScope } from '../StockScope';
 import RecipesSite from './produce/RecipesSite';
 import RecipeList from './produce/RecipeList';
@@ -33,8 +34,9 @@ export default function Recipes({ orgCtx = null, siteId = null } = {}) {
   const [open, setOpen] = useState(null); // { recipeId, tab, siteId, start } ('new' for a new recipe)
   const [kept, setKept] = useState(null); // the list as it was left
   if (!sc.ready) return <div style={{ padding: 16, color: 'var(--t3)', fontSize:16 }}>Loading…</div>;
-  // 5.12.318: one set of screens for every company, one site or many. The older screen is only for a scope
-  // that could not be read (siteScope.js companyScreens).
+  // 5.12.318: one set of screens for every company, one site or many. A company that could not be read says so;
+  // the older screen is left only for demo mode, which has no company.
+  if (sc.failed) return <CompanyNotRead />;
   if (!sc.company) return <RecipesSite siteId={siteId} />;
   if (!open && sc.peekOpen?.('recipes')?.recipeId) return <OpenOnArrival take={sc.takeOpen} onOpen={setOpen} />;
   if (open) return <RecipePage key={open.recipeId} recipeId={open.recipeId} startTab={open.tab || 'sites'} focusSiteId={open.siteId || null} start={open.start || null} orgCtx={orgCtx} onBack={() => setOpen(null)} onOpenRecipe={(recipeId, opts = {}) => setOpen({ recipeId, ...opts })} />;

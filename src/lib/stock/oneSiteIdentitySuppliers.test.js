@@ -71,6 +71,7 @@ test('the router: every company gets the company screens; SuppliersSplit only wh
   const body = r.slice(r.indexOf('export default function Suppliers('));
   const lines = ['const sc = useStockScope();',
     "if (!sc.ready) return <div style={{ padding: 16, color: 'var(--t3)', fontSize:16 }}>Loading…</div>;",
+    'if (sc.failed) return <CompanyNotRead />;',
     'if (!sc.company) return <SuppliersSplit siteId={siteId} />;',
     // integrator (Drop 1): a supplier another screen asked for opens on arrival
     "if (!open && sc.peekOpen?.('suppliers')?.id) return <OpenOnArrival take={sc.takeOpen} onOpen={setOpen} />;",
@@ -83,7 +84,7 @@ test('the router: every company gets the company screens; SuppliersSplit only wh
     at = next;
   }
   assert.doesNotMatch(r, /sc\.multi/, 'the number of sites never picks the screen');
-  assert.equal(count(body, 'return '), 5, 'five answers: loading, no scope, a supplier asked for, a supplier page, the list');
+  assert.equal(count(body, 'return '), 6, 'six answers: loading, not read, demo mode, a supplier asked for, a supplier page, the list');
   assert.ok(!/<SuppliersSplit[^/]*\/>\s*<\//.test(body), 'SuppliersSplit is never inside another element');
 });
 

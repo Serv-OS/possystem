@@ -27,12 +27,14 @@ export async function sendOrderEmail(poId, locationId) {
  * held: the order's approval is waiting or sent back now. The database keeps that mark on the order even when
  * it is under the limit now (changed to less, or the limit was raised) and then will not let it be marked
  * sent, so the supplier would get an order ServOS still calls a draft. Such an order is cancelled and
- * written again: copy() saves the same order as a new one and answers its id.
+ * written again: copy() saves the same order as a new one and answers its id. (A database with 20270203a
+ * clears the mark itself and says so: cleared.)
  */
 export async function submitAndSend({ poId, locationId, email = true, held = false, copy = null }) {
   let id = poId;
   let sub = await stockApi.submitOrder(id);
-  if (held && !sub.error && sub.data?.send && typeof copy === 'function') {
+  // 20270203a answers cleared: the database took the waiting mark off itself, so the order just goes
+  if (held && !sub.error && sub.data?.send && !sub.data.cleared && typeof copy === 'function') {
     const off = await stockApi.decideOrder(id, 'cancel');
     if (off.error) return { state: 'refused', error: off.error, poId: id };
     id = await copy();

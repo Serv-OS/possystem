@@ -69,11 +69,12 @@ test('the router: Loading while the scope loads, then the older screen only for 
   const src = fs.readFileSync(ROUTER, 'utf8');
   assert.match(src, /export default function StockItems\(\{ orgCtx = null, siteId = null \}\) \{/);
   const body = src.slice(src.indexOf('export default function StockItems('));
-  const lines = body.split('\n').filter((l) => !l.trim().startsWith('//')).slice(1, 5).map((l) => l.trim());
+  const lines = body.split('\n').filter((l) => !l.trim().startsWith('//')).slice(1, 6).map((l) => l.trim());
   assert.deepEqual(lines, [
     'const sc = useStockScope();',
     'const [open, setOpen] = useState(null); // { itemId, tab, siteId }',
     "if (!sc.ready) return <div style={{ padding: 16, color: 'var(--t3)', fontSize:16 }}>Loading…</div>;",
+    'if (sc.failed) return <CompanyNotRead />;',
     'if (!sc.company) return <OneSiteStockItems orgCtx={orgCtx} siteId={siteId} />;',
   ], 'no other hook or render runs before it');
   assert.doesNotMatch(body, /sc\.multi/, 'one site or many never picks the screen');

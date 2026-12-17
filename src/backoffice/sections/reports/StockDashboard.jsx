@@ -27,6 +27,7 @@ import StockKeyItemTiles from './StockKeyItemTiles';
 import StockSiteLeague from './StockSiteLeague';
 import StockTargetsPanel from './StockTargetsPanel';
 import { oneSiteText, oneSiteTotals } from '../../../lib/stock/oneSiteReports.js';
+import { useStockScope } from '../../StockScope';
 import {
   RULES_LINE, RULES_LINE_ONE, REPORTS_NOTE_ONE, DEMO_LINE, DEMO_SALES_LINE, NOT_SHOWN, PER_CURRENCY_LINE, REPORTS_NOTE, BY_TYPE_ACTUAL_NOTE, GP_MODES,
   cardBlocks, compareRowFor, compareTotalsOf, dashboardArgs, subLine, scopeWords, periodWords,
@@ -88,7 +89,8 @@ export default function StockDashboard({
   const report = useStockReport(api, 'dashboard', args);
   const { meta = null, totals = null, rows = null, loading = false, error = null, needsUpdate = false, thenLoaded = false } = report || {};
 
-  const canEditTargets = level === 'all';
+  const sc = useStockScope();
+  const canEditTargets = one ? !!sc.canEditCompany('inventory') : level === 'all';
   const scope = scopeWords(sites, siteById, groups);
   const sub = subLine({ one, scope: one ? siteNameOf(siteById, (sites || [])[0], '') : scope, period: periodWords(range), compare });
   const blocks = cardBlocks(totals, { mode });

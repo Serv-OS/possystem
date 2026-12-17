@@ -70,7 +70,7 @@ function Preview({ doc, cols }) {
   );
 }
 
-export default function BatchLabels({ siteId, mode = 'batch', batch = null, startBatchId = null, menuItemId = null, recipeId = null, onClose, madeBy = null }) {
+export default function BatchLabels({ siteId, mode = 'batch', batch = null, startBatchId = null, startBatch = null, menuItemId = null, recipeId = null, onClose, madeBy = null }) {
   const sc = useStockScope();
   const showToast = useStore((s) => s.showToast);
   const toast = useCallback((words, type = 'success') => { try { showToast?.(words, type); } catch { /* a toast never breaks a print */ } }, [showToast]);
@@ -104,7 +104,9 @@ export default function BatchLabels({ siteId, mode = 'batch', batch = null, star
     let live = true;
     Promise.all([fetchBatches(siteId, 100), fetchRecipes(siteId)]).then(([bs, rs]) => {
       if (!live) return;
-      setBatches((bs.data || []).filter((b) => b.status === 'COMPLETED'));
+      const done = (bs.data || []).filter((b) => b.status === 'COMPLETED');
+      // an older batch is not in the newest 100: it was handed in, so it is always there to print
+      setBatches(startBatch && !done.some((b) => b.id === startBatch.id) ? [startBatch, ...done] : done);
       const refs = {};
       for (const r of rs.data || []) if (r.companyRef) refs[r.id] = r.companyRef;
       setCompanyRefs(refs);
@@ -137,7 +139,7 @@ export default function BatchLabels({ siteId, mode = 'batch', batch = null, star
     if (!b) return;
     setForm((f) => ({ ...formFromBatch(b, f.madeBy || madeBy) }));
     setFactsNote('');
-    const companyRef = companyRefs[b.recipeId] || null;
+    const companyRef = b.companyRecipeId || companyRefs[b.recipeId] || null;   // a recipe page hands its own in
     if (!companyRef) { setFactsNote(`No ${sc.multi ? 'company ' : ''}recipe behind this batch: set the allergens by hand.`); return; }
     const [f, d] = await Promise.all([stockApi.recipeFacts(companyRef, [siteId]), stockApi.recipeDetail(companyRef)]);
     const row = (Array.isArray(f.data?.rows) ? f.data.rows : []).find((r) => String(r.location_id) === String(siteId)) || null;
@@ -154,11 +156,12 @@ export default function BatchLabels({ siteId, mode = 'batch', batch = null, star
   // 5.12.318: opened from a batch just made (Prep, Batches): that batch is filled in already
   const started = useRef(false);
   useEffect(() => {
-    if (started.current || !startBatchId || !batches.some((b) => b.id === startBatchId)) return;
+    const first = startBatch?.id || startBatchId;
+    if (started.current || !first || !batches.some((b) => b.id === first)) return;
     started.current = true;
-    pickBatch(startBatchId);
+    pickBatch(first);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when that batch has loaded
-  }, [startBatchId, batches]);
+  }, [startBatchId, startBatch, batches]);
 
   // 5.12.57: a US venue prints US allergen words and calls the PPDS label a food label.
   const country = activeCountry();
@@ -218,7 +221,8 @@ export default function BatchLabels({ siteId, mode = 'batch', batch = null, star
       </>}>
       {picker}
       <div style={{ marginBottom: 12 }}>
-        <Segmented value={tab} onChange={setTab} options={[{ value: 'batch', label: 'Batch' }, { value: 'ppds', label: words.foodLabelTab }]} />
+        {/* 5.12.318: the food label is one product's, so its tab shows only when a product was handed in */}
+        {recipeId && <Segmented value={tab} onChange={setTab} options={[{ value: 'batch', label: 'Batch' }, { value: 'ppds', label: words.foodLabelTab }]} />}
       </div>
 
       {noPrinter && <div style={{ marginBottom: 12 }}><Notice tone="warn">{NO_LABEL_PRINTER}</Notice></div>}
@@ -233,7 +237,7 @@ export default function BatchLabels({ siteId, mode = 'batch', batch = null, star
                 <select value={pick} onChange={(e) => pickBatch(e.target.value)} style={ui.input} aria-label="Recent batch">
                   <option value="">Type the label</option>
                   {batches.map((b) => (
-                    <option key={b.id} value={b.id}>{b.outputName || 'Batch'}: {b.actualQty != null ? `${b.actualQty} ${b.outputUnit || ''}` : ''} made {fmtVenueDateTime(b.producedAt, tz, { year: false })}</option>
+                    <option key={b.id} value={b.id}>{b.outputName || 'Batch'}: {b.actualQty != null ? `${b.actualQty} ${b.outputUnit || ''}` : ''} made {b.fromRecipe ? 'now' : fmtVenueDateTime(b.producedAt, tz, { year: false })}</option>
                   ))}
                 </select>
               </Field>

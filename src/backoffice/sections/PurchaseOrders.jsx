@@ -7,6 +7,7 @@
  * scope loads.
  */
 
+import CompanyNotRead from '../components/CompanyNotRead';
 import { useStockScope } from '../StockScope';
 import PurchaseOrdersSite from './purchasing/PurchaseOrdersSite';
 import OrdersCompany from './purchasing/OrdersCompany';
@@ -14,8 +15,9 @@ import OrdersCompany from './purchasing/OrdersCompany';
 export default function PurchaseOrders({ orgCtx = null, siteId = null } = {}) {
   const sc = useStockScope();
   if (!sc.ready) return <div style={{ padding: 16, color: 'var(--t3)', fontSize:16 }}>Loading…</div>;
-  // 5.12.318: one set of screens for every company, one site or many. The older screen is only for a scope
-  // that could not be read (siteScope.js companyScreens).
+  // 5.12.318: one set of screens for every company, one site or many. A company that could not be read says so;
+  // the older screen is left only for demo mode, which has no company.
+  if (sc.failed) return <CompanyNotRead />;
   if (!sc.company) return <PurchaseOrdersSite siteId={siteId} />;
   return <OrdersCompany orgCtx={orgCtx} />;
 }

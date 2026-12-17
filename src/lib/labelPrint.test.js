@@ -176,7 +176,8 @@ test('a failed read uses this device\'s list of that site, else says so; no prin
   const cached = [LP.printerFromRow(ROWS[0])];
   assert.equal((await LP.labelPrintersAt('s', { client: bad, cached, storage: store() })).printers.length, 1);
   assert.deepEqual(await LP.labelPrintersAt('s', { client: bad, storage: store() }), { printers: [], error: 'offline' });
-  assert.deepEqual(await LP.labelPrintersAt('s', { client: db([]), cached, storage: store() }), { printers: [], error: null });
+  assert.equal((await LP.labelPrintersAt('s', { client: db([]), cached, storage: store() })).printers.length, 1, 'an empty answer with no error: this device knows its site has one');
+  assert.deepEqual(await LP.labelPrintersAt('s', { client: db([]), storage: store() }), { printers: [], error: null });
 });
 
 test('the picked printer and its site reach the print service, and a printer at another site is never dialled from here', async () => {

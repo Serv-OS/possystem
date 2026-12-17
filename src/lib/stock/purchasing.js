@@ -162,7 +162,12 @@ export const savePurchaseOrder = async (po, lines, locationId = null) => {
     status: po.status || 'DRAFT', expected_date: po.expectedDate || null, notes: po.notes || null,
     subtotal, tax, updated_at: nowIso(),
   };
-  const { data, error } = await supabase.from('purchase_orders').upsert(row).select().maybeSingle();
+  // 5.12.318: an order already saved is changed only while it is still a draft. Somebody else may have approved it, or
+  // its order by time may have sent it, since it was opened: a save must never turn it back into a draft.
+  const { data, error } = po.id
+    ? await supabase.from('purchase_orders').update(row).eq('location_id', locationId).eq('id', po.id).eq('status', 'DRAFT').select().maybeSingle()
+    : await supabase.from('purchase_orders').insert(row).select().maybeSingle();
+  if (!error && !data && po.id) return { data: null, error: new Error('This order has already gone since you opened it, so it was not changed. Go back to Orders to see it.') };
   if (error || !data) return { data: null, error: error || new Error('PO save failed') };
   await supabase.from('po_lines').delete().eq('location_id', locationId).eq('po_id', data.id);
   const lrows = keepLines.map((l, i) => ({

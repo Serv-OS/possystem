@@ -151,7 +151,9 @@ export async function labelPrintersAt(siteId, { client, cached = null, storage =
     if (!siteId || !client) throw new Error('no site');
     const { data, error } = await client.from('printers').select('*').eq('location_id', siteId).order('created_at');
     if (error) throw error;
-    return { printers: sortLabelPrinters((data || []).map(printerFromRow), last), error: null };
+    const here = sortLabelPrinters((data || []).map(printerFromRow), last);
+    // an empty answer with no error (a sign in that has run out) falls back to this device's own list of the site
+    return { printers: here.length ? here : sortLabelPrinters(cached, last), error: null };
   } catch (e) {
     const mine = sortLabelPrinters(cached, last);
     return { printers: mine, error: mine.length ? null : (e?.message || 'The printers could not be read.') };

@@ -35,7 +35,9 @@ export default function BatchSiteTools({ siteId, orgCtx, children }) {
           {sc.company && <Btn small kind="soft" onClick={() => setHow((v) => !v)}>{how ? 'Back to batches' : 'How each is made'}</Btn>}
         </div>
       </div>
-      <div style={{ flex: 1, minHeight: 0, overflowY: how ? 'auto' : undefined }}>{how ? <BatchHowGrid orgCtx={orgCtx} oneSite /> : children}</div>
+      {/* the batches stay there under it: what is typed in New batch is kept */}
+      <div style={{ flex: 1, minHeight: 0, display: how ? 'none' : undefined }}>{children}</div>
+      {how && <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}><BatchHowGrid orgCtx={orgCtx} oneSite /></div>}
       {labelsOpen && siteId && <BatchLabels siteId={siteId} madeBy={orgCtx?.userName || null} onClose={() => setLabelsOpen(false)} />}
     </div>
   );

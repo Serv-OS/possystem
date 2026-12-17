@@ -57,6 +57,7 @@ export default function ItemPage({ itemId, startTab = 'sites', focusSiteId = nul
   const [state, setState] = useState({ detail: null, error: null, loading: true });
   const [tz, setTz] = useState(null);
   const [cloneOpen, setCloneOpen] = useState(false);
+  const [recipeDirty, setRecipeDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [confirm, confirmDialog] = useConfirm();
   const seq = useRef(0);
@@ -160,7 +161,11 @@ export default function ItemPage({ itemId, startTab = 'sites', focusSiteId = nul
   };
 
   const showLock = !editable && (shownTab === 'details' || shownTab === 'packs' || shownTab === 'suppliers');
-  const common = { detail, editable, reload: load, readItem, focusSiteId, orgCtx, homeSiteId, tz, onTab: setTab };
+  // 5.12.318: what is typed on the Recipe tab and not saved is never lost without asking
+  const mayLeave = async () => !recipeDirty || confirm({ title: 'Leave without saving?', words: 'What you changed on the recipe is not saved yet.', yes: 'Leave', no: 'Stay here', danger: true });
+  const openTab = async (t) => { if (t !== shownTab && await mayLeave()) setTab(t); };
+  const leave = async () => { if (await mayLeave()) onBack?.(); };
+  const common = { detail, editable, reload: load, readItem, focusSiteId, orgCtx, homeSiteId, tz, onTab: openTab };
   const title = (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
       <span>{item.name}</span>
@@ -172,7 +177,7 @@ export default function ItemPage({ itemId, startTab = 'sites', focusSiteId = nul
 
   return (
     <div style={page}>
-      <PageHead title={title} sub={sub} back="‹ Stock items" onBack={onBack}>
+      <PageHead title={title} sub={sub} back="‹ Stock items" onBack={leave}>
         <CatchingUp entityIds={[item.id]} />
         {companyEditor && <Btn disabled={busy} onClick={() => setCloneOpen(true)}>Clone</Btn>}
         {editable && <Btn disabled={busy} onClick={archive}>{item.archived_at || !inUse ? 'Restore' : 'Archive'}</Btn>}
@@ -182,7 +187,7 @@ export default function ItemPage({ itemId, startTab = 'sites', focusSiteId = nul
       {one && here && <HeadFacts detail={detail} row={here} currency={mainSi?.currency || sc.siteById?.get?.(oneId)?.currency || null} />}
 
       <div style={{ marginTop: 14 }}>
-        <TabBar tabs={tabs} value={shownTab} onChange={setTab} />
+        <TabBar tabs={tabs} value={shownTab} onChange={openTab} />
       </div>
 
       <div style={{ marginTop: 14, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12 }}>
@@ -192,7 +197,7 @@ export default function ItemPage({ itemId, startTab = 'sites', focusSiteId = nul
         {shownTab === 'packs' && <ItemPacksTab {...common} />}
         {shownTab === 'suppliers' && <ItemSuppliersTab {...common} />}
         {shownTab === 'sites' && (one ? <ThisSiteTab {...common} siteId={oneId} siteExtra={detail.site_extra || null} /> : <ItemSitesTab {...common} />)}
-        {shownTab === 'recipe' && <ItemRecipeTab detail={detail} siteId={oneId} reload={load} />}
+        {shownTab === 'recipe' && <ItemRecipeTab detail={detail} siteId={oneId} reload={load} onDirty={setRecipeDirty} />}
         {shownTab === 'usedin' && <ItemUsedInTab {...common} />}
         {shownTab === 'changes' && <ItemChangesTab {...common} />}
       </div>

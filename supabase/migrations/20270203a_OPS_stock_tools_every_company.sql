@@ -25,6 +25,12 @@
 --   stock_co__po_submit_core for every company: an order that waited for approval and is now inside the
 --                            limit goes, and its waiting mark goes with it (the email went out and the
 --                            order could not be marked sent)
+--   stock_post_invoice       for every company: a pack marked The price includes VAT is compared, and its price
+--                            set, with the VAT in it (the line without VAT was written as the price with it,
+--                            so the cost came out a fifth too low). On 17 Dec 2026 no live pack has that box on.
+-- WHAT A ONE SITE COMPANY WILL SEE: an invoice with a new price from a supplier that accepts price changes now
+-- sets the item's price, as it does for every other company, and the item's cost follows the Cost here rule on
+-- Overview. Alerts, the order by reminders and the weekly stock email start for it.
 -- A company with 2 or more sites gets the same answer as before from the other five.
 -- WHO MAY CHANGE WHAT is not touched: stock_co__guard still applies the Stock control levels only to a
 -- company with 2 or more sites. The central kitchen still needs 2 sites (stock_set_site_kind).
@@ -128,16 +134,51 @@ $q$);
     execute replace(v_def, $q$  return jsonb_build_object('ok', true, 'send', true, 'po_id', p_po);
 $q$, $q$  -- 20270203a: an order that waited and is now inside the limit needs nobody: its waiting mark goes, or the
   -- email would go out and the order could never be marked sent
-  delete from stock_po_approvals a where a.po_id = p_po and a.status in ('waiting', 'sent_back');
-  return jsonb_build_object('ok', true, 'send', true, 'po_id', p_po);
+  delete from stock_po_approvals a where a.po_id = p_po;
+  return jsonb_build_object('ok', true, 'send', true, 'po_id', p_po, 'cleared', true);
 $q$);
   end if;
 end
 $two$;
 
+do $vat$
+declare
+  v_def text := pg_get_functiondef('public.stock_post_invoice(uuid,jsonb,jsonb,jsonb,uuid)'::regprocedure);
+  v_n integer;
+begin
+  if position('as tax_up' in v_def) > 0 then
+    return;
+  end if;
+  v_n := (length(v_def) - length(replace(v_def, $q$sis.supplier_item_id, sis.price_here,
+$q$, ''))) / length($q$sis.supplier_item_id, sis.price_here,
+$q$);
+  if v_n <> 1 then
+    raise exception 'stock_post_invoice is not the one this file was written for (% places, 1 expected). Nothing was changed.', v_n;
+  end if;
+  v_def := replace(v_def, $q$sis.supplier_item_id, sis.price_here,
+$q$, $q$sis.supplier_item_id, sis.price_here,
+           -- 20270203a: 1.2 for a pack priced with 20% tax in it, else 1 (the invoice line is always without tax)
+           case when sp.price_includes_tax then 1 + coalesce((select tr.rate from tax_rates tr where tr.id = coalesce(sp.purchase_tax_rate_id,
+                  (select i.purchase_tax_rate_id from inventory_items i where i.id = sp.inventory_item_id))), 0) else 1 end as tax_up,
+$q$);
+  v_n := (length(v_def) - length(replace(v_def, $q$v_new := round(v_l.line_total / v_packs, 4);$q$, ''))) / length($q$v_new := round(v_l.line_total / v_packs, 4);$q$);
+  if v_n <> 1 then
+    raise exception 'stock_post_invoice is not the one this file was written for (% places, 1 expected). Nothing was changed.', v_n;
+  end if;
+  v_def := replace(v_def, $q$v_new := round(v_l.line_total / v_packs, 4);$q$, $q$v_new := round(v_l.line_total / v_packs * v_l.tax_up, 4);$q$);
+  v_n := (length(v_def) - length(replace(v_def, $q$'charged', v_new, 'agreed', v_agreed, 'amount', round(v_packs * (v_new - v_agreed), 2)$q$, ''))) / length($q$'charged', v_new, 'agreed', v_agreed, 'amount', round(v_packs * (v_new - v_agreed), 2)$q$);
+  if v_n <> 1 then
+    raise exception 'stock_post_invoice is not the one this file was written for (% places, 1 expected). Nothing was changed.', v_n;
+  end if;
+  v_def := replace(v_def, $q$'charged', v_new, 'agreed', v_agreed, 'amount', round(v_packs * (v_new - v_agreed), 2)$q$, $q$'charged', round(v_new / v_l.tax_up, 4), 'agreed', round(v_agreed / v_l.tax_up, 4), 'amount', round(v_packs * (v_new - v_agreed) / v_l.tax_up, 2)$q$);
+  execute v_def;
+end
+$vat$;
+
 select count(*) = 5
        and position('only_site' in pg_get_functiondef('public.stock_co__inbox_place_auto(uuid)'::regprocedure)) > 0
        and position('its waiting mark goes' in pg_get_functiondef('public.stock_co__po_submit_core(uuid,uuid,text,boolean)'::regprocedure)) > 0
+       and position('as tax_up' in pg_get_functiondef('public.stock_post_invoice(uuid,jsonb,jsonb,jsonb,uuid)'::regprocedure)) > 0
        as one_site_tools_ready
   from pg_proc p
  where p.pronamespace = 'public'::regnamespace
