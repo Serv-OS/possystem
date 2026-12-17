@@ -7,7 +7,7 @@
 // 27 Oct 2026, US prices: the catalog is per currency (GBP and USD), picked by the venue's Ops
 // locations.currency. US plans Starter $149, Growth $299, Full $399 (same keys starter / growth /
 // scale); Free stays an old plan at 0 in both. Extra devices keep 39 for USD, marked price to
-// confirm; HubRise is UK only (the server refuses it for a USD venue). Revenue never adds dollars
+// confirm; the delivery apps add on (stored as hubrise) is GBP 59 / USD 99. Revenue never adds dollars
 // to pounds. The later tests run the real payments-admin handler against a stand in database.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -99,9 +99,9 @@ test('the USD catalog: Starter $149, Growth $299, Full $399, Free kept as an old
   assert.equal(usd.extra_device_monthly, 39);
   assert.equal(usd.extra_device_price_to_confirm, true);
   assert.equal(C.SAAS_CATALOGS.GBP.extra_device_price_to_confirm, false);
-  // HubRise is UK only.
-  assert.equal(usd.hubrise_monthly, null);
-  assert.equal(C.SAAS_CATALOGS.GBP.hubrise_monthly, 45);
+  // The delivery apps add on (stored as hubrise): GBP 59, USD 99 (Peter, 17 Dec 2026).
+  assert.equal(usd.hubrise_monthly, 99);
+  assert.equal(C.SAAS_CATALOGS.GBP.hubrise_monthly, 59);
 });
 
 test('the UK catalog is unchanged: Starter £99, Growth £149, Scale £299, Free £0', () => {
@@ -119,9 +119,8 @@ test('each venue is priced from its own currency: fees, bands and the currency r
   assert.equal(C.saasMonthlyFee('growth', 0, false, 'USD'), 299);
   assert.equal(C.saasMonthlyFee('scale', 2, false, 'USD'), 399 + 78);
   assert.equal(C.saasMonthlyFee('free', 0, false, 'USD'), 0);
-  assert.equal(C.saasMonthlyFee('scale', 1, true, 'GBP'), 299 + 39 + 45);
-  // Even if asked, HubRise adds nothing in a currency that does not offer it.
-  assert.equal(C.saasMonthlyFee('starter', 0, true, 'USD'), 149);
+  assert.equal(C.saasMonthlyFee('scale', 1, true, 'GBP'), 299 + 39 + 59);
+  assert.equal(C.saasMonthlyFee('starter', 0, true, 'USD'), 149 + 99);
   for (const cur of ['GBP', 'USD']) {
     assert.equal(C.saasPlanForVolume(0, cur), 'starter');
     assert.equal(C.saasPlanForVolume(800000, cur), 'starter');
@@ -267,20 +266,19 @@ test('saas_pricing set: Full for a USD venue with 1 extra device is 399 + 39 (pr
   assert.equal(ops.writes.find((x) => x.table === 'subscriptions').payload.monthly_fee, '438.00');
 });
 
-test('saas_pricing set: HubRise is refused for a USD venue and nothing is written', async () => {
+test('saas_pricing set: a USD venue can have the delivery apps add on (149 + 99)', async () => {
   const { ops } = world();
   const r = await call({ action: 'saas_pricing', set: true, location_id: 'ops-us', plan: 'starter', extra_devices: 0, hubrise: true });
-  assert.equal(r.status, 400);
-  assert.match(r.body.error, /HubRise add-on is not offered for USD venues/);
-  assert.equal(ops.writes.length, 0);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(ops.writes.find((x) => x.table === 'subscriptions').payload.monthly_fee, '248.00');
 });
 
-test('saas_pricing set: a GBP venue keeps pounds and HubRise (99 + 45)', async () => {
+test('saas_pricing set: a GBP venue keeps pounds and the delivery apps add on (99 + 59)', async () => {
   const { ops } = world();
   const r = await call({ action: 'saas_pricing', set: true, location_id: 'ops-uk', plan: 'starter', extra_devices: 0, hubrise: true });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal(r.body.currency, 'GBP');
-  assert.equal(ops.writes.find((x) => x.table === 'subscriptions').payload.monthly_fee, '144.00');
+  assert.equal(ops.writes.find((x) => x.table === 'subscriptions').payload.monthly_fee, '158.00');
 });
 
 test('saas_pricing get: each venue names its currency and both catalogs are sent', async () => {

@@ -83,8 +83,9 @@ const platformAdmin = createClient(
 //    plan KEYS as the UK (starter / growth / scale) so ranks and stored rows
 //    still work; only the label of scale differs ("Full").
 //    US extras: no US prices yet. Extra devices keep the number 39 and are
-//    marked extra_device_price_to_confirm; HubRise is a UK delivery integration,
-//    so hubrise_monthly is null for USD and saving hubrise true is refused.
+//    marked extra_device_price_to_confirm. The delivery apps add on (UrbanPiper:
+//    Deliveroo, Uber Eats, Just Eat, DoorDash, Grubhub) is GBP 59 and USD 99 a month
+//    (Peter, 17 Dec 2026). Stored column is still subscriptions.hubrise.
 // MARKER 5.11.103 payments-admin Starter plan
 // MARKER 5.11.103 payments-admin US plan prices
 type SaasCurrency = 'GBP' | 'USD';
@@ -107,7 +108,7 @@ const SAAS_CATALOGS: Record<SaasCurrency, SaasCatalog> = {
     },
     extra_device_monthly: 39, // pounds
     extra_device_price_to_confirm: false,
-    hubrise_monthly: 45,      // pounds
+    hubrise_monthly: 59,      // pounds (delivery apps add on, Peter 17 Dec 2026)
   },
   USD: {
     currency: 'USD',
@@ -119,7 +120,7 @@ const SAAS_CATALOGS: Record<SaasCurrency, SaasCatalog> = {
     },
     extra_device_monthly: 39, // dollars, PRICE TO CONFIRM (no US price agreed yet)
     extra_device_price_to_confirm: true,
-    hubrise_monthly: null,    // HubRise is UK only: not offered to USD venues
+    hubrise_monthly: 99,      // dollars (delivery apps add on through UrbanPiper, Peter 17 Dec 2026)
   },
 };
 
