@@ -482,6 +482,8 @@ export function createStockApi(client) {
     setRecipeRestricted: (recipeId, restricted, kitchenId, version) =>
       save('stock_set_recipe_restricted', { p_recipe: recipeId, p_restricted: restricted === true, p_kitchen: kitchenId || null, p_version: nil(version) }),
     saveRecipeSecret: (recipeId, method, version) => save('stock_save_recipe_secret', { p_recipe: recipeId, p_method: nil(method), p_version: nil(version) }),
+    // 5.12.317 (20270202a): the steps of a recipe, saved against the version they were read at (steps_version)
+    saveRecipeSteps: (recipeId, steps, version) => save('stock_save_recipe_steps', { p_recipe: recipeId, p_steps: steps || [], p_version: nil(version) }),
     rechargeStatement: (orgId, month) => read('stock_recharge_statement', { p_org: orgId, p_month: month }),
   };
 }

@@ -60,7 +60,7 @@ import OneSiteRecipeTools from './OneSiteRecipeTools';
 import RecipeMissing from './RecipeMissing';
 import SwapIngredientModal from './SwapIngredientModal';
 import { stockApi } from '../../../lib/stock/stockApi';
-import { Btn, Notice } from '../stock/stockUi';
+import { Btn, Notice, useConfirm } from '../stock/stockUi';
 import {
   shelfLifeInput, costingDraft, unusablePctLine, draftIsSaved, unlinkedDishes, linkableProducts, portionsShown, portionsInput, siteLineCost,
   keepOpen, holdsUnsavedChanges, SWAP_WAITS, allPortionsLabel, detailKeyOf, readRecipeTools, oneSiteToolsCompany, afterRecipesRead,
@@ -129,6 +129,14 @@ export default function RecipesSite({ siteId = null } = {}) {
   const [loaded, setLoaded] = useState({ id: null, data: null, failed: false, why: null });
   const [detailTick, setDetailTick] = useState(0);
   const [swapOpen, setSwapOpen] = useState(false);
+  // 5.12.317: steps typed and not saved are never lost without asking
+  const [confirm, confirmDialog] = useConfirm();
+  const stepsDirty = useRef(false);
+  const onStepsDirty = useCallback((v) => { stepsDirty.current = v; }, []);
+  const leave = async (go) => {
+    if (stepsDirty.current && !(await confirm({ title: 'Leave without saving the steps?', words: 'The steps you changed are not saved yet.', yes: 'Leave', no: 'Stay here', danger: true }))) return;
+    go();
+  };
   const joins = useRef(new Map());   // site recipe id -> its one join's answer (readRecipeTools)
   // 5.12.304 (review): the company the tools work in, and whether they show. The scope's company; when the
   // scope was not read (its 6 s limit or an error leaves a one site scope with no company), stock_site_scope
@@ -272,15 +280,15 @@ export default function RecipesSite({ siteId = null } = {}) {
   const menuPrice = menuItemForDraft ? (menuItemForDraft?.pricing?.base ?? menuItemForDraft?.price ?? null) : null;     // gross (shelf) price
   const menuPriceNet = useMemo(() => netSellPrice(menuItemForDraft), [menuItemForDraft, netSellPrice]);                 // ex-VAT, GP basis
 
-  const selectDish = (x) => {
+  const selectDish = (x) => leave(() => {
     setOtView('all');
     setSelectedKey(String(x.m.id));
     setDraft(x.recipe ? structuredClone(x.recipe)
       : { recipeType: 'MENU', menuItemId: String(x.m.id), name: x.label, portion: 1, yieldQty: 1, yieldUnit: 'each', wastagePct: 0, gpTargetPct: '', method: '', lines: [] });
-  };
-  const selectUnlinked = (r) => { setOtView('all'); setSelectedKey(r.id); setDraft(structuredClone(r)); };
-  const selectPrep = (r) => { setOtView('all'); setSelectedKey(r.id); setDraft(structuredClone(r)); };
-  const newPrep = () => { setOtView('all'); setSelectedKey(null); setDraft({ recipeType: 'PREP', name: '', outputItemId: null, yieldQty: 1, yieldUnit: 'each', wastagePct: 0, shelfLifeDays: '', method: '', lines: [] }); };
+  });
+  const selectUnlinked = (r) => leave(() => { setOtView('all'); setSelectedKey(r.id); setDraft(structuredClone(r)); });
+  const selectPrep = (r) => leave(() => { setOtView('all'); setSelectedKey(r.id); setDraft(structuredClone(r)); });
+  const newPrep = () => leave(() => { setOtView('all'); setSelectedKey(null); setDraft({ recipeType: 'PREP', name: '', outputItemId: null, yieldQty: 1, yieldUnit: 'each', wastagePct: 0, shelfLifeDays: '', method: '', lines: [] }); });
 
   const upd = (k, v) => setDraft(d => ({ ...d, [k]: v }));
   // New lines added while viewing a specific order type are scoped to that type (e.g. add the cup
@@ -383,7 +391,7 @@ export default function RecipesSite({ siteId = null } = {}) {
           <div style={{ display: 'flex', gap: 4, marginBottom: 10 }}>
             {/* 5.12.304: Recipe missing reads the company list, so it shows only once the company is known */}
             {[['dishes', 'Dishes'], ['prep', 'Prep'], ...(orgId ? [['missing', 'Recipe missing']] : [])].map(([id, label]) => (
-              <button key={id} onClick={() => { if (mode === 'missing' && id !== 'missing') reload(); setMode(id); setDraft(null); setSelectedKey(null); }} style={{ flex: 1, fontSize:15, fontWeight: 700, minHeight: 44, borderRadius: 10, cursor: 'pointer', background: mode === id ? 'var(--acc)' : 'var(--bg2)', color: mode === id ? '#0b0c10' : 'var(--t3)', border: '1px solid ' + (mode === id ? 'var(--acc)' : 'var(--bdr)') }}>{label}</button>
+              <button key={id} onClick={() => leave(() => { if (mode === 'missing' && id !== 'missing') reload(); setMode(id); setDraft(null); setSelectedKey(null); })} style={{ flex: 1, fontSize:15, fontWeight: 700, minHeight: 44, borderRadius: 10, cursor: 'pointer', background: mode === id ? 'var(--acc)' : 'var(--bg2)', color: mode === id ? '#0b0c10' : 'var(--t3)', border: '1px solid ' + (mode === id ? 'var(--acc)' : 'var(--bdr)') }}>{label}</button>
             ))}
           </div>
           {mode !== 'missing' && <div style={{ position: 'relative' }}>
@@ -602,7 +610,8 @@ export default function RecipesSite({ siteId = null } = {}) {
                 <IngredientPicker items={items} onPick={addLine} disabled={frozen} cur={cur} />
                 {draft.id && <RecipeFactsLine siteId={locId} recipeId={draft.id} menuItemId={draft.recipeType === 'MENU' ? draft.menuItemId : null} />}
 
-                <div style={{ marginTop: 16 }}><label style={lbl}>Method (optional)</label><textarea value={draft.method || ''} onChange={e => upd('method', e.target.value)} disabled={frozen} style={{ ...field, minHeight: 64, resize: 'vertical', ...(frozen ? { opacity: 0.55 } : {}) }} /></div>
+                {/* 5.12.317: a saved recipe's method is its Steps, below */}
+                {!(draft.id && detail?.steps_version != null) && <div style={{ marginTop: 16 }}><label style={lbl}>Method (optional): one step per line</label><textarea value={draft.method || ''} onChange={e => upd('method', e.target.value)} disabled={frozen} style={{ ...field, minHeight: 64, resize: 'vertical', ...(frozen ? { opacity: 0.55 } : {}) }} /></div>}
 
                 <button onClick={save} disabled={saving || frozen} style={{ marginTop: 16, padding: '10px 22px', borderRadius: 8, background: 'var(--acc)', color: '#0b0c10', border: 0, fontSize:17, fontWeight: 700, cursor: 'pointer', opacity: saving ? 0.6 : 1, ...(frozen ? { opacity: 0.55, cursor: 'default' } : {}) }}>
                   {saving ? 'Saving…' : draft.id ? 'Save recipe' : 'Create recipe'}
@@ -611,7 +620,7 @@ export default function RecipesSite({ siteId = null } = {}) {
                   isSaved={draftIsSaved(draft, recipes.find(x => x.id === draft.id), detailShelf)} products={freeProducts}
                   madeName={draft.recipeType !== 'MENU' && draft.outputItemId ? madeNameOf(draft.outputItemId) : ''}
                   onChanged={() => reload(keepOpen(draft))}
-                  onDetailChanged={() => setDetailTick(t => t + 1)}
+                  onDetailChanged={() => setDetailTick(t => t + 1)} onStepsDirty={onStepsDirty}
                   onOpenRecipe={(companyRef) => reload({ companyRef })} />
               </div>
             </div>
@@ -619,6 +628,7 @@ export default function RecipesSite({ siteId = null } = {}) {
         )}
       </main>
       </div>
+      {confirmDialog}
       {swapOpen && <SwapIngredientModal orgId={orgId} notice={swapNotice} onClose={() => setSwapOpen(false)} onDone={() => { setSwapOpen(false); reload(keepOpen(draft)); }} />}
     </div>
   );

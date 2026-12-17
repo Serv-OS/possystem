@@ -9,6 +9,7 @@
  *   Earlier days a day already passed, to read: what was made and by whom (PrepPast, 20270201a)
  *   change       any line's amount for a day (stock_prep_plan_set, kept with who and when)
  *   + Add a line an item made here that has nothing planned that day
+ *   Steps        the recipe one step at a time, with the amounts for what that line makes (FollowRecipe)
  *   Settings     per item: fixed schedule (prep_schedule rows: days and batches), prep par by day,
  *                Use the forecast, days made ahead, prep days (stock_prep_settings_save, 20270130a)
  *   Record made  today's ticked lines, each through the batch paths that already move stock
@@ -29,6 +30,9 @@ import { stockDayNow, ensureTodaysPlannedBatches, completePlannedBatch, produceB
 import { recordPrepLine } from '../../../lib/stock/prepRecord';
 import OpsPrepSchedule from '../operations/OpsPrepSchedule';
 import PrepPast from './PrepPast';
+import { supabase } from '../../../lib/supabase';
+import FollowRecipe from '../../../components/FollowRecipe';
+import { followingOf } from '../../../lib/stock/prepPlan';
 import { Icon } from '../../../components/ServOSIcons';
 import {
   WEEK_DAYS, addDays, addableItems, boxToQty, checkedQty, boxUnit, boxValue, canChange, changedWords, dayHead, dayName, dayRows, fromParts, hasBatch, keepChecks,
@@ -44,6 +48,7 @@ const dayBtn = (on) => ({ minHeight: 48, padding: '0 16px', borderRadius: 12, cu
 const chip = (on) => ({ minHeight: 44, minWidth: 56, padding: '0 10px', borderRadius: 10, cursor: 'pointer', fontFamily: 'inherit', fontSize: 16, fontWeight: 600, border: on ? '1px solid var(--acc)' : '1px solid var(--bdr2)', background: on ? 'var(--acc-d)' : 'transparent', color: on ? 'var(--acc)' : 'var(--t2)' });
 const makeBtn = { display: 'block', width: '100%', minWidth: 132, whiteSpace: 'nowrap', minHeight: 48, padding: '6px 10px', background: 'transparent', border: '1px solid var(--bdr)', borderRadius: 10, cursor: 'pointer', fontFamily: 'inherit', color: 'var(--t1)', textAlign: 'right', fontSize: 17 };
 const linkBtn = { background: 'none', border: 0, padding: '6px 0', minHeight: 32, cursor: 'pointer', fontFamily: 'inherit', fontSize: 15, fontWeight: 600, color: 'var(--acc)', textAlign: 'left' };
+const stepsBtn = { display: 'inline-flex', gap: 8, alignItems: 'center', minHeight: 44, padding: '0 14px', borderRadius: 12, border: '1px solid var(--bdr2)', background: 'transparent', color: 'var(--t1)', cursor: 'pointer', fontFamily: 'inherit', fontSize: 16, fontWeight: 600 };
 const box = { ...ui.input, width: 90, textAlign: 'right', fontVariantNumeric: 'tabular-nums' };
 
 /**
@@ -116,6 +121,7 @@ export default function PrepPage({ siteId }) {
   const [adding, setAdding] = useState(null); // { recipeId, typed }
   const [setup, setSetup] = useState(null);  // the Settings sheet
   const [view, setView] = useState('list');  // list | schedule (the old Operations > Prep schedule, with due times and tasks)
+  const [follow, setFollow] = useState(null); // 5.12.317: the recipe being followed, step by step
   const [past, setPast] = useState(null);    // 5.12.316: a day already passed ('YYYY-MM-DD'), to read
 
   const load = useCallback(async () => {
@@ -246,7 +252,10 @@ export default function PrepPage({ siteId }) {
                         <div style={{ maxWidth: 260, whiteSpace: 'normal' }}>{row.name}</div>
                         {factWords(row) && <div style={{ ...small, maxWidth: 280, fontWeight: 400, lineHeight: 1.4 }}>{factWords(row)}</div>}
                         <div className="prep-why-in"><Reasons row={row} k={k} days={days} /></div>
-                        {live && canEdit && <button type="button" style={linkBtn} onClick={() => setSetup({ row })}>Settings</button>}
+                        <div style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap', marginTop: 8, fontWeight: 400 }}>
+                          <button type="button" style={stepsBtn} aria-label={`${row.name}: the steps`} onClick={() => setFollow(followingOf(row, k, made[row.recipeId]))}><Icon name="steps" size={20} />Steps</button>
+                          {live && canEdit && <button type="button" style={linkBtn} onClick={() => setSetup({ row })}>Settings</button>}
+                        </div>
                         {w && <div style={{ ...warn, maxWidth: 260 }}>{w}</div>}
                         {k === 0 && unreadableWords(row) && <div style={{ ...warn, maxWidth: 260 }}>{unreadableWords(row)}</div>}
                       </Td>
@@ -327,6 +336,7 @@ export default function PrepPage({ siteId }) {
         </Modal>
       )}
 
+      {follow && <FollowRecipe client={supabase} locationId={siteId} {...follow} onClose={() => setFollow(null)} />}
       {setup && <PrepSettings siteId={siteId} row={setup.row} onClose={() => setSetup(null)} onSaved={async () => { setSetup(null); await reload(); }} toast={toast} />}
     </div>
   );

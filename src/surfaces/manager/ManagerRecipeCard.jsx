@@ -9,7 +9,11 @@
 
 import { useMemo, useState } from 'react';
 import { managerApprove } from '../../lib/manager/data';
-import { buildRows, cardSteps, cardKcalWords, useByWords as cardUseByWords, portionHeading, cardPortionWords, searchRecipes } from '../../lib/recipeCard';
+import { buildRows, cardKcalWords, useByWords as cardUseByWords, portionHeading, cardPortionWords, searchRecipes } from '../../lib/recipeCard';
+import { stepsOf } from '../../lib/recipeSteps';
+import { supabase } from '../../lib/supabase';
+import FollowRecipe from '../../components/FollowRecipe';
+import RecipeStepsList from '../../components/RecipeStepsList';
 import { ALLERGENS } from '../../data/seed';
 import { Header, mono } from './ui';
 import { useLayout } from './useLayout';
@@ -28,6 +32,7 @@ export default function ManagerRecipeCard({ ctx, onClose }) {
   const [picked, setPicked] = useState(null);   // { menu_item_id, name }
   const [card, setCard] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [follow, setFollow] = useState(false);   // 5.12.317: one step at a time
   const [err, setErr] = useState('');
   const products = Array.isArray(snap?.kitchen?.recipes) ? snap.kitchen.recipes : [];
   const shown = useMemo(() => searchRecipes(products, search), [products, search]);
@@ -59,7 +64,7 @@ export default function ManagerRecipeCard({ ctx, onClose }) {
 
   if (picked) {
     const rows = buildRows(card);
-    const steps = cardSteps(card?.method);
+    const steps = stepsOf(card);
     const kcal = cardKcalWords(card);
     const useBy = cardUseByWords(card);
     return (
@@ -81,14 +86,15 @@ export default function ManagerRecipeCard({ ctx, onClose }) {
                 ))}
               </div>
               <div>
-                <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.08em', ...mono }}>Method</div>
+                <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.08em', ...mono }}>Steps</div>
                 {steps.length === 0 && <div style={{ fontSize: 13, color: 'var(--t3)', marginTop: 6 }}>{card.restricted ? 'The method is kept by head office.' : 'No method written yet.'}</div>}
-                {steps.map((s, i) => (
-                  <div key={i} style={{ display: 'flex', gap: 10, marginTop: 8 }}>
-                    <span style={{ ...mono, fontSize: 12, fontWeight: 800, color: 'var(--t3)', minWidth: 20, flex: 'none', paddingTop: 2 }}>{i + 1}</span>
-                    <span style={{ fontSize: 14, color: 'var(--t1)', lineHeight: 1.5, flex: 1, minWidth: 0 }}>{s}</span>
+                {steps.length > 0 && (
+                  <div style={{ marginTop: 8, display: 'grid', gap: 14 }}>
+                    <RecipeStepsList steps={steps} size={16} />
+                    <button onClick={() => setFollow(true)} style={{ ...btn('var(--t1)'), minHeight: 48, fontSize: 16 }}>Step by step</button>
                   </div>
-                ))}
+                )}
+                {follow && <FollowRecipe client={supabase} locationId={loc} menuItemId={picked.menu_item_id} title={card.name} making={cardPortionWords(card)} onClose={() => setFollow(false)} />}
               </div>
               <div style={{ display: 'grid', gap: 4, fontSize: 13, color: 'var(--t2)' }}>
                 <div style={{ fontWeight: 700, color: 'var(--orn, #b45309)' }}>Allergens: {labels(card.allergens) || 'none'}</div>

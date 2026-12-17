@@ -45,7 +45,7 @@ import { recordPrep } from '../../lib/prep';
 import { isTrainingMode } from '../../lib/trainingMode';
 import { stockDayNow, ensureTodaysPlannedBatches, completePlannedBatch, produceBatch, plannedForItem } from '../../lib/stock/production';
 import { recordPrepLine } from '../../lib/stock/prepRecord';
-import { planFromServer, makeParts, fromParts, unitsWords, boxValue, boxToQty, boxUnit, madeToday, unreadableWords } from '../../lib/stock/prepPlan';
+import { planFromServer, makeParts, fromParts, unitsWords, boxValue, boxToQty, boxUnit, madeToday, unreadableWords, followingOf } from '../../lib/stock/prepPlan';
 import { TO_ORDER_QUEUE, prepTickNote } from '../../lib/stock/batchHowRules';
 import { managerRaisePO, managerReceivePO } from '../../lib/manager/data';
 import { deliveryTempRule, deliveryTempCheck, readingToC, readingIn } from '../../lib/stock/deliveryTempRule';
@@ -59,6 +59,8 @@ import { useLayout } from './useLayout';
 import ManagerStock from './ManagerStock';
 // v5.11.93 (multi site stock Drop 2): recipe cards for staff on the phone.
 import ManagerRecipeCard from './ManagerRecipeCard';
+import FollowRecipe from '../../components/FollowRecipe';   // 5.12.317: the steps, from a Prep today line
+import { supabase } from '../../lib/supabase';
 // v5.11.96 (multi site stock Drop 3): the new phone sheets.
 import ManagerTransfers from './ManagerTransfers';
 import ManagerShopBuy from './ManagerShopBuy';
@@ -103,6 +105,7 @@ export default function ManagerKitchen({ ctx }) {
   const [prepQty, setPrepQty] = useState({});    // 5.12.308 Prep today: recipeId -> what was made (typed)
   const [prepBusy, setPrepBusy] = useState(null);
   const [prepErr, setPrepErr] = useState('');
+  const [follow, setFollow] = useState(null);    // 5.12.317: the recipe being followed, step by step
   const prepLock = useRef(false);                // a second tap while recording does nothing (set before any await)
   const [recNote, setRecNote] = useState({});    // batchId -> { tone, words }: 'bad' a batch that failed (red, once hidden behind a green tick), 'warn' a made to order cook (amber)
   // Raise PO (per supplier) — secure write path: manager-approve po.raise (device fence + PIN + audit).
@@ -645,6 +648,7 @@ export default function ManagerKitchen({ ctx }) {
             </>
           )}
 
+          {follow && <FollowRecipe client={supabase} locationId={loc} {...follow} onClose={() => setFollow(null)} />}
           {prepRows.length > 0 && (
             <>
               <SectionTitle>Prep today</SectionTitle>
@@ -671,6 +675,10 @@ export default function ManagerKitchen({ ctx }) {
                       ))}
                       {today.made > 0 && <div style={{ fontSize: 15, color: 'var(--grn)', marginTop: 4 }}>{today.words}{allMade ? '' : ' so far'}</div>}
                       {unreadableWords(row) && <div style={{ fontSize: 15, color: 'var(--red)', marginTop: 4, lineHeight: 1.4 }}>{unreadableWords(row)} Record it under Batch cooks.</div>}
+                      <button onClick={() => setFollow(followingOf(row, 0, { on: prepQty[row.recipeId] != null, typed: prepQty[row.recipeId] }))} aria-label={`${row.name}: the steps`}
+                        style={{ display: 'inline-flex', gap: 8, alignItems: 'center', minHeight: 48, padding: '0 16px', marginTop: 10, borderRadius: 12, border: '1px solid var(--bdr2)', background: 'transparent', color: 'var(--t1)', fontWeight: 700, fontSize: 17, fontFamily: 'inherit', cursor: 'pointer' }}>
+                        <Icon name="steps" size={20} />Steps
+                      </button>
                       {!allMade && today.left > 0.0001 && (
                         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 10 }}>
                           <input type="text" inputMode="decimal" aria-label={`How much ${row.name} was made`} value={prepQty[row.recipeId] ?? boxValue(today.left, row)}

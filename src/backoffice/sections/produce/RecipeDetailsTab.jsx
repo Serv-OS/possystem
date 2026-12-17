@@ -61,7 +61,7 @@ function UnitSelect({ value, onChange, disabled = false, style }) {
  * recipeRules.detailsDraft's shape; onChange gets the whole next draft. menuProduct: the current
  * { id, name, menu_name } for the Menu product box's words.
  */
-export function RecipeDetailsFields({ draft, onChange, locked = false, orgId = null, orgCtx = null, sitesOn = [], menuProduct = null }) {
+export function RecipeDetailsFields({ draft, onChange, locked = false, orgId = null, orgCtx = null, sitesOn = [], menuProduct = null, onSteps = null }) {
   const [addItem, setAddItem] = useState(false);
   const [menuName, setMenuName] = useState(menuProduct?.name ? `${menuProduct.name}${menuProduct.menu_name ? ` (${menuProduct.menu_name})` : ''}` : '');
   const d = draft || detailsDraft(null);
@@ -152,9 +152,16 @@ export function RecipeDetailsFields({ draft, onChange, locked = false, orgId = n
           <input value={d.photo} disabled={locked} onChange={(e) => upd('photo', e.target.value)} style={field} aria-label="Photo link" placeholder="https://" />
         </Field>
       </div>
-      <Field label="Method" hint="One step per line. Staff see them numbered on the recipe card." >
+      {onSteps ? (
+        <Field label="Method">
+          <div style={{ ...ui.row, flexWrap: 'wrap' }}>
+            <Btn kind="soft" onClick={onSteps}>Open the steps</Btn>
+            <span style={ui.sub}>The method is now step by step, with photos and videos.</span>
+          </div>
+        </Field>
+      ) : <Field label="Method" hint="One step per line. Once the recipe is saved you can add photos and videos under Steps.">
         <textarea value={d.method} disabled={locked} onChange={(e) => upd('method', e.target.value)} style={{ ...field, minHeight: 90, resize: 'vertical' }} aria-label="Method" />
-      </Field>
+      </Field>}
       {addItem && (
         <AddItemModal orgCtx={orgCtx} local={false} presetSites={sitesOn || []} onClose={() => setAddItem(false)}
           onSaved={(made) => { setAddItem(false); if (made?.id) onChange?.({ ...d, output_item_id: made.id, output_item_name: made.item?.name || 'New item', yield_unit: made.item?.base_unit || d.yield_unit }); }} />
@@ -163,7 +170,7 @@ export function RecipeDetailsFields({ draft, onChange, locked = false, orgId = n
   );
 }
 
-export default function RecipeDetailsTab({ detail, editable = false, reload, orgCtx = null }) {
+export default function RecipeDetailsTab({ detail, editable = false, reload, orgCtx = null, onSteps = null }) {
   const sc = useStockScope();
   const showToast = useStore((s) => s.showToast);
   const recipe = useMemo(() => detail?.recipe || {}, [detail]);
@@ -229,7 +236,7 @@ export default function RecipeDetailsTab({ detail, editable = false, reload, org
       {showKitchen && (
         <KitchenOnly recipe={recipe} editable={editable} kitchens={kitchens} restricted={restricted} kitchenName={kitchenName} reload={reload} say={say} />
       )}
-      <RecipeDetailsFields draft={draft} onChange={setDraft} locked={locked || saving} orgId={orgId} orgCtx={orgCtx} sitesOn={sitesOn} menuProduct={detail?.menu_product || null} />
+      <RecipeDetailsFields draft={draft} onChange={setDraft} locked={locked || saving} orgId={orgId} orgCtx={orgCtx} sitesOn={sitesOn} onSteps={onSteps} menuProduct={detail?.menu_product || null} />
       {editable && (
         <div style={{ ...ui.row, marginTop: 4 }}>
           <Btn kind="primary" onClick={() => save()} disabled={saving}>{saving ? 'Saving…' : 'Save'}</Btn>

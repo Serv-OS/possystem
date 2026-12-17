@@ -33,6 +33,7 @@ import { Icon } from '../../../components/ServOSIcons';
 import RecipeDetailsTab, { RecipeDetailsFields } from './RecipeDetailsTab';
 import RecipeIngredientsTab from './RecipeIngredientsTab';
 import RecipeLinesEditor from './RecipeLinesEditor';
+import RecipeStepsTab from './RecipeStepsTab';
 import RecipeSitesTab from './RecipeSitesTab';
 import RecipeAllergensTab from './RecipeAllergensTab';
 import RecipeCardTab from './RecipeCardTab';
@@ -50,6 +51,9 @@ export default function RecipePage({ recipeId, startTab = 'sites', focusSiteId =
   const [costAt, setCostAt] = useState('avg');
   const [cloneOpen, setCloneOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [stepsOpen, setStepsOpen] = useState(startTab === 'steps');   // 5.12.317: the Steps tab stays as it was left while another tab is read
+  const stepsDirty = useRef(false);
+  const onStepsDirty = useCallback((v) => { stepsDirty.current = v; }, []);
   const [confirm, confirmDialog] = useConfirm();
   const seq = useRef(0);
   const isNew = recipeId === 'new';
@@ -98,6 +102,9 @@ export default function RecipePage({ recipeId, startTab = 'sites', focusSiteId =
   const version = detail.row_version ?? recipe.row_version ?? null;
   const soldAs = (detail.sites || []).filter((s) => s.on && s.menu_item_name).map((s) => s.menu_item_name);
   const mySite = focusSiteId || sc.oneSite?.id || (sc.sites || [])[0]?.id || null;
+  // the site whose card shows what the kitchen sees: the one looked at when the recipe is on there, else the first that has it
+  const on = (detail.sites || []).filter((s) => s.on).map((s) => s.location_id);
+  const cardSite = on.includes(mySite) ? mySite : (on[0] || null);
   const mySiteName = mySite ? (sc.siteName(mySite) || 'your site') : 'your site';
 
   const archive = async () => {
@@ -124,7 +131,12 @@ export default function RecipePage({ recipeId, startTab = 'sites', focusSiteId =
     load();
   };
 
-  const showLock = !editable && (tab === 'details' || tab === 'ingredients' || tab === 'sites');
+  const showLock = !editable && (tab === 'details' || tab === 'ingredients' || tab === 'steps' || tab === 'sites');
+  // steps typed and not saved are never lost without asking
+  const leave = async () => {
+    if (stepsDirty.current && !(await confirm({ title: 'Leave without saving the steps?', words: 'The steps you changed are not saved yet.', yes: 'Leave', no: 'Stay here', danger: true }))) return;
+    onBack?.();
+  };
   const common = { detail, editable, reload: load, focusSiteId, orgCtx };
   const title = (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -136,7 +148,7 @@ export default function RecipePage({ recipeId, startTab = 'sites', focusSiteId =
 
   return (
     <div style={page}>
-      <PageHead title={title} sub={subLine(recipe, soldAs)} back="‹ Recipes" onBack={onBack}>
+      <PageHead title={title} sub={subLine(recipe, soldAs)} back="‹ Recipes" onBack={leave}>
         <CatchingUp entityIds={[recipe.id]} />
         {companyEditor && <Btn disabled={busy} onClick={() => setCloneOpen(true)}>Clone</Btn>}
         {editable && <Btn disabled={busy} onClick={archive}>{recipe.archived_at ? 'Restore' : 'Archive'}</Btn>}
@@ -144,7 +156,7 @@ export default function RecipePage({ recipeId, startTab = 'sites', focusSiteId =
       </PageHead>
 
       <div style={{ marginTop: 14 }}>
-        <TabBar tabs={tabs} value={tab} onChange={setTab} />
+        <TabBar tabs={tabs} value={tab} onChange={(t) => { setTab(t); if (t === 'steps') setStepsOpen(true); }} />
       </div>
 
       <div style={{ marginTop: 14, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12 }}>
@@ -155,11 +167,12 @@ export default function RecipePage({ recipeId, startTab = 'sites', focusSiteId =
             <LockLine kind="company" entity="recipe" id={recipe.id} recordName={recipe.name} />
           </div>
         )}
-        {tab === 'details' && <RecipeDetailsTab key={`details:${version ?? 0}`} {...common} />}
+        {tab === 'details' && <RecipeDetailsTab key={`details:${version ?? 0}`} {...common} onSteps={detail.steps_version != null ? () => { setStepsOpen(true); setTab('steps'); } : null} />}
         {tab === 'ingredients' && <RecipeIngredientsTab key={`ingredients:${version ?? 0}`} {...common} costAt={costAt} setCostAt={setCostAt} />}
+        {stepsOpen && <div hidden={tab !== 'steps'}><RecipeStepsTab key={recipe.id} detail={detail} editable={editable || detail.recipe.restricted === true && sc.canEditSite?.(detail.kitchen_location_id, 'site_facts') === true} siteId={cardSite} onSaved={load} onDirty={onStepsDirty} /></div>}
         {tab === 'sites' && <RecipeSitesTab {...common} />}
         {tab === 'allergens' && <RecipeAllergensTab detail={detail} editable={editable} />}
-        {tab === 'card' && <RecipeCardTab detail={detail} focusSiteId={focusSiteId} />}
+        {tab === 'card' && <RecipeCardTab detail={detail} focusSiteId={focusSiteId} onSteps={() => { setStepsOpen(true); setTab('steps'); }} />}
         {tab === 'changes' && <RecipeChangesTab recipeId={recipe.id} />}
       </div>
 

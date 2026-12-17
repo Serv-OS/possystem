@@ -33,9 +33,11 @@ export function cardSteps(method) {
   if (Array.isArray(method)) return method.map((s) => String(s ?? '').trim()).filter(Boolean);
   const text = typeof method === 'string' ? method.trim() : '';
   if (!text) return [];
-  const byBlank = text.split(/\n\s*\n/).map((s) => s.trim()).filter(Boolean);
-  const parts = byBlank.length > 1 ? byBlank : text.split(/\n(?=\s*\d+[.)]\s)/).map((s) => s.trim()).filter(Boolean);
-  return parts.map((s) => s.replace(/^\s*\d+[.)]\s*/, '').replace(/\s*\n\s*/g, ' ').trim()).filter(Boolean);
+  // the same rule as the database (stock_co__steps_of_text, 20270202a): a blank line or a numbered line starts
+  // a step; text with neither is one step a line. '2.5 kg flour' is an amount, not step 2.
+  const marked = /\n[ \t]*\n/.test(text) || /(^|\n)[ \t]*\d+[.)]\s/.test(text);
+  const parts = text.split(marked ? /\n[ \t]*\n\s*|\n(?=[ \t]*\d+[.)]\s)/ : /\n/);
+  return parts.map((s) => s.trim().replace(/^\d+[.)]\s+/, '').replace(/\s*\n\s*/g, ' ').trim()).filter(Boolean);
 }
 
 const num = (v) => {

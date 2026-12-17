@@ -13,10 +13,13 @@
 
 import { useMemo, useState } from 'react';
 import { kitchenClient, supabase } from '../../lib/supabase';
-import { useRecipeCard, buildRows, cardSteps, cardKcalWords, useByWords, portionHeading, cardPortionWords, RECIPE_CARD_REFUSED } from '../../lib/recipeCard';
+import { useRecipeCard, buildRows, cardKcalWords, useByWords, portionHeading, cardPortionWords, RECIPE_CARD_REFUSED } from '../../lib/recipeCard';
 // useByFrom is a plain date helper, not a hook: renamed here so the hooks lint does not read it as one.
 import { ppdsLabelDoc, useByFrom as labelUseByDate, labelCols } from '../../lib/stock/batchLabel.js';
 import { printLabel } from '../../lib/labelPrint.js';
+import { stepsOf } from '../../lib/recipeSteps';
+import FollowRecipe from '../../components/FollowRecipe';
+import RecipeStepsList from '../../components/RecipeStepsList';
 import { ALLERGENS } from '../../data/seed';
 import { C, SANS, MONO, ghostBtn, monoLabel } from './kdsStyles';
 
@@ -28,6 +31,7 @@ export default function KdsRecipeCard({ locationId, menuItemId, onClose, onPrint
   const { card, loading, error } = useRecipeCard(locationId, menuItemId, { client });
   const [printWords, setPrintWords] = useState('');
   const [printing, setPrinting] = useState(false);
+  const [follow, setFollow] = useState(false);   // 5.12.317: one step at a time
 
   const print = async () => {
     if (!card || printing) return;
@@ -52,7 +56,7 @@ export default function KdsRecipeCard({ locationId, menuItemId, onClose, onPrint
   };
 
   const rows = buildRows(card);
-  const steps = cardSteps(card?.method);
+  const steps = stepsOf(card);
   const kcal = cardKcalWords(card);
   const useBy = useByWords(card);
   const body = { font: `600 22px/1.35 ${SANS}`, color: C.item };
@@ -92,15 +96,10 @@ export default function KdsRecipeCard({ locationId, menuItemId, onClose, onPrint
               </div>
             </div>
             <div>
-              <div style={monoLabel}>METHOD</div>
+              <div style={monoLabel}>STEPS</div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 10 }}>
                 {steps.length === 0 && <div style={muted}>{card.restricted ? 'The method is kept by head office.' : 'No method written yet.'}</div>}
-                {steps.map((s, i) => (
-                  <div key={i} style={{ display: 'flex', gap: 14 }}>
-                    <span style={{ font: `700 18px ${MONO}`, color: C.meta2, flex: 'none', minWidth: 28, paddingTop: 3 }}>{i + 1}</span>
-                    <span style={{ ...body, flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{s}</span>
-                  </div>
-                ))}
+                {steps.length > 0 && <RecipeStepsList steps={steps} size={22} color={C.item} quiet={C.meta1} gap={12} font={SANS} />}
               </div>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -117,8 +116,10 @@ export default function KdsRecipeCard({ locationId, menuItemId, onClose, onPrint
       <div style={{ flex: 'none', padding: '18px 26px', display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', borderTop: `1px solid ${C.line}`, background: 'rgba(255,255,255,.02)' }}>
         <button type="button" className="kds-ghost" onClick={onClose} style={ghostBtn(false)}>Close</button>
         <div style={{ flex: 1, minWidth: 0, ...muted, overflowWrap: 'anywhere' }}>{printWords}</div>
+        {steps.length > 0 && <button type="button" className="kds-ghost" onClick={() => setFollow(true)} style={ghostBtn(true)}>Step by step</button>}
         {card && <button type="button" className="kds-ghost" onClick={print} disabled={printing} style={ghostBtn(false)}>Print label</button>}
       </div>
+      {follow && <FollowRecipe client={client} locationId={locationId} menuItemId={menuItemId} title={card?.name} making={cardPortionWords(card)} dark onClose={() => setFollow(false)} />}
     </div>
   );
 }

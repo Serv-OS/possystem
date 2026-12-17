@@ -440,6 +440,25 @@ export function checkedQty(m, row) {
   return m?.typed == null || m.typed === '' ? madeToday(row).left : boxToQty(m.typed, row);
 }
 
+// ── Following the recipe (5.12.317) ──
+
+/**
+ * What the kitchen is making when it opens the steps of a line: { recipeId, title, making, times }. The
+ * amounts are for what is left to make on that day (or the amount typed beside Made); when nothing is left,
+ * for one batch. times is how many times the recipe, so every ingredient is that many times its line.
+ */
+export function followingOf(row, k = 0, checked = null) {
+  const typed = k === 0 && checked?.on ? checkedQty(checked, row) : null;
+  const left = k === 0 ? madeToday(row).left : num(row?.make?.[k]);
+  const qty = typed > 0 ? typed : left > 0.0001 ? left : (row?.batch || 0);
+  const parts = qty > 0 ? makeParts(qty, row) : { main: '', sub: '' };
+  return {
+    recipeId: row?.recipeId ?? null, title: row?.name || '',
+    making: [parts.main, parts.sub].filter(Boolean).join(', '),
+    times: hasBatch(row) && qty > 0 ? qty / row.batch : 1,
+  };
+}
+
 // ── A day already passed (5.12.316, 20270201a stock_prep_past): what was made, to read ──
 
 /** The server's past day as rows: what was made and by whom, what was planned and never recorded, what somebody set. */

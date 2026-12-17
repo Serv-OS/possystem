@@ -445,7 +445,7 @@ test('Recipe missing: a third mode on the one site screen, the company list thro
 // ── 8. Recipe card and Changes ──────────────────────────────────────────────────────────────────
 
 test('Recipe card and Changes: the company tabs, read for this recipe at this site', async () => {
-  assert.match(TOOLS_FILE, /<RecipeCardTab detail=\{detail\} focusSiteId=\{siteId\} \/>/);
+  assert.match(TOOLS_FILE, /<RecipeCardTab detail=\{detail\} focusSiteId=\{siteId\} onSteps=/);
   assert.match(TOOLS_FILE, /<RecipeChangesTab recipeId=\{detail\.recipe\.id\} \/>/);
   assert.match(SITE_FILE, /<OneSiteRecipeTools draft=\{draft\} detail=\{detail\}[^>]*siteId=\{locId\}/);
   const c = fakeClient();
