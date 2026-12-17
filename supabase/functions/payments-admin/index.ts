@@ -17,7 +17,7 @@
 //                        the v5.7.0 flat markup fields kept as the legacy
 //                        card_present fallback (see handler comment)
 //   saas_pricing         get/set each venue's SaaS plan (v5.7.4): plan +
-//                        extra devices + HubRise add-on on OPS subscriptions,
+//                        extra devices + Delivery apps add on on OPS subscriptions,
 //                        priced from the SAAS_CATALOGS const below (the single
 //                        source of truth, one catalog per currency, picked by
 //                        the venue's currency), with paired-device counts, month
@@ -25,7 +25,7 @@
 //   revenue              { month } → per-location platform revenue for the admin
 //                        Revenue section: processed volume + count by pricing
 //                        tier, commission earned, itemized SaaS fees from ops
-//                        subscriptions (plan + devices + HubRise, with advisory
+//                        subscriptions (plan + devices + Delivery apps, with advisory
 //                        flags), Adyen fees where settlement reports have
 //                        landed them
 //
@@ -65,7 +65,7 @@ const platformAdmin = createClient(
 //    Ops locations.currency (saasCatalogFor). A venue is priced, saved, itemized
 //    and shown in its own currency; nothing here ever adds dollars to pounds.
 //    UNITS, kept deliberately explicit because they differ:
-//      · monthly / extra_device_monthly / hubrise_monthly are MAJOR UNITS of the
+//      · monthly / extra_device_monthly / delivery_apps_monthly are MAJOR UNITS of the
 //        catalog's own currency (pounds for GBP, dollars for USD); ops
 //        subscriptions.monthly_fee stores that number for the venue, e.g. '149.00'
 //      · volume_min / volume_max are MINOR UNITS (pence or cents), because card
@@ -83,9 +83,11 @@ const platformAdmin = createClient(
 //    plan KEYS as the UK (starter / growth / scale) so ranks and stored rows
 //    still work; only the label of scale differs ("Full").
 //    US extras: no US prices yet. Extra devices keep the number 39 and are
-//    marked extra_device_price_to_confirm. The delivery apps add on (UrbanPiper:
-//    Deliveroo, Uber Eats, Just Eat, DoorDash, Grubhub) is GBP 59 and USD 99 a month
-//    (Peter, 17 Dec 2026). Stored column is still subscriptions.hubrise.
+//    marked extra_device_price_to_confirm. The Delivery apps add on (Deliveroo,
+//    Uber Eats, Just Eat, DoorDash, Grubhub through UrbanPiper) is GBP 59 and USD 99
+//    a month (Peter, 17 Dec 2026). A currency with null would refuse it.
+//    The add on was the HubRise add on until HubRise was removed: the stored column
+//    is still subscriptions.hubrise (no column rename), read and written here only.
 // MARKER 5.11.103 payments-admin Starter plan
 // MARKER 5.11.103 payments-admin US plan prices
 type SaasCurrency = 'GBP' | 'USD';
@@ -95,7 +97,7 @@ type SaasCatalog = {
   plans: Record<string, SaasPlanDef>;
   extra_device_monthly: number;          // major units per month, per device beyond the plan allowance
   extra_device_price_to_confirm: boolean; // true = a placeholder number, not an agreed price yet
-  hubrise_monthly: number | null;        // major units per month; null = add-on not offered in this currency
+  delivery_apps_monthly: number | null;  // major units per month; null = add on not offered in this currency
 };
 const SAAS_CATALOGS: Record<SaasCurrency, SaasCatalog> = {
   GBP: {
@@ -108,7 +110,7 @@ const SAAS_CATALOGS: Record<SaasCurrency, SaasCatalog> = {
     },
     extra_device_monthly: 39, // pounds
     extra_device_price_to_confirm: false,
-    hubrise_monthly: 59,      // pounds (delivery apps add on, Peter 17 Dec 2026)
+    delivery_apps_monthly: 59, // pounds (Peter, 17 Dec 2026)
   },
   USD: {
     currency: 'USD',
@@ -120,7 +122,7 @@ const SAAS_CATALOGS: Record<SaasCurrency, SaasCatalog> = {
     },
     extra_device_monthly: 39, // dollars, PRICE TO CONFIRM (no US price agreed yet)
     extra_device_price_to_confirm: true,
-    hubrise_monthly: 99,      // dollars (delivery apps add on through UrbanPiper, Peter 17 Dec 2026)
+    delivery_apps_monthly: 99, // dollars (Peter, 17 Dec 2026)
   },
 };
 
@@ -152,13 +154,13 @@ function sameBand(a: string, b: string, cur: unknown): boolean {
 }
 
 // Monthly fee in the venue's own currency's MAJOR UNITS for plan + extras: the
-// number written to subscriptions.monthly_fee (2dp). HubRise counts only where
-// the currency offers it (never for USD; the save refuses it before this).
-function saasMonthlyFee(plan: string, extraDevices: number, hubrise: boolean, cur: unknown): number {
+// number written to subscriptions.monthly_fee (2dp). Delivery apps counts only where
+// the currency has a price for it (not USD yet; the save refuses it before this).
+function saasMonthlyFee(plan: string, extraDevices: number, deliveryApps: boolean, cur: unknown): number {
   const cat = saasCatalogFor(cur);
   const base = cat.plans[plan]?.monthly ?? 0;
-  const hub = hubrise && cat.hubrise_monthly != null ? cat.hubrise_monthly : 0;
-  return Math.round((base + extraDevices * cat.extra_device_monthly + hub) * 100) / 100;
+  const apps = deliveryApps && cat.delivery_apps_monthly != null ? cat.delivery_apps_monthly : 0;
+  return Math.round((base + extraDevices * cat.extra_device_monthly + apps) * 100) / 100;
 }
 
 // Plain words on the screen (10 Sep 2026); the file name rides apart as
@@ -208,8 +210,9 @@ async function crmPlanSync(req: Request, secret: string): Promise<Response> {
     const d = decideCrmPlan(e, cur, SAAS_CATALOGS[cur], subBy.get(loc.id) ?? null);
     if (d.action !== 'set') { results.push({ venue_code: e.code, status: d.action, reason: (d as any).reason }); continue; }
     // The CRM's real monthly price when it sent one; else the catalog sum.
-    const monthly_fee = ((d as any).monthly_fee ?? saasMonthlyFee(d.plan, d.extra_devices, d.hubrise, cur)).toFixed(2);
-    const patch = { plan: d.plan, extra_devices: d.extra_devices, hubrise: d.hubrise, monthly_fee, updated_at: new Date().toISOString() };
+    const monthly_fee = ((d as any).monthly_fee ?? saasMonthlyFee(d.plan, d.extra_devices, d.delivery_apps, cur)).toFixed(2);
+    // subscriptions.hubrise is the stored column of the Delivery apps add on (no column rename).
+    const patch = { plan: d.plan, extra_devices: d.extra_devices, hubrise: d.delivery_apps, monthly_fee, updated_at: new Date().toISOString() };
     let err: string | null = null;
     if (subBy.has(loc.id)) {
       const { error } = await opsAdmin.from('subscriptions').update(patch).eq('location_id', loc.id);
@@ -221,12 +224,12 @@ async function crmPlanSync(req: Request, secret: string): Promise<Response> {
         if (re) err = re.message;
       } else if (error) err = error.message;
     }
-    results.push(err ? { venue_code: e.code, status: 'error', reason: err } : { venue_code: e.code, status: 'set', plan: d.plan, extra_devices: d.extra_devices, hubrise: d.hubrise, monthly_fee: Number(monthly_fee), currency: cur });
+    results.push(err ? { venue_code: e.code, status: 'error', reason: err } : { venue_code: e.code, status: 'set', plan: d.plan, extra_devices: d.extra_devices, delivery_apps: d.delivery_apps, hubrise: d.delivery_apps, monthly_fee: Number(monthly_fee), currency: cur });
   }
   // complete: true means the CRM sent EVERY venue it bills. Peter, 1 Dec 2026:
   // "if there is nothing in the CRM there shouldn't be anything". Any other
   // venue with a fee on file is not billed, so its fee goes to 0 (its plan,
-  // devices and HubRise are kept, so they come back the day it is billed).
+  // devices and Delivery apps are kept, so they come back the day it is billed).
   if (body.complete === true) {
     const billed = new Set(entries.map((e: any) => byCode.get(e.code)?.id).filter(Boolean));
     const { data: paying, error: payErr } = await opsAdmin.from('subscriptions').select('location_id, monthly_fee').gt('monthly_fee', 0);
@@ -668,7 +671,9 @@ Deno.serve(async (req) => {
   //    subscriptions.monthly_fee in that currency's MAJOR UNITS (pounds for a
   //    GBP venue, dollars for a USD venue).
   //      { }                                      → { catalog, venues, typed }
-  //      { set:true, location_id, plan, extra_devices, hubrise } → update/insert
+  //      { set:true, location_id, plan, extra_devices, delivery_apps } → update/insert
+  //      (delivery_apps was hubrise before HubRise was removed; hubrise is still read when
+  //      delivery_apps is not sent, so a screen from before keeps saving)
   //    subscriptions is an OPS DB table — every read and write here uses
   //    opsAdmin, never platformAdmin. Never touches gmv_* columns.
   //    Tolerates migration 20260822 not being applied yet: reads retry without
@@ -692,15 +697,17 @@ Deno.serve(async (req) => {
       if (!cat.plans[plan]) return json({ error: `plan must be one of: ${Object.keys(cat.plans).join(', ')}` }, 400);
       const extra = Number(body.extra_devices);
       if (!Number.isInteger(extra) || extra < 0) return json({ error: 'extra_devices must be a whole number, zero or more' }, 400);
-      if (typeof body.hubrise !== 'boolean') return json({ error: 'hubrise must be true or false' }, 400);
-      const hubrise = body.hubrise as boolean;
-      // HubRise is a UK delivery integration: not offered in a currency whose
-      // catalog has no HubRise price (USD), so the add-on is refused there.
-      if (hubrise && cat.hubrise_monthly == null) {
-        return json({ error: `The HubRise add-on is not offered for ${cur} venues. Uncheck HubRise and save again.` }, 400);
+      const appsIn = typeof body.delivery_apps === 'boolean' ? body.delivery_apps : body.hubrise;
+      if (typeof appsIn !== 'boolean') return json({ error: 'delivery_apps must be true or false' }, 400);
+      const delivery_apps = appsIn as boolean;
+      // The Delivery apps add on has no price in every currency yet (USD: none), so it
+      // is refused where the catalog has no price.
+      if (delivery_apps && cat.delivery_apps_monthly == null) {
+        return json({ error: `The Delivery apps add on has no ${cur} price yet. Untick Delivery apps and save again.` }, 400);
       }
-      const monthly_fee = saasMonthlyFee(plan, extra, hubrise, cur).toFixed(2); // venue currency MAJOR UNITS, 2dp
-      const patch = { plan, extra_devices: extra, hubrise, monthly_fee, updated_at: new Date().toISOString() };
+      const monthly_fee = saasMonthlyFee(plan, extra, delivery_apps, cur).toFixed(2); // venue currency MAJOR UNITS, 2dp
+      // subscriptions.hubrise is the stored column of the Delivery apps add on (no column rename).
+      const patch = { plan, extra_devices: extra, hubrise: delivery_apps, monthly_fee, updated_at: new Date().toISOString() };
 
       const { data: updated, error: upErr } = await opsAdmin.from('subscriptions')
         .update(patch).eq('location_id', location_id).select('id');
@@ -732,7 +739,7 @@ Deno.serve(async (req) => {
           }
         }
       }
-      return json({ ok: true, success: true, plan, extra_devices: extra, hubrise, monthly_fee: Number(monthly_fee), currency: cur });
+      return json({ ok: true, success: true, plan, extra_devices: extra, delivery_apps, monthly_fee: Number(monthly_fee), currency: cur });
     }
 
     // get — the catalog plus one entry per ops venue.
@@ -767,13 +774,16 @@ Deno.serve(async (req) => {
       agg.by_type[t] = (agg.by_type[t] ?? 0) + 1;
     }
 
-    // HubRise: a hubrise_connections row with status 'connected' is a live
-    // connection (hubrise-connect writes status:'connected' on OAuth success
-    // and the Back Office reads connected as exactly that check), so this is a
-    // reliable signal. location_id there is the ops location id as text.
-    const { data: hub, error: hubErr } = await opsAdmin.from('hubrise_connections').select('location_id, status');
-    if (hubErr) return json({ error: `hubrise read failed: ${hubErr.message}` }, 500);
-    const hubConnected = new Set((hub ?? []).filter((h: any) => h.status === 'connected').map((h: any) => String(h.location_id)));
+    // Delivery apps: an urbanpiper_connections row with status 'connected' is a live
+    // connection (urbanpiper-connect writes status 'connected' on connect and the
+    // Back Office card reads connected as exactly that check). location_id there is
+    // the ops location id as text. A missing table (UrbanPiper SQL not run) reads as
+    // none connected rather than failing the whole screen.
+    const { data: apps, error: appsErr } = await opsAdmin.from('urbanpiper_connections').select('location_id, status');
+    if (appsErr && !/does not exist|42P01|PGRST205|Could not find the table/i.test(appsErr.message)) {
+      return json({ error: `delivery apps read failed: ${appsErr.message}` }, 500);
+    }
+    const appsConnected = new Set((apps ?? []).filter((h: any) => h.status === 'connected').map((h: any) => String(h.location_id)));
 
     // Current-calendar-month card volume in MINOR UNITS per venue, from
     // platform adyen_payments — same success filter and same
@@ -831,7 +841,7 @@ Deno.serve(async (req) => {
       const cur = saasCurrency(l.currency);
       const planDef = SAAS_CATALOGS[cur].plans[plan] ?? null;
       const extra = typed ? Number(sub?.extra_devices) || 0 : 0;
-      const hubOn = typed ? !!sub?.hubrise : false;
+      const appsOn = typed ? !!sub?.hubrise : false;   // subscriptions.hubrise = the Delivery apps add on
       const devices = devByLoc.get(l.id) ?? { count: 0, by_type: {} };
       const volume_minor = volByOps.get(l.id) ?? 0;
       const prev_volume_minor = prevVolByOps.get(l.id) ?? 0;
@@ -846,12 +856,12 @@ Deno.serve(async (req) => {
         plan,
         monthly_fee: Number(sub?.monthly_fee) || 0, // venue currency MAJOR UNITS as stored
         extra_devices: extra,
-        hubrise: hubOn,
+        delivery_apps: appsOn,
         devices,
         plan_device_allowance: planDef?.devices ?? null,
         volume_minor, // minor units, current calendar month to date
         prev_volume_minor, // minor units, previous complete month
-        hubrise_detected: hubConnected.has(String(l.id)),
+        delivery_apps_detected: appsConnected.has(String(l.id)),
         // Advisory only. Free at low volume is a correct, configured state.
         recommended_plan: recommended !== plan && !sameBand(recommended, plan, cur) ? recommended : null,
         devices_over: allowance != null && devices.count > allowance ? { count: devices.count, allowance } : null,
@@ -869,7 +879,7 @@ Deno.serve(async (req) => {
   //    tier (adyen_payments.rate_category), commission earned
   //    (sum commission_minor), Adyen fees where settlement reports have filled
   //    fee_minor, and the SaaS fee from the ops subscriptions table, itemized
-  //    per venue (plan fee + extra devices + HubRise from the venue's own
+  //    per venue (plan fee + extra devices + Delivery apps from the venue's own
   //    currency's catalog in SAAS_CATALOGS) with
   //    advisory flags where volume or device count disagrees with the chosen
   //    plan. A venue on Free at £0 is a legitimately configured state.
@@ -933,7 +943,8 @@ Deno.serve(async (req) => {
     const locByOps = new Map<string, any>();
     for (const l of locs ?? []) { locById.set(l.id, l); if (l.ops_location_id) locByOps.set(l.ops_location_id, l); }
 
-    // SaaS (v5.7.4): ops subscriptions stores plan + extra_devices + hubrise +
+    // SaaS (v5.7.4): ops subscriptions stores plan + extra_devices + hubrise (the
+    // Delivery apps add on, column name kept) +
     // the computed monthly_fee (MAJOR UNITS of the venue's currency). Itemized
     // per venue below from that currency's catalog. Reads retry without the two 20260822 columns and report
     // saas_typed:false until the migration is applied.
@@ -995,7 +1006,7 @@ Deno.serve(async (req) => {
     // SaaS per ops location → merged onto the platform row where the mapping
     // exists, listed standalone where it does not. Itemization from the
     // venue's own currency's catalog (MAJOR UNITS of that currency): plan fee +
-    // extra devices + HubRise (GBP only); saas_total is the STORED monthly_fee,
+    // extra devices + Delivery apps; saas_total is the STORED monthly_fee,
     // the number actually invoiced. 27 Oct 2026: every item carries its
     // currency, and every SaaS sum below is kept per currency.
     const itemizeSaas = (sub: any) => {
@@ -1004,8 +1015,8 @@ Deno.serve(async (req) => {
       const cat = SAAS_CATALOGS[currency];
       const planDef = cat.plans[plan] ?? null;
       const extra = saasTyped ? Number(sub.extra_devices) || 0 : 0;
-      const hubrise = saasTyped ? !!sub.hubrise : false;
-      const hubFee = hubrise && cat.hubrise_monthly != null ? cat.hubrise_monthly : 0;
+      const delivery_apps = saasTyped ? !!sub.hubrise : false;   // subscriptions.hubrise = the Delivery apps add on
+      const appsFee = delivery_apps && cat.delivery_apps_monthly != null ? cat.delivery_apps_monthly : 0;
       return {
         plan,
         plan_label: planDef?.label ?? plan,
@@ -1014,15 +1025,15 @@ Deno.serve(async (req) => {
         extra_devices: extra,
         device_fee: extra * cat.extra_device_monthly,
         device_price_to_confirm: cat.extra_device_price_to_confirm,
-        hubrise,
-        hubrise_fee: hubFee,
+        delivery_apps,
+        delivery_apps_fee: appsFee,
         saas_total: Number(sub.monthly_fee) || 0,
         device_allowance: planDef ? planDef.devices + extra : null,
         // stale = the stored fee (what is invoiced) no longer matches the
         // catalog itemization — a pre-v5.7.4 row, or catalog prices changed.
         // Re-saving the venue in Processing refreshes it.
         stale: saasTyped && planDef
-          ? Math.abs((planDef.monthly + extra * cat.extra_device_monthly + hubFee) - (Number(sub.monthly_fee) || 0)) > 0.005
+          ? Math.abs((planDef.monthly + extra * cat.extra_device_monthly + appsFee) - (Number(sub.monthly_fee) || 0)) > 0.005
           : false,
       };
     };

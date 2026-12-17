@@ -110,7 +110,7 @@ test('a status UrbanPiper refused for good (final: true) is shown to staff once;
   assert.equal(finalFailureSentence({ ok: false, error: 'UrbanPiper did not take the change. ServOS will send it again. (x)' }), null);
   assert.equal(finalFailureSentence({ final: true }), 'The delivery app refused the change. Check the order on its tablet.');
   const shown = [];
-  const mk = (impl) => createDeliveryAppPush({ invoke: impl, hubrise: {}, storage: { get: () => null, set: () => {} }, onBlocked: (s) => shown.push(s) });
+  const mk = (impl) => createDeliveryAppPush({ invoke: impl, storage: { get: () => null, set: () => {} }, onBlocked: (s) => shown.push(s) });
   // on a 502 (the error carries final)
   const r502 = mk(() => Promise.reject(Object.assign(new Error('Just Eat refused it for good.'), { final: true })));
   await assert.rejects(r502.pushOrderStatus(UP(), 'ready', { locationId: 'l' }));
@@ -130,7 +130,7 @@ test('a status UrbanPiper refused for good (final: true) is shown to staff once;
 test('modifiedFrom reads as replaces; the connected flag change tells the screens (rpos-urbanpiper-status)', () => {
   assert.deepEqual(deliveryInfoLines(UP({ modifiedFrom: 'UP-900100' })).map((l) => l.text), ['Replaces order 900100']);
   const changes = []; const store = new Map();
-  const r = createDeliveryAppPush({ invoke: () => Promise.resolve({}), hubrise: {}, storage: { get: (k) => (store.has(k) ? store.get(k) : null), set: (k, v) => store.set(k, v) }, onConnectedChange: (loc, on) => changes.push([loc, on]) });
+  const r = createDeliveryAppPush({ invoke: () => Promise.resolve({}), storage: { get: (k) => (store.has(k) ? store.get(k) : null), set: (k, v) => store.set(k, v) }, onConnectedChange: (loc, on) => changes.push([loc, on]) });
   r.setUrbanpiperConnected('loc-1', true);
   r.setUrbanpiperConnected('loc-1', true);
   r.setUrbanpiperConnected('loc-1', false);
@@ -192,16 +192,15 @@ test('platform Completed: a paid row the server moves to collected books if not 
 
 function router({ training = false, answer = { ok: true } } = {}) {
   const calls = []; const store = new Map(); const seen = [];
-  const hub = { pushStatus: (...a) => { calls.push(['hubrise', ...a]); return Promise.resolve(); }, pushStock: (...a) => { calls.push(['hubrise.stock', ...a]); return Promise.resolve(); }, resyncStock: () => Promise.resolve(), pushCatalog: () => Promise.resolve(), isConnected: () => true, isAutoReceipt: () => true };
   const r = createDeliveryAppPush({
     invoke: (fn, body) => { calls.push([fn, body]); return Promise.resolve(answer); },
-    hubrise: hub, storage: { get: (k) => (store.has(k) ? store.get(k) : null), set: (k, v) => store.set(k, v) },
+    storage: { get: (k) => (store.has(k) ? store.get(k) : null), set: (k, v) => store.set(k, v) },
     getLocation: () => 'loc-1', isTraining: () => training, onDeviceStatus: (loc, a) => seen.push([loc, a.connected]),
   });
   return { r, calls, store, seen };
 }
 
-test('a training POS pushes nothing to any platform: accept, reject, void, 86, resync, menu (HubRise too)', async () => {
+test('a training POS pushes nothing to any platform: accept, reject, void, 86, resync, menu (an old HubRise order too)', async () => {
   const { r, calls } = router({ training: true });
   r.setUrbanpiperConnected('loc-1', true);
   assert.equal(await r.pushOrderStatus(UP(), 'accept', { locationId: 'loc-1' }), null);
@@ -217,7 +216,7 @@ test('a training POS pushes nothing to any platform: accept, reject, void, 86, r
   live.r.setUrbanpiperConnected('loc-1', true);
   await live.r.pushOrderStatus(UP(), 'accept', { locationId: 'loc-1' });
   await live.r.pushStock('loc-1', [{ itemId: 'a', is86: true }]);
-  assert.deepEqual(live.calls.map((c) => c[0]), ['urbanpiper-order-status', 'hubrise.stock', 'urbanpiper-stock-push']);
+  assert.deepEqual(live.calls.map((c) => c[0]), ['urbanpiper-order-status', 'urbanpiper-stock-push']);
 });
 
 test('device_status alerts are kept for the banner; the banner is told; dismissed ones come back after 30 minutes', async () => {
@@ -281,7 +280,7 @@ test('screens: reason picker, Delivered step, card lines, countdown, alerts bann
     "const deliveredStep = !chargeStep && order.status === 'ready' && isSelfDelivery(order);",
     "deliveredStep ? 'Delivered →'",
     '{upLines.map(l => <div key={l.key} data-up-line={l.key}',
-    '{isHubriseNew && order.customer?.acceptBy && <div style={{ marginTop:4 }}><AcceptCountdown acceptBy={order.customer.acceptBy} /></div>}',
+    '{isDeliveryAppNew && order.customer?.acceptBy && <div style={{ marginTop:4 }}><AcceptCountdown acceptBy={order.customer.acceptBy} /></div>}',
   ]) assert.ok(hub.includes(s), s);
   const app = read('src/App.jsx');
   for (const s of [

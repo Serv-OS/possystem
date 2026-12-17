@@ -17,6 +17,6 @@ test('loyalty sign up creates the customer with an empty name, never null', () =
 });
 
 test('delivery app customers are created with an empty name when the order has none', () => {
-  const src = read('../../supabase/functions/_shared/hubrise-ingest.ts');
-  assert.ok(src.includes("name: name || '',"), 'hubrise insert never writes a null name');
+  const src = read('../../supabase/functions/_shared/urbanpiper-ingest.ts');
+  assert.ok(src.includes("name: name || '',"), 'the delivery app insert never writes a null name');
 });

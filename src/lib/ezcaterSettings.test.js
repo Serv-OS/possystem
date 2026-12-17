@@ -36,7 +36,7 @@ const read = (rel) => fs.readFileSync(new URL(rel, import.meta.url), 'utf8');
 const LIB = read('./ezcater.js');
 const SETTINGS = read('./ezcaterSettings.js');
 const SCREEN = read('../backoffice/sections/EzcaterSettings.jsx');
-const HUBRISE = read('../backoffice/sections/HubRise.jsx');
+const PAGE = read('../backoffice/sections/DeliveryApps.jsx');   // the 3rd Party orders page (was HubRise.jsx)
 const CONNECT_FN = read('../../supabase/functions/ezcater-connect/index.ts');
 const WEBHOOK_FN = read('../../supabase/functions/ezcater-webhook/index.ts');
 const SHARED = read('../../supabase/functions/_shared/ezcater.ts');
@@ -475,14 +475,14 @@ test('the screen only calls wrappers src/lib/ezcater.js really exports', () => {
   }
 });
 
-test('EzcaterSettings is rendered in HubRise.jsx, ABOVE the item matching card', () => {
-  assert.match(HUBRISE, /import EzcaterSettings from '\.\/EzcaterSettings'/);
-  const settingsAt = HUBRISE.indexOf('<EzcaterSettings');
-  const matchingAt = HUBRISE.indexOf('<EzcaterItemMatching');
-  assert.ok(settingsAt > 0, 'HubRise.jsx never renders <EzcaterSettings>');
-  assert.ok(matchingAt > 0, 'HubRise.jsx no longer renders <EzcaterItemMatching>');
+test('EzcaterSettings is rendered in DeliveryApps.jsx, ABOVE the item matching card', () => {
+  assert.match(PAGE, /import EzcaterSettings from '\.\/EzcaterSettings'/);
+  const settingsAt = PAGE.indexOf('<EzcaterSettings');
+  const matchingAt = PAGE.indexOf('<EzcaterItemMatching');
+  assert.ok(settingsAt > 0, 'DeliveryApps.jsx never renders <EzcaterSettings>');
+  assert.ok(matchingAt > 0, 'DeliveryApps.jsx no longer renders <EzcaterItemMatching>');
   assert.ok(settingsAt < matchingAt, 'connect comes before matching: you cannot match items for an account you have not connected');
-  assert.match(HUBRISE, /<EzcaterSettings locationId=\{locId\} \/>/);
+  assert.match(PAGE, /<EzcaterSettings locationId=\{locId\} \/>/);
 });
 
 test('THE TOKEN IS NEVER STORED OR LOGGED', () => {

@@ -52,7 +52,7 @@ test('catering: an item 86\'d while a guest browses greys out live, as on the on
 test('visibility: the Back Office "Visible on" switches mean the same on every channel (lib/channelMenu.js)', async () => {
   const { channelVisible } = await import('../channelMenu.js');
   const { cateringVisible } = await import('../cateringPricing.js');
-  const { buildCatalog } = await import('../../../supabase/functions/_shared/hubrise-map.ts');
+  const { buildUpMenu } = await import('../../../supabase/functions/_shared/urbanpiper-map.ts');
   const row = (visibility) => ({ id: 'x', visibility });
   const cases = [undefined, null, {}, { pos: false }, { kiosk: false }, { online: false }, { onlineDelivery: false },
     { pos: true, kiosk: true, online: true, onlineDelivery: true }];
@@ -71,12 +71,14 @@ test('visibility: the Back Office "Visible on" switches mean the same on every c
     }
     // Catering's own helper (v5.11.81 builder A) is the same rule.
     for (const f of [null, 'collection', 'delivery']) assert.equal(cateringVisible(it, f), channelVisible(it, 'catering', f), `catering ${f} ${k}`);
-    // The delivery platforms (HubRise) read Online and Delivery, in the helper AND in the catalog.
+    // The delivery platforms read Online and Delivery, in the helper AND in the menu (UrbanPiper;
+    // an old HubRise order still reads the same rule).
     const hub = !(v && (v.online === false || v.onlineDelivery === false));
     assert.equal(channelVisible(it, 'hubrise'), hub, `hubrise ${k}`);
-    const cat = buildCatalog({ categories: [{ id: 'c', label: 'C' }], items: [{ id: 'x', name: 'X', cat: 'c', pricing: { base: 2 }, visibility: v }],
-      modifierGroups: [], currency: 'GBP', itemMenuId: {}, channel: 'delivery' });
-    assert.equal(cat.products.length === 1, hub, `hubrise catalog ${k}`);
+    assert.equal(channelVisible(it, 'delivery_app'), hub, `delivery_app ${k}`);
+    const cat = buildUpMenu({ categories: [{ id: 'c', label: 'C' }], items: [{ id: 'x', name: 'X', cat: 'c', pricing: { base: 2 }, visibility: v }],
+      modifierGroups: [], itemMenuId: {}, channel: 'delivery' }, { platforms: ['deliveroo'] }).payload;
+    assert.equal(cat.items.length === 1, hub, `delivery app menu ${k}`);
   }
 });
 
@@ -178,56 +180,9 @@ test('translations: the venue\'s menu words reach the online page, QR, catering 
   assert.match(readRepo('src/backoffice/sections/OnlineOrdering.jsx'), /<MenuTranslations locationId=\{opsLocId\}/, 'Back Office, Online ordering: Menu languages');
 });
 
-test('HubRise: sold out items follow the till by themselves, as a difference only, never all at once on day one', async () => {
-  const { inventoryDelta, inventoryPatchEntries, giveUpOnInventoryError } = await import('../../../supabase/functions/_shared/hubriseAutoSync.js');
-  assert.deepEqual(inventoryDelta(null, ['a', 'b']), { soldOut: [], back: [] }, 'first run: recorded, nothing sent');
-  assert.deepEqual(inventoryDelta(['a', 'b'], ['b', 'c']), { soldOut: ['c'], back: ['a'] }, 'an automatic 86 and an un 86');
-  assert.deepEqual(inventoryDelta(['a'], ['a']), { soldOut: [], back: [] });
-  assert.deepEqual(inventoryPatchEntries({ soldOut: ['c'], back: ['a'] }), [
-    { sku_ref: 'c', stock: '0' }, { sku_ref: 'a', stock: null }, { option_ref: 'c', stock: '0' }, { option_ref: 'a', stock: null }]);
-  assert.deepEqual(inventoryPatchEntries({ soldOut: ['c'], back: [] }, { skuOnly: true }), [{ sku_ref: 'c', stock: '0' }]);
-  assert.equal(giveUpOnInventoryError({ status: 422 }), true, 'HubRise refused it: recorded, not retried');
-  assert.equal(giveUpOnInventoryError({ status: 503 }), false, 'a HubRise or network failure: the next run tries again');
-  assert.equal(giveUpOnInventoryError(new Error('fetch failed')), false);
-  const rec = readRepo('supabase/functions/hubrise-reconcile/index.ts');
-  assert.match(rec, /try \{ out\.inventory = await syncInventoryDelta\(conn\); \}/);
-  assert.match(rec, /await patchInventory\(conn\.access_token, conn\.hubrise_catalog_id, inventoryPatchEntries\(delta\)\)/, 'a PATCH, never a PUT that replaces the inventory');
-  assert.match(readRepo('supabase/functions/_shared/hubrise-ingest.ts'), /if \(r86\?\.error\) throw/, 'a half read 86 list is never sent');
-});
-
-test('HubRise: the menu follows a multi site publish or a Menu Manager save by itself, only where ServOS owns the catalog', async () => {
-  const { catalogSyncStep, autoCatalogAllowed, catalogPayloadKey, QUIET_MS, RETRY_MS } = await import('../../../supabase/functions/_shared/hubriseAutoSync.js');
-  const now = Date.parse('2026-10-20T10:00:00Z');
-  const conn = { status: 'connected', access_token: 't', hubrise_catalog_id: 'cat', catalog_pushed_at: '2026-10-01T00:00:00Z',
-    auto_catalog: true, menu_fingerprint: 'A', menu_fingerprint_at: new Date(now - QUIET_MS - 1).toISOString(), catalog_fingerprint: 'A' };
-  assert.equal(catalogSyncStep(conn, 'A', now), 'idle', 'HubRise has this menu');
-  assert.equal(catalogSyncStep(conn, 'B', now), 'note', 'a change is noted first');
-  assert.equal(catalogSyncStep({ ...conn, menu_fingerprint: 'B', menu_fingerprint_at: new Date(now - 10_000).toISOString() }, 'B', now), 'wait', 'still being edited');
-  assert.equal(catalogSyncStep({ ...conn, menu_fingerprint: 'B' }, 'B', now), 'push', 'still for 90 s: pushed once');
-  assert.equal(catalogSyncStep({ ...conn, menu_fingerprint: 'B', catalog_push_error: 'x', catalog_auto_tried_at: new Date(now - 60_000).toISOString() }, 'B', now), 'wait', 'a failed push waits');
-  assert.equal(catalogSyncStep({ ...conn, menu_fingerprint: 'B', catalog_push_error: 'x', catalog_auto_tried_at: new Date(now - RETRY_MS - 1).toISOString() }, 'B', now), 'push');
-  assert.equal(autoCatalogAllowed({ ...conn, catalog_pushed_at: null }), false, 'never pushed from ServOS: a catalog kept in HubRise is never overwritten');
-  assert.equal(autoCatalogAllowed({ ...conn, auto_catalog: false }), false, 'switched off');
-  const noColumn = { ...conn }; delete noColumn.menu_fingerprint;
-  assert.equal(catalogSyncStep(noColumn, 'B', now), 'off', 'before 20261020a runs: nothing');
-  assert.equal(catalogSyncStep(conn, null, now), 'off', 'no fingerprint: nothing');
-  assert.equal(catalogPayloadKey({ a: 1 }), catalogPayloadKey({ a: 1 }));
-  assert.notEqual(catalogPayloadKey({ a: 1 }), catalogPayloadKey({ a: 2 }));
-  const rec = readRepo('supabase/functions/hubrise-reconcile/index.ts');
-  assert.match(rec, /const out = await pushCatalog\(sb, loc, false, \{ onlyIfChanged: true \}\);/);
-  assert.match(rec, /if \(budget\.pushes >= MAX_PUSHES_PER_RUN\) return 'next run';/);
-  const push = readRepo('supabase/functions/_shared/hubrise-catalog.ts');
-  assert.match(push, /readAll\(\(\) => sb\.from\('menu_items'\)\.select\('\*'\)\.eq\('location_id', loc\)\.order\('id'\), 'menu items'\)/, 'every row, paged');
-  assert.match(push, /sb\.from\('menu_category_links'\)\.select\('menu_id, category_id'\)\.in\('menu_id', menuIds\)/, 'only this venue\'s menus\' links');
-  assert.match(push, /if \(conn\.catalog_payload_key && catalogPayloadKey\(doc\) === conn\.catalog_payload_key\)/, 'the same catalog is never sent twice');
-  const sql = readRepo('supabase/migrations/20261020a_OPS_channel_parity_2.sql');
-  assert.match(sql, /revoke all on function public\.hubrise_menu_fingerprint\(text\) from public, anon, authenticated;/);
-  assert.match(sql, /grant execute on function public\.hubrise_menu_fingerprint\(text\) to service_role;/);
-  for (const c of ['inventory_ids jsonb', 'menu_fingerprint text', 'menu_fingerprint_at timestamptz', 'catalog_fingerprint text',
-    'catalog_payload_key text', 'catalog_auto_tried_at timestamptz', 'auto_catalog boolean not null default true']) {
-    assert.ok(sql.includes(`alter table public.hubrise_connections add column if not exists ${c};`), c);
-  }
-});
+// The two HubRise automatic sync tests (sold out difference, menu follows a publish) went with HubRise.
+// The menu rule lives on in _shared/menuAutoSync.js (src/lib/menuAutoSync.test.js); the UrbanPiper
+// twins are in src/lib/parity/urbanpiper.parity.test.js.
 
 test('ezCater: a rename keeps its link; a sold out line tells staff (ezCater has no menu or stock API to tell)', async () => {
   const { renamedTargetKept, EXACT_MATCHED_BY } = await import('../../../supabase/functions/_shared/ezcaterMenuSync.ts');

@@ -16,7 +16,7 @@ import { comboPosOnly, comboHasSteps, comboNotHereWords } from './combo.js';
 import { channelVisible } from './channelMenu.js';
 import { kioskCardEligible } from './kioskMenu.js';
 import { cateringVisible } from './cateringPricing.js';
-import { buildCatalog, comboWithSteps as hubriseCombo } from '../../supabase/functions/_shared/hubrise-map.ts';
+import { buildUpMenu, comboWithSteps as deliveryAppCombo } from '../../supabase/functions/_shared/urbanpiper-map.ts';
 import { comboWithSteps as msmCombo } from '../../supabase/functions/_shared/msmImport.js';
 import { comboWithSteps as voiceCombo } from '../../api/voice-order.js';
 
@@ -78,12 +78,12 @@ test('the kiosk and the catering page have their own card rules: both leave it o
   assert.equal(cateringVisible({ ...BYO, visibility: undefined }), false);
 });
 
-test('the delivery platforms: a Combo with steps never goes into the catalogue', () => {
-  const build = (items) => buildCatalog({ categories: [{ id: 'c', label: 'C' }], items, modifierGroups: [], currency: 'USD', itemMenuId: {}, channel: 'delivery' });
+test('the delivery platforms: a Combo with steps never goes into the menu', () => {
+  const build = (items) => buildUpMenu({ categories: [{ id: 'c', label: 'C' }], items, modifierGroups: [], itemMenuId: {}, channel: 'delivery' }, { platforms: ['doordash'] }).payload;
   const cat = build([BYO, PLAIN, OLD, PIZZA]);
-  const names = cat.products.map((p) => p.name).sort();
+  const names = cat.items.map((p) => p.title).sort();
   assert.deepEqual(names, ['Margherita', 'Meal Deal', 'Old Combo']);
-  assert.equal(build([BYO]).products.length, 0);
+  assert.equal(build([BYO]).items.length, 0);
 });
 
 test('the three copies of "a Combo with steps" outside src read it exactly as the app does', () => {
@@ -97,7 +97,7 @@ test('the three copies of "a Combo with steps" outside src read it exactly as th
   ];
   for (const r of rows) {
     const want = comboHasSteps(r);
-    assert.equal(hubriseCombo(r), want, `hubrise-map.ts: ${JSON.stringify(r)}`);
+    assert.equal(deliveryAppCombo(r), want, `urbanpiper-map.ts: ${JSON.stringify(r)}`);
     assert.equal(msmCombo(r), want, `msmImport.js: ${JSON.stringify(r)}`);
     assert.equal(voiceCombo(r), want, `api/voice-order.js: ${JSON.stringify(r)}`);
   }
@@ -129,7 +129,7 @@ test('every door onto an order is closed to it, and says so where a person is as
   assert.match(read('../../api/voice-order.js'), /if \(comboWithSteps\(m\)\) return false;/);
   assert.match(read('./aiTools.js'), /if \(comboPosOnly\(item\)\) return \{ result: \{ error: comboNotHereWords\(item\) \} \};/);
   // The delivery catalogue and a booking package.
-  assert.match(read('../../supabase/functions/_shared/hubrise-map.ts'), /!comboWithSteps\(it\) &&/);
+  assert.match(read('../../supabase/functions/_shared/urbanpiper-map.ts'), /!comboWithSteps\(it\) &&/);
   assert.match(read('../backoffice/sections/PackageBuilder.jsx'), /filter\(m => !m\.archived && !comboPosOnly\(m\)\)/);
   // And the POS itself opens the steps instead of adding the bare product.
   assert.match(read('../surfaces/POSSurface.jsx'), /if \(comboHasSteps\(item\)\) \{ openCombo\(item\); return; \}/);

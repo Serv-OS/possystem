@@ -33,7 +33,7 @@ import {
 // side and this screen stops having anything to ask about.
 import { itemCodeRows, itemCodesText, isMissingItemCodeColumn } from '../../lib/itemCode';
 
-// Same vocabulary as HubRise.jsx, the section this sits inside. No new tokens.
+// Same vocabulary as DeliveryApps.jsx, the section this sits inside. No new tokens.
 const S = {
   card: { background: 'var(--bg2)', border: '1px solid var(--bdr)', borderRadius: 14, padding: 18 },
   sub: { fontSize: 13, color: 'var(--t3)', marginTop: 4, lineHeight: 1.5 },

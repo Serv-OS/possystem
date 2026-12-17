@@ -35,7 +35,7 @@ import {
   policyPayload, apiEnvironment, gateWords, SWITCH_HELP,
 } from '../../lib/ezcaterSettings';
 
-// Same vocabulary as HubRise.jsx and EzcaterItemMatching.jsx, the cards this
+// Same vocabulary as DeliveryApps.jsx and EzcaterItemMatching.jsx, the cards this
 // sits between. No new tokens, no new design language.
 const S = {
   card: { background: 'var(--bg2)', border: '1px solid var(--bdr)', borderRadius: 14, padding: 18 },

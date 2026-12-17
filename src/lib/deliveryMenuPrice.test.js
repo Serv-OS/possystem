@@ -1,8 +1,9 @@
 /**
- * hubriseCatalogPrice.test.js - the price HubRise publishes for a sku.
+ * deliveryMenuPrice.test.js - the price the delivery apps are sent for an item or size.
  * Run: `npm test` (Node's built-in runner; node strips the .ts types).
+ * (Was hubriseCatalogPrice.test.js; HubRise is gone, the UrbanPiper menu keeps the rule.)
  *
- * supabase/functions/_shared/hubrise-map.ts carries its own copy of the item
+ * supabase/functions/_shared/urbanpiper-map.ts carries its own copy of the item
  * price precedence because the edge runtime cannot import src/. This pins that
  * copy to the app's ONE resolver (src/lib/menuPricing.js resolveItemPrice):
  *   menu+channel -> menu.all -> menu.base -> channel default -> base
@@ -13,16 +14,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { buildCatalog } from '../../supabase/functions/_shared/hubrise-map.ts';
+import { buildUpMenu } from '../../supabase/functions/_shared/urbanpiper-map.ts';
 import { resolveItemPrice } from './menuPricing.js';
 
 const MENU = 'deliverooMenu';
 const cats = [{ id: 'c1', name: 'Mains' }];
 
 const skuPrices = (items, itemMenuId = {}, channel = 'delivery') => {
-  const out = buildCatalog({ categories: cats, items, modifierGroups: [], currency: 'GBP', itemMenuId, channel });
+  const out = buildUpMenu({ categories: cats, items, modifierGroups: [], itemMenuId, channel }, { platforms: ['deliveroo'] }).payload;
   const map = {};
-  for (const p of out.products) for (const s of p.skus) map[s.ref] = s.price;
+  // A product is an item; a size (variant child) is an option of the item's size group.
+  for (const it of out.items) map[it.ref_id] = Number(it.price).toFixed(2) + ' GBP';
+  for (const o of out.options) map[o.ref_id] = Number(o.price).toFixed(2) + ' GBP';
   return map;
 };
 

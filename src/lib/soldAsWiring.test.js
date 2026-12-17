@@ -170,7 +170,7 @@ test('online ordering and QR: not listed, not added, and taken out when the orde
 });
 
 test('the delivery platforms never get a product that is not sold for delivery', () => {
-  assert.match(read('../../supabase/functions/_shared/hubrise-map.ts'), /!\(Array\.isArray\(it\.visibility\?\.notSoldAs\) && it\.visibility\.notSoldAs\.includes\('delivery'\)\) &&/);
+  assert.match(read('../../supabase/functions/_shared/urbanpiper-map.ts'), /!\(Array\.isArray\(it\.visibility\?\.notSoldAs\) && it\.visibility\.notSoldAs\.includes\('delivery'\)\) &&/);
 });
 
 test('the tick boxes: Menu Manager (locked for a group product) and the Multi site menu, each with "use for the whole category"', () => {

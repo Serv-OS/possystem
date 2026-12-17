@@ -531,7 +531,7 @@ function PlatformDefaultsPanel({ defaults, onSave, onError }) {
 }
 
 // ─── SaaS plans panel (v5.7.4) ─────────────────────────────────────────────
-// One row per venue: plan dropdown, additional devices, HubRise add-on, and a
+// One row per venue: plan dropdown, additional devices, Delivery apps add on, and a
 // live monthly total. All pricing comes from the SERVER catalog returned by
 // the saas_pricing get action (no client-side pricing constants), so the
 // preview here always matches what the edge fn writes to monthly_fee.
@@ -553,11 +553,18 @@ const planPrice = (n, cur) => {
 // SaasPlansPanel (one list of every venue) was replaced on 10 Sep 2026 by
 // VenuePlanPanel inside each expanded venue (Plan), below AdyenBlock.
 
+// The Delivery apps add on (Deliveroo, Uber Eats, Just Eat, DoorDash, Grubhub through
+// UrbanPiper) was the HubRise add on. The server names it delivery_apps now; the old
+// names are read too while a server from before is still deployed.
+const appsPrice = (catalog) => (catalog?.delivery_apps_monthly !== undefined ? catalog.delivery_apps_monthly : catalog?.hubrise_monthly);
+const appsOnFor = (venue) => !!(venue.delivery_apps ?? venue.hubrise);
+const appsDetectedFor = (venue) => (venue.delivery_apps_detected ?? venue.hubrise_detected) === true;
+
 function SaasVenueRow({ venue, catalog, deviceNote, onSaved, onError }) {
   const cur = String(catalog?.currency || venue.currency || 'GBP').toUpperCase();
-  // HubRise is a UK delivery integration: a catalog with no HubRise price (USD)
-  // does not offer it, and the server refuses hubrise true for that venue.
-  const hubriseOffered = catalog?.hubrise_monthly != null;
+  // A catalog with no Delivery apps price does not offer it, and the
+  // server refuses it on for that venue.
+  const appsOffered = appsPrice(catalog) != null;
   // A stored plan outside the catalog (legacy or hand-set) is kept as-is, not
   // silently coerced to Free: the row would be born dirty and one Save click
   // would rewrite the venue's fee with no warning. Saving requires picking a
@@ -565,7 +572,7 @@ function SaasVenueRow({ venue, catalog, deviceNote, onSaved, onError }) {
   const planKnown = venue.plan in (catalog?.plans ?? {});
   const [plan, setPlan] = useState(venue.plan);
   const [extra, setExtra] = useState(String(venue.extra_devices ?? 0));
-  const [hubrise, setHubrise] = useState(!!venue.hubrise);
+  const [apps, setApps] = useState(appsOnFor(venue));
   const [state, setState] = useState('idle');   // idle | saving | saved | error
   const [errMsg, setErrMsg] = useState(null);
 
@@ -573,20 +580,20 @@ function SaasVenueRow({ venue, catalog, deviceNote, onSaved, onError }) {
   // Deriving state from a changed prop DURING render is the React-sanctioned
   // pattern (not an effect). After a save this is a visual no-op because the
   // reloaded values equal what was just typed.
-  const [seen, setSeen] = useState({ plan: venue.plan, extra: venue.extra_devices ?? 0, hubrise: !!venue.hubrise });
-  if (seen.plan !== venue.plan || seen.extra !== (venue.extra_devices ?? 0) || seen.hubrise !== !!venue.hubrise) {
-    setSeen({ plan: venue.plan, extra: venue.extra_devices ?? 0, hubrise: !!venue.hubrise });
+  const [seen, setSeen] = useState({ plan: venue.plan, extra: venue.extra_devices ?? 0, apps: appsOnFor(venue) });
+  if (seen.plan !== venue.plan || seen.extra !== (venue.extra_devices ?? 0) || seen.apps !== appsOnFor(venue)) {
+    setSeen({ plan: venue.plan, extra: venue.extra_devices ?? 0, apps: appsOnFor(venue) });
     setPlan(venue.plan);
     setExtra(String(venue.extra_devices ?? 0));
-    setHubrise(!!venue.hubrise);
+    setApps(appsOnFor(venue));
   }
 
   const planDef = catalog?.plans?.[plan];
   const extraNum = extra === '' ? 0 : Math.max(0, Math.round(Number(extra) || 0));
   // Live preview from the SERVER catalog, the same sum the edge fn writes.
-  const hubOn = hubriseOffered && hubrise;
-  const total = (planDef?.monthly ?? 0) + extraNum * (catalog?.extra_device_monthly ?? 0) + (hubOn ? (catalog?.hubrise_monthly ?? 0) : 0);
-  const dirty = plan !== venue.plan || extraNum !== (venue.extra_devices ?? 0) || hubOn !== !!venue.hubrise;
+  const appsOn = appsOffered && apps;
+  const total = (planDef?.monthly ?? 0) + extraNum * (catalog?.extra_device_monthly ?? 0) + (appsOn ? (appsPrice(catalog) ?? 0) : 0);
+  const dirty = plan !== venue.plan || extraNum !== (venue.extra_devices ?? 0) || appsOn !== appsOnFor(venue);
   const planSelectable = plan in (catalog?.plans ?? {});
 
   const allowance = (planDef?.devices ?? 0) + extraNum;
@@ -597,7 +604,7 @@ function SaasVenueRow({ venue, catalog, deviceNote, onSaved, onError }) {
   const save = async () => {
     setState('saving'); setErrMsg(null);
     try {
-      await callPaymentsAdmin('saas_pricing', { set: true, location_id: venue.location_id, plan, extra_devices: extraNum, hubrise: hubOn });
+      await callPaymentsAdmin('saas_pricing', { set: true, location_id: venue.location_id, plan, extra_devices: extraNum, delivery_apps: appsOn });
       setState('saved');
       setTimeout(() => setState(s => (s === 'saved' ? 'idle' : s)), 2500);
       onSaved?.();
@@ -637,14 +644,14 @@ function SaasVenueRow({ venue, catalog, deviceNote, onSaved, onError }) {
             {catalog?.extra_device_price_to_confirm && <span style={{ color: 'var(--orn, #e8a020)', fontWeight: 700 }}> (price to confirm)</span>}
           </div>
         </div>
-        {hubriseOffered && (
+        {appsOffered && (
           <div>
-            <label style={S.label}>Delivery apps add-on</label>
+            <label style={S.label}>Delivery apps add on</label>
             <label style={{ display: 'flex', gap: 7, alignItems: 'center', fontSize: 13, color: 'var(--t1)', cursor: 'pointer', padding: '8px 0' }}>
-              <input type="checkbox" checked={hubrise} onChange={e => setHubrise(e.target.checked)} />
+              <input type="checkbox" checked={apps} onChange={e => setApps(e.target.checked)} />
               Delivery apps
             </label>
-            <div style={{ fontSize: 10.5, color: 'var(--t4)' }}>{planPrice(catalog.hubrise_monthly, cur)} per month</div>
+            <div style={{ fontSize: 10.5, color: 'var(--t4)' }}>{planPrice(appsPrice(catalog), cur)} per month</div>
           </div>
         )}
         <div style={{ minWidth: 110 }}>
@@ -684,8 +691,8 @@ function SaasVenueRow({ venue, catalog, deviceNote, onSaved, onError }) {
             {venue.devices_over.count} devices paired, plan covers {venue.devices_over.allowance}
           </span>
         )}
-        {hubriseOffered && venue.hubrise_detected === true && !hubrise && (
-          <span title="A live HubRise connection exists for this venue but the add-on is not checked.">HubRise connection detected</span>
+        {appsOffered && appsDetectedFor(venue) && !apps && (
+          <span title="This venue is connected to the delivery apps but the add on is not ticked.">Delivery apps connected</span>
         )}
       </div>
     </div>

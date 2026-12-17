@@ -5,12 +5,15 @@ import { readFileSync } from 'node:fs';
 import { decideCrmPlan, sameSecret } from '../../supabase/functions/_shared/crmPlanSyncRules.js';
 import { crmLink } from '../../supabase/functions/_shared/boBillingRules.js';
 
-const GBP = { plans: { starter: { monthly: 99 }, growth: { monthly: 199 }, scale: { monthly: 299 }, free: { monthly: 0, legacy: true } }, hubrise_monthly: 45 };
-const USD = { plans: { starter: { monthly: 149 }, growth: { monthly: 299 }, scale: { monthly: 399 }, free: { monthly: 0, legacy: true } }, hubrise_monthly: null };
+const GBP = { plans: { starter: { monthly: 99 }, growth: { monthly: 199 }, scale: { monthly: 299 }, free: { monthly: 0, legacy: true } }, delivery_apps_monthly: 45 };
+const USD = { plans: { starter: { monthly: 149 }, growth: { monthly: 299 }, scale: { monthly: 399 }, free: { monthly: 0, legacy: true } }, delivery_apps_monthly: null };
 
 test('a new plan from the CRM is set', () => {
   assert.deepEqual(decideCrmPlan({ plan: 'scale', extra_devices: 2, hubrise: true, currency: 'GBP' }, 'GBP', GBP, { plan: 'starter', extra_devices: 0, hubrise: false }),
-    { action: 'set', plan: 'scale', extra_devices: 2, hubrise: true, monthly_fee: null });
+    { action: 'set', plan: 'scale', extra_devices: 2, delivery_apps: true, monthly_fee: null }, 'a CRM that still sends the old name hubrise is read the same');
+  assert.deepEqual(decideCrmPlan({ plan: 'scale', extra_devices: 2, delivery_apps: true, currency: 'GBP' }, 'GBP', GBP, { plan: 'starter', extra_devices: 0, hubrise: false }),
+    { action: 'set', plan: 'scale', extra_devices: 2, delivery_apps: true, monthly_fee: null });
+  assert.equal(decideCrmPlan({ plan: 'scale', delivery_apps: false, hubrise: true }, 'GBP', GBP, null).delivery_apps, false, 'the new name wins');
   assert.equal(decideCrmPlan({ plan: 'growth', currency: 'GBP' }, 'GBP', GBP, null).action, 'set');
 });
 
@@ -25,9 +28,9 @@ test('wrong currency, unknown or old plans are skipped, never written', () => {
   assert.equal(decideCrmPlan(null, 'GBP', GBP, null).reason, 'bad_entry');
 });
 
-test('HubRise is never switched on for a US venue; bad device counts become 0', () => {
-  assert.deepEqual(decideCrmPlan({ plan: 'starter', extra_devices: -3, hubrise: true, currency: 'USD' }, 'USD', USD, null),
-    { action: 'set', plan: 'starter', extra_devices: 0, hubrise: false, monthly_fee: null });
+test('Delivery apps is never switched on where it has no price (a test catalog); bad device counts become 0', () => {
+  assert.deepEqual(decideCrmPlan({ plan: 'starter', extra_devices: -3, delivery_apps: true, currency: 'USD' }, 'USD', USD, null),
+    { action: 'set', plan: 'starter', extra_devices: 0, delivery_apps: false, monthly_fee: null });
 });
 
 test('the secret compare needs an exact, non empty match', () => {
@@ -84,9 +87,9 @@ test('FranPOS fixed fee is per currency, from the rate that governed the month',
 
 test('the CRM real monthly price is kept, and picks the nearest plan when none is named', () => {
   assert.deepEqual(decideCrmPlan({ plan: null, monthly_fee: 349, currency: 'USD' }, 'USD', USD, { plan: 'starter', extra_devices: 0, hubrise: false, monthly_fee: '149.00' }),
-    { action: 'set', plan: 'growth', extra_devices: 0, hubrise: false, monthly_fee: 349 });
+    { action: 'set', plan: 'growth', extra_devices: 0, delivery_apps: false, monthly_fee: 349 });
   assert.deepEqual(decideCrmPlan({ plan: 'scale', monthly_fee: 399, currency: 'USD' }, 'USD', USD, null),
-    { action: 'set', plan: 'scale', extra_devices: 0, hubrise: false, monthly_fee: 399 });
+    { action: 'set', plan: 'scale', extra_devices: 0, delivery_apps: false, monthly_fee: 399 });
   assert.equal(decideCrmPlan({ plan: 'growth', monthly_fee: 149 }, 'GBP', GBP, { plan: 'growth', extra_devices: 0, hubrise: false, monthly_fee: '149.00' }).action, 'unchanged');
   assert.equal(decideCrmPlan({ plan: 'growth', monthly_fee: 120 }, 'GBP', GBP, { plan: 'growth', extra_devices: 0, hubrise: false, monthly_fee: '149.00' }).action, 'set');
 });

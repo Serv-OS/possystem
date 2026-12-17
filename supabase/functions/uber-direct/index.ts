@@ -10,12 +10,11 @@
 //   set_config       -> upsert venue_uber_config (BO user with location access).
 //   record_surcharge -> on order confirm, log delivery_quotes + delivery_surcharges (margin).
 //
-// Creds (UBER_DIRECT_*) live in env, never in the DB or the browser (mirrors hubrise-*).
+// Creds (UBER_DIRECT_*) live in env, never in the DB or the browser.
 // Deployed --no-verify-jwt; this fn does its own auth.
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { getAccessToken, getQuote, geocodePostcode, haversineMiles, createDelivery, getDelivery, parseDeliveryResp, mapUberStatus } from '../_shared/uber.ts';
-import { createOrder as createHubriseOrder, patchOrder as patchHubriseOrder } from '../_shared/hubrise.ts';
 import { cancelDelivery, createOrganization, getOrganization, inviteOrgMember, parseOrgResp, UBER_ORG_SCOPE } from '../_shared/uber.ts';
 import { getStuartToken, getStuartPricing, normaliseStuartPricing, cancelStuartJob, classifyStuartError, getStuartJob, parseStuartJob, mapStuartStatus, parseStuartCost } from '../_shared/stuart.ts';
 import { dispatchCourier } from '../_shared/delivery-dispatch.ts';
@@ -375,7 +374,7 @@ Deno.serve(async (req) => {
       }
 
       // The venue's own delivery charge (used when there's no live Uber quote): self-delivery
-      // and the HubRise-Bridge path. flat_fee_minor is preferred; fallback_fee_minor kept for
+      // and scheduled orders. flat_fee_minor is preferred; fallback_fee_minor kept for
       // back-compat; 0 = free.
       const configuredFeeMinor = cfg.flat_fee_minor != null ? cfg.flat_fee_minor : (cfg.fallback_fee_minor != null ? cfg.fallback_fee_minor : 0);
 
@@ -386,16 +385,16 @@ Deno.serve(async (req) => {
       }
 
       // ── mode === 'uber' (courier dispatch) ───────────────────────────────────
+      // The retired courier path through HubRise: no courier to book, so not configured (the
+      // venue picks Stuart or self delivery on the Delivery page).
+      if (cfg.dispatch_backend === 'hubrise_bridge') {
+        return json({ ok: true, available: false, reason: 'not_configured', policy, currency });
+      }
       // Scheduled (catering / future event) → no live quote (it'd be stale); charge the
       // configured fee now, dispatch the courier at FIRE time. dispatchable:false = don't
       // dispatch at order time (the catering release path dispatches later).
       if (body?.scheduled) {
         return json({ ok: true, available: true, mode: 'uber', dispatchable: false, scheduled: true, fallback: true, configured: true, raw: { fee: configuredFeeMinor, currency }, dropoff, distanceMiles, withinRadius: true, policy, currency, radiusMiles });
-      }
-
-      // HubRise Bridge can't quote live → the customer fee is the configured flat fee.
-      if (cfg.dispatch_backend === 'hubrise_bridge') {
-        return json({ ok: true, available: true, mode: 'uber', dispatchable: true, fallback: true, configured: true, raw: { fee: configuredFeeMinor, currency }, dropoff, distanceMiles, withinRadius: true, policy, currency, radiusMiles });
       }
 
       // STUART courier (UK) — LIVE pricing quote. NOT configured → the surcharge markup policy
@@ -598,10 +597,7 @@ Deno.serve(async (req) => {
       const { data: cfg } = await sb.from('venue_uber_config').select('*').eq('location_id', loc).maybeSingle();
       try {
         if (del.dispatch_backend === 'hubrise_bridge') {
-          const { data: conn } = await sb.from('hubrise_connections').select('access_token, hubrise_location_id').eq('location_id', loc).maybeSingle();
-          if (conn?.access_token && conn?.hubrise_location_id && del.hubrise_ref) {
-            await patchHubriseOrder(conn.access_token, conn.hubrise_location_id, del.hubrise_ref, { status: 'cancelled' });
-          }
+          // The retired courier path through HubRise: nothing left to call, the row is marked below.
         } else if (del.dispatch_backend === 'stuart') {
           const senv = (cfg?.stuart_env || cfg?.env || ENV_STUART_DEFAULT) as 'sandbox' | 'prod';
           const sid = cfg?.stuart_client_id || ENV_STUART_ID;

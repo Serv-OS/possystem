@@ -71,7 +71,7 @@
     <tr><td>SMS</td><td>Twilio</td><td>OTP, receipts, order/courier tracking, waitlist, marketing</td><td>peter@serv-os.app</td><td>High</td></tr>
     <tr><td>Payments (in-person)</td><td>Stripe Terminal</td><td>Card-present on POS / kiosk readers</td><td>Stripe (per-merchant)</td><td>Critical (revenue)</td></tr>
     <tr><td>Payments (online / 2nd)</td><td>Stripe Checkout / Ryft</td><td>Online card + dual-processor</td><td>Stripe / Ryft (per-merchant)</td><td>Critical (revenue)</td></tr>
-    <tr><td>3rd-party orders (3PO)</td><td>HubRise</td><td>Inbound Deliveroo / Uber Eats / Just Eat + catalog/86 sync</td><td>HubRise (per-merchant)</td><td>Medium</td></tr>
+    <tr><td>3rd-party orders (3PO)</td><td>UrbanPiper</td><td>Inbound Deliveroo / Uber Eats / Just Eat (UK), DoorDash / Uber Eats / Grubhub (US) + menu/86 sync (replaced HubRise)</td><td>UrbanPiper (per-site)</td><td>Medium</td></tr>
     <tr><td>Own-delivery courier</td><td>Stuart</td><td>Self-delivery last-mile — quote, dispatch, tracking; per-location accounts</td><td>Stuart (per-venue)</td><td>Medium</td></tr>
     <tr><td>Address / geocoding</td><td>Mapbox (+ postcodes.io)</td><td>Address + business autocomplete with coordinates for couriers</td><td>Mapbox (<code>servosapp</code>)</td><td>Low</td></tr>
     <tr><td>AI</td><td>Anthropic (Claude)</td><td>In-app shift assistant, proxied server-side</td><td>API key (Vercel env)</td><td>Low</td></tr>
@@ -110,7 +110,7 @@
   <table>
     <tr><th>Integration</th><th>Direction</th><th>Mechanism</th></tr>
     <tr><td>Stripe / Ryft</td><td>Out</td><td>Terminal SDK + Checkout + API/webhooks; refunds &amp; disputes route by stored processor</td></tr>
-    <tr><td>HubRise</td><td>In</td><td>Signed webhook, idempotent on event id; catalog/86 push</td></tr>
+    <tr><td>UrbanPiper</td><td>In</td><td>Webhook with a secret header, idempotent on the event; menu/86 push</td></tr>
     <tr><td>Stuart</td><td>Out</td><td>OAuth2; live quote → dispatch → status; webhook + server-side polling fallback; per-location accounts</td></tr>
     <tr><td>Resend / Twilio</td><td>Out</td><td>Edge functions; template merge; best-effort, never block a sale</td></tr>
     <tr><td>Mapbox / Anthropic</td><td>Out</td><td>Geocoding + POI search; AI via serverless proxy</td></tr>
@@ -180,7 +180,7 @@ flowchart TB
   end
   subgraph Ext["External services"]
     PAY["Stripe / Ryft"]
-    HUBRISE["HubRise (3PO in)"]
+    URBANPIPER["UrbanPiper (3PO in)"]
     STUART["Stuart (courier)"]
     COMMS["Resend / Twilio / Mapbox / Anthropic"]
   end
@@ -190,7 +190,7 @@ flowchart TB
   SPA --> AIPROXY --> COMMS
   EF --> OPS
   EF --> PAY & STUART & COMMS
-  HUBRISE -->|webhook| EF
+  URBANPIPER -->|webhook| EF
   STUART -->|status webhook| EF
   PAY -->|payment webhook| EF
   </pre>
@@ -214,7 +214,7 @@ sequenceDiagram
   participant EF as Edge Functions
   participant DB as Ops DB
   participant PAY as Stripe/Ryft
-  participant COUR as Stuart/HubRise
+  participant COUR as Stuart
   C->>SPA: Build order (+ address)
   SPA->>EF: quote delivery (geocode + courier price)
   EF->>COUR: live price + ETA

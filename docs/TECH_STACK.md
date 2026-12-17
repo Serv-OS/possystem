@@ -15,7 +15,7 @@
 | **SMS** | **Twilio** | Transactional SMS — OTP, receipts, order/courier tracking, waitlist, marketing | `peter@serv-os.app` | **High** | Best-effort; sandbox/log mode when unconfigured. |
 | **Payments (in-person)** | **Stripe Terminal** | Card-present payments on POS / kiosk readers | Stripe (per-merchant connected) | **Critical (revenue)** | Cash fallback; offline reader retry. |
 | **Payments (online + 2nd processor)** | **Stripe Checkout / Ryft** | Online card payments + dual-processor card-present/online (Ryft) | Stripe / Ryft (per-merchant) | **Critical (revenue)** | Processor seam (`processor` field) routes per venue; refund routes by processor. |
-| **3rd-party order channels (3PO)** | **HubRise** | Inbound aggregator — Deliveroo / Uber Eats / Just Eat orders + catalog push + 86 sync | HubRise (per-merchant connection) | **Medium** (a sales channel) | Channel orders simply don't arrive; POS unaffected. |
+| **3rd-party order channels (3PO)** | **UrbanPiper** | Inbound aggregator: Deliveroo / Uber Eats / Just Eat (UK) and DoorDash / Uber Eats / Grubhub (US) orders + menu push + 86 sync | UrbanPiper (per-site connection) | **Medium** (a sales channel) | Channel orders simply don't arrive; POS unaffected. History: HubRise did this job until it was removed; its old orders still show in reports. |
 | **Own-delivery courier** | **Stuart** | Self-delivery last-mile courier — live quote, dispatch, tracking; **per-location accounts** | Stuart (per-venue account) | **Medium** (a fulfilment option) | Out-of-coverage → collection offered; configurable fallback fee. |
 | **Address / geocoding** | **Mapbox** | Address + business (POI) autocomplete with coordinates for couriers; (postcodes.io for free postcode geocode) | Mapbox (`servosapp`, public `pk.` token) | **Low** | Graceful fallback to free-typed address; postcodes.io needs no key. |
 | **AI** | **Anthropic (Claude API)** | In-app shift assistant + AI features, proxied server-side | Anthropic API key (Vercel env) | **Low** | Feature degrades; core POS unaffected. |
@@ -37,7 +37,7 @@
 | **dev** (custom) | `develop` | `dev.serv-os.app`, `possystem-liard.vercel.app`, `dev.pos-up.com` | **Active working/QA line** |
 | **production** | `main` | `app.serv-os.app` | Currently behind the dev line (cut-over pending) |
 
-Environment variables (Supabase URLs/anon keys, platform Supabase, `VITE_MAPBOX_TOKEN`, `VITE_USE_MOCK`) are set per-environment in Vercel. **Secrets are never committed** — GitHub secret-scanning push protection enforces this; server secrets (Stripe/Ryft/Twilio/Resend/Stuart/HubRise/Anthropic) live in Supabase Edge Function secrets and Vercel env only.
+Environment variables (Supabase URLs/anon keys, platform Supabase, `VITE_MAPBOX_TOKEN`, `VITE_USE_MOCK`) are set per-environment in Vercel. **Secrets are never committed** — GitHub secret-scanning push protection enforces this; server secrets (Stripe/Ryft/Twilio/Resend/Stuart/UrbanPiper/Anthropic) live in Supabase Edge Function secrets and Vercel env only.
 
 ## 4. Account-ownership note
 

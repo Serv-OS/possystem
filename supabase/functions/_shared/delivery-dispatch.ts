@@ -2,14 +2,15 @@
 //
 // ONE server-side, IDEMPOTENT courier-dispatch path, shared by uber-direct (create_delivery,
 // client-triggered) and catering-release (the device-independent fire-time cron). Building the
-// Uber manifest / HubRise order server-side means there's a single source of truth and the
+// courier request server-side means there's a single source of truth and the
 // cron can dispatch even if no POS device is online. Idempotent on order_ref → a row in
 // courier_deliveries means "already dispatched", so client + cron + retries never double-send.
 //
-// Mirrors src/lib/delivery/manifest.js + hubriseOrder.js (kept as the unit-tested spec).
+// Mirrors src/lib/delivery/manifest.js (kept as the unit-tested spec). The old courier path
+// through HubRise (dispatch_backend 'hubrise_bridge') is retired: a venue still set to it is
+// treated as not configured, and old rows keep their hubrise_ref for history.
 
 import { getAccessToken, createDelivery, parseDeliveryResp, mapUberStatus } from './uber.ts';
-import { createOrder as createHubriseOrder } from './hubrise.ts';
 import { mayBookOurCourier } from './ezcaterCatering.js';
 import { toE164 } from './regionPack.js';
 import { getStuartToken, buildStuartJob, createStuartJob, parseStuartJob, mapStuartStatus, classifyStuartError } from './stuart.ts';
@@ -32,29 +33,6 @@ function e164(raw: string, currency = 'GBP'): string {
 }
 const addrObj = (a: any) => (typeof a === 'string' ? { line1: a } : (a || {}));
 const addrStr = (a: any) => { const o = addrObj(a); return [o.line1, o.line2, o.city, o.postcode, o.country || 'GB'].filter(Boolean).join(', '); };
-const hrMoney = (major: number, ccy: string) => `${(Number(major) || 0).toFixed(2)} ${ccy}`;
-
-/** Build the HubRise create-order body from a ServOS order + quote (mirror of hubriseOrder.js). */
-export function buildHubriseOrderServer(order: any, quote: any, currency = 'GBP') {
-  const items = (order?.items || []).filter((i: any) => !i.voided);
-  const cust = order?.customer || {};
-  const a = addrObj(quote?.dropoff || cust.address);
-  const full = String(cust.name || '').trim().split(/\s+/);
-  const feeMajor = (quote?.customerFeeMinor || 0) / 100;
-  const body: any = {
-    status: 'new', service_type: 'delivery', private_ref: order?.ref || null,
-    customer: {
-      first_name: full[0] || 'Customer', last_name: full.slice(1).join(' '),
-      phone: e164(cust.phone, currency), address_1: a.line1 || '', address_2: a.line2 || '',
-      city: a.city || '', postal_code: a.postcode || '', country: a.country || 'GB',
-    },
-    items: items.map((i: any) => ({ product_name: i.name || 'Item', sku_name: i.name || 'Item', sku_ref: i.itemId || null, price: hrMoney(i.price, currency), quantity: Number(i.qty) || 1 })),
-    total: hrMoney(order?.total, currency),
-    customer_notes: cust.notes || cust.deliveryNotes || '',
-  };
-  if (feeMajor > 0) body.charges = [{ name: 'Delivery', price: hrMoney(feeMajor, currency) }];
-  return body;
-}
 
 /** Build the Uber create-delivery manifest from a ServOS order + quote + venue pickup config. */
 export function buildManifestServer(order: any, quote: any, cfg: any) {
@@ -75,7 +53,7 @@ export function buildManifestServer(order: any, quote: any, cfg: any) {
 /**
  * Dispatch a courier for one order, IDEMPOTENTLY, using RESERVE-THEN-ACT: claim the order_ref by
  * inserting the courier_deliveries row FIRST (the unique index courier_deliveries_order_ref_uidx
- * makes the claim atomic), THEN call Uber/HubRise, THEN fill in the result. A duplicate claim →
+ * makes the claim atomic), THEN call the courier, THEN fill in the result. A duplicate claim →
  * skip. This closes the "external dispatch succeeded but the row insert failed → retry double-
  * sends" window. Returns a result the caller can act on (e.g. a tracking SMS). Never throws.
  */
@@ -123,24 +101,16 @@ export async function dispatchCourier(sb: any, { loc, cfg, order, quote }: { loc
   // Release the reservation on a CONFIG problem (so a corrected retry can run); mark 'failed' on
   // a transient dispatch error (visible on the board; retryable).
   const fail = async (reason: string, extra: Record<string, unknown> = {}) => {
-    if (rowId && (reason === 'not_configured' || reason === 'hubrise_not_connected')) await sb.from('courier_deliveries').delete().eq('id', rowId);
+    if (rowId && reason === 'not_configured') await sb.from('courier_deliveries').delete().eq('id', rowId);
     else if (rowId) await sb.from('courier_deliveries').update({ status: 'failed', updated_at: new Date().toISOString() }).eq('id', rowId);
     return { ok: false, reason, ...extra };
   };
 
   try {
     // 2) Dispatch + 3) fill in the result on the reserved row.
-    if (cfg.dispatch_backend === 'hubrise_bridge') {
-      const { data: conn } = await sb.from('hubrise_connections').select('access_token, hubrise_location_id').eq('location_id', loc).maybeSingle();
-      if (!conn?.access_token || !conn?.hubrise_location_id) return await fail('hubrise_not_connected');
-      const created = await createHubriseOrder(conn.access_token, conn.hubrise_location_id, buildHubriseOrderServer(order, quote, quote?.currency || 'GBP'));
-      const hubriseRef = created?.id || created?.order_id || null;
-      // v5.5.657: a missing ref means HubRise didn't actually accept the order — mark the row
-      // 'failed' (visible on the board / retryable) instead of silently parking it as 'pending'.
-      if (!hubriseRef) return await fail('hubrise_order_creation_failed', { error: 'HubRise returned no order ref' });
-      if (rowId) await sb.from('courier_deliveries').update({ hubrise_ref: hubriseRef, status: 'pending', updated_at: new Date().toISOString() }).eq('id', rowId);
-      return { ok: true, backend: 'hubrise_bridge', deliveryRowId: rowId, hubriseRef };
-    }
+    // The retired courier path through HubRise: nothing to call, so it is a set up problem
+    // (the reservation is released, the venue picks Stuart or self delivery).
+    if (cfg.dispatch_backend === 'hubrise_bridge') return await fail('not_configured');
 
     // stuart — create a Stuart job; store the job id in uber_delivery_id (the provider delivery id).
     // Per-location Stuart account (this venue's own creds), falling back to the platform creds in

@@ -27,7 +27,7 @@ test('a connected venue is never hidden by a wrong currency', () => {
 });
 
 test('the Back Office page actually asks the rule before rendering ezCater', () => {
-  const page = read('../backoffice/sections/HubRise.jsx');
+  const page = read('../backoffice/sections/DeliveryApps.jsx');
   assert.match(page, /import \{ ezcaterVisible \} from '\.\.\/\.\.\/lib\/ezcaterVisibility'/);
   assert.match(page, /ezcaterVisible\(\{ currency: [^}]*, connected: [^}]*\}\)/);
   assert.match(page, /\{ezShow && \(/, 'the whole ezCater block, header included, is behind the gate');

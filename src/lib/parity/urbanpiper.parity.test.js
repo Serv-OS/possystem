@@ -1,4 +1,6 @@
 // urbanpiper.parity.test.js: the UrbanPiper twin of every HubRise parity case (17 Dec 2026).
+// HubRise was removed later (branch chore/remove-hubrise): where a twin compared with the HubRise
+// code, it now compares with the POS rule HubRise itself was pinned to, or with figures pinned here.
 // Run: node --test src/lib/parity/urbanpiper.parity.test.js
 //
 // UrbanPiper replaces HubRise as the pipe to the delivery apps. A delivery app order from now on is
@@ -58,23 +60,19 @@ test('prices twin: an UrbanPiper order is booked at the price the platform charg
 });
 
 test('prices twin: the UrbanPiper menu sends the delivery price HubRise sent, for every product, size, option and menu tier', async () => {
-  const { buildCatalog } = await import('../../../supabase/functions/_shared/hubrise-map.ts');
+  // HubRise sent the app's one resolver at the delivery price (the till's rule); so does UrbanPiper.
   const { buildUpMenu } = await import('../../../supabase/functions/_shared/urbanpiper-map.ts');
-  const money = (s) => Number(String(s).split(' ')[0]);
   for (const itemMenuId of [{}, { latte: 'lunch', beer: 'bar', shot: 'bar' }]) {
-    const input = { categories: CATS, items: MENU, modifierGroups: MOD_GROUPS, currency: 'GBP', itemMenuId, channel: 'delivery' };
-    const hub = buildCatalog(input);
+    const input = { categories: CATS, items: MENU, modifierGroups: MOD_GROUPS, itemMenuId, channel: 'delivery' };
     const up = buildUpMenu(input, { scope: 'master', platforms: ['deliveroo', 'ubereats', 'justeat'] }).payload;
-    const upPrice = new Map([...up.items.map((i) => [i.ref_id, i.price]), ...up.options.map((o) => [o.ref_id, o.price])]);
-    const skus = hub.products.flatMap((p) => p.skus || []);
-    assert.ok(skus.length >= 10, 'the fixture reaches the catalog');
-    for (const s of skus) {
-      assert.equal(upPrice.get(s.ref), money(s.price), `${s.ref} ${JSON.stringify(itemMenuId)}`);
-      // and both are the app's one resolver at the delivery price (the till's rule)
-      const m = itemMenuId[s.ref] ?? itemMenuId[raw(s.ref)?.parent_id] ?? null;
-      assert.equal(money(s.price), resolveItemPrice(raw(s.ref), 'delivery', m), `${s.ref} resolver`);
+    const priced = [...up.items, ...up.options].filter((x) => raw(x.ref_id));
+    assert.ok(priced.length >= 10, 'the fixture reaches the menu');
+    for (const x of priced) {
+      const r = raw(x.ref_id);
+      const m = itemMenuId[x.ref_id] ?? itemMenuId[r?.parent_id] ?? null;
+      // an option that sells a product carries that product's delivery price; a size its own tier
+      if (up.items.includes(x) || r.parent_id) assert.equal(x.price, resolveItemPrice(r, 'delivery', m), `${x.ref_id} ${JSON.stringify(itemMenuId)}`);
     }
-    for (const o of (hub.option_lists || []).flatMap((l) => l.options || [])) assert.equal(upPrice.get(o.ref), money(o.price), `option ${o.ref}`);
   }
 });
 
@@ -94,15 +92,15 @@ test('prices, allowed difference: UrbanPiper also sends a pickup price where the
 // ── availability ───────────────────────────────────────────────────────────────────────────────
 test('availability twin: the "Visible on" switches send the same items to UrbanPiper as to HubRise (Online and Delivery)', async () => {
   const { channelVisible } = await import('../channelMenu.js');
-  const { buildCatalog } = await import('../../../supabase/functions/_shared/hubrise-map.ts');
   const { buildUpMenu } = await import('../../../supabase/functions/_shared/urbanpiper-map.ts');
   const cases = [undefined, null, {}, { pos: false }, { kiosk: false }, { online: false }, { onlineDelivery: false },
     { pos: true, kiosk: true, online: true, onlineDelivery: true }];
   for (const v of cases) {
     const input = { categories: [{ id: 'c', label: 'C' }], items: [{ id: 'x', name: 'Xyz', cat: 'c', pricing: { base: 2 }, visibility: v }],
-      modifierGroups: [], currency: 'GBP', itemMenuId: {}, channel: 'delivery' };
-    const want = channelVisible({ id: 'x', visibility: v }, 'hubrise');
-    assert.equal(buildCatalog(input).products.length === 1, want, `hubrise ${JSON.stringify(v)}`);
+      modifierGroups: [], itemMenuId: {}, channel: 'delivery' };
+    // The rule HubRise's catalogue followed (channelVisible 'hubrise') is the delivery app rule.
+    const want = channelVisible({ id: 'x', visibility: v }, 'delivery_app');
+    assert.equal(channelVisible({ id: 'x', visibility: v }, 'hubrise'), want, `hubrise ${JSON.stringify(v)}`);
     assert.equal(buildUpMenu(input, { scope: 'master', platforms: ['deliveroo'] }).payload.items.length === 1, want, `urbanpiper ${JSON.stringify(v)}`);
   }
 });
@@ -118,7 +116,7 @@ test('availability twin: an UrbanPiper prepaid sale books a closed check by the 
 test('availability twin: sold out items follow the POS as a difference only, never all at once on day one', async () => {
   const { stockDelta, stockTogglePayloads, stockResyncPayloads, buildUpMenu } = await import('../../../supabase/functions/_shared/urbanpiper-map.ts');
   const refs = { itemRefs: ['a', 'b', 'c'], optionRefs: ['oa'], optionRefsByItemId: { a: ['oa'] } };
-  // an automatic 86 and an un 86 (as hubriseAutoSync inventoryDelta)
+  // an automatic 86 and an un 86 (as the HubRise inventory difference did)
   const d = stockDelta(['a', 'b'], ['b', 'c'], refs);
   assert.deepEqual(d.disable, { items: ['c'], options: [] });
   assert.deepEqual(d.enable, { items: ['a'], options: ['oa'] }, 'a product back on brings the option that sells it');
@@ -141,7 +139,7 @@ test('availability twin: sold out items follow the POS as a difference only, nev
 
 test('availability twin: the menu follows a multi site publish or a Menu Manager save by itself, only where ServOS sent it first and auto send is on', async () => {
   const { autoMenu } = await import('../../../supabase/functions/_shared/urbanpiper-sync.ts');
-  const { QUIET_MS, MAX_PUSHES_PER_RUN } = await import('../../../supabase/functions/_shared/hubriseAutoSync.js');
+  const { QUIET_MS, MAX_PUSHES_PER_RUN } = await import('../../../supabase/functions/_shared/menuAutoSync.js');
   const patches = [];
   const sb = (fp) => ({
     rpc: async () => ({ data: fp, error: null }),
@@ -287,12 +285,9 @@ test('loyalty twin: an UrbanPiper sale earns as a delivery app surface, under it
   assert.match(store, /orderRecord: \{ id: channelCheckId\(o\), ref: o\.ref, items: f\.items, total: f\.total, source: o\.source \}, countOrder: false \}\)/);
 });
 
-test('loyalty twin, CRM: urbanpiper-ingest counts the visit once, as hubrise-ingest does, so the POS earn counts none', () => {
+test('loyalty twin, CRM: urbanpiper-ingest counts the visit once, as hubrise-ingest did, so the POS earn counts none', () => {
   const up = readRepo('supabase/functions/_shared/urbanpiper-ingest.ts');
-  const hub = readRepo('supabase/functions/_shared/hubrise-ingest.ts');
-  for (const [name, src] of [['urbanpiper', up], ['hubrise', hub]]) {
-    assert.match(src, /from\('customer_locations'\)/, `${name}: the visit`);
-    assert.match(src, /from\('customer_orders'\)\.insert\(/, `${name}: the order row`);
-  }
+  assert.match(up, /from\('customer_locations'\)/, 'urbanpiper: the visit');
+  assert.match(up, /from\('customer_orders'\)\.insert\(/, 'urbanpiper: the order row');
   assert.match(up, /const source = `urbanpiper:\$\{channel\}`;/, 'CRM source urbanpiper:<platform>');
 });

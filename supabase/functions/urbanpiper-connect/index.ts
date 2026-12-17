@@ -22,9 +22,9 @@
 //                      device of THIS site may call it; nothing secret)
 //   disconnect         {} turns ordering off on the site's platforms, the webhooks off when no other
 //                      site of the same business is connected, then forgets the connection
-// connect refuses while the site has a HubRise connection, and a Biz Id another company uses.
+// connect refuses a Biz Id another company uses.
 // Who may call: a signed in Back Office user with access to the site, a super admin, or the service
-// role (the hubrise-connect fence); device_status also a paired device of this site. Sentences in answers are for the screen.
+// role; device_status also a paired device of this site. Sentences in answers are for the screen.
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { secondStepRefusal } from '../_shared/second-step.ts';
@@ -142,9 +142,6 @@ Deno.serve(async (req: Request) => {
         const username = trim(body?.api_username, 120) || null;
         const key = trim(body?.api_key, 400) || null;
         if (!!username !== !!key) throw new UpUserError('Type both the API user name and the API key, or neither (then ServOS uses its own).');
-        // one delivery app connection per site
-        const { data: hr } = await sb.from('hubrise_connections').select('location_id').eq('location_id', loc).maybeSingle();
-        if (hr) throw new UpUserError('Disconnect HubRise first. A site uses one delivery app connection.', 409);
         // an UrbanPiper business belongs to one company (review fault 7)
         const { data: here } = await sb.from('locations').select('org_id').eq('id', loc).maybeSingle();
         const { data: users } = await sb.from('urbanpiper_connections').select('location_id').eq('biz_id', bizId).limit(200);
