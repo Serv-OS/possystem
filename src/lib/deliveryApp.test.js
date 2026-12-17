@@ -136,7 +136,8 @@ test('router: stock, resync and menu go to every connected pipe; one failing nev
   await both.r.pushMenu('loc-1');
   assert.deepEqual(both.calls, [
     ['hubrise.stock', 'loc-1', [{ itemId: 'i1', is86: true }]],
-    ['invoke', 'urbanpiper-stock-push', { ops_location_id: 'loc-1', changes: [{ itemId: 'i1', is86: true }] }],
+    // Stage 4: the POS shape [{ itemId, is86 }] goes up in the SERVER API shape [{ id, available }].
+    ['invoke', 'urbanpiper-stock-push', { ops_location_id: 'loc-1', changes: [{ id: 'i1', available: false }] }],
     ['hubrise.resync', 'loc-1'],
     ['invoke', 'urbanpiper-stock-push', { ops_location_id: 'loc-1', full: true }],
     ['hubrise.menu', 'loc-1'],
@@ -295,7 +296,7 @@ test('wiring: every swapped site asks the one rule, and no delivery app branch s
     'if (!o || !isDeliveryAppSource(o.source) || !supabase || isTrainingMode()) return;',
     'id: channelCheckId(o), ref: o.ref, location_id: locId,',
     'source: o.source,\n      }, { tag: \'bookChannelSale\' });',
-    "pushOrderStatus(o, 'reject', { locationId: locId, reason: 'Rejected by store' }).catch(() => {});",
+    "const push = pushOrderStatus(o, 'reject', { locationId: locId, reason: 'Rejected by store' });",
   ]) assert.ok(store.includes(s), s);
   assert.doesNotMatch(store, /\.source === 'hubrise'(?! \? 'Re-push)/, 'the store asks isDeliveryAppSource');
   assert.doesNotMatch(store, /source !== 'hubrise'/);
@@ -307,7 +308,7 @@ test('wiring: every swapped site asks the one rule, and no delivery app branch s
     "if (action) pushOrderStatus(o, action, { locationId: getActiveLocationSync() }).catch(() => {});",
     "if (isDeliveryAppSource(o.source) && !training) bookHubriseSale(o);",
     "if (isDeliveryAppSource(o.source)) {\n        const f = buildChannelCloseFields(o, { menuItems: [], taxRates: [] });",
-    "const isHubriseNew = isDeliveryAppSource(order.source) && order.status === 'received';",
+    "const isHubriseNew = isDeliveryAppSource(order.source) && order.status === 'received' && needsDeliveryDecision(order);",
   ]) assert.ok(hub.includes(s), s);
   assert.doesNotMatch(hub, /source === 'hubrise'(?! \? 'HUBRISE')/, 'only the badge fallback word still names HubRise');
 

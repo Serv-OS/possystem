@@ -94,3 +94,75 @@ test('the paid and due split comes from the decoded payments, as before', () => 
   assert.equal(f.discountTotal, 1);
   assert.equal(f.discounts[0].source, 'channel');
 });
+
+// ── 17 Dec 2026: US delivery app orders (UrbanPiper) carry the platform's added on sales tax ──────
+import { withChannelAddedTax, CHANNEL_ADDED_TAX_RATE_ID } from './channelMoney.js';
+import { addedTaxShare } from './salesBreakdown.js';
+import { addedOnTaxOf } from './payments/refundMath.js';
+
+const st = toStoreRate({ id: 'st', name: 'Sales Tax', rate: 0.0725, type: 'exclusive', is_default: true, active: true, location_id: 'us' });
+const US_MENU = [{ id: 'pizza', name: 'Pizza', taxRateId: 'st', taxOverrides: {} }, { id: 'knots', name: 'Garlic Knots', taxRateId: 'st', taxOverrides: {} }];
+const usOrder = (addedTax, extra = {}) => ({
+  channel: 'collection', source: 'delivery_app',
+  items: [{ id: 'l1', itemId: 'pizza', name: 'Pizza', price: 20, qty: 2, mods: [{ name: 'Extra cheese', price: 1.5 }] }, { id: 'l2', itemId: 'knots', name: 'Garlic Knots', price: 4, qty: 1, mods: [] }],
+  total: 47 + addedTax,
+  customer: { provider: 'urbanpiper', addedTax, taxes: [{ name: 'Sales Tax', rate: 7.25, amount: addedTax }], payments: [{ amount: 47 + addedTax }], ...extra },
+});
+const balance = (f) => +(f.subtotal - f.discountTotal + f.deliveryFee + f.service + f.tip + (f.taxBreakdown?.hasExclusiveTax ? f.taxBreakdown.exclusiveTax : 0)).toFixed(2);
+
+test('US delivery app: our rate gives the same tax as the platform, the record is ours untouched', () => {
+  const f = buildChannelCloseFields(usOrder(3.41), { menuItems: US_MENU, taxRates: [st] });
+  assert.equal(f.subtotal, 47);
+  assert.equal(f.taxAmount, 3.41);
+  assert.equal(f.taxBreakdown.exclusiveTax, 3.41);
+  assert.equal('channelAddedTax' in f.taxBreakdown, false, 'nothing was replaced');
+  assert.equal(balance(f), f.total, 'lines + added tax = the total the customer paid');
+  assert.equal(f.channelPaid, true);
+});
+
+test('US delivery app: the platform charged another figure, the check books the platform tax as added tax', () => {
+  // the platform charged 8.0% (3.76), our rule says 7.25% (3.41)
+  const f = buildChannelCloseFields(usOrder(3.76), { menuItems: US_MENU, taxRates: [st] });
+  assert.equal(f.taxAmount, 3.76);
+  assert.equal(f.taxBreakdown.hasExclusiveTax, true);
+  assert.equal(f.taxBreakdown.exclusiveTax, 3.76);
+  assert.equal(f.taxBreakdown.channelAddedTax.ours, 3.41, 'what our rules said is kept for the VAT check');
+  assert.equal(+f.taxBreakdown.breakdown.reduce((s, b) => s + b.tax, 0).toFixed(2), 3.76, 'the buckets add up to it');
+  assert.equal(+f.taxBreakdown.lineTaxes.reduce((s, x) => s + x, 0).toFixed(2), 3.76, 'per line tax scaled for a part refund');
+  assert.equal(+f.taxBreakdown.taxV2.lines.reduce((s, l) => s + l.amount, 0).toFixed(2), 3.76);
+  assert.equal(balance(f), f.total);
+  // the reports read it as added on tax, all of it
+  assert.equal(addedTaxShare({ tax_breakdown: f.taxBreakdown }), 1);
+  assert.equal(addedOnTaxOf({ taxBreakdown: f.taxBreakdown }), 3.76);
+});
+
+test('US delivery app at a venue with only inclusive (or no) rates: the platform tax is one added on bucket, nothing unexplained', () => {
+  const inc = toStoreRate({ id: 'inc', name: 'Tax', rate: 0, type: 'inclusive', is_default: true, active: true, location_id: 'us' });
+  const f = buildChannelCloseFields(usOrder(3.41), { menuItems: [], taxRates: [inc] });
+  assert.equal(f.taxAmount, 3.41);
+  const bucket = f.taxBreakdown.breakdown.find((b) => b.rate.id === CHANNEL_ADDED_TAX_RATE_ID);
+  assert.equal(bucket.tax, 3.41);
+  assert.equal(bucket.rate.name, 'Sales Tax');
+  assert.equal(bucket.rate.rate, 0.0725);
+  assert.equal(f.taxBreakdown.lineTaxes, undefined, 'no per line figures that would not add up');
+  assert.equal(balance(f), f.total);
+  // no tax set up at all: the platform's tax alone (a real figure, never null for money taken)
+  const g = buildChannelCloseFields(usOrder(3.41), { menuItems: [], taxRates: [] });
+  assert.equal(g.taxAmount, 3.41);
+  assert.equal(g.taxBreakdown.exclusiveTax, 3.41);
+  assert.equal(balance(g), g.total);
+});
+
+test('UK and HubRise orders are untouched: no addedTax, the same record object back', () => {
+  const rec = { totalTax: 1, exclusiveTax: 0, hasExclusiveTax: false, breakdown: [] };
+  assert.equal(withChannelAddedTax(rec, undefined), rec);
+  assert.equal(withChannelAddedTax(rec, 0), rec);
+  assert.equal(withChannelAddedTax(null, null), null);
+  // the worked UK figures above are byte for byte what they were (the same calls, addedTax never set)
+  const f = buildChannelCloseFields(order([
+    { id: 'l1', itemId: 'wings', name: 'Og Wings', price: 19.99, qty: 1, mods: [] },
+    { id: 'l2', itemId: 'slaw', name: 'Slaw', price: 6.50, qty: 1, mods: [] },
+  ]), { menuItems: MENU, taxRates: RATES });
+  assert.equal(f.taxAmount, 3.33);
+  assert.equal('channelAddedTax' in f.taxBreakdown, false);
+});

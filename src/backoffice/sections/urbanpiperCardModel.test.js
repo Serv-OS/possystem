@@ -1,0 +1,215 @@
+// node --test: the words and rules of the Back Office UrbanPiper card (urbanpiperCardModel.js), and
+// text pins on the card (UrbanPiperCard.jsx, which node cannot load) and its place on the
+// 3rd Party orders page. House rules checked: the item's own name in every menu sentence, short
+// plain words, no dashes, never "till" or "tick", 15px and up, 44px and up buttons.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+import {
+  UP_PLATFORMS, platformsForCountry, TABLET_DEFAULT, platformName, namesList, introSentence,
+  platformStateWords, platformRows, countsWords, menuStateWords, warningSentence, errorSentence, sentenceList,
+  timingsToForm, timingsFromForm, storeFormFrom, storeFormProblems, storeBodyFrom, copyMondayToAll,
+  connectProblem, acceptsFor, settingsPlatforms, prepMinutesProblem, refsCsv, whenWords, DAYS,
+} from './urbanpiperCardModel.js';
+import { CHANNEL_NAMES, TABLET_ACCEPTED_PLATFORMS, buildUpMenu } from '../../../supabase/functions/_shared/urbanpiper-map.ts';
+import { menuInput } from '../../lib/urbanpiper/menuFixture.js';
+
+const read = (p) => readFileSync(new URL(`../../../${p}`, import.meta.url), 'utf8');
+const NO_DASH = /[\u2013\u2014]/;
+
+test('platforms: the same names and tablet default as the Stage 2 mapper', () => {
+  for (const p of UP_PLATFORMS) assert.equal(p.name, CHANNEL_NAMES[p.code], p.code);
+  assert.deepEqual([...TABLET_DEFAULT], [...TABLET_ACCEPTED_PLATFORMS]);
+  assert.deepEqual(platformsForCountry('GB'), ['deliveroo', 'ubereats', 'justeat']);
+  assert.deepEqual(platformsForCountry('us'), ['doordash', 'ubereats', 'grubhub']);
+  assert.equal(platformName('skip_the_dishes'), 'Skip The Dishes');
+  assert.equal(platformName(''), 'Delivery app');
+  assert.equal(namesList(['deliveroo', 'ubereats', 'justeat']), 'Deliveroo, Uber Eats and Just Eat');
+  assert.equal(introSentence('GB'), 'UrbanPiper brings your Deliveroo, Uber Eats and Just Eat orders into ServOS, and sends them your menu and stock.');
+  assert.match(introSentence('US'), /DoorDash, Uber Eats and Grubhub/);
+});
+
+test('each delivery app state in words', () => {
+  assert.deepEqual(platformStateWords('live'), { words: 'Live', tone: 'good' });
+  assert.deepEqual(platformStateWords('waiting'), { words: 'Waiting for UrbanPiper to link it', tone: 'quiet' });
+  assert.deepEqual(platformStateWords(null), { words: 'Waiting for UrbanPiper to link it', tone: 'quiet' });
+  assert.deepEqual(platformStateWords('disable'), { words: 'Paused', tone: 'warn' });
+  assert.deepEqual(platformStateWords('live', { pausedNow: true }), { words: 'Paused', tone: 'warn' });
+  assert.deepEqual(platformStateWords('disconnect'), { words: 'Not ordering', tone: 'bad' });
+  assert.deepEqual(platformStateWords('not_ordering'), { words: 'Not ordering', tone: 'bad' });
+  // The server keeps the last store_action and its ok flag ('not live yet' before any).
+  assert.deepEqual(platformStateWords('not live yet'), { words: 'Waiting for UrbanPiper to link it', tone: 'quiet' });
+  assert.deepEqual(platformStateWords('enable', { ok: false }), { words: 'Not ordering', tone: 'bad' });
+  assert.deepEqual(platformStateWords('disable', { ok: false }), { words: 'Live', tone: 'good' }, 'a pause that did not happen');
+  assert.deepEqual(platformStateWords('publish', { ok: true }), { words: 'Live', tone: 'good' });
+  const why = platformRows({ platforms: [{ code: 'justeat', state: 'disconnect', ok: true, reason: 'Store closed by the app.', editable: false }] })[0];
+  assert.equal(why.why, 'Store closed by the app. Only Just Eat support can turn it back on.');
+  assert.equal(platformRows({ platforms: [{ code: 'deliveroo', state: 'live', ok: true }] })[0].why, '');
+
+  const status = {
+    platforms: [{ code: 'deliveroo', state: 'live', updated_at: 't1' }, { code: 'ubereats', state: 'live' }],
+    store: { platforms: ['deliveroo', 'ubereats', 'justeat'] },
+    paused: { until: null, platforms: ['ubereats'] },
+  };
+  assert.deepEqual(platformRows(status).map((r) => [r.code, r.name, r.words]), [
+    ['deliveroo', 'Deliveroo', 'Live'], ['ubereats', 'Uber Eats', 'Paused'], ['justeat', 'Just Eat', 'Waiting for UrbanPiper to link it'],
+  ]);
+  const allPaused = platformRows({ ...status, paused: { until: null, platforms: [] } });
+  assert.deepEqual(allPaused.filter((r) => r.code !== 'justeat').map((r) => r.words), ['Paused', 'Paused'], 'no platforms named = every app paused');
+  assert.deepEqual(platformRows({}), []);
+});
+
+test('menu: state words, counts, and the result of the callback', () => {
+  const fmt = () => 'today at 14:02';
+  assert.equal(menuStateWords(null).words, 'The menu has not been sent yet.');
+  assert.equal(menuStateWords({ state: 'waiting' }).busy, true);
+  assert.match(menuStateWords({ state: 'waiting' }).words, /up to 10 minutes/);
+  assert.deepEqual(menuStateWords({ state: 'done', done_at: 't', errors: [] }, fmt), { words: 'Done. UrbanPiper took the menu today at 14:02.', tone: 'good', busy: false });
+  assert.equal(menuStateWords({ state: 'done', errors: [{}, {}] }, fmt).tone, 'warn');
+  assert.equal(menuStateWords({ state: 'failed', errors: [{}] }).words, 'UrbanPiper could not take the menu. Fix these and send again.');
+  assert.equal(menuStateWords({ state: 'failed' }).words, 'The menu did not go through. Send it again.');
+  assert.equal(countsWords({ categories: 2, items: 80, option_groups: 1, options: 0 }), '2 categories, 80 items and 1 option group');
+  assert.equal(countsWords({ items: 1 }), '1 item');
+  assert.equal(countsWords(null), '');
+});
+
+test('every warning and error is one sentence with the item name in it', () => {
+  assert.equal(warningSentence({ name: 'Bacon roll', message: 'Deliveroo needs calories and servings for Bacon roll.' }), 'Deliveroo needs calories and servings for Bacon roll.');
+  assert.equal(warningSentence({ name: 'Bacon roll', message: 'Needs a picture.' }), 'Bacon roll: Needs a picture.');
+  assert.equal(warningSentence({ message: 'Deliveroo needs a hero picture for the store, set in UrbanPiper.' }), 'Deliveroo needs a hero picture for the store, set in UrbanPiper.');
+  assert.equal(errorSentence({ entity: 'item', ref: 'i1', name: 'Latte', message: 'The price must be 0 or more.' }), 'Latte: The price must be 0 or more.');
+  assert.equal(errorSentence({ entity: 'option', ref: 'o9', message: 'Bad title.' }), 'Option o9: Bad title.');
+  assert.equal(errorSentence({}), 'UrbanPiper refused it.');
+  const many = Array.from({ length: 35 }, (_, i) => ({ name: `Item ${i}`, message: 'x' }));
+  const { lines, more } = sentenceList([...many, many[0]], warningSentence);
+  assert.equal(lines.length, 30);
+  assert.equal(more, 5, 'deduped, then cut with "and N more"');
+
+  // The Stage 2 menu builder's own warnings all name their item, so the card can show them as they are.
+  const { warnings } = buildUpMenu(menuInput(), { scope: 'master', platforms: ['deliveroo', 'ubereats', 'justeat'] });
+  assert.ok(warnings.length > 0, 'the fixture menu raises some');
+  for (const w of warnings) {
+    const s = warningSentence(w);
+    assert.ok(s.length > 0);
+    assert.doesNotMatch(s, NO_DASH);
+    if (w.name) assert.ok(s.includes(w.name), s);
+  }
+});
+
+test('store details: form in and out, problems as sentences', () => {
+  const t = timingsToForm([{ day: 'monday', slots: [{ start_time: '11:00:00', end_time: '22:00:00' }] }, { day: 'friday', slots: [{ start: '9:30', end: '23:00' }] }]);
+  assert.equal(t.length, 7);
+  assert.deepEqual(t[0], { day: 'monday', slots: [{ start: '11:00', end: '22:00' }] });
+  assert.deepEqual(t[4], { day: 'friday', slots: [{ start: '09:30', end: '23:00' }] });
+  assert.deepEqual(t[6], { day: 'sunday', slots: [] });
+  assert.deepEqual(timingsFromForm(t), [{ day: 'monday', slots: [{ start: '11:00', end: '22:00' }] }, { day: 'friday', slots: [{ start: '09:30', end: '23:00' }] }]);
+  assert.deepEqual(copyMondayToAll(t).map((d) => d.slots.length), [1, 1, 1, 1, 1, 1, 1]);
+  assert.deepEqual(DAYS.map(([d]) => d), ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']);
+
+  const f = storeFormFrom({ store: { name: 'Site', city: 'Town', min_pickup_minutes: 15 } }, 'US');
+  assert.deepEqual(f.platforms, ['doordash', 'ubereats', 'grubhub'], 'nothing saved yet: the country picks');
+  assert.equal(f.min_pickup_minutes, 15);
+  assert.deepEqual(storeFormProblems({ ...f, timings: copyMondayToAll(timingsToForm([{ day: 'monday', slots: [{ start: '11:00', end: '22:00' }] }])) }), []);
+  assert.deepEqual(storeFormProblems({ ...f, name: '', city: ' ', platforms: [] }), ['Type the site name.', 'Type the town or city.', 'Pick at least one delivery app.']);
+  assert.deepEqual(storeFormProblems({ ...f, timings: timingsToForm([]) }), ['Just Eat and Uber Eats need opening times.']);
+  assert.match(storeFormProblems({ ...f, timings: [{ day: 'monday', slots: [{ start: '22:00', end: '02:00' }] }] })[0], /^Monday closes before it opens/);
+  assert.deepEqual(storeFormProblems({ ...f, platforms: ['doordash'], min_pickup_minutes: 'abc', timings: [] }), ['Pickup minutes must be a number.']);
+
+  const body = storeBodyFrom({ ...f, name: ' Site ', min_delivery_minutes: '', timings: t, platforms: ['doordash', 'doordash'] });
+  assert.deepEqual(Object.keys(body), ['name', 'address', 'city', 'zip', 'phone', 'email', 'timings', 'platforms', 'min_pickup_minutes']);
+  assert.equal(body.name, 'Site');
+  assert.deepEqual(body.platforms, ['doordash']);
+  for (const p of [...storeFormProblems({}), 'x']) assert.doesNotMatch(p, NO_DASH);
+});
+
+test('connect: the business id is needed, the key pair is both or neither', () => {
+  assert.equal(connectProblem({ biz_id: '' }), 'Type your UrbanPiper business id.');
+  assert.equal(connectProblem({ biz_id: '1', api_username: 'u' }), 'Type both the API user and the API key, or leave both empty.');
+  assert.equal(connectProblem({ biz_id: '1' }), null, 'ServOS holds the key');
+  assert.match(connectProblem({ biz_id: '1' }, { configured: false }), /no UrbanPiper key yet/);
+  assert.equal(connectProblem({ biz_id: '1', api_username: 'u', api_key: 'k' }, { configured: false }), null);
+});
+
+test('settings: tablet or ServOS per app, prep minutes', () => {
+  assert.deepEqual(acceptsFor({}, ['deliveroo', 'ubereats', 'justeat']), { deliveroo: true, ubereats: false, justeat: true });
+  assert.deepEqual(acceptsFor({ platform_accepts: { deliveroo: false } }, ['deliveroo', 'doordash']), { deliveroo: false, doordash: false });
+  assert.deepEqual(settingsPlatforms({ store: { platforms: ['deliveroo'] }, platforms: [{ code: 'ubereats' }] }, 'GB'), ['deliveroo', 'ubereats']);
+  assert.deepEqual(settingsPlatforms({}, 'US'), ['doordash', 'ubereats', 'grubhub']);
+  assert.equal(prepMinutesProblem('20'), null);
+  assert.equal(prepMinutesProblem(''), 'Type the prep time in minutes.');
+  assert.equal(prepMinutesProblem('0'), 'Prep time must be between 1 and 180 minutes.');
+});
+
+test('menu refs CSV: every category, item, size, option group and option, quoted', () => {
+  const { csv, count } = refsCsv({
+    categories: [{ id: 'c1', label: 'Hot "drinks"' }],
+    items: [{ id: 'i1', name: 'Latte' }, { id: 'i2', name: 'Large', parent_id: 'i1' }, { id: 'i3', name: 'Gone', archived: true }],
+    groups: [{ id: 'g1', name: 'Milk', options: [{ id: 'o1', name: 'Oat', itemId: 'i9' }, { id: 'o2', name: 'Soy' }] }],
+  });
+  assert.equal(count, 6);
+  assert.deepEqual(csv.split('\n'), [
+    '"Type","Name","UrbanPiper ref"',
+    '"Category","Hot ""drinks""","c1"',
+    '"Item","Latte","i1"',
+    '"Size","Large","i2"',
+    '"Option group","Milk","g1"',
+    '"Option","Oat","i9"',
+    '"Option","Soy","o2"',
+  ]);
+});
+
+test('times in words', () => {
+  const now = new Date(2026, 11, 17, 15, 0).getTime();
+  assert.equal(whenWords(null, now), 'never');
+  assert.equal(whenWords('nonsense', now), 'never');
+  assert.match(whenWords(new Date(2026, 11, 17, 14, 2).toISOString(), now, 'en-GB'), /^today at 14:02$/);
+  assert.match(whenWords(new Date(2026, 11, 15, 9, 0).toISOString(), now, 'en-GB'), /^Tuesday at 09:00$/);
+  assert.match(whenWords(new Date(2026, 10, 3, 9, 0).toISOString(), now, 'en-GB'), /^3 Nov at 09:00$/);
+});
+
+// ── the card and the page (text pins) ────────────────────────────────────────
+
+test('page: the UrbanPiper card sits above the HubRise card; the header talks about delivery apps', () => {
+  const page = read('src/backoffice/sections/HubRise.jsx');
+  const card = page.indexOf('<UrbanPiperCard locationId={locId}');
+  const hubrise = page.indexOf('<div style={S.h2}>Connection</div>');
+  assert.ok(card > 0 && hubrise > card, 'card first');
+  assert.ok(page.includes("import UrbanPiperCard from './UrbanPiperCard';"));
+  assert.ok(page.includes('3rd Party orders</h1>'));
+  assert.ok(page.includes("'Take Deliveroo, Uber Eats and Just Eat orders straight into the Orders Hub"));
+  assert.ok(page.includes("'Take DoorDash, Uber Eats and Grubhub orders straight into the Orders Hub"));
+  assert.doesNotMatch(page, /3rd Party orders \u2014 HubRise/);
+  assert.ok(read('src/backoffice/BackOfficeApp.jsx').includes("{section === 'hubrise'    && <HubRise />}"), 'section key kept');
+});
+
+test('card: sets the POS flags after status, has every section, and follows the house rules', () => {
+  const src = read('src/backoffice/sections/UrbanPiperCard.jsx');
+  for (const s of [
+    'setUrbanpiperConnected(locationId, !!s.connected);',
+    'setUrbanpiperAutoReceipt(locationId, s.policy?.auto_print_receipt !== false);',
+    'setUrbanpiperDefaultPrep(locationId, s.policy?.default_prep_minutes);',
+    'setUrbanpiperPaused(locationId, s.paused || null);',
+    "['apps', 'Delivery apps'], ['store', 'Store details'], ['menu', 'Menu and stock'], ['pause', 'Pause orders'], ['settings', 'Settings']",
+    'urbanpiperConnect(locationId, f)', 'urbanpiperSaveStore(locationId, storeBodyFrom(f))', 'urbanpiperPreviewMenu(locationId)',
+    'urbanpiperSendMenu(locationId)', 'urbanpiperResyncStock(locationId)', 'urbanpiperPause(locationId, { minutes, platforms: picked })',
+    'urbanpiperResume(locationId)', 'urbanpiperDisconnect(locationId)', 'urbanpiperRegisterWebhooks(locationId)',
+    '<Lines list={menu.errors} toSentence={errorSentence} tone="bad" />',
+    'Save and send', 'Send menu', 'Resync stock', 'Download menu refs', 'Disconnect', 'Keep connected',
+  ]) assert.ok(src.includes(s), s);
+  // Words on screen: JSX text and string literals.
+  const words = (src.match(/'[^'\n]*'|`[^`\n]*`|>[^<>{}\n]+</g) || []).join(' ');
+  assert.doesNotMatch(words, NO_DASH, 'no em or en dashes');
+  assert.doesNotMatch(words, /\btill\b|\btick\b/i);
+  assert.doesNotMatch(src, /…/, 'no ellipsis characters');
+  // 15px floor for anything to read.
+  for (const m of src.matchAll(/fontSize:\s*(\d+)/g)) assert.ok(Number(m[1]) >= 15, `fontSize ${m[1]}`);
+  for (const m of src.matchAll(/font-size:(\d+)px/g)) assert.ok(Number(m[1]) >= 15, `font-size ${m[1]}`);
+  // Buttons come from the kit (48px, 44px small) or carry 48px in the page CSS.
+  assert.ok(src.includes("import { svBtn, svBtnGo, svBtnSmall, svField, svLabel } from '../kit/svKit.js';"));
+  assert.ok(src.includes('.upc-tab{min-height:48px'));
+  const model = read('src/backoffice/sections/urbanpiperCardModel.js');
+  const modelWords = (model.match(/'[^'\n]*'|`[^`\n]*`/g) || []).join(' ');
+  assert.doesNotMatch(modelWords, NO_DASH);
+  assert.doesNotMatch(modelWords, /\btill\b|\btick\b/i);
+});

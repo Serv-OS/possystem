@@ -25,6 +25,11 @@ async function call(fn, body) {
   return data;
 }
 
+// Stage 4: who shows a `blocked` sentence ("Cancel the order on the Deliveroo tablet."). The store
+// registers its toast here once it exists (it imports this file, so it cannot be imported back).
+let blockedHandler = null;
+export function setDeliveryAppBlockedHandler(fn) { blockedHandler = typeof fn === 'function' ? fn : null; }
+
 const router = createDeliveryAppPush({
   invoke: call,
   hubrise: {
@@ -40,10 +45,12 @@ const router = createDeliveryAppPush({
     set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* ignore */ } },
   },
   getLocation: getActiveLocationSync,
+  onBlocked: (sentence, order, action) => { blockedHandler?.(sentence, order, action); },
 });
 
 export const {
   pushOrderStatus, pushStock, resyncStock, pushMenu,
   isDeliveryAppConnected, connectedProviders, isDeliveryAutoReceipt,
   isUrbanpiperConnected, setUrbanpiperConnected, isUrbanpiperAutoReceipt, setUrbanpiperAutoReceipt,
+  getUrbanpiperDefaultPrep, setUrbanpiperDefaultPrep, getUrbanpiperPaused, setUrbanpiperPaused,
 } = router;

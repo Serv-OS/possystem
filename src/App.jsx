@@ -130,6 +130,7 @@ import { ServOSIcon } from './components/ServOSBrand';
 import { Icon } from './components/ServOSIcons';
 import { activeText, activeWord } from './lib/venueWords.js';   // 5.12.313: UK and US words
 import { isDeliveryAppSource } from '../supabase/functions/_shared/deliveryApp.js';
+import { needsDeliveryDecision, platformAcceptedText } from './lib/urbanpiperPos.js';
 import { localeString } from './lib/venueDates.js';   // 5.12.313: the venue's way
 
 // v5.5.890: the CHANGELOG array (~1MB of source, 9,300 lines) moved to src/lib/changelog.js
@@ -1511,8 +1512,17 @@ function OrderAlert({ alert, onDismiss, setSurface }) {
 
   // A channel order that the operator still has to accept/reject (auto-accept off
   // → it arrives 'received'/'new', not yet 'prep').
-  const needsDecision = !isCancel && isDeliveryAppSource(alert.source)
-    && !['prep', 'ready', 'collected', 'cancelled'].includes(alert.status);
+  // Stage 4 (UrbanPiper): an order already accepted on the platform's own tablet (Deliveroo, Just Eat)
+  // never asks: it has gone to the kitchen, and the card says where it was accepted.
+  const alertOrder = {
+    source: alert.source, status: alert.status,
+    customer: {
+      channel: alert.channel || order?.customer?.channel || null,
+      platformAccepted: alert.platformAccepted === true || order?.customer?.platformAccepted === true,
+    },
+  };
+  const needsDecision = !isCancel && isDeliveryAppSource(alert.source) && needsDeliveryDecision(alertOrder);
+  const acceptedText = isCancel ? null : platformAcceptedText(alertOrder);
 
   const accept = () => { acceptOrderByRef?.(alert.ref); onDismiss(); };
   const acceptDelay = (mins) => { acceptOrderByRefWithDelay?.(alert.ref, mins); onDismiss(); };
@@ -1556,6 +1566,11 @@ function OrderAlert({ alert, onDismiss, setSurface }) {
         </div>
 
         {/* Body */}
+        {acceptedText && (
+          <div data-platform-accepted style={{ padding: '12px 20px', fontSize: 17, fontWeight: 800, color: '#16a34a', borderBottom: '1px solid var(--bdr)', display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Icon name="check" size={18} />{acceptedText}
+          </div>
+        )}
         {!isCancel && items.length > 0 && (
           <div style={{ padding: '14px 20px', overflowY: 'auto', borderBottom: '1px solid var(--bdr)' }}>
             {items.slice(0, 12).map((it, i) => (

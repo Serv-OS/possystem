@@ -24,6 +24,8 @@ import { shortOrderRef } from '../lib/db';
 import { getActiveLocationSync } from '../lib/supabase';
 import { pushOrderStatus } from '../lib/deliveryAppPush';
 import { isDeliveryAppSource } from '../../supabase/functions/_shared/deliveryApp.js';
+import { needsDeliveryDecision, platformAcceptedText } from '../lib/urbanpiperPos.js';
+import DeliveryPauseControl from '../components/DeliveryPauseControl';
 import { getDeliveryDetail } from '../lib/delivery/deliveryConfig';
 import { dispatchDelivery, sendDeliveryTrackingSMS } from '../lib/delivery/dispatch';
 import { statusLabel, statusColor, statusIcon } from '../lib/delivery/status';
@@ -1113,6 +1115,8 @@ export default function OrdersHub() {
           </div>
           {/* Controls */}
           <div style={{ display:'flex', gap:8, alignItems:'center' }}>
+            {/* Stage 4: pause delivery app orders (UrbanPiper venues only; renders nothing otherwise) */}
+            <DeliveryPauseControl />
             {/* My orders */}
             {staff && (
               <button onClick={() => setMyOrders(m => !m)} style={{
@@ -1622,7 +1626,9 @@ function OrderCardInner({ order, onAdvance, onAccept, onAcceptDelay, onReject, o
   const NEXT = NEXT_STEP_LABEL;   // the same words the QR card uses (lib/orderNextStep.js)
   // HubRise channel orders start at 'received' and must be Accepted/Rejected first
   // (which sends a confirmed prep time back to the channel) before the prep flow.
-  const isHubriseNew = isDeliveryAppSource(order.source) && order.status === 'received';
+  // Stage 4 (UrbanPiper): an order accepted on the platform's own tablet never waits here.
+  const isHubriseNew = isDeliveryAppSource(order.source) && order.status === 'received' && needsDeliveryDecision(order);
+  const acceptedOnTablet = platformAcceptedText(order);
   const canAdvance = order._kind === 'queue' && !!NEXT[order.status] && !isHubriseNew;
   // 30 Sep 2026 (Peter, Coffee Boy): every live queue order (kiosk, online, QR, a till order)
   // can be voided here with the till's own VoidModal. Tables void on the till, bar tabs on the
@@ -1673,6 +1679,7 @@ function OrderCardInner({ order, onAdvance, onAccept, onAcceptDelay, onReject, o
             {/* v5.5.850: a HubRise partial payment no longer reads as PAID — amber badge with the balance due */}
             {!(order.paid || order.customer?.paid) && Number(order.customer?.paidAmount) > 0 && <span style={{ fontSize:9, fontWeight:700, padding:'1px 6px', borderRadius:8, background:'#f59e0b18', border:'1px solid #f59e0b44', color:'#f59e0b' }}>PART-PAID · {money(Number(order.customer?.due) || 0)} due</span>}
           </div>
+          {acceptedOnTablet && <div data-platform-accepted style={{ marginTop:4, fontSize:11, fontWeight:800, color:'#16a34a' }}><Icon name="check" size={12} style={ICON_INLINE} />{acceptedOnTablet}</div>}
           {ezcaterFlagText(order) && <div style={{ marginTop:4, fontSize:11, fontWeight:800, color:'#ef4444' }}><Icon name="warn" size={12} style={ICON_INLINE} />{activeWordsIn(ezcaterFlagText(order), ['Cancelled'])}</div>}
           <div style={{ display:'flex', gap:8, marginTop:3, flexWrap:'wrap' }}>
             {order.server  && <span style={{ fontSize:10, color:'var(--t3)' }}><Icon name="user" size={11} style={ICON_INLINE} />{order.server}</span>}

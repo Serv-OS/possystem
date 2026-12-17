@@ -18,6 +18,7 @@ import { playOrderChime } from './orderChime';
 import { receiveKioskAlertRow, kioskAlertsRealtimeStarted, kioskAlertsRealtimeStopped, restoreKioskAlerts } from './kioskStaffAlerts';
 import { isDeliveryAutoReceipt } from './deliveryAppPush';
 import { isDeliveryAppSource, DELIVERY_APP_SOURCES } from '../../supabase/functions/_shared/deliveryApp.js';
+import { isPlatformAccepted } from './urbanpiperPos.js';
 import { channelCancelAlert } from './ezcaterCatering';
 import { closedCheckRefundFields, closedCheckTaxFields, serverTipFields } from './closedCheckRefundFields';
 import { resolvePushSnapshot, isNewerPush } from './configPushReceive';
@@ -713,6 +714,9 @@ export function startRealtime(store, locationId = LOCATION_ID) {
             total: Number(row.total) || 0,
             orderType: row.type || null,
             status: row.status || null,   // lets the popup show Accept/Reject vs View
+            // Stage 4 (UrbanPiper): accepted on the platform's own tablet, so no Accept / Reject.
+            channel: row.customer?.channel || null,
+            platformAccepted: isPlatformAccepted(row),
           });
         }
         // v5.5.139: ONLY the master device fires the realtime auto-route.
@@ -733,7 +737,9 @@ export function startRealtime(store, locationId = LOCATION_ID) {
         // HubRise/channel orders aren't auto-printed on receipt when manual-accept is on —
         // staff Accept them in the Orders Hub (which prints + confirms a prep time back to the
         // channel). When the venue AUTO-accepts, the row arrives already 'prep', so it prints.
-        const hubriseAuto = isDeliveryAppSource(src) && row.status === 'prep';
+        // Stage 4: an UrbanPiper order accepted on the platform's tablet arrives 'prep' too; the
+        // flag is read as well so it reaches the kitchen even if a row ever came in still 'received'.
+        const hubriseAuto = isDeliveryAppSource(src) && (row.status === 'prep' || isPlatformAccepted(row));
         if (isMaster && !row.kitchen_routed_at && (!isDeliveryAppSource(src) || hubriseAuto)) {
           // 12 Oct 2026: offered to the gate, not routed blind. With the venue's menu held it
           // goes in this same tick, as before. Without it nothing is claimed and nothing is

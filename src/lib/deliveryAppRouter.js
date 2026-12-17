@@ -13,6 +13,7 @@
 // deployed yet, no signal) rejects or settles quietly and never blocks a sale.
 
 import { deliveryProvider } from '../../supabase/functions/_shared/deliveryApp.js';
+import { acceptPrepMinutes, blockedSentence, activePause } from './urbanpiperPos.js';
 
 /** Pipes ServOS can push to. */
 export const DELIVERY_PROVIDERS = Object.freeze(['hubrise', 'urbanpiper']);
@@ -27,6 +28,16 @@ export const URBANPIPER_FUNCTIONS = Object.freeze({
 /** localStorage keys of the UrbanPiper flags (same shape as the HubRise ones). */
 export const urbanpiperConnectedKey = (locId) => `rpos-urbanpiper-connected-${locId}`;
 export const urbanpiperAutoReceiptKey = (locId) => `rpos-urbanpiper-autoreceipt-${locId}`;
+/** Stage 4: the venue's default prep minutes and its pause, cached from the Back Office card. */
+export const urbanpiperPrepKey = (locId) => `rpos-urbanpiper-prep-${locId}`;
+export const urbanpiperPausedKey = (locId) => `rpos-urbanpiper-paused-${locId}`;
+
+/** POS 86 changes [{ itemId, is86 }] to the urbanpiper-stock-push shape [{ id, available }]. */
+export function upStockChanges(changes) {
+  return (Array.isArray(changes) ? changes : [])
+    .filter((c) => c && (c.itemId || c.id))
+    .map((c) => ({ id: String(c.itemId || c.id), available: c.available != null ? !!c.available : !c.is86 }));
+}
 
 /**
  * deps:
@@ -35,8 +46,10 @@ export const urbanpiperAutoReceiptKey = (locId) => `rpos-urbanpiper-autoreceipt-
  *                        resyncStock(loc), pushCatalog(loc), isConnected(loc), isAutoReceipt(loc) }
  *   storage            { get(key), set(key, value) } (localStorage, never throws)
  *   getLocation()      the venue this device is on, used when a caller passes none
+ *   onBlocked(sentence, order, action)   Stage 4: the server answered `blocked` (the platform
+ *                      cannot take this status from the POS); the app shows the sentence to staff
  */
-export function createDeliveryAppPush({ invoke, hubrise, storage, getLocation = () => null }) {
+export function createDeliveryAppPush({ invoke, hubrise, storage, getLocation = () => null, onBlocked = null }) {
   const read = (k) => { try { return storage.get(k); } catch { return null; } };
   const write = (k, v) => { try { storage.set(k, v); } catch { /* ignore */ } };
 
@@ -45,6 +58,22 @@ export function createDeliveryAppPush({ invoke, hubrise, storage, getLocation = 
   // Default ON, like HubRise: a delivery order normally wants a dispatch receipt.
   const isUrbanpiperAutoReceipt = (locId) => read(urbanpiperAutoReceiptKey(locId)) !== '0';
   const setUrbanpiperAutoReceipt = (locId, on) => { if (locId) write(urbanpiperAutoReceiptKey(locId), on ? '1' : '0'); };
+  const getUrbanpiperDefaultPrep = (locId) => {
+    const n = Math.round(Number(locId ? read(urbanpiperPrepKey(locId)) : null));
+    return Number.isFinite(n) && n > 0 ? n : null;
+  };
+  const setUrbanpiperDefaultPrep = (locId, mins) => {
+    const n = Math.round(Number(mins));
+    if (locId) write(urbanpiperPrepKey(locId), Number.isFinite(n) && n > 0 ? String(n) : '');
+  };
+  // The pause as the Back Office card or the POS control last saw it: { until, platforms } | null.
+  const getUrbanpiperPaused = (locId, nowMs = Date.now()) => {
+    if (!locId) return null;
+    try { return activePause(JSON.parse(read(urbanpiperPausedKey(locId)) || 'null'), nowMs); } catch { return null; }
+  };
+  const setUrbanpiperPaused = (locId, paused) => {
+    if (locId) write(urbanpiperPausedKey(locId), paused ? JSON.stringify({ until: paused.until || null, platforms: paused.platforms || [] }) : '');
+  };
 
   const hubriseConnected = (locId) => { try { return !!hubrise.isConnected(locId); } catch { return false; } };
 
@@ -79,7 +108,18 @@ export function createDeliveryAppPush({ invoke, hubrise, storage, getLocation = 
     const provider = deliveryProvider(order);
     if (provider === 'hubrise') return hubrise.pushStatus(loc, order.ref, action, rest);
     if (provider === 'urbanpiper') {
-      return invoke(URBANPIPER_FUNCTIONS.status, { ops_location_id: loc, ref: order.ref, action, ...rest });
+      // Stage 4: an Accept carries prep_minutes (the order's estimate or the venue's default, plus
+      // the delay pill); delay_minutes rides along so the server can add it when it knows better.
+      const body = { ops_location_id: loc, ref: order.ref, action, ...rest };
+      if (action === 'accept' && body.prep_minutes == null) {
+        const mins = acceptPrepMinutes(order, rest.delay_minutes, getUrbanpiperDefaultPrep(loc));
+        if (mins != null) body.prep_minutes = mins;
+      }
+      return Promise.resolve(invoke(URBANPIPER_FUNCTIONS.status, body)).then((data) => {
+        const sentence = blockedSentence(data);
+        if (sentence && onBlocked) { try { onBlocked(sentence, order, action); } catch { /* never breaks the push */ } }
+        return data;
+      });
     }
     return Promise.resolve(null);
   }
@@ -88,7 +128,7 @@ export function createDeliveryAppPush({ invoke, hubrise, storage, getLocation = 
   function pushStock(locId, changes) {
     return each(locId, (p) => (p === 'hubrise'
       ? hubrise.pushStock(locId, changes)
-      : invoke(URBANPIPER_FUNCTIONS.stock, { ops_location_id: locId, changes })));
+      : invoke(URBANPIPER_FUNCTIONS.stock, { ops_location_id: locId, changes: upStockChanges(changes) })));
   }
 
   /** Full stock resync on every connected pipe. */
@@ -117,5 +157,6 @@ export function createDeliveryAppPush({ invoke, hubrise, storage, getLocation = 
     pushOrderStatus, pushStock, resyncStock, pushMenu,
     isDeliveryAppConnected, connectedProviders, isDeliveryAutoReceipt,
     isUrbanpiperConnected, setUrbanpiperConnected, isUrbanpiperAutoReceipt, setUrbanpiperAutoReceipt,
+    getUrbanpiperDefaultPrep, setUrbanpiperDefaultPrep, getUrbanpiperPaused, setUrbanpiperPaused,
   };
 }

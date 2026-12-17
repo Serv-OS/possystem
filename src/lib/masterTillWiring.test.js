@@ -137,7 +137,8 @@ test('realtime.js: the live order is offered to the gate by the one rule, and th
   // The offer sits inside the same condition as before, and the HubRise receipt follows it.
   // A delivery app order (HubRise or the neutral 'delivery_app') waits for Accept unless it arrived accepted.
   assert.match(REALTIME, /if \(isMaster && !row\.kitchen_routed_at && \(!isDeliveryAppSource\(src\) \|\| hubriseAuto\)\) \{\n(?:\s*\/\/[^\n]*\n)*\s*offerLiveOrder\(queueRowToRouteOrder\(row\)\);\n\s*\/\/ Auto-accepted HubRise order[^\n]*\n\s*if \(hubriseAuto && isDeliveryAutoReceipt\(row, locationId\)\) \{/);
-  assert.ok(REALTIME.includes("const hubriseAuto = isDeliveryAppSource(src) && row.status === 'prep';"));
+  // UrbanPiper Stage 4: an order accepted on the platform's tablet routes too (it arrives 'prep').
+  assert.ok(REALTIME.includes("const hubriseAuto = isDeliveryAppSource(src) && (row.status === 'prep' || isPlatformAccepted(row));"));
   // The read is the same one the boot backfill made.
   const fetchFn = between(REALTIME, 'const fetchUnroutedChannelOrders = async () => {', 'startChannelAutoRouter({');
   assert.ok(fetchFn.includes(".select('ref, type, source, items, customer, sent_at, status, collection_time, is_asap')"));

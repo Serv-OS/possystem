@@ -86,6 +86,80 @@ export const isTipCharge = (ch) =>
 export const channelOrderTypeForTax = (svc) =>
   svc === 'collection' ? 'takeaway' : svc === 'dine-in' || svc === 'eat_in' ? 'dine-in' : 'delivery';
 
+/** The rate id of the tax bucket a delivery app's own added on tax is booked under. */
+export const CHANNEL_ADDED_TAX_RATE_ID = 'channel-added-tax';
+const r2 = (n) => roundVat(Number(n) || 0) ?? 0;   // the one rounding rule (taxRule.js)
+
+/**
+ * 17 Dec 2026 (UrbanPiper, US delivery apps). `addedTax` is the sales tax the platform charged ON TOP
+ * of the prices (customer.addedTax): the order's total includes it. The tax record a check books must
+ * carry exactly that as added on tax (hasExclusiveTax, exclusiveTax), so
+ *   subtotal - discounts + delivery + service + tip + added tax = total
+ * and every report that reads added on tax (salesBreakdown addedTaxShare, refundMath addedOnTaxOf)
+ * reads the money that was taken.
+ *   - no addedTax (every UK order, every HubRise order): the same record back, untouched;
+ *   - our own rules already work out the same added tax (a US venue set up like the platform):
+ *     the same record back, untouched;
+ *   - our rules give another figure (a rate that differs, a venue with no added on rate): the added
+ *     on part is booked at the platform's figure. Our own exclusive buckets are scaled to it (their
+ *     per line figures too, so a part refund still works by line); with none, one bucket named after
+ *     the platform's tax line is added. Inclusive tax is kept as it was. The record notes what our
+ *     rules said (channelAddedTax.ours) so the daily VAT check can name a rate that differs.
+ *   - no tax set up at all (rec null): a record with the platform's tax alone (the money is real;
+ *     booking null would leave it unexplained).
+ * Pure; returns a new object when it changes anything.
+ */
+export function withChannelAddedTax(rec, addedTax, { taxLines = [], goods = 0, lines = 0 } = {}) {
+  const added = r2(addedTax);
+  if (!(added > 0)) return rec;
+  const ours = rec && rec.hasExclusiveTax ? r2(rec.exclusiveTax) : 0;
+  if (rec && rec.hasExclusiveTax && Math.abs(ours - added) < 0.005) return rec;
+  const inclusive = rec ? (Number(rec.totalTax) || 0) - (rec.hasExclusiveTax ? Number(rec.exclusiveTax) || 0 : 0) : 0;
+  const scale = ours > 0 ? added / ours : null;
+  const tl = (Array.isArray(taxLines) ? taxLines : []).filter((t) => Number(t?.amount) > 0);
+  const name = tl.length === 1 && tl[0].name ? String(tl[0].name) : 'Sales tax';
+  const given = tl.length === 1 ? Number(tl[0].rate) : NaN;
+  const rate = Number.isFinite(given) && given > 0 ? (given > 1 ? given / 100 : given) : (goods > 0 ? added / goods : 0);
+  const isExcl = (b) => b?.rate?.type === 'exclusive';
+  const ourBuckets = Array.isArray(rec?.breakdown) ? rec.breakdown : [];
+  let breakdown;
+  if (scale != null && ourBuckets.some(isExcl)) {
+    breakdown = ourBuckets.map((b) => (isExcl(b) ? { ...b, tax: (Number(b.tax) || 0) * scale, gross: (Number(b.net) || 0) + (Number(b.tax) || 0) * scale } : b));
+  } else {
+    breakdown = [
+      ...ourBuckets.filter((b) => !isExcl(b)),
+      {
+        rate: { id: CHANNEL_ADDED_TAX_RATE_ID, name, code: null, rate, type: 'exclusive', appliesTo: ['all'], isDefault: false, active: true, locationId: null },
+        tax: added, net: goods, gross: goods + added, items: lines,
+      },
+    ];
+  }
+  const out = {
+    ...(rec || { subtotal: goods, source: 'channel' }),
+    totalTax: inclusive + added,
+    exclusiveTax: added,
+    hasExclusiveTax: true,
+    total: (rec ? (Number(rec.total) || 0) - (rec.hasExclusiveTax ? Number(rec.exclusiveTax) || 0 : 0) : goods) + added,
+    breakdown,
+    channelAddedTax: { amount: added, ours: rec ? ours : null, lines: tl.map((t) => ({ name: t.name || null, rate: t.rate ?? null, amount: Number(t.amount) })) },
+  };
+  if (scale != null) {
+    if (Array.isArray(rec.lineTaxes)) out.lineTaxes = rec.lineTaxes.map((x) => (Number(x) || 0) * scale);
+    if (rec.serviceTax != null) out.serviceTax = (Number(rec.serviceTax) || 0) * scale;
+    if (rec.deliveryTax != null) out.deliveryTax = (Number(rec.deliveryTax) || 0) * scale;
+  } else {
+    delete out.lineTaxes; delete out.serviceTax; delete out.deliveryTax;
+  }
+  if (rec?.taxV2 && typeof rec.taxV2 === 'object' && Array.isArray(rec.taxV2.lines)) {
+    const exclLines = rec.taxV2.lines.filter((l) => l && l.mode === 'exclusive');
+    const v2lines = scale != null && exclLines.length
+      ? rec.taxV2.lines.map((l) => (l && l.mode === 'exclusive' ? { ...l, amount: (Number(l.amount) || 0) * scale } : l))
+      : [...rec.taxV2.lines.filter((l) => !(l && l.mode === 'exclusive')), { lineId: CHANNEL_ADDED_TAX_RATE_ID, name, jurisdiction: null, mode: 'exclusive', rate, amount: added }];
+    out.taxV2 = { ...rec.taxV2, lines: v2lines, exclusiveTaxTotal: added };
+  }
+  return out;
+}
+
 /**
  * Build the money fields for a channel order's closed check.
  * `order` is the Orders Hub queue entry (items + customer jsonb with decoded
@@ -177,6 +251,14 @@ export function buildChannelCloseFields(order, { menuItems = [], taxRates = [], 
       taxBreakdown = inclusiveTaxOnCharged(taxBreakdown, subtotal, Math.max(0, subtotal - discountTotal));
     } catch { /* conservative: null */ }
   }
+
+  // 17 Dec 2026 (UrbanPiper, US): a delivery app order whose prices exclude sales tax carries the tax
+  // the platform charged on top as customer.addedTax (urbanpiper-map.ts upOrderToQueueRow), and its
+  // total includes it. The check must carry that tax as added on tax, or the total is short of
+  // explanation by exactly that much. UK and HubRise orders never carry addedTax: unchanged.
+  taxBreakdown = withChannelAddedTax(taxBreakdown, order.customer?.addedTax, {
+    taxLines: order.customer?.taxes, goods: Math.max(0, subtotal - discountTotal), lines: items.length,
+  });
 
   // Paid/due — from the decoded channel payments, same rule as the queue decode.
   const payments = order.customer?.payments || [];

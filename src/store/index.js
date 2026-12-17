@@ -74,8 +74,9 @@ import { usableOrderRef, bookingLegsMinor, giftLegsMinor, closerGrandMinor, clos
 import { printService } from '../lib/printer';
 // Delivery app orders (HubRise history and the neutral 'delivery_app' source) share one rule and one
 // push router: the order goes back through the pipe it came in on; stock goes to every connected pipe.
-import { pushOrderStatus, pushStock as deliveryAppPushStock, isDeliveryAppConnected, isDeliveryAutoReceipt } from '../lib/deliveryAppPush';
-import { isDeliveryAppSource, channelCheckId, deliveryAppName } from '../../supabase/functions/_shared/deliveryApp.js';
+import { pushOrderStatus, pushStock as deliveryAppPushStock, isDeliveryAppConnected, isDeliveryAutoReceipt, setDeliveryAppBlockedHandler } from '../lib/deliveryAppPush';
+import { isDeliveryAppSource, channelCheckId, deliveryAppName, deliveryProvider } from '../../supabase/functions/_shared/deliveryApp.js';
+import { blockedSentence } from '../lib/urbanpiperPos.js';
 import { buildChannelCloseFields } from '../lib/channelMoney';
 import { tillLineTaxRefs, tillLineTaxFields, tillLineCat, tillLineCats, tillLineUnitPrice } from '../lib/tillLine';
 import { isSoldAs, notSoldAsWords } from '../lib/soldAs.js';
@@ -10214,11 +10215,19 @@ export const useStore = create((set, get) => ({
     const o = (get().orderQueue || []).find(x => x.ref === ref);
     if (!o) return;
     const locId = getActiveLocationSync();
+    const drop = () => { get().removeFromQueue(o.ref); get().showToast?.(`Rejected ${o.ref}`, 'info'); };
     if (isDeliveryAppSource(o.source)) {
-      pushOrderStatus(o, 'reject', { locationId: locId, reason: 'Rejected by store' }).catch(() => {});
+      const push = pushOrderStatus(o, 'reject', { locationId: locId, reason: 'Rejected by store' });
+      // Stage 4 (UrbanPiper): a platform that takes no reject from the POS answers `blocked`
+      // ("Cancel the order on the Deliveroo tablet."). The sentence is shown (the blocked handler
+      // below) and the order STAYS, so it is never lost while it is still live on the platform.
+      if (deliveryProvider(o) === 'urbanpiper') {
+        Promise.resolve(push).then((r) => { if (!blockedSentence(r)) drop(); }, drop);
+        return;
+      }
+      Promise.resolve(push).catch(() => {});
     }
-    get().removeFromQueue(o.ref);
-    get().showToast?.(`Rejected ${o.ref}`, 'info');
+    drop();
   },
 
   // ── Allergen pending ──────────────────────
@@ -10233,6 +10242,12 @@ export const useStore = create((set, get) => ({
 // (DataSafe's replay of a pending sale, the offline queue's MPOS recovery row, db.js) are judged
 // with this till's rates through the source registered here. The kiosk hands its own.
 setVenueTaxSource(() => venueTaxFromStore(useStore.getState()));
+
+// Stage 4 (UrbanPiper): a status the platform cannot take from the POS comes back as one plain
+// sentence ("Cancel the order on the Deliveroo tablet."). Staff always see it, never silence.
+setDeliveryAppBlockedHandler((sentence) => {
+  useStore.getState().showToast?.(sentence, 'error', 9000);
+});
 // Every repair and every refusal is told to staff (toast) and kept in the activity feed, so a sale
 // whose VAT had to be filled in, or that is waiting for the rates, is never silent.
 onSaleVatEvent((ev) => {
