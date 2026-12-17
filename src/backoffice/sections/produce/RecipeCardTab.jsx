@@ -80,7 +80,7 @@ export default function RecipeCardTab({ detail, focusSiteId = null, onSteps = nu
 
               <div style={{ marginTop: 12 }}>
                 <div style={ui.label}>Steps</div>
-                {card?.restricted && !steps.length ? <div style={ui.sub}>The method of a restricted recipe is not shown at this site.</div>
+                {card?.restricted && !steps.length ? <div style={ui.sub}>The steps are kept by the kitchen that makes this.</div>
                   : steps.length === 0 ? <div style={ui.sub}>No steps written yet.{onSteps && <Btn small kind="link" onClick={onSteps}>Write the steps</Btn>}</div> : (
                     <div style={{ display: 'grid', gap: 14, justifyItems: 'start' }}>
                       <RecipeStepsList steps={steps} size={17} />

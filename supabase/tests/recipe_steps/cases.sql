@@ -27,10 +27,14 @@ begin
   perform pg_temp.ok('A6 nothing typed is no steps', stock_co__steps_of_text(E'  \n ') is null and stock_co__steps_of_text(null) is null);
   s := stock_co__steps_clean(jsonb_build_array(jsonb_build_object('kind','heading','text','Prep:'), jsonb_build_object('text',E'Dice\n\nsmall'), jsonb_build_object('text','','media',jsonb_build_object('path',pic)), jsonb_build_object('text','  ')), org);
   perform pg_temp.ok('A7 tidied: heading loses its colon, an empty step goes, a picture alone stays', jsonb_array_length(s) = 3 and s -> 0 ->> 'text' = 'Prep' and s -> 1 ->> 'text' = E'Dice\nsmall' and s -> 2 -> 'media' ->> 'type' = 'image', s::text);
-  perform pg_temp.ok('A8 the words: headings are not numbered', stock_co__steps_text(s) = E'Prep:\n\n1. Dice\nsmall\n\n2. See the picture.', stock_co__steps_text(s));
+  perform pg_temp.ok('A8 the words: headings are not numbered', stock_co__steps_text(s) = E'Prep:\n\n1. Dice\n     small\n\n2. See the picture.', stock_co__steps_text(s));
   perform pg_temp.ok('A9 read back it is the same steps, picture kept',
     (select jsonb_agg(e - 'id') from jsonb_array_elements(stock_co__steps_keep_media(stock_co__steps_of_text(stock_co__steps_text(s)), s)) e) = (select jsonb_agg(e - 'id') from jsonb_array_elements(s) e));
   perform pg_temp.ok('A10 two steps with one id get their own', (select count(distinct e ->> 'id') from jsonb_array_elements(stock_co__steps_clean('[{"id":"same1","text":"a"},{"id":"same1","text":"b"}]', org)) e) = 2);
+
+  s := stock_co__steps_clean('[{"id":"list1","text":"Weigh:\n1. flour\n2. sugar"},{"id":"list2","text":"Mix"}]', org);
+  perform pg_temp.ok('A11 a list inside a step stays inside it', stock_co__steps_keep_media(stock_co__steps_of_text(stock_co__steps_text(s)), s) = s, stock_co__steps_text(s));
+  perform pg_temp.ok('A12 a very long method typed as text still reads', jsonb_array_length(stock_co__steps_clean(stock_co__steps_of_text((select string_agg('line ' || g, E'\n') from generate_series(1, 150) g) ), org)) = 150 and length(stock_co__steps_clean(stock_co__steps_of_text(repeat('word ', 600)), org) -> 0 ->> 'text') > 2000);
 
   -- B. the method typed before the file became steps
   perform pg_temp.ok('B1 the typed method is steps now, its words untouched', (select jsonb_array_length(steps) = 2 and method = E'Pull a double shot\nSteam the milk' from stock_co_recipes where id = latte));
@@ -47,7 +51,8 @@ begin
   perform pg_temp.ok('C5 somebody saved first: said so, nothing lost', not (j ->> 'ok')::boolean and j ->> 'error' like '%saved this first%' and (select jsonb_array_length(steps) from stock_co_recipes where id = latte) = 3, j::text);
   perform pg_temp.ok('C6 the read gives the steps', stock_recipe_detail(latte) -> 'recipe' -> 'steps' = k -> 'steps');
   j := stock_recipe_card(provo, null, latte);
-  perform pg_temp.ok('C7 the card: steps with headings and pictures, the method plain words', j -> 'steps' = k -> 'steps' and j -> 'method' = '["Pull a double shot","Steam the milk"]', j::text);
+  perform pg_temp.ok('C7 the card: steps with headings and pictures, the method plain words', j -> 'steps' = k -> 'steps' and j -> 'method' = '["Make:","Pull a double shot","Steam the milk"]', j::text);
+  perform pg_temp.ok('C7b the card says what the recipe makes, and each line''s Usable %', j ? 'yield_qty' and j ? 'yield_unit' and j -> 'build' -> 0 ? 'usable_pct', j::text);
   perform pg_temp.ok('C8 the change list says what changed', (select count(*) from stock_change_log where entity_id = latte and field in ('method','step_pictures') and source = 'save') = 2);
   perform pg_temp.ok('C9 another company''s picture is refused', pg_temp.refused(format($q$select stock_save_recipe_steps(%L, '[{"text":"a","media":{"path":"0b000000-0000-4000-8000-0000000000b5/11111111-1111-4111-8111-111111111111.jpg"}}]', %s)$q$, latte, v + 1)) like '%not one of this company%');
   perform pg_temp.ok('C10 so is a path that climbs out', pg_temp.refused(format($q$select stock_save_recipe_steps(%L, '[{"text":"a","media":{"path":"%s/../x.jpg"}}]', %s)$q$, latte, org, v + 1)) like '%not one of this company%');
@@ -64,6 +69,10 @@ begin
   perform pg_temp.ok('D2 a step reworded keeps its picture', s -> 1 ->> 'text' = 'Pull a triple shot' and s -> 1 -> 'media' ->> 'path' = pic, s::text);
   k := s;
   j := stock_save_recipe(jsonb_build_object('id', latte, 'wastage_pct', 1), null, (j ->> 'row_version')::integer);
+  j := stock_save_recipe(jsonb_build_object('id', latte, 'method', E'Make:\n\n1. Grind the beans\n\n2. Pull a long triple shot\n\n3. Warm the cup\n\n4. Steam the milk'), null, (j ->> 'row_version')::integer);
+  select steps into s from stock_co_recipes where id = latte;
+  perform pg_temp.ok('D2b one step reworded and another added in the same save: the picture goes with its own words', s -> 2 -> 'media' ->> 'path' = pic and not (s -> 1 ? 'media') and s -> 4 -> 'media' ->> 'path' = vid, s::text);
+  k := s;
   perform pg_temp.ok('D3 a save of something else leaves the steps alone', (select steps from stock_co_recipes where id = latte) = k);
   j := stock_save_recipe(jsonb_build_object('id', latte, 'method', ''), null, (j ->> 'row_version')::integer);
   perform pg_temp.ok('D4 the method emptied: no steps', (select steps is null from stock_co_recipes where id = latte));
@@ -74,6 +83,12 @@ begin
   k := stock_save_recipe_steps(soup, s, v);
   j := stock_co__make_size(soup, 'Large', 2, jsonb_build_object('uid', own, 'name', 'Owner'));
   perform pg_temp.ok('E1 Make sizes: the copy has the steps and pictures', (select steps -> 0 -> 'media' ->> 'path' = pic and jsonb_array_length(steps) = 2 and method = E'1. Sweat the onion\n\n2. Blend' from stock_co_recipes where id = (j ->> 'id')::uuid), j::text);
+
+  -- an ingredient made here: the dish's card says its recipe and how many times it this line takes
+  j := stock_recipe_card(provo, null, '562bdf99-f4ff-4f40-a1c4-eac102224f11');
+  perform pg_temp.ok('E2 a soup bowl knows the soup''s own steps, and how much of a batch it takes',
+    (select (b ->> 'recipe_id')::uuid = soup and (b ->> 'recipe_times')::numeric > 0 and (b ->> 'recipe_times')::numeric < 1 from jsonb_array_elements(j -> 'build') b where b ->> 'recipe_id' is not null limit 1), j ->> 'build');
+  perform pg_temp.ok('E3 two sites'' steps are compared without their ids', stock_co__steps_plain('[{"id":"a","kind":"step","text":"x"}]') = stock_co__steps_plain('[{"id":"b","kind":"step","text":"x"}]') and stock_co__steps_plain(null) is null);
 
   -- F. who may
   perform pg_temp.as_login(m1);

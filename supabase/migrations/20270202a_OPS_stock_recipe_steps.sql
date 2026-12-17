@@ -14,8 +14,8 @@
 --     method carries on. Methods typed before become steps now. No typed word is changed.
 --  2. stock_save_recipe_steps: the Steps page's Save. Same rights as the method has today.
 --  3. A private place for photos and videos (recipe-media, 50 MB a file), and stock_recipe_media_path.
---  4. The recipe card (which also says each line's Usable %) and the recipe read carry the steps; Make sizes, a site's own copy and Kitchen only
---     keep them. Five functions, each built from its live text (md5 checked).
+--  4. The recipe card (which also says each line's Usable %, its Yield, and the recipe of an ingredient made here) and the recipe read carry the steps; Make sizes, a site's own copy, Kitchen only
+--     and linking two sites keep them. Six functions, each built from its live text (md5 checked).
 --
 -- Safe with the app that is live now. No amount, cost or stock figure changes.
 -- Rollback: 20270202a_OPS_stock_recipe_steps_ROLLBACK.sql. ASCII only.
@@ -23,11 +23,12 @@
 do $guard$
 declare v text;
 begin
+  perform set_config('lock_timeout', '10s', true);   -- a busy table: this stops and changes nothing, run it again
   if to_regclass('public.user_locations') is null or to_regclass('public.billing_state') is not null then
     raise exception 'This migration must be run against the OPS DB (tbetcegmszzotrwdtqhi). This is not it, nothing was changed.';
   end if;
   select md5(p.prosrc) into v from pg_proc p where p.oid = to_regprocedure('public.stock_recipe_card(uuid,text,uuid)');
-  if v is null or v not in ('a5aced21d231ff81261c240c7783a82f', 'bcf78ab070f2c3d11f65b0c9905592a3') then
+  if v is null or v not in ('a5aced21d231ff81261c240c7783a82f', '425cc200eef4622d67ce536ccf187802') then
     raise exception 'stock_recipe_card is not the version this file was written from. Nothing was changed: tell Claude.';
   end if;
   select md5(p.prosrc) into v from pg_proc p where p.oid = to_regprocedure('public.stock_recipe_detail(uuid)');
@@ -46,6 +47,10 @@ begin
   if v is null or v not in ('40dee5ee915af625ceb9e8bb7ac765f5', '1e4cdb67e29552f9df93017165f03341') then
     raise exception 'stock_co__mirror_recipe is not the version this file was written from. Nothing was changed: tell Claude.';
   end if;
+  select md5(p.prosrc) into v from pg_proc p where p.oid = to_regprocedure('public.stock_co__link(uuid,uuid,uuid)');
+  if v is null or v not in ('bc393cb8168ebf9a189cd82751f5a29c', 'e1e9845224d3e22d9b4609a77373d48a') then
+    raise exception 'stock_co__link is not the version this file was written from. Nothing was changed: tell Claude.';
+  end if;
 end
 $guard$;
 
@@ -54,7 +59,9 @@ alter table public.stock_co_recipes add column if not exists steps jsonb;
 alter table public.stock_co_recipe_secrets add column if not exists steps jsonb;
 
 -- A method typed as text, read as steps: a blank line or a numbered line starts a new one; text with neither
--- is one step a line. A short line on its own that ends in a colon is a section heading.
+-- is one step a line. A short line on its own that ends in a colon is a section heading. Lines set in by 5
+-- spaces belong to the step above (stock_co__steps_text writes them so): a list inside a step stays inside it.
+-- It never refuses: a method typed as text, however long, always reads.
 create or replace function public.stock_co__steps_of_text(p_text text)
 returns jsonb
 language plpgsql
@@ -63,7 +70,7 @@ set search_path = public, pg_temp
 as $fn$
 declare
   v_t text := btrim(replace(replace(coalesce(p_text, ''), E'\r\n', E'\n'), E'\r', E'\n'), E' \t\n');
-  v_split text := '\n[ \t]*\n\s*|\n(?=[ \t]*[0-9]+[.)]\s)';
+  v_split text := '\n[ \t]*\n\s*|\n(?=[ \t]{0,4}[0-9]+[.)]\s)';
   v_out jsonb := '[]'::jsonb;
   x text;
   v_num boolean;
@@ -71,12 +78,12 @@ begin
   if v_t = '' then
     return null;
   end if;
-  if v_t !~ '\n[ \t]*\n' and v_t !~ '(^|\n)[ \t]*[0-9]+[.)]\s' then
+  if v_t !~ '\n[ \t]*\n' and v_t !~ '(^|\n)[ \t]{0,4}[0-9]+[.)]\s' then
     v_split := '\n';
   end if;
   for x in select btrim(p.s, E' \t\n') from regexp_split_to_table(v_t, v_split) with ordinality p(s, o) order by p.o loop
     v_num := x ~ '^[0-9]+[.)]\s';
-    x := btrim(regexp_replace(x, '^[0-9]+[.)]\s+', ''), E' \t\n');
+    x := btrim(regexp_replace(regexp_replace(x, '^[0-9]+[.)]\s+', ''), '\n[ \t]+', E'\n', 'g'), E' \t\n');
     continue when x = '' or x ~ '^[0-9]+[.)]$';
     if not v_num and x ~ ':$' and length(x) between 2 and 81 and position(E'\n' in x) = 0 then
       v_out := v_out || jsonb_build_array(jsonb_build_object('kind', 'heading', 'text', btrim(left(x, -1))));
@@ -91,7 +98,8 @@ $fn$;
 -- Steps checked and tidied: the only shape that is ever kept. Each is
 --   { id, kind: step | heading, text, media?: { path, type: image | video } }
 -- A picture must sit in this company's own folder. Anything empty is left out. Null when nothing is left.
-create or replace function public.stock_co__steps_clean(p_steps jsonb, p_org uuid)
+-- p_limits: the limits of the Steps page (its own save). A long method that came as text is never refused.
+create or replace function public.stock_co__steps_clean(p_steps jsonb, p_org uuid, p_limits boolean default false)
 returns jsonb
 language plpgsql
 volatile
@@ -113,7 +121,7 @@ begin
   if jsonb_typeof(p_steps) <> 'array' then
     raise exception 'The steps must be a list.' using errcode = '22023';
   end if;
-  if jsonb_array_length(p_steps) > 100 then
+  if p_limits and jsonb_array_length(p_steps) > 100 then
     raise exception 'A recipe can have up to 100 steps.' using errcode = '22023';
   end if;
   for e in select s.value from jsonb_array_elements(p_steps) with ordinality s(value, o) order by s.o loop
@@ -125,11 +133,11 @@ begin
     v_media := null;
     if v_kind = 'heading' then
       v_text := btrim(regexp_replace(regexp_replace(v_text, '\s+', ' ', 'g'), '\s*:+$', ''));
-      if length(v_text) > 80 then
+      if p_limits and length(v_text) > 80 then
         raise exception 'A heading can be up to 80 letters.' using errcode = '22023';
       end if;
     else
-      if length(v_text) > 2000 then
+      if p_limits and length(v_text) > 2000 then
         raise exception 'A step can be up to 2,000 letters. Make it two steps.' using errcode = '22023';
       end if;
       if jsonb_typeof(e -> 'media') = 'object' then
@@ -160,7 +168,7 @@ language sql
 immutable
 set search_path = public, pg_temp
 as $fn$
-  select nullif(string_agg(case when s.kind = 'heading' then s.words || ':' else s.n::text || '. ' || s.words end, E'\n\n' order by s.o), '')
+  select nullif(string_agg(case when s.kind = 'heading' then s.words || ':' else s.n::text || '. ' || replace(s.words, E'\n', E'\n     ') end, E'\n\n' order by s.o), '')
     from (select e.o, e.value ->> 'kind' as kind,
                  coalesce(nullif(e.value ->> 'text', ''), 'See the picture.') as words,
                  count(*) filter (where e.value ->> 'kind' <> 'heading') over (order by e.o) as n
@@ -170,33 +178,63 @@ $fn$;
 -- The method typed or imported as text after steps were built: the words change, and a step keeps its picture.
 create or replace function public.stock_co__steps_keep_media(p_new jsonb, p_old jsonb)
 returns jsonb
+language plpgsql
+immutable
+set search_path = public, pg_temp
+as $fn$
+declare
+  v_new jsonb[] := array(select e.value from jsonb_array_elements(coalesce(p_new, '[]'::jsonb)) with ordinality e(value, o) order by e.o);
+  v_old jsonb[] := array(select e.value from jsonb_array_elements(coalesce(p_old, '[]'::jsonb)) with ordinality e(value, o) order by e.o);
+  v_from integer[] := array_fill(null::integer, array[greatest(cardinality(v_new), 1)]);
+  v_used boolean[] := array_fill(false, array[greatest(cardinality(v_old), 1)]);
+  v_best integer;
+  i integer;
+  j integer;
+begin
+  if cardinality(v_new) = 0 then
+    return null;
+  end if;
+  -- the same words first, in order
+  for i in 1 .. cardinality(v_new) loop
+    for j in 1 .. cardinality(v_old) loop
+      if not v_used[j] and v_old[j] ->> 'kind' = v_new[i] ->> 'kind'
+         and coalesce(nullif(v_old[j] ->> 'text', ''), 'See the picture.') = v_new[i] ->> 'text' then
+        v_from[i] := j; v_used[j] := true; exit;
+      end if;
+    end loop;
+  end loop;
+  -- then a step whose words changed: the one left over that shares the most words with it, else the one in its place
+  for j in 1 .. cardinality(v_old) loop
+    continue when v_used[j];
+    select n.i into v_best
+      from generate_subscripts(v_new, 1) n(i)
+      cross join lateral (select count(*) as shared from regexp_split_to_table(lower(v_old[j] ->> 'text'), '[^a-z0-9]+') w
+                           where length(w) > 2 and w = any (regexp_split_to_array(lower(v_new[n.i] ->> 'text'), '[^a-z0-9]+'))) c
+     where v_from[n.i] is null and v_new[n.i] ->> 'kind' = v_old[j] ->> 'kind'
+       and (c.shared > 0 or (n.i = j and cardinality(v_new) = cardinality(v_old)))
+     order by c.shared desc, abs(n.i - j), n.i limit 1;
+    if v_best is not null then
+      v_from[v_best] := j; v_used[j] := true;
+    end if;
+  end loop;
+  return (select jsonb_agg(v_new[n.i]
+                   || case when v_from[n.i] is null then '{}'::jsonb
+                           else jsonb_strip_nulls(jsonb_build_object('id', v_old[v_from[n.i]] -> 'id', 'media', v_old[v_from[n.i]] -> 'media')) end
+                   || case when v_from[n.i] is not null and v_old[v_from[n.i]] ->> 'text' = '' and v_new[n.i] ->> 'text' = 'See the picture.'
+                           then '{"text":""}'::jsonb else '{}'::jsonb end order by n.i)
+            from generate_subscripts(v_new, 1) n(i));
+end
+$fn$;
+
+-- Steps without their ids: what two recipes are compared by when two sites are linked.
+create or replace function public.stock_co__steps_plain(p_steps jsonb)
+returns jsonb
 language sql
 immutable
 set search_path = public, pg_temp
 as $fn$
-  with n as (
-    select e.o, e.value as v from jsonb_array_elements(coalesce(p_new, '[]'::jsonb)) with ordinality e(value, o)
-  ), w as (
-    select e.o, e.value as v, coalesce(nullif(e.value ->> 'text', ''), 'See the picture.') as words,
-           row_number() over (partition by e.value ->> 'kind', coalesce(nullif(e.value ->> 'text', ''), 'See the picture.') order by e.o) as r
-      from jsonb_array_elements(coalesce(p_old, '[]'::jsonb)) with ordinality e(value, o)
-  ), m as (
-    select n.o, n.v, row_number() over (partition by n.v ->> 'kind', n.v ->> 'text' order by n.o) as r from n
-  )
-  select nullif(coalesce(jsonb_agg(
-           case when x.v is null then m.v
-                else (m.v || jsonb_strip_nulls(jsonb_build_object('id', x.v -> 'id', 'media', case when m.v ->> 'kind' = 'step' then x.v -> 'media' end)))
-                     || case when x.v ->> 'text' = '' and m.v ->> 'text' = 'See the picture.' then '{"text":""}'::jsonb else '{}'::jsonb end
-           end order by m.o), '[]'::jsonb), '[]'::jsonb)
-    from m
-    left join lateral (
-      select w.v from w
-       where (w.v ->> 'kind' = m.v ->> 'kind' and w.words = m.v ->> 'text' and w.r = m.r)
-          or (w.o = m.o and w.v ->> 'kind' = m.v ->> 'kind'
-              and (select count(*) from n) = (select count(*) from w)
-              and not exists (select 1 from w w2 where w2.v ->> 'kind' = m.v ->> 'kind' and w2.words = m.v ->> 'text' and w2.r = m.r)
-              and not exists (select 1 from m m2 where m2.v ->> 'kind' = w.v ->> 'kind' and m2.v ->> 'text' = w.words and m2.r = w.r))
-       order by (w.words = m.v ->> 'text') desc limit 1) x on true
+  select jsonb_agg(e.value - 'id' order by e.o)
+    from jsonb_array_elements(case when jsonb_typeof(p_steps) = 'array' then p_steps else '[]'::jsonb end) with ordinality e(value, o)
 $fn$;
 
 -- One recipe, one set of words: save steps and the method follows; save a method and the steps follow.
@@ -308,7 +346,7 @@ begin
     if p_version is distinct from v_sec.row_version then
       return public.stock_co__conflict(v_org, array['recipe_secret'], v_id, v_sec.row_version, v_loc, v_sec.updated_at);
     end if;
-    v_steps := public.stock_co__steps_clean(p_steps, v_org);
+    v_steps := public.stock_co__steps_clean(p_steps, v_org, true);
     if v_steps is distinct from v_sec.steps then
       update stock_co_recipe_secrets s
          set steps = v_steps, row_version = s.row_version + 1, updated_by = (v_g ->> 'uid')::uuid, updated_by_name = v_g ->> 'name', updated_at = now()
@@ -325,7 +363,7 @@ begin
   if p_version is distinct from v_old.row_version then
     return public.stock_co__conflict(v_org, array['recipe'], v_id, v_old.row_version, v_loc, v_old.updated_at);
   end if;
-  v_steps := public.stock_co__steps_clean(p_steps, v_org);
+  v_steps := public.stock_co__steps_clean(p_steps, v_org, true);
   if v_steps is distinct from v_old.steps then
     update stock_co_recipes r
        set steps = v_steps, row_version = r.row_version + 1, updated_at = now(), updated_by = (v_g ->> 'uid')::uuid
@@ -375,7 +413,7 @@ begin
 end
 $fn$;
 
--- 4. the five functions that read or copy a method ---------------------------------------------------------
+-- 4. the six functions that read or copy a method ---------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.stock_recipe_card(p_loc uuid, p_menu_item_id text DEFAULT NULL::text, p_recipe uuid DEFAULT NULL::uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -437,20 +475,31 @@ begin
                           when v_r.portion_weight_g is not null then trim_scale(round(v_r.portion_weight_g, 1))::text || ' g'
                           when v_r.kind = 'dish' and coalesce(v_r.yield_qty, 1) = 1 and coalesce(v_r.yield_unit, 'each') = 'each' then '1 plate'
                           else trim_scale(round(coalesce(v_r.yield_qty, 1), 3))::text || ' ' || coalesce(nullif(v_r.yield_unit, ''), 'each') end,
+    'yield_qty', v_r.yield_qty, 'yield_unit', v_r.yield_unit,
     'portions', case when v_r.kind = 'dish' then public.stock_recipe_portions(v_r.yield_qty, v_r.yield_unit) end,
     'build', coalesce((select jsonb_agg(jsonb_build_object('qty', trim_scale(l.qty),
                                                            'unit', case when l.unit = '@' then (select pk.name from stock_co_packs pk where pk.id = l.pack_id) else l.unit end,
                                                            'name', i.name,
                                                            -- what is left after trim: the kitchen screen weighs out the amount before it
-                                                           'usable_pct', l.usable_pct) order by l.sort_order, l.id)
+                                                           'usable_pct', l.usable_pct,
+                                                           -- an ingredient made here: its recipe, and how many times it this line takes
+                                                           'recipe_id', mr.id, 'recipe_times', case when mr.base > 0 then round(l.base_qty / mr.base, 6) end) order by l.sort_order, l.id)
                          from stock_co_recipe_lines l left join stock_co_items i on i.id = l.component_item_id
+                         left join lateral (
+                           select x.id, public.stock_qty_to_base(x.yield_qty, x.yield_unit, si.site_item_id) as base
+                             from stock_co_recipes x
+                             join stock_co_recipe_sites xs on xs.recipe_id = x.id and xs.location_id = p_loc and xs.on_here
+                             left join stock_co_item_sites si on si.item_id = x.output_item_id and si.location_id = p_loc
+                            where x.output_item_id = l.component_item_id and x.kind in ('batch', 'prep') and x.archived_at is null and x.id <> v_r.id
+                            order by x.id limit 1) mr on true
                         where l.recipe_id = v_r.id), '[]'::jsonb),
     -- 20270202a: the steps (headings, photos and videos), and the method as the plain list of their words.
     -- A kitchen only recipe's steps come from the secrets, at its kitchen only.
     'steps', coalesce(v_steps, '[]'::jsonb),
-    'method', coalesce((select jsonb_agg(coalesce(nullif(x.value ->> 'text', ''), 'See the picture.') order by x.o)
+    'method', coalesce((select jsonb_agg(coalesce(nullif(x.value ->> 'text', ''), 'See the picture.')
+                                          || case when x.value ->> 'kind' = 'heading' then ':' else '' end order by x.o)
                           from jsonb_array_elements(coalesce(v_steps, '[]'::jsonb)) with ordinality x(value, o)
-                         where x.value ->> 'kind' <> 'heading'), '[]'::jsonb),
+                       ), '[]'::jsonb),
     'allergens', to_jsonb(coalesce(v_fx.allergens, f.allergens, '{}'::text[])),
     'may_contain', to_jsonb(coalesce(v_fx.may_contain, f.may_contain, '{}'::text[])),
     'kcal', coalesce(v_fx.kcal, f.kcal),
@@ -833,9 +882,364 @@ begin
 end
 $fn$;
 
+create or replace function public.stock_co__link(p_org uuid, p_keep_location uuid, p_link_location uuid)
+returns jsonb
+language plpgsql
+volatile
+security definer
+set search_path = public, pg_temp
+as $fn$
+declare
+  v_keep_name text;
+  v_link_name text;
+  v_ik uuid[]; v_il uuid[];                         -- item pairs: kept company id, spare company id
+  v_sk uuid[]; v_sl uuid[];                         -- supplier pairs
+  v_pk uuid[]; v_pl uuid[]; v_price numeric[];      -- supplier item pairs, link site price when it differs
+  v_lonely uuid[];                                  -- paired items with a supplier pack that found no pair
+  v_rk uuid[]; v_rl uuid[]; v_rsame boolean[];      -- recipe pairs, identical or not
+  v_merged integer := 0;
+  v_differ integer := 0;
+  v_link_only integer := 0;
+  v_packs integer := 0;
+  v_bridges integer := 0;
+  v_loc record;
+  v_plan jsonb;
+begin
+  select l.name into v_keep_name from locations l where l.id = p_keep_location and l.org_id = p_org;
+  select l.name into v_link_name from locations l where l.id = p_link_location and l.org_id = p_org;
+  if v_keep_name is null or v_link_name is null or p_keep_location = p_link_location then
+    raise exception 'Linking stopped: both sites must be different sites of that company. Nothing was changed.' using errcode = '22023';
+  end if;
+  perform set_config('servos.stock_co_write', txid_current()::text, true);
+
+  -- -- which rows pair (worked out on the rows as the backfill left them) ------
+  with k as (
+    select t.company_ref as cid, t.name, t.base_unit
+      from inventory_items t
+     where t.location_id = p_keep_location and t.archived_at is null and t.company_ref is not null
+  ), l as (
+    select t.company_ref as cid, t.name, t.base_unit, t.id as site_id
+      from inventory_items t
+     where t.location_id = p_link_location and t.archived_at is null and t.company_ref is not null
+  ), m as (
+    select k.cid as keep_cid, l.cid as link_cid, l.site_id,
+           count(*) over (partition by k.cid) as choices, count(*) over (partition by l.cid) as venue_choices
+      from k join l on l.name = k.name and l.base_unit = k.base_unit
+  )
+  select coalesce(array_agg(m.keep_cid order by m.keep_cid), '{}'), coalesce(array_agg(m.link_cid order by m.keep_cid), '{}')
+    into v_ik, v_il
+    from m
+    join stock_co_items kc on kc.id = m.keep_cid and kc.org_id = p_org
+    join stock_co_items lc on lc.id = m.link_cid and lc.org_id = p_org
+   where m.choices = 1 and m.venue_choices = 1 and m.keep_cid <> m.link_cid
+     and kc.local_location_id is null and lc.local_location_id is null
+     and (kc.name, kc.base_unit, kc.category, kc.accounting_group, kc.type, kc.allergens, kc.sku, kc.barcode, kc.shelf_life_days,
+          kc.returns_to_shelf, kc.purchase_vat_rate, kc.notes, kc.archived_at)
+         is not distinct from
+         (lc.name, lc.base_unit, lc.category, lc.accounting_group, lc.type, lc.allergens, lc.sku, lc.barcode, lc.shelf_life_days,
+          lc.returns_to_shelf, lc.purchase_vat_rate, lc.notes, lc.archived_at)
+     and not exists (select 1 from stock_co_item_sites s where s.item_id = m.keep_cid and s.location_id <> p_keep_location)
+     and not exists (select 1 from stock_co_item_sites s where s.item_id = m.link_cid and s.location_id <> p_link_location)
+     and not exists (select 1 from item_packaging_formats f where f.inventory_item_id = m.site_id)
+     and not exists (select 1 from inventory_item_conversions c where c.inventory_item_id = m.site_id)
+     and not exists (select 1 from stock_co_packs p where p.item_id = m.link_cid)
+     and not exists (select 1 from stock_co_bridges b where b.item_id = m.link_cid);
+
+  with k as (
+    select t.company_ref as cid, t.name from suppliers t
+     where t.location_id = p_keep_location and t.archived_at is null and t.company_ref is not null
+  ), l as (
+    select t.company_ref as cid, t.name from suppliers t
+     where t.location_id = p_link_location and t.archived_at is null and t.company_ref is not null
+  ), m as (
+    select k.cid as keep_cid, l.cid as link_cid,
+           count(*) over (partition by k.cid) as choices, count(*) over (partition by l.cid) as venue_choices
+      from k join l on l.name = k.name
+  )
+  select coalesce(array_agg(m.keep_cid order by m.keep_cid), '{}'), coalesce(array_agg(m.link_cid order by m.keep_cid), '{}')
+    into v_sk, v_sl
+    from m
+    join stock_co_suppliers kc on kc.id = m.keep_cid and kc.org_id = p_org
+    join stock_co_suppliers lc on lc.id = m.link_cid and lc.org_id = p_org
+   where m.choices = 1 and m.venue_choices = 1 and m.keep_cid <> m.link_cid
+     and kc.local_location_id is null and lc.local_location_id is null
+     and (kc.name, kc.contact_name, kc.phone, kc.email, kc.payment_terms_days, kc.min_order_value, kc.notes, kc.archived_at)
+         is not distinct from
+         (lc.name, lc.contact_name, lc.phone, lc.email, lc.payment_terms_days, lc.min_order_value, lc.notes, lc.archived_at)
+     and not exists (select 1 from stock_co_supplier_sites s where s.supplier_id = m.keep_cid and s.location_id <> p_keep_location)
+     and not exists (select 1 from stock_co_supplier_sites s where s.supplier_id = m.link_cid and s.location_id <> p_link_location);
+
+  -- A company supplier pack is on at every site that has both its item and its supplier, so a live
+  -- supplier pack of a paired item from a paired supplier that finds no pair on the other side would
+  -- be planned as a new row there. Such an item stays two company items (its supplier stays shared),
+  -- and the supplier packs are paired again without it. Two rounds at most: taking an item out never
+  -- leaves another item's supplier pack without its pair.
+  loop
+    with ip as (
+      select * from unnest(v_ik, v_il) as x(keep_cid, link_cid)
+    ), sp as (
+      select * from unnest(v_sk, v_sl) as x(keep_cid, link_cid)
+    ), m as (
+      select kc.id as keep_cid, lc.id as link_cid, kc.pack_price as keep_price, lc.pack_price as link_price,
+             count(*) over (partition by kc.id) as choices, count(*) over (partition by lc.id) as venue_choices
+        from stock_co_supplier_items lc
+        join ip on ip.link_cid = lc.item_id
+        join sp on sp.link_cid = lc.supplier_id
+        join stock_co_supplier_items kc on kc.item_id = ip.keep_cid and kc.supplier_id = sp.keep_cid and kc.org_id = p_org
+                                       and kc.pack_qty = lc.pack_qty and kc.inner_qty = lc.inner_qty and kc.inner_unit = lc.inner_unit
+                                       and kc.sku is not distinct from lc.sku
+       where lc.org_id = p_org and lc.archived_at is null and kc.archived_at is null
+    )
+    select coalesce(array_agg(m.keep_cid order by m.keep_cid), '{}'), coalesce(array_agg(m.link_cid order by m.keep_cid), '{}'),
+           coalesce(array_agg(case when m.link_price is distinct from m.keep_price then m.link_price end order by m.keep_cid), '{}')
+      into v_pk, v_pl, v_price
+      from m
+      join stock_co_supplier_items kc on kc.id = m.keep_cid
+      join stock_co_supplier_items lc on lc.id = m.link_cid
+     where m.choices = 1 and m.venue_choices = 1 and m.keep_cid <> m.link_cid
+       and (kc.pack_description, kc.price_includes_tax, kc.purchase_vat_rate, kc.currency)
+           is not distinct from (lc.pack_description, lc.price_includes_tax, lc.purchase_vat_rate, lc.currency)
+       and not exists (select 1 from stock_co_supplier_item_sites s where s.supplier_item_id = m.keep_cid and s.location_id <> p_keep_location)
+       and not exists (select 1 from stock_co_supplier_item_sites s where s.supplier_item_id = m.link_cid and s.location_id <> p_link_location);
+
+    select coalesce(array_agg(p.keep_cid), '{}') into v_lonely
+      from unnest(v_ik, v_il) as p(keep_cid, link_cid)
+     where exists (select 1 from stock_co_supplier_items si
+                    where si.org_id = p_org and si.archived_at is null
+                      and ((si.item_id = p.keep_cid and si.supplier_id = any (v_sk))
+                           or (si.item_id = p.link_cid and si.supplier_id = any (v_sl)))
+                      and not (si.id = any (v_pk) or si.id = any (v_pl)));
+    exit when cardinality(v_lonely) = 0;
+    select coalesce(array_agg(p.keep_cid order by p.keep_cid), '{}'), coalesce(array_agg(p.link_cid order by p.keep_cid), '{}')
+      into v_ik, v_il
+      from unnest(v_ik, v_il) as p(keep_cid, link_cid)
+     where not (p.keep_cid = any (v_lonely));
+  end loop;
+
+  -- -- items: the link site rows join the kept company items ---------------------
+  update stock_co_item_sites s
+     set item_id = p.keep_cid, updated_at = now()
+    from unnest(v_ik, v_il) as p(keep_cid, link_cid)
+   where s.item_id = p.link_cid and s.location_id = p_link_location;
+  update inventory_items t
+     set company_ref = p.keep_cid
+    from unnest(v_ik, v_il) as p(keep_cid, link_cid)
+   where t.location_id = p_link_location and t.company_ref = p.link_cid;
+  update stock_co_supplier_items c
+     set item_id = p.keep_cid, updated_at = now()
+    from unnest(v_ik, v_il) as p(keep_cid, link_cid)
+   where c.item_id = p.link_cid;
+  update stock_co_recipes c
+     set output_item_id = p.keep_cid, updated_at = now()
+    from unnest(v_ik, v_il) as p(keep_cid, link_cid)
+   where c.output_item_id = p.link_cid;
+  update stock_co_recipe_lines c
+     set component_item_id = p.keep_cid
+    from unnest(v_ik, v_il) as p(keep_cid, link_cid)
+   where c.component_item_id = p.link_cid;
+  insert into stock_change_log (org_id, location_id, entity, entity_id, field, before, after, who, who_name, source)
+  select p_org, p_link_location, 'item', p.keep_cid, 'company_ref',
+         jsonb_build_object('company_id', p.link_cid), jsonb_build_object('company_id', p.keep_cid, 'site_row', t.id),
+         null, 'Company setup', 'link'
+    from unnest(v_ik, v_il) as p(keep_cid, link_cid)
+    join inventory_items t on t.location_id = p_link_location and t.company_ref = p.keep_cid;
+  delete from stock_change_log g using unnest(v_il) as p(link_cid)
+   where g.source = 'backfill' and g.entity = 'item' and g.entity_id = p.link_cid;
+  delete from stock_co_items c using unnest(v_il) as p(link_cid)
+   where c.id = p.link_cid and not exists (select 1 from stock_co_item_sites s where s.item_id = c.id);
+
+  -- -- suppliers -------------------------------------------------------------
+  update stock_co_supplier_sites s
+     set supplier_id = p.keep_cid, updated_at = now()
+    from unnest(v_sk, v_sl) as p(keep_cid, link_cid)
+   where s.supplier_id = p.link_cid and s.location_id = p_link_location;
+  update suppliers t
+     set company_ref = p.keep_cid
+    from unnest(v_sk, v_sl) as p(keep_cid, link_cid)
+   where t.location_id = p_link_location and t.company_ref = p.link_cid;
+  update stock_co_supplier_items c
+     set supplier_id = p.keep_cid, updated_at = now()
+    from unnest(v_sk, v_sl) as p(keep_cid, link_cid)
+   where c.supplier_id = p.link_cid;
+  insert into stock_change_log (org_id, location_id, entity, entity_id, field, before, after, who, who_name, source)
+  select p_org, p_link_location, 'supplier', p.keep_cid, 'company_ref',
+         jsonb_build_object('company_id', p.link_cid), jsonb_build_object('company_id', p.keep_cid, 'site_row', t.id),
+         null, 'Company setup', 'link'
+    from unnest(v_sk, v_sl) as p(keep_cid, link_cid)
+    join suppliers t on t.location_id = p_link_location and t.company_ref = p.keep_cid;
+  delete from stock_change_log g using unnest(v_sl) as p(link_cid)
+   where g.source = 'backfill' and g.entity = 'supplier' and g.entity_id = p.link_cid;
+  delete from stock_co_suppliers c using unnest(v_sl) as p(link_cid)
+   where c.id = p.link_cid and not exists (select 1 from stock_co_supplier_sites s where s.supplier_id = c.id);
+
+  -- -- supplier items: a differing link site price becomes its price here ------
+  update stock_co_supplier_item_sites s
+     set supplier_item_id = p.keep_cid, price_here = p.price_here, updated_at = now()
+    from unnest(v_pk, v_pl, v_price) as p(keep_cid, link_cid, price_here)
+   where s.supplier_item_id = p.link_cid and s.location_id = p_link_location;
+  update supplier_products t
+     set company_ref = p.keep_cid
+    from unnest(v_pk, v_pl) as p(keep_cid, link_cid)
+   where t.location_id = p_link_location and t.company_ref = p.link_cid;
+  update stock_co_items c
+     set main_supplier_item_id = p.keep_cid, updated_at = now()
+    from unnest(v_pk, v_pl) as p(keep_cid, link_cid)
+   where c.main_supplier_item_id = p.link_cid;
+  insert into stock_change_log (org_id, location_id, entity, entity_id, field, before, after, who, who_name, source)
+  select p_org, p_link_location, 'supplier_item', p.keep_cid, 'company_ref',
+         jsonb_build_object('company_id', p.link_cid),
+         jsonb_build_object('company_id', p.keep_cid, 'site_row', t.id, 'price_here', p.price_here),
+         null, 'Company setup', 'link'
+    from unnest(v_pk, v_pl, v_price) as p(keep_cid, link_cid, price_here)
+    join supplier_products t on t.location_id = p_link_location and t.company_ref = p.keep_cid;
+  delete from stock_change_log g using unnest(v_pl) as p(link_cid)
+   where g.source = 'backfill' and g.entity = 'supplier_item' and g.entity_id = p.link_cid;
+  delete from stock_co_supplier_items c using unnest(v_pl) as p(link_cid)
+   where c.id = p.link_cid and not exists (select 1 from stock_co_supplier_item_sites s where s.supplier_item_id = c.id);
+
+  -- -- recipes (paired after the items, so output items and line components compare directly) ---
+  with lr as (
+    select r.id as site_id, c.id as cid, c.kind, c.name, c.output_item_id
+      from recipes r
+      join stock_co_recipes c on c.id = r.company_ref and c.org_id = p_org
+     where r.location_id = p_link_location and r.archived_at is null and c.local_location_id is null
+       and not exists (select 1 from stock_co_recipe_sites s where s.recipe_id = c.id and s.location_id <> p_link_location)
+  ), kr as (
+    select r.id as site_id, c.id as cid, c.kind, c.name, c.output_item_id
+      from recipes r
+      join stock_co_recipes c on c.id = r.company_ref and c.org_id = p_org
+     where r.location_id = p_keep_location and r.archived_at is null and c.local_location_id is null
+       and not exists (select 1 from stock_co_recipe_sites s where s.recipe_id = c.id and s.location_id <> p_keep_location)
+  ), lprod as (
+    select distinct lr.cid, ps.product_id
+      from lr
+      join menu_item_recipes mr on mr.recipe_id = lr.site_id and mr.location_id = p_link_location
+      join msm_product_sites ps on ps.location_id = p_link_location::text and ps.venue_item_id = mr.menu_item_id
+     where lr.kind = 'dish'
+  ), kprod as (
+    select distinct kr.cid, ps.product_id
+      from kr
+      join menu_item_recipes mr on mr.recipe_id = kr.site_id and mr.location_id = p_keep_location
+      join msm_product_sites ps on ps.location_id = p_keep_location::text and ps.venue_item_id = mr.menu_item_id
+     where kr.kind = 'dish'
+  ), by_product as (
+    select distinct kp.cid as keep_cid, lp.cid as link_cid
+      from lprod lp join kprod kp on kp.product_id = lp.product_id
+  ), lmaster as (
+    select distinct lr.cid, coalesce(mi.master_id, mi.id) as mkey
+      from lr
+      join menu_item_recipes mr on mr.recipe_id = lr.site_id and mr.location_id = p_link_location
+      join menu_items mi on mi.id = mr.menu_item_id and mi.location_id = p_link_location::text
+     where lr.kind = 'dish' and not exists (select 1 from by_product b where b.link_cid = lr.cid)
+  ), kmaster as (
+    select distinct kr.cid, coalesce(mi.master_id, mi.id) as mkey
+      from kr
+      join menu_item_recipes mr on mr.recipe_id = kr.site_id and mr.location_id = p_keep_location
+      join menu_items mi on mi.id = mr.menu_item_id and mi.location_id = p_keep_location::text
+     where kr.kind = 'dish'
+  ), by_master as (
+    select distinct km.cid as keep_cid, lm.cid as link_cid
+      from lmaster lm join kmaster km on km.mkey = lm.mkey
+  ), by_name as (
+    select kr.cid as keep_cid, lr.cid as link_cid
+      from lr join kr on kr.kind = lr.kind and kr.name = lr.name and kr.output_item_id = lr.output_item_id
+     where lr.kind in ('batch', 'prep')
+  ), cand as (
+    select b.keep_cid, b.link_cid from by_product b
+    union select b.keep_cid, b.link_cid from by_master b
+    union select b.keep_cid, b.link_cid from by_name b
+  ), counted as (
+    select c.keep_cid, c.link_cid,
+           count(*) over (partition by c.keep_cid) as choices, count(*) over (partition by c.link_cid) as venue_choices
+      from cand c
+  ), pairs as (
+    select c.keep_cid, c.link_cid,
+           ((kc.kind, kc.food_kind, kc.meal_food_pct, kc.name, kc.yield_qty, kc.yield_unit, kc.output_item_id, kc.portion_weight_g,
+             kc.cooking_yield_pct, kc.wastage_pct, kc.method, public.stock_co__steps_plain(kc.steps), kc.photo, kc.gp_target_pct, kc.shelf_life_days, kc.restricted, kc.archived_at)
+            is not distinct from
+            (lc.kind, lc.food_kind, lc.meal_food_pct, lc.name, lc.yield_qty, lc.yield_unit, lc.output_item_id, lc.portion_weight_g,
+             lc.cooking_yield_pct, lc.wastage_pct, lc.method, public.stock_co__steps_plain(lc.steps), lc.photo, lc.gp_target_pct, lc.shelf_life_days, lc.restricted, lc.archived_at))
+           and coalesce((select jsonb_agg(q.e order by q.e)
+                           from (select jsonb_build_array(x.component_item_id, x.component_recipe_id, x.qty, x.unit, x.pack_id,
+                                                          x.usable_pct, x.order_types, x.note, x.sort_order) as e
+                                   from stock_co_recipe_lines x where x.recipe_id = kc.id) q), '[]'::jsonb)
+             = coalesce((select jsonb_agg(q.e order by q.e)
+                           from (select jsonb_build_array(x.component_item_id, x.component_recipe_id, x.qty, x.unit, x.pack_id,
+                                                          x.usable_pct, x.order_types, x.note, x.sort_order) as e
+                                   from stock_co_recipe_lines x where x.recipe_id = lc.id) q), '[]'::jsonb) as same
+      from counted c
+      join stock_co_recipes kc on kc.id = c.keep_cid
+      join stock_co_recipes lc on lc.id = c.link_cid
+     where c.choices = 1 and c.venue_choices = 1 and c.keep_cid <> c.link_cid
+  )
+  select coalesce(array_agg(p.keep_cid order by p.link_cid), '{}'), coalesce(array_agg(p.link_cid order by p.link_cid), '{}'),
+         coalesce(array_agg(p.same order by p.link_cid), '{}')
+    into v_rk, v_rl, v_rsame
+    from pairs p;
+
+  select count(*) filter (where p.same), count(*) filter (where not p.same)
+    into v_merged, v_differ
+    from unnest(v_rk, v_rl, v_rsame) as p(keep_cid, link_cid, same);
+  -- link only: live link site recipes whose company recipe is at that site only and found no pair
+  select count(*) - v_merged - v_differ into v_link_only
+    from recipes r
+    join stock_co_recipes c on c.id = r.company_ref and c.org_id = p_org
+   where r.location_id = p_link_location and r.archived_at is null and c.local_location_id is null
+     and not exists (select 1 from stock_co_recipe_sites s where s.recipe_id = c.id and s.location_id <> p_link_location);
+
+  -- identical pairs merge: the link site recipe joins the kept company recipe (its till link stays
+  -- in its own recipe site row); the spare company recipe and its lines go
+  update stock_co_recipe_sites s
+     set recipe_id = p.keep_cid, updated_at = now()
+    from unnest(v_rk, v_rl, v_rsame) as p(keep_cid, link_cid, same)
+   where p.same and s.recipe_id = p.link_cid and s.location_id = p_link_location;
+  update recipes t
+     set company_ref = p.keep_cid
+    from unnest(v_rk, v_rl, v_rsame) as p(keep_cid, link_cid, same)
+   where p.same and t.location_id = p_link_location and t.company_ref = p.link_cid;
+  insert into stock_change_log (org_id, location_id, entity, entity_id, field, before, after, who, who_name, source)
+  select p_org, p_link_location, 'recipe', p.keep_cid, 'company_ref',
+         jsonb_build_object('company_id', p.link_cid), jsonb_build_object('company_id', p.keep_cid, 'site_row', t.id),
+         null, 'Company setup', 'link'
+    from unnest(v_rk, v_rl, v_rsame) as p(keep_cid, link_cid, same)
+    join recipes t on t.location_id = p_link_location and t.company_ref = p.keep_cid
+   where p.same;
+  delete from stock_change_log g using unnest(v_rl, v_rsame) as p(link_cid, same)
+   where p.same and g.source = 'backfill' and g.entity = 'recipe' and g.entity_id = p.link_cid;
+  delete from stock_co_recipes c using unnest(v_rl, v_rsame) as p(link_cid, same)
+   where p.same and c.id = p.link_cid and not exists (select 1 from stock_co_recipe_sites s where s.recipe_id = c.id);
+
+  -- -- the two named fills at the link site ----------------------------------
+  v_packs := public.stock_co__fill_packs(p_org, p_keep_location, p_link_location);
+  v_bridges := public.stock_co__fill_bridges(p_org, p_keep_location, p_link_location);
+
+  -- -- THE SELF CHECK again: no write planned at either site --------------------
+  for v_loc in select l.id, l.name from locations l where l.id in (p_keep_location, p_link_location) order by l.name, l.id loop
+    v_plan := public.stock_co__sync_site(v_loc.id, null, null, false, true);
+    if coalesce((v_plan ->> 'writes')::integer, -1) <> 0 then
+      raise exception 'Linking stopped and nothing was changed: at % the company list would still change % stock rows (first: %).',
+        v_loc.name, coalesce(v_plan ->> 'writes', 'an unknown number of'), left(coalesce((v_plan -> 'detail')::text, ''), 400)
+        using errcode = '55000';
+    end if;
+    v_plan := public.stock_co__sync_recipes(v_loc.id, null, false, true);
+    if coalesce((v_plan ->> 'writes')::integer, -1) <> 0 then
+      raise exception 'Linking stopped and nothing was changed: at % the company recipes would still change % recipe rows (first: %).',
+        v_loc.name, coalesce(v_plan ->> 'writes', 'an unknown number of'), left(coalesce((v_plan -> 'detail')::text, ''), 400)
+        using errcode = '55000';
+    end if;
+  end loop;
+
+  return jsonb_build_object('items_shared', cardinality(v_ik), 'suppliers_shared', cardinality(v_sk),
+                            'supplier_items_shared', cardinality(v_pk),
+                            'recipe_pairs', jsonb_build_object('merged', v_merged, 'differ', v_differ, 'link_only', v_link_only),
+                            'packs_filled', v_packs, 'bridges_filled', v_bridges);
+end
+$fn$;
+
 revoke all on function public.stock_co__steps_of_text(text) from public, anon, authenticated, service_role;
-revoke all on function public.stock_co__steps_clean(jsonb, uuid) from public, anon, authenticated, service_role;
+revoke all on function public.stock_co__steps_clean(jsonb, uuid, boolean) from public, anon, authenticated, service_role;
 revoke all on function public.stock_co__steps_text(jsonb) from public, anon, authenticated, service_role;
+revoke all on function public.stock_co__steps_plain(jsonb) from public, anon, authenticated, service_role;
 revoke all on function public.stock_co__steps_keep_media(jsonb, jsonb) from public, anon, authenticated, service_role;
 revoke all on function public.stock_co__steps_sync() from public, anon, authenticated, service_role;
 revoke all on function public.stock_co__steps_guard(uuid) from public, anon, authenticated, service_role;
@@ -845,6 +1249,7 @@ revoke all on function public.stock_recipe_media_path(uuid, text) from public, a
 grant execute on function public.stock_recipe_media_path(uuid, text) to authenticated;
 revoke all on function public.stock_co__make_size(uuid, text, numeric, jsonb) from public, anon, authenticated, service_role;
 revoke all on function public.stock_co__mirror_recipe(uuid, boolean) from public, anon, authenticated, service_role;
+revoke all on function public.stock_co__link(uuid, uuid, uuid) from public, anon, authenticated, service_role;
 
 notify pgrst, 'reload schema';
 

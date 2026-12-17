@@ -34,7 +34,12 @@ export default function ManagerRecipeCard({ ctx, onClose }) {
   const [busy, setBusy] = useState(false);
   const [follow, setFollow] = useState(false);   // 5.12.317: one step at a time
   const [err, setErr] = useState('');
-  const products = Array.isArray(snap?.kitchen?.recipes) ? snap.kitchen.recipes : [];
+  // 5.12.317: what is made here (batch and prep recipes) as well as what is sold
+  const madeHere = snap?.kitchen?.madeRecipes; const sold = snap?.kitchen?.recipes;
+  const products = useMemo(() => [
+    ...(Array.isArray(madeHere) ? madeHere : []).map((r) => ({ menu_item_id: `recipe:${r.recipe_id}`, recipe_id: r.recipe_id, name: r.name, made: true })),
+    ...(Array.isArray(sold) ? sold : []),
+  ], [madeHere, sold]);
   const shown = useMemo(() => searchRecipes(products, search), [products, search]);
 
   const open = async (p) => {
@@ -87,14 +92,14 @@ export default function ManagerRecipeCard({ ctx, onClose }) {
               </div>
               <div>
                 <div style={{ fontSize: 11, fontWeight: 800, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.08em', ...mono }}>Steps</div>
-                {steps.length === 0 && <div style={{ fontSize: 13, color: 'var(--t3)', marginTop: 6 }}>{card.restricted ? 'The method is kept by head office.' : 'No method written yet.'}</div>}
+                {steps.length === 0 && <div style={{ fontSize: 13, color: 'var(--t3)', marginTop: 6 }}>{card.restricted ? 'The steps are kept by the kitchen that makes this.' : 'No steps written yet.'}</div>}
                 {steps.length > 0 && (
                   <div style={{ marginTop: 8, display: 'grid', gap: 14 }}>
                     <RecipeStepsList steps={steps} size={16} />
                     <button onClick={() => setFollow(true)} style={{ ...btn('var(--t1)'), minHeight: 48, fontSize: 16 }}>Step by step</button>
                   </div>
                 )}
-                {follow && <FollowRecipe client={supabase} locationId={loc} menuItemId={picked.menu_item_id} title={card.name} making={cardPortionWords(card)} onClose={() => setFollow(false)} />}
+                {follow && <FollowRecipe client={supabase} locationId={loc} menuItemId={picked.made ? null : picked.menu_item_id} recipeId={picked.recipe_id || null} title={card.name} making={cardPortionWords(card)} onClose={() => setFollow(false)} />}
               </div>
               <div style={{ display: 'grid', gap: 4, fontSize: 13, color: 'var(--t2)' }}>
                 <div style={{ fontWeight: 700, color: 'var(--orn, #b45309)' }}>Allergens: {labels(card.allergens) || 'none'}</div>
@@ -106,7 +111,7 @@ export default function ManagerRecipeCard({ ctx, onClose }) {
             </>
           )}
           <div style={{ display: 'flex', gap: 8 }}>
-            <button onClick={() => { setPicked(null); setCard(null); setErr(''); }} style={{ ...btn('var(--t1)'), flex: 1 }}>Another product</button>
+            <button onClick={() => { setPicked(null); setCard(null); setErr(''); }} style={{ ...btn('var(--t1)'), flex: 1 }}>Another recipe</button>
             <button onClick={onClose} style={btn('var(--t3)')}>Back to Kitchen</button>
           </div>
         </div>
@@ -116,16 +121,16 @@ export default function ManagerRecipeCard({ ctx, onClose }) {
 
   return (
     <div style={L.s.page2}>
-      <Header title="Recipe cards" sub={`${products.length} product${products.length === 1 ? '' : 's'} with a recipe`} />
+      <Header title="Recipe cards" sub={`${products.length} recipe${products.length === 1 ? '' : 's'}`} />
       <div className="sv-glass" style={{ padding: 16, marginTop: 12, display: 'grid', gap: 10, ...L.s.span }}>
-        <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search a product" style={box} autoFocus />
-        {products.length === 0 && <div style={{ fontSize: 13, color: 'var(--t3)' }}>No product at this venue has a recipe linked yet.</div>}
+        <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search a recipe" style={box} autoFocus />
+        {products.length === 0 && <div style={{ fontSize: 13, color: 'var(--t3)' }}>No recipe at this venue yet.</div>}
         {products.length > 0 && shown.length === 0 && <div style={{ fontSize: 13, color: 'var(--t3)' }}>Nothing matches.</div>}
         <div style={{ display: 'grid', gap: 6 }}>
           {shown.map((p) => (
             <button key={p.menu_item_id} onClick={() => open(p)} className="sv-glass"
               style={{ textAlign: 'left', padding: '12px 14px', borderRadius: 12, border: '1px solid var(--bdr)', cursor: 'pointer', color: 'var(--t1)', fontWeight: 700, fontSize: 14, fontFamily: 'inherit', minHeight: 44, width: '100%' }}>
-              {p.name}
+              {p.name}{p.made && <span style={{ marginLeft: 8, fontWeight: 500, color: 'var(--t3)' }}>made here</span>}
             </button>
           ))}
         </div>

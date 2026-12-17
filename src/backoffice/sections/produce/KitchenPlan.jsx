@@ -7,6 +7,8 @@
 // stock_kitchen_untick). A tick is a note of work done, never a stock number: the batch itself is
 // recorded where batches are recorded.
 
+import { supabase } from '../../../lib/supabase';
+import StepsButton from '../../../components/StepsButton';
 import { useCallback, useEffect, useState } from 'react';
 import { useStore } from '../../../store';
 import { stockApi } from '../../../lib/stock/stockApi';
@@ -78,7 +80,7 @@ export default function KitchenPlan({ kitchenId, day, tz = null }) {
             </tr></thead>
             <tbody>
               {list.map((r) => (
-                <FragmentRow key={r.recipeId || r.name} r={r} open={open === r.recipeId} onToggle={() => setOpen(open === r.recipeId ? null : r.recipeId)}>
+                <FragmentRow key={r.recipeId || r.name} r={r} kitchenId={kitchenId} open={open === r.recipeId} onToggle={() => setOpen(open === r.recipeId ? null : r.recipeId)}>
                   <Td>
                     {r.make > 0 && r.left > 0 ? (
                       <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
@@ -122,11 +124,11 @@ export default function KitchenPlan({ kitchenId, day, tz = null }) {
 }
 
 // One plan row plus its expand row ('<site> 72 · <site> 36').
-function FragmentRow({ r, open, onToggle, children }) {
+function FragmentRow({ r, kitchenId, open, onToggle, children }) {
   return (
     <>
       <tr>
-        <Td><Btn small kind="link" onClick={onToggle} aria-expanded={open} style={{ paddingLeft: 0 }}>{open ? 'Hide' : 'Show'} sites</Btn> <b>{r.name}</b></Td>
+        <Td><div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}><Btn small kind="link" onClick={onToggle} aria-expanded={open} style={{ paddingLeft: 0 }}>{open ? 'Hide' : 'Show'} sites</Btn> <b>{r.name}</b> <StepsButton client={supabase} locationId={kitchenId} recipeId={r.recipeId} title={r.name} make={{ qty: r.left > 0 ? r.left : r.make, unit: r.unit }} /></div></Td>
         <Td num>{qtyUnit(r.ordered, r.unit)}</Td>
         <Td num>{r.catering}</Td>
         <Td num>{r.standing}</Td>

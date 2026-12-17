@@ -445,7 +445,8 @@ export function checkedQty(m, row) {
 /**
  * What the kitchen is making when it opens the steps of a line: { recipeId, title, making, times }. The
  * amounts are for what is left to make on that day (or the amount typed beside Made); when nothing is left,
- * for one batch. times is how many times the recipe, so every ingredient is that many times its line.
+ * for one batch. times is how many times the recipe, so every ingredient is that many times its line, and
+ * null when the recipe does not say what it makes (the screen then says the amounts are for one recipe).
  */
 export function followingOf(row, k = 0, checked = null) {
   const typed = k === 0 && checked?.on ? checkedQty(checked, row) : null;
@@ -455,7 +456,8 @@ export function followingOf(row, k = 0, checked = null) {
   return {
     recipeId: row?.recipeId ?? null, title: row?.name || '',
     making: [parts.main, parts.sub].filter(Boolean).join(', '),
-    times: hasBatch(row) && qty > 0 ? qty / row.batch : 1,
+    // what one recipe makes, even one of its unit (6 kg of a 1 kg recipe is 6 times); null: it does not say
+    times: row?.batch > 0 ? (qty > 0 ? qty / row.batch : 1) : (qty > 0 ? null : 1),
   };
 }
 

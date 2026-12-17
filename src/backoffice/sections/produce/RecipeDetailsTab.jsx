@@ -196,6 +196,7 @@ export default function RecipeDetailsTab({ detail, editable = false, reload, org
     if (!freshRecipe) { say(fresh.error?.message || c.message || 'Someone saved this first. Reload it, then save again.', 'error'); return false; }
     const mine = recipeFields(draft).fields || {};
     const theirs = recipeFields({ ...detailsDraft(freshRecipe), name: freshRecipe.name || '(none)' }).fields || {};
+    if (onSteps) { delete mine.method; delete theirs.method; }
     const names = { [recipe.output_item_id]: recipe.output_item_name, [freshRecipe.output_item_id]: freshRecipe.output_item_name, [draft.output_item_id]: draft.output_item_name };
     const rows = conflictRows(mine, theirs, undefined, { names });
     const version = fresh.data?.row_version ?? freshRecipe.row_version ?? c.row_version ?? null;
@@ -206,6 +207,9 @@ export default function RecipeDetailsTab({ detail, editable = false, reload, org
 
   const save = async (versionOverride = null, onTop = false, base = recipe, again = true) => {
     const { patch, error } = detailsPatch(draft, base);
+    // 5.12.317: the method is the steps now, saved on their own page. This page never sends the words it read
+    // when it opened: they would go over steps saved since.
+    if (onSteps && patch) delete patch.method;
     if (error) { say(error, 'error'); return false; }
     if (!Object.keys(patch).length) {
       if (base !== recipe) { setConflict(null); say('Nothing to save: the recipe already says what this screen says.', 'info'); reload?.(); return !onTop; }

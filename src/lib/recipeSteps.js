@@ -11,10 +11,13 @@
 //   editing                  addAfter, changeAt, copyAt, removeAt, moveTo, splitAt, pasteAt, cleanSteps, sameSteps
 //   stepRows(steps)          headings and numbered steps, in order
 //   followPages(steps)       one page a step for the kitchen: its heading, its number, how many
+//   timesFor(make, card)     how many times the recipe an amount is (6 kg of a recipe that makes 1 kg: 6)
 //   amountsFor(build, times) the ingredients for that many batches, weighed out before trim
 //   mediaCheck(file)         whether a photo or a video can go on a step, in words
 
 import { cardSteps } from './recipeCard.js';
+import { globalFactor } from '../../supabase/functions/_shared/stockUnits.js';
+import { unitWord } from './stock/forecastPlan.js';
 
 export const MAX_STEPS = 100;
 export const MAX_TEXT = 2000;
@@ -135,12 +138,17 @@ export function stepRows(steps) {
 export function followPages(steps) {
   const rows = stepRows(steps);
   const of = rows.filter((r) => r.n).length;
-  let heading = '';
+  let heading = ''; let open = [];
   const out = [];
   for (const r of rows) {
-    if (r.kind === 'heading') heading = r.text;
-    else out.push({ id: r.id, n: r.n, of, heading, text: r.text, media: r.media || null });
+    if (r.kind === 'heading') open.push(r);   // two together are read together: no word of the recipe is left out
+    else {
+      if (open.length) { heading = open.map((h) => h.text).join(': '); open = []; }
+      out.push({ id: r.id, n: r.n, of, heading, text: r.text, media: r.media || null });
+    }
   }
+  // a heading with nothing under it is shown as words, on a page of its own at the end
+  if (open.length && out.length) out.push({ id: open[0].id, n: null, of, heading: '', text: open.map((h) => h.text).join('\n'), media: null });
   return out;
 }
 
@@ -160,13 +168,33 @@ const BIGGER = { g: ['kg', 1000], ml: ['l', 1000] };
 /** '8 kg', '4.44 kg', '250 g', '2 slices'. Grams and millilitres step up at 1,000. */
 export function amountWords(qty, unit) {
   let q = num(qty);
-  let u = text(unit).trim();
+  let u = unitWord(text(unit).trim());   // 'cup_us' is said cup
   if (q == null) return u;
   const up = BIGGER[u.toLowerCase()];
   if (up && Math.abs(q) >= up[1]) { q /= up[1]; u = up[0]; }
   const places = Math.abs(q) >= 100 ? 0 : Math.abs(q) >= 1 ? 2 : 3;
   return [q.toLocaleString('en-GB', { maximumFractionDigits: places }), u].filter(Boolean).join(' ');
 }
+
+/**
+ * How many times the recipe an amount is: { qty, unit } against what the card says the recipe makes.
+ * 'batch' is the recipe itself. Null when the two cannot be compared (a tub of a recipe measured in litres,
+ * or a recipe that does not say what it makes): the screen then says the amounts are for one recipe.
+ */
+export function timesFor(make, card) {
+  const q = num(make?.qty);
+  if (!(q > 0)) return 1;
+  const unit = text(make?.unit).trim().toLowerCase();
+  if (/^batch(es)?$/.test(unit)) return q;
+  const y = num(card?.yield_qty);
+  if (!(y > 0)) return null;
+  const same = unit === text(card?.yield_unit).trim().toLowerCase();
+  const f = same ? 1 : globalFactor(unit, card?.yield_unit);
+  return f ? (q * f) / y : null;
+}
+
+/** True when the words of a step hold an amount (4 kg, 2 cups), which is for one recipe whatever is being made. */
+export const saysAmount = (words) => /\d\s*(kg|g|mg|l|ml|cl|oz|lbs?|fl ?oz|cups?|pints?|quarts?|qt|gal(lons?)?|lit(re|er)s?|grams?|kilos?|pounds?|ounces?|tbsp|tsp|each|x)\b/i.test(text(words));
 
 /**
  * The ingredients for `times` batches: [{ name, words, after }]. A line that loses weight to trim (Usable %)
@@ -180,7 +208,9 @@ export function amountsFor(build, times = 1) {
     const name = text(l.name).trim() || 'Ingredient';
     if (q == null) return { name, words: text(l.unit).trim(), after: '' };
     const trims = pct != null && pct > 0 && pct < 100;
-    return { name, words: amountWords((q * k) / (trims ? pct / 100 : 1), l.unit), after: trims ? amountWords(q * k, l.unit) : '' };
+    // an ingredient made here has steps of its own, at the amount this line takes
+    const made = l.recipe_id ? { recipeId: l.recipe_id, times: num(l.recipe_times) > 0 ? num(l.recipe_times) * k : null } : null;
+    return { name, words: amountWords((q * k) / (trims ? pct / 100 : 1), l.unit), after: trims ? amountWords(q * k, l.unit) : '', ...(made ? { made } : {}) };
   });
 }
 
@@ -191,20 +221,25 @@ const VIDEOS = { 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'we
 const BY_NAME = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', heic: 'image/heic', heif: 'image/heif', mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm' };
 const mb = (bytes) => Math.max(1, Math.round(bytes / 1024 / 1024));
 
-/** { type: 'image' | 'video', ext } or { error } in words. Photos are made smaller later, so only a video has a size. */
+/** { type: 'image' | 'video', ext } or { error } in words. Both are made smaller before they go up. */
 export function mediaCheck(file) {
   const mime = text(file?.type).toLowerCase() || BY_NAME[text(file?.name).toLowerCase().split('.').pop()] || '';
   if (IMAGES[mime]) return { type: 'image', ext: IMAGES[mime], mime };
   if (VIDEOS[mime]) {
-    if (file.size > MAX_FILE_MB * 1024 * 1024) return { error: `This video is ${mb(file.size)} MB. The most is ${MAX_FILE_MB} MB. Make it shorter, or film it in 720p.` };
     return { type: 'video', ext: VIDEOS[mime], mime: mime === 'video/x-m4v' ? 'video/mp4' : mime };
   }
   return { error: 'Use a photo, or a video from a phone (MP4 or MOV).' };
 }
 
+/** Why a video this browser could not make smaller cannot go up as it is, in words; ''. */
+export function asItIsProblem({ size, hevc } = {}) {
+  if (hevc) return 'Some kitchen tablets cannot play this video, and this browser cannot change it. Add it from Safari on a Mac or an iPhone, or film it with the iPhone set to Most Compatible (Settings, Camera, Formats).';
+  if (size > MAX_FILE_MB * 1024 * 1024) return `This video is ${mb(size)} MB and this browser cannot make it smaller. The most is ${MAX_FILE_MB} MB. Add it from Safari or Chrome on a computer, or make it shorter.`;
+  return '';
+}
+
 /** Why a video that opened cannot go on a step, in words; ''. */
-export function videoProblem({ seconds, hasPicture, hevc } = {}) {
-  if (hevc) return 'Some kitchen tablets cannot play this video. On the iPhone open Settings, Camera, Formats, choose Most Compatible, then film it again.';
+export function videoProblem({ seconds, hasPicture } = {}) {
   if (hasPicture === false) return 'This video does not open. Save it as MP4 and try again.';
   if (num(seconds) != null && seconds > MAX_VIDEO_SECONDS + 1) return `This video is ${Math.round(seconds)} seconds. Keep it to 1 minute, so it opens fast in the kitchen.`;
   return '';

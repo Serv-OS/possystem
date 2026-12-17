@@ -47,7 +47,7 @@ function lineCostsOf(answer, siteName) {
   return out;
 }
 
-export default function RecipeIngredientsTab({ detail, editable = false, reload, costAt = 'avg', setCostAt }) {
+export default function RecipeIngredientsTab({ detail, editable = false, reload, costAt = 'avg', setCostAt, stepsWait = false }) {
   const sc = useStockScope();
   const showToast = useStore((s) => s.showToast);
   const say = (words, tone = 'success') => { try { showToast?.(words, tone); } catch { /* no toast, no harm */ } };
@@ -187,7 +187,7 @@ export default function RecipeIngredientsTab({ detail, editable = false, reload,
             <Btn kind="primary" onClick={saveLines} disabled={saving || !dirty}>{saving ? 'Saving…' : 'Save lines'}</Btn>
             {dirty && <Btn onClick={() => setLines(editorLinesOf(detail?.lines))} disabled={saving}>Undo changes</Btn>}
             <span style={{ flex: 1 }} />
-            <Btn kind="soft" onClick={() => setSizes(true)} disabled={saving || !savedLines.length}>Make sizes</Btn>
+            <Btn kind="soft" onClick={() => setSizes(true)} disabled={saving || stepsWait || !savedLines.length} title={stepsWait ? 'Save the steps first: the sizes copy what is saved' : undefined}>Make sizes</Btn>
           </div>
         )}
       </div>

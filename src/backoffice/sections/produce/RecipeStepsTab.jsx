@@ -10,6 +10,7 @@
 //                  several lines pasted become several steps
 //   Save           one press for the lot (stock_save_recipe_steps), against the version that was read. When
 //                  somebody saved first, nothing is overwritten: these steps stay on screen and it says so.
+//   Not saved      what is typed is kept in this browser tab (stepsDraft.js) and put back if the page is left
 //   See it as the kitchen does   FollowRecipe with the steps as they are on screen, saved or not.
 //
 // Who may change them: who may change the recipe. Everyone else sees the list. A photo is uploaded when it
@@ -24,6 +25,7 @@ import { Icon } from '../../../components/ServOSIcons';
 import FollowRecipe from '../../../components/FollowRecipe';
 import RecipeStepsList from '../../../components/RecipeStepsList';
 import { uploadMedia, mediaLinks } from '../../../lib/recipeMedia';
+import { dropStepsDraft, keepStepsDraft, readStepsDraft } from '../../../lib/stepsDraft';
 import {
   addAfter, changeAt, cleanSteps, copyAt, mediaPaths, moveTo, newStep, pasteAt, removeAt, sameSteps, splitAt, stepRows, stepsOf, stepsProblem, stepsSummary,
 } from '../../../lib/recipeSteps';
@@ -94,13 +96,13 @@ function Words({ value, onChange, focusMe, onFocused, ...rest }) {
     onFocused?.();
   }, [focusMe, onFocused]);
   return rest.heading
-    ? <input ref={ref} className="step-box" value={value} maxLength={80} placeholder="Heading, like Cook or Cool" aria-label="Heading" onChange={(e) => onChange(e.target.value)} onKeyDown={rest.onKeyDown} />
-    : <textarea ref={ref} className="step-box" rows={1} value={value} maxLength={2000} aria-label={rest['aria-label']} placeholder={rest.placeholder} onChange={(e) => onChange(e.target.value)} onKeyDown={rest.onKeyDown} onPaste={rest.onPaste} />;
+    ? <input ref={ref} className="step-box" value={value} readOnly={rest.readOnly} maxLength={80} placeholder="Heading, like Cook or Cool" aria-label="Heading" onChange={(e) => onChange(e.target.value)} onKeyDown={rest.onKeyDown} />
+    : <textarea ref={ref} className="step-box" rows={1} value={value} readOnly={rest.readOnly} aria-label={rest['aria-label']} placeholder={rest.placeholder} onChange={(e) => onChange(e.target.value)} onKeyDown={rest.onKeyDown} onPaste={rest.onPaste} />;
 }
 
 /** The photo or video of one step: pick one, see it, or take it off. */
-function Picture({ step, n, url, busy, locked, onFile, onRemove }) {
-  if (busy) return <div className="step-pic" role="status">{busy === 'video' ? 'Adding the video. This can take a minute.' : 'Adding the photo'}</div>;
+function Picture({ step, n, url, busy, part, locked, onFile, onRemove }) {
+  if (busy) return <div className="step-pic" role="status">{busy !== 'video' ? 'Adding the photo' : part > 0 && part < 1 ? `Making the video smaller: ${Math.round(part * 100)}%` : 'Adding the video'}</div>;
   if (!step.media) {
     return (
       <label className="step-pic">
@@ -124,17 +126,23 @@ function Picture({ step, n, url, busy, locked, onFile, onRemove }) {
  * detail     the company read of the recipe (stock_recipe_detail), with steps_version
  * siteId     the site whose card See it as the kitchen does reads
  * waits      one site: the recipe on screen holds changes that are not saved, so the steps wait for them
- * onSaved    after a save (the page reads the recipe again); onDirty(bool) so the page can ask before it leaves
+ * onSaved    after a save (the page reads the recipe again); onDirty(bool) so the page can ask before it leaves;
+ *            onSaving(bool) while a save and that read run
  */
-export default function RecipeStepsTab({ detail, editable = false, siteId = null, waits = false, onSaved, onDirty }) {
+export default function RecipeStepsTab({ detail, editable = false, siteId = null, waits = false, onSaved, onDirty, onSaving }) {
   const showToast = useStore((s) => s.showToast);
   const say = (words, tone = 'success') => { try { showToast?.(words, tone); } catch { /* no toast, no harm */ } };
   const recipe = detail?.recipe || {};
   const server = useMemo(() => stepsOf(detail?.recipe), [detail]);
   const ready = detail?.steps_version != null;   // a database before 20270202a has no steps to save
-  const [steps, setSteps] = useState(server);
-  const [base, setBase] = useState({ steps: server, version: detail?.steps_version ?? null });
+  // steps typed here before and not saved (another page was opened, the tab was reloaded) come back
+  const [back] = useState(() => { const d = editable && ready ? readStepsDraft(recipe.id) : null; return d && !sameSteps(d.steps, server) ? d : null; });
+  const [steps, setSteps] = useState(back?.steps || server);
+  const [base, setBase] = useState({ steps: server, version: back?.version ?? detail?.steps_version ?? null });
+  const [restored, setRestored] = useState(!!back);
   const [busy, setBusy] = useState({});          // step id -> 'image' | 'video' while its file goes up
+  const [parts, setParts] = useState({});        // step id -> how much of its video has been made smaller
+  const [clash, setClash] = useState(null);      // somebody saved first: { by, version }
   const [urls, setUrls] = useState({});
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState('');
@@ -145,7 +153,9 @@ export default function RecipeStepsTab({ detail, editable = false, siteId = null
   const [told, setTold] = useState('');          // a move, said for a screen reader
   const rowsRef = useRef(null);
   const latest = useRef(steps);
-  const dirty = !sameSteps(steps, base.steps);
+  const uploading = Object.keys(busy).length > 0;
+  const changed = !sameSteps(steps, base.steps);
+  const dirty = changed || uploading;            // a file on its way up is work not saved yet
   useEffect(() => { latest.current = steps; }, [steps]);
 
   // the recipe was read again: take its steps, unless there are changes here that are not saved. Those stay;
@@ -154,11 +164,12 @@ export default function RecipeStepsTab({ detail, editable = false, siteId = null
   if (seen !== detail) {
     setSeen(detail);
     const version = detail?.steps_version ?? null;
-    if (!dirty) { setSteps(server); setBase({ steps: server, version }); setProblem(''); } else if (sameSteps(server, base.steps)) setBase({ steps: server, version });
+    if (!dirty) { setSteps(server); setBase({ steps: server, version }); setProblem(''); setClash(null); } else if (sameSteps(server, base.steps)) setBase({ steps: server, version });
   }
 
   useEffect(() => { onDirty?.(dirty); }, [dirty, onDirty]);
   useEffect(() => () => onDirty?.(false), [onDirty]);
+  useEffect(() => { if (!editable || !recipe.id) return; if (changed) keepStepsDraft(recipe.id, cleanSteps(steps), base.version); else dropStepsDraft(recipe.id); }, [changed, steps, base.version, editable, recipe.id]);
   useEffect(() => {
     if (!dirty) return undefined;
     const stop = (e) => { e.preventDefault(); e.returnValue = ''; };
@@ -177,12 +188,10 @@ export default function RecipeStepsTab({ detail, editable = false, siteId = null
   const rows = stepRows(steps);
   const locked = !editable || saving || waits || !ready;
   const put = (next) => { setSteps(next); setProblem(''); };
-  const uploading = Object.keys(busy).length > 0;
-
   const addFile = async (id, file) => {
     const kind = /^video/.test(file.type) || /\.(mp4|mov|m4v|webm)$/i.test(file.name || '') ? 'video' : 'image';
     setBusy((b) => ({ ...b, [id]: kind })); setProblem('');
-    const r = await uploadMedia(supabase, recipe.id, file);
+    const r = await uploadMedia(supabase, recipe.id, file, (p) => setParts((old) => ({ ...old, [id]: p })));
     setBusy((b) => { const next = { ...b }; delete next[id]; return next; });
     if (r.error) { setProblem(r.error); say(r.error, 'error'); return; }
     setUrls((u) => ({ ...u, [r.media.path]: r.preview }));
@@ -192,25 +201,26 @@ export default function RecipeStepsTab({ detail, editable = false, siteId = null
   const save = async () => {
     const words = stepsProblem(steps);
     if (words) { setProblem(words); return; }
-    setSaving(true); setProblem('');
+    setSaving(true); setProblem(''); setClash(null); onSaving?.(true);
     const sent = cleanSteps(steps);
     const r = await stockApi.saveRecipeSteps(recipe.id, sent, base.version);
-    setSaving(false);
     if (r.error) {
-      setProblem(r.conflict ? `${r.conflict.by_name || 'Somebody'} changed this recipe while you were working, so your steps are not saved yet. Press Load theirs to see the recipe as it is now, or Keep mine to save your steps over it.` : (r.error.message || 'The steps did not save. Try again.'));
-      if (r.conflict) setBase((b) => ({ ...b, theirs: r.conflict.row_version }));
+      setSaving(false); onSaving?.(false);
+      if (r.conflict) setClash({ by: r.conflict.by_name || 'Somebody', version: r.conflict.row_version });
+      else setProblem(r.error.message || 'The steps did not save. Try again.');
       return;
     }
     const kept = stepsOf({ steps: r.data?.steps || sent });
-    setSteps(kept); setBase({ steps: kept, version: r.data?.row_version ?? base.version });
+    dropStepsDraft(recipe.id);
+    setSteps(kept); setBase({ steps: kept, version: r.data?.row_version ?? base.version }); setRestored(false);
     say(kept.length ? `Steps saved: ${stepsSummary(kept)}.` : 'Saved with no steps.');
-    onSaved?.();
+    try { await onSaved?.(); } finally { setSaving(false); onSaving?.(false); }
   };
   const loadTheirs = async () => {
     const r = await stockApi.recipeDetail(recipe.id);
     if (r.error) { say(r.error.message, 'error'); return; }
     const now = stepsOf(r.data?.recipe);
-    setSteps(now); setBase({ steps: now, version: r.data?.steps_version ?? null }); setProblem('');
+    setSteps(now); setBase({ steps: now, version: r.data?.steps_version ?? null }); setProblem(''); setClash(null); setRestored(false);
     onSaved?.();
   };
 
@@ -227,7 +237,9 @@ export default function RecipeStepsTab({ detail, editable = false, siteId = null
     e.preventDefault();
     e.currentTarget.focus?.();
     setDrag(id);
+    const finger = e.pointerId;   // a second finger or a palm moves nothing
     const onMove = (ev) => {
+      if (ev.pointerId !== finger) return;
       const els = [...(rowsRef.current?.children || [])];
       const from = latest.current.findIndex((s) => s.id === id);
       // past the middle of a neighbour, the two change places
@@ -240,7 +252,7 @@ export default function RecipeStepsTab({ detail, editable = false, siteId = null
       });
       if (to !== from) { move(id, to); requestAnimationFrame(() => rowsRef.current?.children?.[to]?.scrollIntoView?.({ block: 'nearest' })); }
     };
-    const end = () => { setDrag(null); window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', end); window.removeEventListener('pointercancel', end); };
+    const end = (ev) => { if (ev.pointerId !== finger) return; setDrag(null); window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', end); window.removeEventListener('pointercancel', end); };
     window.addEventListener('pointermove', onMove); window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end);
   };
   const onGripKey = (e, id, i) => {
@@ -264,8 +276,6 @@ export default function RecipeStepsTab({ detail, editable = false, siteId = null
   };
   const addAtEnd = (kind) => { const s = newStep('', kind); put([...steps, s]); setFocus(s.id); };
 
-  const conflict = base.theirs != null && !!problem;
-
   return (
     <div className="steps-wrap">
       <style>{CSS}</style>
@@ -277,6 +287,7 @@ export default function RecipeStepsTab({ detail, editable = false, siteId = null
       </div>
 
       {!ready && <div style={{ marginBottom: 12 }}><Notice tone="warn">Steps need a database update first. Until then the method is on the recipe as plain text.</Notice></div>}
+      {restored && changed && <div style={{ marginBottom: 12 }}><Notice tone="info">These are the changes you made before. They are not saved yet.</Notice></div>}
       {ready && waits && editable && <div style={{ marginBottom: 12 }}><Notice tone="warn">Save the recipe above first, then change the steps.</Notice></div>}
 
       {!editable || !ready ? (
@@ -302,12 +313,12 @@ export default function RecipeStepsTab({ detail, editable = false, siteId = null
                     onPointerDown={(e) => grab(e, s.id)} onKeyDown={(e) => onGripKey(e, s.id, i)}><Icon name="grip" size={22} /></button>
                   {s.kind !== 'heading' && <div className="step-n">{s.n}</div>}
                   <div className="step-words">
-                    <Words heading={s.kind === 'heading'} value={s.text} focusMe={focus === s.id} onFocused={() => setFocus(null)} aria-label={`Step ${s.n}`} placeholder={s.n === 1 ? 'Dice the onions small' : 'What happens next'}
+                    <Words heading={s.kind === 'heading'} value={s.text} readOnly={locked} focusMe={focus === s.id} onFocused={() => setFocus(null)} aria-label={`Step ${s.n}`} placeholder={s.n === 1 ? 'Dice the onions small' : 'What happens next'}
                       onChange={(v) => { if (!locked) put(changeAt(steps, s.id, { text: v })); }} onKeyDown={(e) => { if (!locked) onKey(e, s); }} onPaste={(e) => { if (!locked) onPaste(e, s); }} />
                   </div>
                   {s.kind !== 'heading' && (
                     <div className="step-media">
-                      <Picture step={s} n={s.n} url={s.media ? urls[s.media.path] : ''} busy={busy[s.id]} locked={locked} onFile={(f) => { if (!locked) addFile(s.id, f); }} onRemove={() => { if (!locked) put(changeAt(steps, s.id, { media: undefined })); }} />
+                      <Picture step={s} n={s.n} url={s.media ? urls[s.media.path] : ''} busy={busy[s.id]} part={parts[s.id]} locked={locked} onFile={(f) => { if (!locked) addFile(s.id, f); }} onRemove={() => { if (!locked) put(changeAt(steps, s.id, { media: undefined })); }} />
                     </div>
                   )}
                   <div className="step-tools">
@@ -326,13 +337,20 @@ export default function RecipeStepsTab({ detail, editable = false, siteId = null
           )}
           <div aria-live="polite" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)' }}>{told}</div>
 
-          {problem && <div style={{ marginTop: 14 }} role="alert"><Notice tone="bad" actions={conflict ? [{ label: 'Load theirs', onClick: loadTheirs }, { label: 'Keep mine', onClick: () => { setBase((b) => ({ steps: b.steps, version: b.theirs })); setProblem(''); say('Press Save steps to save yours.'); } }] : undefined}>{problem}</Notice></div>}
+          {problem && <div style={{ marginTop: 14 }} role="alert"><Notice tone="bad">{problem}</Notice></div>}
+          {clash && (
+            <div style={{ marginTop: 14 }} role="alert">
+              <Notice tone="bad" actions={[{ label: 'Load theirs', onClick: loadTheirs }, { label: 'Keep mine', onClick: () => { setBase((b) => ({ steps: b.steps, version: clash.version })); setClash(null); say('Press Save steps to save yours.'); } }]}>
+                {clash.by} changed this recipe while you were working, so your steps are not saved yet. Press Load theirs to see the recipe as it is now, or Keep mine to save your steps over it.
+              </Notice>
+            </div>
+          )}
           {(dirty || saving) && (
             <div className="step-save">
               <span style={{ fontSize: 17 }}>{uploading ? 'Adding a photo or video' : <><b>Not saved yet.</b> <span style={{ color: 'var(--t2)' }}>{stepsSummary(cleanSteps(steps))}</span></>}</span>
               <span style={{ display: 'flex', gap: 10 }}>
-                <Btn disabled={saving || uploading} onClick={() => put(base.steps)}>Undo changes</Btn>
-                <Btn kind="primary" disabled={locked || uploading} onClick={save}>{saving ? 'Saving' : 'Save steps'}</Btn>
+                <Btn disabled={saving || uploading} onClick={() => { put(base.steps); setRestored(false); }}>Undo changes</Btn>
+                <Btn kind="primary" disabled={locked || uploading || !!clash} onClick={save}>{saving ? 'Saving' : 'Save steps'}</Btn>
               </span>
             </div>
           )}

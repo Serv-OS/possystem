@@ -25,6 +25,7 @@ import { fetchInventoryItems, fetchUsageByWeekday } from '../../../lib/stock/dat
 import { planBatch, produceBatch, fetchBatches , ensureTodaysPlannedBatches, completePlannedBatch } from '../../../lib/stock/production';
 import { PageHeader, PrimaryBtn, ReportTable, Tag } from '../reports/reportKit';
 import { Money } from '../stock/SiteMoney';
+import StepsButton from '../../../components/StepsButton';
 import { blockedByHow, howNote, madeHereWords, SET_HERE_LABEL, TO_ORDER_TAG, TO_ORDER_QUEUE, isToMake as toMakeHere, queueBlocked, neededHere } from '../../../lib/stock/batchHowRules';
 
 const field = { width: '100%', background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 6, padding: '8px 10px', fontSize:16, outline: 'none', boxSizing: 'border-box' };
@@ -41,6 +42,7 @@ const lbl = { display: 'block', fontSize:15, fontWeight: 700, color: 'var(--t3)'
 // what it was. Every company is guarded where it counts: lib/stock/production.js refuses the batch (gap C).
 export default function BatchesSite({ siteId = null, loadHow = null, howWho = null, onSetMadeHere = null } = {}) {
   // 5.12.57: this site's money (its own currency, not the signed in venue's), in place of the imports.
+  const stepsSite = siteId || getActiveLocationSync();   // 5.12.317: whose recipe card the Steps button reads
   const { money, currencySymbol, code: cur } = useSiteMoney(siteId);
   // v5.5.931 — "needed today" suggestion inputs
   const [needed, setNeeded] = useState([]);
@@ -251,6 +253,7 @@ export default function BatchesSite({ siteId = null, loadHow = null, howWho = nu
         {queueView.slice(0, 40).map(b => (
           <div key={b.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderBottom: '1px solid var(--bdr)', fontSize:16 }}>
             <b style={{ color: 'var(--t1)', flex: 1 }}>{b.outputName || itemName(b.outputItemId)}</b>
+            {b.status === 'PLANNED' && <StepsButton client={supabase} locationId={stepsSite} recipeId={b.recipeId} title={b.outputName || itemName(b.outputItemId)} make={{ qty: b.plannedQty, unit: b.outputUnit }} />}
             <span style={{ color: 'var(--t3)', fontSize:15 }}>
               {b.status === 'PLANNED'
                 ? `plan ${b.plannedQty ?? '—'} ${b.outputUnit}${b.dueTime ? ` · by ${String(b.dueTime).slice(0, 5)}` : ''}${b.plannedFor ? ` · ${b.plannedFor === todayYmd ? 'today' : fmtYmd(b.plannedFor, { weekday: true, year: false })}` : ''}`
@@ -289,6 +292,7 @@ export default function BatchesSite({ siteId = null, loadHow = null, howWho = nu
               <span style={{ color: 'var(--t3)' }}>· expect to use {r1(n.expected)} by {n.horizon}</span>
               <b style={{ color: n.topUp > 0 ? 'var(--amb,#e8a020)' : 'var(--grn)' }}>
                 {n.topUp > 0 ? `make ${r1(n.topUp)} ${n.unit}` : 'covered'}</b>
+              {n.topUp > 0 && <StepsButton client={supabase} locationId={stepsSite} recipeId={recipes.find((r) => r.outputItemId === n.item.id)?.id} title={n.item.name} make={{ qty: n.topUp, unit: n.unit }} />}
             </div>
           ))}
         </div>
@@ -323,6 +327,9 @@ export default function BatchesSite({ siteId = null, loadHow = null, howWho = nu
               <div><label style={lbl}>Use-by</label><input type="date" value={expiry} onChange={e => setExpiry(e.target.value)} style={field} /></div>
             </div>
 
+            {recipe && (
+              <div style={{ marginTop: 12 }}><StepsButton client={supabase} locationId={stepsSite} recipeId={recipe.id} title={itemName(recipe.outputItemId) !== '—' ? itemName(recipe.outputItemId) : recipe.name} make={{ qty: Number(qty) > 0 ? Number(qty) : recipe.yieldQty, unit: recipe.yieldUnit }} /></div>
+            )}
             {how && (
               <div role="status" style={{ marginTop: 12, fontSize:16, color: how.tone === 'warn' ? 'var(--amb,#e8a020)' : 'var(--t3)' }}>{how.words}</div>
             )}

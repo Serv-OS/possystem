@@ -60,6 +60,7 @@ import OneSiteRecipeTools from './OneSiteRecipeTools';
 import RecipeMissing from './RecipeMissing';
 import SwapIngredientModal from './SwapIngredientModal';
 import { stockApi } from '../../../lib/stock/stockApi';
+import { dropStepsDraft } from '../../../lib/stepsDraft';
 import { Btn, Notice, useConfirm } from '../stock/stockUi';
 import {
   shelfLifeInput, costingDraft, unusablePctLine, draftIsSaved, unlinkedDishes, linkableProducts, portionsShown, portionsInput, siteLineCost,
@@ -135,6 +136,7 @@ export default function RecipesSite({ siteId = null } = {}) {
   const onStepsDirty = useCallback((v) => { stepsDirty.current = v; }, []);
   const leave = async (go) => {
     if (stepsDirty.current && !(await confirm({ title: 'Leave without saving the steps?', words: 'The steps you changed are not saved yet.', yes: 'Leave', no: 'Stay here', danger: true }))) return;
+    if (stepsDirty.current && detail?.recipe?.id) dropStepsDraft(detail.recipe.id);
     go();
   };
   const joins = useRef(new Map());   // site recipe id -> its one join's answer (readRecipeTools)
@@ -163,7 +165,8 @@ export default function RecipesSite({ siteId = null } = {}) {
     if (!detailKey) return undefined;
     let live = true;
     readRecipeTools(stockApi, detailKey, { joins: joins.current })
-      .then((res) => { if (live) setLoaded({ id: detailKey, data: res.data, failed: res.failed, why: res.why }); });
+      .then((res) => { if (live) setLoaded((was) => (res.failed && was.id === detailKey && was.data && !was.failed ? was   // a read that failed keeps the last good one: the steps on screen stay
+        : { id: detailKey, data: res.data, failed: res.failed, why: res.why })); });
     return () => { live = false; };
   }, [detailKey, detailTick]);
   // the tools' state under a saved recipe: the company read's, or waiting for the scope check, or not shown
@@ -178,7 +181,8 @@ export default function RecipesSite({ siteId = null } = {}) {
   const [readFailed, setReadFailed] = useState(false);
   // 5.12.304 (review): while the read failed, every box of the open recipe is read only as well as Save
   // (frozen), so Try again, which puts the saved recipe back on screen, never throws away what was typed.
-  const frozen = locked || readFailed;
+  const [stepsSaving, setStepsSaving] = useState(false);   // 5.12.317: the recipe is read again after its steps save: nothing typed is lost under it
+  const frozen = locked || readFailed || stepsSaving;
   const reloadSeq = useRef(0);
   const reload = useCallback(async (keep) => {
     const seq = ++reloadSeq.current;
@@ -190,7 +194,7 @@ export default function RecipesSite({ siteId = null } = {}) {
     setReadFailed(after.saveWaits);
     if (recsError) {
       setLoading(false);
-      if (after.closeDraft) { setDraft(null); setSelectedKey(null); }
+      if (after.closeDraft && !stepsDirty.current) { setDraft(null); setSelectedKey(null); }
       showToast?.(after.toast, 'error');
       return;
     }
@@ -620,7 +624,7 @@ export default function RecipesSite({ siteId = null } = {}) {
                   isSaved={draftIsSaved(draft, recipes.find(x => x.id === draft.id), detailShelf)} products={freeProducts}
                   madeName={draft.recipeType !== 'MENU' && draft.outputItemId ? madeNameOf(draft.outputItemId) : ''}
                   onChanged={() => reload(keepOpen(draft))}
-                  onDetailChanged={() => setDetailTick(t => t + 1)} onStepsDirty={onStepsDirty}
+                  onDetailChanged={() => setDetailTick(t => t + 1)} onStepsDirty={onStepsDirty} onStepsSaving={setStepsSaving}
                   onOpenRecipe={(companyRef) => reload({ companyRef })} />
               </div>
             </div>

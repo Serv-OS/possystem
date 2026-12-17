@@ -9,9 +9,12 @@ import { stripTypeScriptTypes } from 'node:module';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import {
   addAfter, amountWords, amountsFor, changeAt, cleanSteps, copyAt, followPages, isHevc, mediaCheck, mediaPaths, moveTo, newStep, pasteAt, removeAt,
-  sameSteps, splitAt, stepRows, stepsOf, stepsProblem, stepsSummary, videoProblem,
+  sameSteps, splitAt, stepRows, stepsOf, stepsProblem, stepsSummary, videoProblem, asItIsProblem, saysAmount, timesFor,
 } from './recipeSteps.js';
-import { copySteps, PICTURES_NOT_COPIED } from './stock/copySteps.js';
+import { copySteps, PICTURES_NOT_COPIED, STEPS_NOT_COPIED } from './stock/copySteps.js';
+import { needsShrink, recordType, shrinkSize } from './shrinkVideo.js';
+import { dropStepsDraft, keepStepsDraft, readStepsDraft } from './stepsDraft.js';
+import { buildRows, cardPortionWords } from './recipeCard.js';
 import { planFromServer, followingOf } from './stock/prepPlan.js';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
@@ -77,6 +80,8 @@ test('one page a step, under its section', () => {
   assert.deepEqual(stepRows(S).map((s) => s.n), [null, 1, null, 2, 3]);
   assert.deepEqual(followPages(S).map((p) => [p.n, p.of, p.heading, p.text]), [[1, 3, 'Prep', 'Dice the onions'], [2, 3, 'Cook', 'Brown the mince'], [3, 3, 'Cook', 'Simmer 40 minutes']]);
   assert.deepEqual(mediaPaths([...S, S[1]]), [PIC]);
+  const two = [{ id: 'a', kind: 'heading', text: 'Sauce' }, { id: 'b', kind: 'heading', text: 'In the bowl' }, { id: 'c', kind: 'step', text: 'Flour' }, { id: 'd', kind: 'heading', text: 'Serve with' }];
+  assert.deepEqual(followPages(two).map((p) => [p.heading, p.text]), [['Sauce: In the bowl', 'Flour'], ['', 'Serve with']], 'no word of the recipe is left out');
   assert.equal(stepsSummary(S), '3 steps, 1 with a photo or video');
   assert.equal(stepsSummary([]), 'No steps yet');
 });
@@ -96,14 +101,49 @@ test('the worked example: 2 batches of Bolognese, weighed out before trim', () =
   assert.equal(followingOf(row, 2).times, 1, 'nothing left to make: one batch');
 });
 
+test('the amounts follow what is being made, whatever the recipe makes', () => {
+  const row = (batch, make) => planFromServer({ business_day: '2026-12-16', from: '2026-12-16', days: Array.from({ length: 7 }, (_, k) => ({ k, day: `2026-12-${16 + k}`, dow: k })), rows: [{ recipe_id: 'r', name: 'Pesto', unit: 'kg', batch, make: [make, 0, 0, 0, 0, 0, 0], made: { qty: 0 } }] }).rows[0];
+  assert.equal(followingOf(row(1, 6), 0).times, 6, 'a recipe that makes 1 kg, 6 kg to make');
+  assert.equal(followingOf(row(0.5, 6), 0).times, 12); assert.equal(followingOf(row(null, 6), 0).times, null, 'it does not say what it makes');
+  const card = { yield_qty: 10, yield_unit: 'l' };
+  assert.equal(timesFor({ qty: 2, unit: 'batch' }, card), 2); assert.equal(timesFor({ qty: 20, unit: 'l' }, card), 2); assert.equal(timesFor({ qty: 500, unit: 'ml' }, card), 0.05);
+  assert.equal(timesFor({ qty: 4, unit: 'tub' }, card), null); assert.equal(timesFor({ qty: 4, unit: 'tub' }, { yield_qty: 2, yield_unit: 'Tub' }), 2); assert.equal(timesFor({ qty: 4, unit: 'l' }, {}), null); assert.equal(timesFor({ qty: '', unit: 'l' }, card), 1);
+  for (const w of ['Brown the 4 kg mince', 'Add 2 cups of milk', '250g dough', '3 x lids']) assert.equal(saysAmount(w), true, w);
+  for (const w of ['Simmer 40 minutes', 'Oven at 180', 'Stir in']) assert.equal(saysAmount(w), false, w);
+});
+
+test('US units are said, never shown as codes', () => {
+  assert.equal(amountWords(4, 'cup_us'), '4 cup'); assert.equal(amountWords(2, 'floz_us'), '2 fl oz');
+  assert.equal(buildRows({ build: [{ qty: '4', unit: 'cup_us', name: 'Flour' }] })[0].words, '4 cup');
+  assert.equal(cardPortionWords({ kind: 'batch', portion_words: '2 gal_us' }), '2 gal');
+});
+
+test('an ingredient made here opens its own steps, at the amount this takes', () => {
+  assert.deepEqual(amountsFor([{ qty: '2', unit: 'l', name: 'Bolognese', recipe_id: 'b', recipe_times: 0.2 }], 3), [{ name: 'Bolognese', words: '6 l', after: '', made: { recipeId: 'b', times: 0.6000000000000001 } }]);
+  assert.equal(amountsFor([{ qty: '2', unit: 'l', name: 'Bolognese', recipe_id: 'b', recipe_times: null }], 3)[0].made.times, null);
+});
+
+test('steps typed and not saved are kept in the tab', () => {
+  const m = new Map(); globalThis.sessionStorage = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) };
+  try {
+    keepStepsDraft('r1', S, 4); assert.deepEqual(readStepsDraft('r1'), { steps: S, version: 4 }); assert.equal(readStepsDraft('r2'), null);
+    dropStepsDraft('r1'); assert.equal(readStepsDraft('r1'), null); m.set('servos-steps-draft:r1', '{oops'); assert.equal(readStepsDraft('r1'), null);
+  } finally { delete globalThis.sessionStorage; }
+  keepStepsDraft('r1', S, 4); assert.equal(readStepsDraft('r1'), null, 'a browser without it: as before');
+});
+
 test('photos and videos: what can go on, in words', () => {
   const mb = 1024 * 1024;
   assert.deepEqual(mediaCheck({ type: 'image/heic', size: 1 }), { type: 'image', ext: 'jpg', mime: 'image/heic' });
   assert.deepEqual(mediaCheck({ type: '', name: 'IMG_1.MOV', size: 1 }), { type: 'video', ext: 'mov', mime: 'video/quicktime' });
-  assert.match(mediaCheck({ type: 'video/mp4', size: 82 * mb }).error, /82 MB. The most is 50 MB/);
+  assert.equal(mediaCheck({ type: 'video/mp4', size: 130 * mb }).type, 'video', 'a long iPhone video is taken: it is made smaller first');
+  assert.equal(needsShrink({ size: 130 * mb, seconds: 60 }), true); assert.equal(needsShrink({ size: 9 * mb, seconds: 60 }), false); assert.equal(needsShrink({ size: 1 * mb, seconds: 5, hevc: true }), true, 'a format some tablets cannot play');
+  assert.deepEqual(shrinkSize(3840, 2160), { w: 1280, h: 720 }); assert.deepEqual(shrinkSize(1080, 1921), { w: 720, h: 1280 }); assert.deepEqual(shrinkSize(641, 361), { w: 642, h: 362 });
+  assert.equal(recordType(undefined), ''); assert.match(recordType({ isTypeSupported: (t) => t.includes('avc1') }), /^video\/mp4/); assert.equal(recordType({ isTypeSupported: (t) => t.includes('webm') }), '');
+  assert.match(asItIsProblem({ size: 82 * mb }), /82 MB/); assert.match(asItIsProblem({ hevc: true, size: 1 }), /Most Compatible/); assert.equal(asItIsProblem({ size: 49 * mb }), '');
   assert.match(mediaCheck({ type: 'application/pdf', name: 'a.pdf' }).error, /^Use a photo/);
   assert.match(videoProblem({ seconds: 95 }), /95 seconds/); assert.equal(videoProblem({ seconds: 60.4, hasPicture: true }), '');
-  assert.match(videoProblem({ hasPicture: false }), /does not open/); assert.match(videoProblem({ hevc: true }), /Most Compatible/);
+  assert.match(videoProblem({ hasPicture: false }), /does not open/);
   const b = (s) => new Uint8Array([...s].map((c) => c.charCodeAt(0)));
   assert.equal(isHevc(b('xxhvc1xx')), true); assert.equal(isHevc(b('hev1')), true); assert.equal(isHevc(b('avc1 hvc')), false); assert.equal(isHevc(b('hvv1 hec1')), false);
 });
@@ -114,7 +154,10 @@ test('Clone puts the photos on the copy, and says so when it could not', async (
   const detail = { steps_version: 4, recipe: { steps: S } };
   assert.equal(await copySteps(api(), detail, 'new'), '');
   assert.deepEqual(calls, [['new', S, 1]]);
-  assert.equal(await copySteps(api(), { steps_version: 4, recipe: { steps: [S[3]] } }, 'new'), '', 'no photo: the words are there already');
+  const plain = [S[0], S[3]];
+  assert.equal(await copySteps(api({ recipeDetail: async () => ({ data: { steps_version: 1, recipe: { steps: plain.map((s) => ({ ...s, id: `${s.id}x` })) } } }) }), { steps_version: 4, recipe: { steps: plain } }, 'new'), '', 'the copy says the same already');
+  assert.equal(calls.length, 1);
+  assert.equal(await copySteps(api({ recipeDetail: async () => ({ error: new Error('x') }) }), { steps_version: 4, recipe: { steps: plain } }, 'new'), STEPS_NOT_COPIED);
   assert.equal(await copySteps(api(), { recipe: { steps: S } }, 'new'), '', 'a database before 20270202a');
   assert.equal(calls.length, 1);
   assert.equal(await copySteps(api({ saveRecipeSteps: async () => ({ error: new Error('x') }) }), detail, 'new'), PICTURES_NOT_COPIED);
@@ -178,7 +221,10 @@ test('every screen with a recipe shows its steps, one site and many sites', () =
   for (const f of ['src/backoffice/sections/produce/RecipeCardTab.jsx', 'src/components/ItemInfoModal.jsx', 'src/surfaces/manager/ManagerRecipeCard.jsx', 'src/surfaces/kds/KdsRecipeCard.jsx']) {
     const t = read(f); assert.match(t, /<RecipeStepsList /, f); assert.match(t, /<FollowRecipe /, f); assert.match(t, /stepsOf\(/, f);
   }
-  for (const f of ['src/backoffice/sections/produce/PrepPage.jsx', 'src/surfaces/manager/ManagerKitchen.jsx']) assert.match(read(f), /followingOf\(row/, f);
+  for (const f of ['src/backoffice/sections/produce/PrepPage.jsx', 'src/surfaces/manager/ManagerKitchen.jsx']) assert.match(read(f), /<StepsButton [^>]*\{\.\.\.followingOf\(row/, f);
+  for (const f of ['src/backoffice/sections/produce/BatchesSite.jsx', 'src/backoffice/sections/produce/KitchenPlan.jsx', 'src/surfaces/manager/ManagerKitchenCentral.jsx']) assert.match(read(f), /<StepsButton /, f);
+  assert.match(read('src/backoffice/sections/produce/RecipeDetailsTab.jsx'), /if \(onSteps && patch\) delete patch\.method;/, 'Details never puts old words over new steps');
+  assert.match(read('supabase/functions/manager-snapshot/index.ts'), /madeRecipes: kitchenMade/);
   for (const f of ['src/backoffice/sections/produce/RecipePage.jsx', 'src/backoffice/sections/produce/OneSiteRecipeTools.jsx']) assert.match(read(f), /<RecipeStepsTab key=\{detail\.recipe\.id\}|<RecipeStepsTab key=\{recipe\.id\}/, `${f}: another recipe never takes these steps`);
   for (const f of ['src/backoffice/sections/produce/CloneRecipeModal.jsx', 'src/backoffice/sections/produce/OneSiteCloneModal.jsx']) assert.match(read(f), /copySteps\(stockApi, detail, r\.data\.id\)/, f);
   assert.match(read('supabase/functions/org-admin/index.ts'), /sweepStorage\(\[orgId\]\)/, 'a deleted company takes its photos with it');
@@ -188,7 +234,7 @@ test('every screen with a recipe shows its steps, one site and many sites', () =
 test('the database file: the live bodies checked, the private bucket, nothing open to the public', () => {
   const up = read('supabase/migrations/20270202a_OPS_stock_recipe_steps.sql'); const down = read('supabase/migrations/20270202a_OPS_stock_recipe_steps_ROLLBACK.sql');
   for (const t of [up, down]) { assert.ok([...t].every((c) => c.charCodeAt(0) < 128), 'ASCII'); assert.match(t, /must be run against the OPS DB/); }
-  for (const h of ['a5aced21d231ff81261c240c7783a82f', '1d13b5fbe84cb62764e878a65e6ea40b', '845070495162aeafd4cf89e749b3fd0a', 'ea1d555a03b8faac96d503a7738e0fbc', '40dee5ee915af625ceb9e8bb7ac765f5']) { assert.ok(up.includes(h)); assert.ok(down.includes(h)); }
+  for (const h of ['a5aced21d231ff81261c240c7783a82f', '1d13b5fbe84cb62764e878a65e6ea40b', '845070495162aeafd4cf89e749b3fd0a', 'ea1d555a03b8faac96d503a7738e0fbc', '40dee5ee915af625ceb9e8bb7ac765f5', 'bc393cb8168ebf9a189cd82751f5a29c']) { assert.ok(up.includes(h)); assert.ok(down.includes(h)); }
   assert.match(up, /'recipe-media', 'recipe-media', false, 52428800/);
   assert.doesNotMatch(up, /create policy/i, 'no login reaches the files: only the links the function signs');
   assert.doesNotMatch(up, /grant execute on function public\.stock_(co__steps\w*|save_recipe_steps|recipe_media_path)[^;]* to [^;]*anon/);

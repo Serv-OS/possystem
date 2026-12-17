@@ -98,7 +98,7 @@ export default function KdsRecipeCard({ locationId, menuItemId, onClose, onPrint
             <div>
               <div style={monoLabel}>STEPS</div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 10 }}>
-                {steps.length === 0 && <div style={muted}>{card.restricted ? 'The method is kept by head office.' : 'No method written yet.'}</div>}
+                {steps.length === 0 && <div style={muted}>{card.restricted ? 'The steps are kept by the kitchen that makes this.' : 'No steps written yet.'}</div>}
                 {steps.length > 0 && <RecipeStepsList steps={steps} size={22} color={C.item} quiet={C.meta1} gap={12} font={SANS} />}
               </div>
             </div>

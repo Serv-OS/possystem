@@ -15,6 +15,7 @@
 // node:test drives readRecipeCard with a fake. The hook takes the client in its options.
 
 import { useEffect, useState } from 'react';
+import { unitWord } from './stock/forecastPlan.js';
 
 export const RECIPE_CARD_FN = 'stock_recipe_card';
 export const RECIPE_CARD_REFUSED = 'Sign in to see recipe cards.';
@@ -35,8 +36,8 @@ export function cardSteps(method) {
   if (!text) return [];
   // the same rule as the database (stock_co__steps_of_text, 20270202a): a blank line or a numbered line starts
   // a step; text with neither is one step a line. '2.5 kg flour' is an amount, not step 2.
-  const marked = /\n[ \t]*\n/.test(text) || /(^|\n)[ \t]*\d+[.)]\s/.test(text);
-  const parts = text.split(marked ? /\n[ \t]*\n\s*|\n(?=[ \t]*\d+[.)]\s)/ : /\n/);
+  const marked = /\n[ \t]*\n/.test(text) || /(^|\n)[ \t]{0,4}\d+[.)]\s/.test(text);
+  const parts = text.split(marked ? /\n[ \t]*\n\s*|\n(?=[ \t]{0,4}\d+[.)]\s)/ : /\n/);
   return parts.map((s) => s.trim().replace(/^\d+[.)]\s+/, '').replace(/\s*\n\s*/g, ' ').trim()).filter(Boolean);
 }
 
@@ -50,7 +51,7 @@ const num = (v) => {
 export function buildLineWords(line) {
   if (!line) return '';
   const q = num(line.qty);
-  const unit = String(line.unit ?? '').trim();
+  const unit = unitWord(line.unit);   // 'cup_us' is said cup
   const qty = q === null ? '' : String(Math.round(q * 1000) / 1000);
   return [qty, unit].filter(Boolean).join(' ');
 }
@@ -59,7 +60,7 @@ export function buildLineWords(line) {
 export function buildRows(card) {
   const lines = Array.isArray(card?.build) ? card.build : [];
   return lines.filter(Boolean).map((l) => ({
-    qty: num(l.qty), unit: String(l.unit ?? '').trim(), name: String(l.name ?? '').trim() || 'Ingredient', words: buildLineWords(l),
+    qty: num(l.qty), unit: unitWord(l.unit), name: String(l.name ?? '').trim() || 'Ingredient', words: buildLineWords(l),
   }));
 }
 
@@ -84,7 +85,7 @@ export function useByWords(card) {
  * that dish: it is read the same way. '' when the card has none.
  */
 export function cardPortionWords(card) {
-  const words = String(card?.portion_words ?? '').trim();
+  const words = String(card?.portion_words ?? '').trim().replace(/\b[a-z]+_(?:us|uk|imp)\b/gi, (u) => unitWord(u));
   if (!words || /^makes /i.test(words) || (card?.kind && card.kind !== 'dish')) return words;
   const m = /^(\d+(?:\.\d+)?) each$/i.exec(words);
   const n = m ? Number(m[1]) : null;

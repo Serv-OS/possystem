@@ -5,7 +5,8 @@
 // The Supabase client is passed in (Back Office's, the kitchen screen's, the Manager app's), and no call
 // here throws: each answers { ..., error } with words a screen can show.
 
-import { isHevc, mediaCheck, videoProblem } from './recipeSteps.js';
+import { asItIsProblem, isHevc, mediaCheck, videoProblem } from './recipeSteps.js';
+import { needsShrink, shrinkVideo } from './shrinkVideo.js';
 
 const BUCKET = 'recipe-media';
 const LONG_SIDE = 1600;       // a photo is made this size at most: sharp on a tablet, quick on kitchen WiFi
@@ -71,9 +72,10 @@ async function hevcFile(file) {
 
 /**
  * One photo or video for a step: checked, made smaller, uploaded. { media: { path, type }, preview, error }.
+ * onProgress(0 to 1) while a video is made smaller (it takes as long as the video).
  * Nothing is on the recipe until its steps are saved.
  */
-export async function uploadMedia(client, recipeId, file) {
+export async function uploadMedia(client, recipeId, file, onProgress) {
   const kind = mediaCheck(file);
   if (kind.error) return { error: kind.error };
   try {
@@ -83,8 +85,16 @@ export async function uploadMedia(client, recipeId, file) {
       if (!body) return { error: 'This photo does not open here. Save it as a JPEG and try again.' };
       ext = 'jpg'; mime = 'image/jpeg';
     } else {
-      const words = videoProblem({ ...(await readVideo(file)), hevc: await hevcFile(file) });
+      const seen = await readVideo(file);
+      const hevc = await hevcFile(file);
+      // a browser that cannot open the iPhone's format says nothing about the file, only about itself
+      const words = hevc && seen.hasPicture === false ? asItIsProblem({ hevc }) : videoProblem(seen);
       if (words) return { error: words };
+      if (needsShrink({ size: file.size, seconds: seen.seconds, hevc })) {
+        const small = await shrinkVideo(file, onProgress);
+        if (small && (hevc || small.size < file.size)) { body = small; ext = 'mp4'; mime = 'video/mp4'; }
+      }
+      if (body === file) { const no = asItIsProblem({ size: file.size, hevc }); if (no) return { error: no }; }
     }
     const place = await call(client, { action: 'upload', recipe_id: recipeId, ext });
     if (place.error) return { error: place.error };

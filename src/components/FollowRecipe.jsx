@@ -9,13 +9,16 @@
 //   All steps lists them, to jump straight to one. The screen stays awake while it is open.
 //
 // It reads stock_recipe_card with the client it is given (a login, or a paired device at its own site), and
-// the photos through the recipe-media function. Nothing is written. `steps` shows steps that are not saved
+// the photos through the recipe-media function. Nothing is written. times is how many times the recipe is
+// being made; make ({ qty, unit }) works it out from what the card says the recipe makes; null means it cannot
+// be worked out, and the screen says the amounts are for one recipe. An ingredient made here opens its own
+// steps on top, at the amount this recipe takes; Close comes back. `steps` shows steps that are not saved
 // yet (the editor's preview); `urls` are links the caller already has.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { readRecipeCard } from '../lib/recipeCard';
-import { amountsFor, followPages, mediaPaths, stepRows, stepsOf } from '../lib/recipeSteps';
+import { amountsFor, amountWords, followPages, mediaPaths, saysAmount, stepRows, stepsOf, timesFor } from '../lib/recipeSteps';
 import { mediaLinks } from '../lib/recipeMedia';
 import { Icon } from './ServOSIcons';
 
@@ -24,6 +27,7 @@ const DARK = { '--bg': '#0C0E0D', '--bg1': '#161A18', '--bg2': '#1b201d', '--bg3
 
 const CSS = `
 .follow{position:fixed;inset:0;z-index:100000;display:flex;flex-direction:column;background:var(--bg);color:var(--t1);font-size:17px;line-height:1.5}
+.follow:focus{outline:0}
 .follow button{font-family:inherit;cursor:pointer}
 .follow button:focus-visible,.follow video:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .follow-head{display:flex;gap:16px;align-items:center;padding:max(14px,env(safe-area-inset-top)) 20px 12px}
@@ -39,6 +43,7 @@ const CSS = `
 .follow-where{font-size:20px;font-weight:700;color:var(--acc);margin:0 0 10px}
 .follow-words{margin:0;font-size:clamp(26px,3.6vw,46px);font-weight:600;line-height:1.3;white-space:pre-wrap;overflow-wrap:anywhere;text-wrap:pretty}
 .follow-words.long{font-size:clamp(21px,2.4vw,32px);font-weight:500;line-height:1.45}
+.follow-note{margin:18px 0 0;padding:12px 16px;border-radius:12px;background:color-mix(in srgb,#F5A623 16%,transparent);font-size:17px}
 .follow-media{border-radius:20px;overflow:hidden;background:var(--bg2);display:grid;place-items:center;min-height:200px}
 .follow-media img,.follow-media video{display:block;width:100%;max-height:46vh;object-fit:contain}
 .follow-media p{margin:0;padding:24px;color:var(--t2);text-align:center}
@@ -48,7 +53,7 @@ const CSS = `
 .follow-go.main{background:var(--acc);border-color:var(--acc);color:#06210F}
 .follow-go:disabled{opacity:.35;cursor:default}
 .follow-need{width:100%;max-width:760px;margin:0 auto;padding:0;list-style:none}
-.follow-need li{display:grid;grid-template-columns:minmax(110px,auto) 1fr;gap:20px;align-items:baseline;padding:14px 0;border-bottom:1px solid var(--bdr);font-size:clamp(20px,2.2vw,26px)}
+.follow-need li{display:grid;grid-template-columns:minmax(110px,auto) 1fr auto;gap:20px;align-items:baseline;padding:14px 0;border-bottom:1px solid var(--bdr);font-size:clamp(20px,2.2vw,26px)}
 .follow-need li:last-child{border-bottom:0}
 .follow-need b{font-variant-numeric:tabular-nums;white-space:nowrap}
 .follow-need small{display:block;font-size:17px;color:var(--t2);font-weight:400}
@@ -89,8 +94,8 @@ function useAwake() {
   }, []);
 }
 
-function Media({ media, url, words, waiting, onBroken }) {
-  if (!url) return <p>{waiting ? 'Loading the picture' : 'The picture cannot be shown right now. The words are all here.'}</p>;
+function Media({ media, url, words, waiting, onBroken, onAgain }) {
+  if (!url) return waiting ? <p>Loading the picture</p> : <div style={{ textAlign: 'center', padding: 20 }}><p>The picture did not load. The words are all here.</p><button type="button" className="follow-quiet" onClick={onAgain}>Try again</button></div>;
   if (media.type === 'video') {
     const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion:reduce)').matches;
     return <video key={url} src={url} controls playsInline muted loop autoPlay={!still} preload="auto" onError={onBroken} aria-label={words || 'Video of this step'} />;
@@ -98,7 +103,7 @@ function Media({ media, url, words, waiting, onBroken }) {
   return <img key={url} src={url} alt={words ? `How it looks: ${words.slice(0, 120)}` : 'How this step looks'} onError={onBroken} />;
 }
 
-export default function FollowRecipe({ client, locationId, recipeId = null, menuItemId = null, title = '', making = '', times = 1, steps = null, urls = null, dark = false, onClose }) {
+export default function FollowRecipe({ client, locationId, recipeId = null, menuItemId = null, title = '', making = '', times = 1, make = null, steps = null, urls = null, dark = false, onClose }) {
   const [got, setGot] = useState({ loading: true, card: null, error: '' });
   const [links, setLinks] = useState({ urls: urls || {}, done: false });
   const [page, setPage] = useState(0);      // 0 is the amounts, then one a step
@@ -119,7 +124,12 @@ export default function FollowRecipe({ client, locationId, recipeId = null, menu
 
   const list = useMemo(() => steps || stepsOf(got.card), [steps, got.card]);
   const pages = useMemo(() => followPages(list), [list]);
-  const need = useMemo(() => amountsFor(got.card?.build, times), [got.card, times]);
+  const count = make ? timesFor(make, got.card) : times;      // null: it cannot be worked out
+  const need = useMemo(() => amountsFor(got.card?.build, count ?? 1), [got.card, count]);
+  const many = count == null || Math.abs(count - 1) > 0.0001;
+  const oneMakes = got.card?.yield_qty != null ? amountWords(got.card.yield_qty, got.card.yield_unit) : '';
+  const doing = making || (make ? amountWords(make.qty, make.unit) : '');
+  const [inner, setInner] = useState(null);                   // an ingredient made here, opened on top
   const paths = useMemo(() => mediaPaths(list).filter((p) => !(urls || {})[p]), [list, urls]);
   const wants = paths.join('|');
 
@@ -143,7 +153,8 @@ export default function FollowRecipe({ client, locationId, recipeId = null, menu
     return () => { try { was?.focus?.(); } catch { /* the button may be gone */ } };
   }, []);
   const key = (e) => {
-    if (e.key === 'Escape') { e.stopPropagation(); onClose?.(); }
+    e.stopPropagation();   // a recipe opened on top of this one, or the page under it, never hears these keys
+    if (e.key === 'Escape') { e.nativeEvent?.stopImmediatePropagation?.(); onClose?.(); return; }
     if (e.target.tagName === 'VIDEO') return;
     if (e.key === 'ArrowRight') go(at + 1);
     if (e.key === 'ArrowLeft') go(at - 1);
@@ -162,10 +173,10 @@ export default function FollowRecipe({ client, locationId, recipeId = null, menu
       : !got.card && !steps ? 'This recipe is not on at this site.' : '';
 
   return createPortal(
-    <div className="follow" role="dialog" aria-modal="true" aria-label={`${name}, step by step`} tabIndex={-1} ref={box} onKeyDown={key} style={dark ? DARK : undefined}>
+    <div className="follow" role="dialog" aria-modal="true" aria-label={`${name}, step by step`} tabIndex={-1} ref={box} onKeyDown={key} onClick={(e) => e.stopPropagation()} style={dark ? DARK : undefined}>
       <style>{CSS}</style>
       <div className="follow-head">
-        <div className="follow-title"><h2>{name}</h2>{making && <p>{making}</p>}</div>
+        <div className="follow-title"><h2>{name}</h2>{doing && <p>{doing}</p>}</div>
         {!words && last > 0 && <button type="button" className="follow-quiet" aria-pressed={all} onClick={() => setAll(!all)}>{all ? 'One at a time' : 'All steps'}</button>}
         <button type="button" className="follow-quiet" onClick={onClose}>Close</button>
       </div>
@@ -194,9 +205,10 @@ export default function FollowRecipe({ client, locationId, recipeId = null, menu
           <div className="follow-page">
             <div style={{ maxWidth: 760, width: '100%', margin: '0 auto' }}>
               <p className="follow-where">What you need</p>
+              {count == null && <p style={{ margin: '0 0 8px', color: 'var(--t2)' }}>These are the amounts for one recipe{oneMakes ? `, which makes ${oneMakes}` : '. Set what it makes on the recipe, and they follow what you are making'}.</p>}
               {need.length === 0 ? <p className="follow-words long">No ingredients on this recipe yet.</p> : (
                 <ul className="follow-need">
-                  {need.map((n, i) => <li key={`${n.name}|${i}`}><b>{n.words}</b><span>{n.name}{n.after && <small>{n.after} once trimmed</small>}</span></li>)}
+                  {need.map((n, i) => <li key={`${n.name}|${i}`}><b>{n.words}</b><span>{n.name}{n.after && <small>{n.after} once trimmed</small>}</span>{n.made && <button type="button" className="follow-quiet" aria-label={`${n.name}: the steps`} onClick={() => setInner({ ...n.made, title: n.name, making: n.words })}>Steps</button>}</li>)}
                 </ul>
               )}
               {last === 0 && <p style={{ color: 'var(--t2)', marginTop: 20 }}>{got.card?.restricted ? 'The steps are kept by the kitchen that makes this.' : 'No steps are written for this recipe yet. Add them on the recipe, under Steps.'}</p>}
@@ -209,8 +221,9 @@ export default function FollowRecipe({ client, locationId, recipeId = null, menu
             <div aria-live="polite">
               {cur.heading && <p className="follow-where">{cur.heading}</p>}
               {cur.text && <p className={`follow-words${cur.text.length > 160 ? ' long' : ''}`}>{cur.text}</p>}
+              {many && saysAmount(cur.text) && <p className="follow-note">Any amount in these words is for one recipe{oneMakes ? ` (${oneMakes})` : ''}.{doing ? ` You are making ${doing}.` : ''} The list at the start has the right amounts.</p>}
             </div>
-            {cur.media && <div className="follow-media"><Media media={cur.media} url={linkOf(cur.media)} words={cur.text} waiting={!links.done} onBroken={broken} /></div>}
+            {cur.media && <div className="follow-media"><Media media={cur.media} url={linkOf(cur.media)} words={cur.text} waiting={!links.done} onBroken={broken} onAgain={() => { setLinks((l) => ({ ...l, done: false })); askLinks(); }} /></div>}
           </div>
         )}
       </div>
@@ -222,6 +235,7 @@ export default function FollowRecipe({ client, locationId, recipeId = null, menu
           <button type="button" className="follow-go main" onClick={() => (at === last ? onClose?.() : go(at + 1))}>{at === 0 ? 'Start' : at === last ? 'Finish' : 'Next'}</button>
         </div>
       )}
+      {inner && <FollowRecipe client={client} locationId={locationId} recipeId={inner.recipeId} title={inner.title} making={inner.making} times={inner.times} dark={dark} onClose={() => setInner(null)} />}
     </div>,
     document.body,
   );

@@ -24,6 +24,7 @@ import { useStockScope } from '../../StockScope';
 import { stockApi } from '../../../lib/stock/stockApi';
 import { siteList, sortSites, checklistGroups } from '../../../lib/stock/itemListRules';
 import { queuedNote } from '../../../lib/stock/itemPageRules';
+import { dropStepsDraft } from '../../../lib/stepsDraft';
 import {
   recipeTabs, startTabOf, subLine, archiveWords, detailsDraft, recipeFields, toCompanyLines, sitesArg,
 } from '../../../lib/stock/recipeRules';
@@ -52,8 +53,7 @@ export default function RecipePage({ recipeId, startTab = 'sites', focusSiteId =
   const [cloneOpen, setCloneOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [stepsOpen, setStepsOpen] = useState(startTab === 'steps');   // 5.12.317: the Steps tab stays as it was left while another tab is read
-  const stepsDirty = useRef(false);
-  const onStepsDirty = useCallback((v) => { stepsDirty.current = v; }, []);
+  const [stepsDirty, setStepsDirty] = useState(false);
   const [confirm, confirmDialog] = useConfirm();
   const seq = useRef(0);
   const isNew = recipeId === 'new';
@@ -134,7 +134,8 @@ export default function RecipePage({ recipeId, startTab = 'sites', focusSiteId =
   const showLock = !editable && (tab === 'details' || tab === 'ingredients' || tab === 'steps' || tab === 'sites');
   // steps typed and not saved are never lost without asking
   const leave = async () => {
-    if (stepsDirty.current && !(await confirm({ title: 'Leave without saving the steps?', words: 'The steps you changed are not saved yet.', yes: 'Leave', no: 'Stay here', danger: true }))) return;
+    if (stepsDirty && !(await confirm({ title: 'Leave without saving the steps?', words: 'The steps you changed are not saved yet.', yes: 'Leave', no: 'Stay here', danger: true }))) return;
+    if (stepsDirty) dropStepsDraft(recipe.id);
     onBack?.();
   };
   const common = { detail, editable, reload: load, focusSiteId, orgCtx };
@@ -150,7 +151,7 @@ export default function RecipePage({ recipeId, startTab = 'sites', focusSiteId =
     <div style={page}>
       <PageHead title={title} sub={subLine(recipe, soldAs)} back="‹ Recipes" onBack={leave}>
         <CatchingUp entityIds={[recipe.id]} />
-        {companyEditor && <Btn disabled={busy} onClick={() => setCloneOpen(true)}>Clone</Btn>}
+        {companyEditor && <Btn disabled={busy || stepsDirty} title={stepsDirty ? 'Save the steps first: Clone copies what is saved' : undefined} onClick={() => setCloneOpen(true)}>Clone</Btn>}
         {editable && <Btn disabled={busy} onClick={archive}>{recipe.archived_at ? 'Restore' : 'Archive'}</Btn>}
         {isLocal && companyEditor && <Btn kind="soft" disabled={busy} onClick={makeCompany}>Make it a company recipe</Btn>}
       </PageHead>
@@ -167,9 +168,9 @@ export default function RecipePage({ recipeId, startTab = 'sites', focusSiteId =
             <LockLine kind="company" entity="recipe" id={recipe.id} recordName={recipe.name} />
           </div>
         )}
-        {tab === 'details' && <RecipeDetailsTab key={`details:${version ?? 0}`} {...common} onSteps={detail.steps_version != null ? () => { setStepsOpen(true); setTab('steps'); } : null} />}
-        {tab === 'ingredients' && <RecipeIngredientsTab key={`ingredients:${version ?? 0}`} {...common} costAt={costAt} setCostAt={setCostAt} />}
-        {stepsOpen && <div hidden={tab !== 'steps'}><RecipeStepsTab key={recipe.id} detail={detail} editable={editable || detail.recipe.restricted === true && sc.canEditSite?.(detail.kitchen_location_id, 'site_facts') === true} siteId={cardSite} onSaved={load} onDirty={onStepsDirty} /></div>}
+        {tab === 'details' && <RecipeDetailsTab key={`details:${version ?? 0}:${detail.steps_version ?? 0}`} {...common} onSteps={detail.steps_version != null ? () => { setStepsOpen(true); setTab('steps'); } : null} />}
+        {tab === 'ingredients' && <RecipeIngredientsTab key={`ingredients:${version ?? 0}`} {...common} costAt={costAt} setCostAt={setCostAt} stepsWait={stepsDirty} />}
+        {stepsOpen && <div hidden={tab !== 'steps'}><RecipeStepsTab key={recipe.id} detail={detail} editable={editable || detail.recipe.restricted === true && sc.canEditSite?.(detail.kitchen_location_id, 'site_facts') === true} siteId={cardSite} onSaved={load} onDirty={setStepsDirty} /></div>}
         {tab === 'sites' && <RecipeSitesTab {...common} />}
         {tab === 'allergens' && <RecipeAllergensTab detail={detail} editable={editable} />}
         {tab === 'card' && <RecipeCardTab detail={detail} focusSiteId={focusSiteId} onSteps={() => { setStepsOpen(true); setTab('steps'); }} />}
