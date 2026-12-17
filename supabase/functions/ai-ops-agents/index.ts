@@ -20,7 +20,7 @@ import { CRON_KEY_HEADER, isServiceRoleBearer } from '../_shared/cronKey.js';
 import { aiCallerTools } from '../_shared/aiCaller.ts';
 import { venueClockParts, addDaysISO } from '../_shared/bookingGuest.js';
 import {
-  STOCK_AGENT, CUSTOMER_AGENT, MONEY_AGENT, OPS_AGENTS, opsLevelOf, soldOutFindings, quietDayFinding, QUIET_FROM_HOUR, QUIET_TO_HOUR,
+  STOCK_AGENT, CUSTOMER_AGENT, MONEY_AGENT, OPS_AGENTS, opsLevelOf, soldOutFindings, stillOutFinding, quietDayFinding, QUIET_FROM_HOUR, QUIET_TO_HOUR,
   stockFindings, customerFindings, moneyFindings, runOutFinding, RUNOUT_FROM_MIN, RUNOUT_BATCH, runOutBatchFault,
 } from '../_shared/opsAgents.js';
 
@@ -143,7 +143,16 @@ Deno.serve(async (req) => {
       const byOrg = groupBy(ids.map((id) => ({ id, org: orgOf[id] })), 'org');
       for (const [org, sites] of Object.entries(byOrg)) {
         const siteIds = new Set(sites.map((x: any) => x.id));
-        if (siteIds.size < 2) continue;
+        if (siteIds.size < 2) {
+          // 5.12.318: one site has no other to compare with: what is still sold out from before today
+          const only = [...siteIds][0] as string;
+          const f = only ? stillOutFinding({
+            items: items.filter((r: any) => String(r.location_id) === String(only)), eightySix: marks.filter((m: any) => String(m.location_id) === String(only)),
+            nowMs, today: venueClockParts((venues as any)[only]?.clock?.timeZone || 'Europe/London', nowMs).ymd,
+          }) : null;
+          if (f) soldOut[only] = [f];
+          continue;
+        }
         const found = soldOutFindings({
           sites: sites.map((x: any) => ({ id: x.id, name: (venues as any)[x.id]?.name || 'a site' })),
           items: items.filter((r: any) => siteIds.has(String(r.location_id))),

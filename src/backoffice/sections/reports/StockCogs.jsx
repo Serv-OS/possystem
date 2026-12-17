@@ -8,11 +8,12 @@
 // stock_report_cogs's, from the stored day totals.
 
 import { useState } from 'react';
-import { StockReportFrame, SiteTotalsTable, DrillTable, StockLoading, StockError, useStockReport } from './_stockKit';
+import { StockReportFrame, SiteTotalsTable, DrillTable, StockLoading, StockError, useStockReport, useOneSite } from './_stockKit';
 import { TabBar, Segmented, EmptyLine } from '../stock/stockUi';
 import { BarRow } from './_charts';
 import { useExportFlow } from './ExportStatus';
 import { col, withSites, siteNameOf, toggleSort, sortLoaded, notesOf, overrideValue, groupRows, weekWords, fmtPct, initialPick } from '../../../lib/stock/reportView.js';
+import { oneSiteTabs } from '../../../lib/stock/oneSiteReports.js';
 import { activeText, activeWordsIn } from '../../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 const TITLE = 'Cost of sales and GP';
@@ -35,6 +36,7 @@ const WEEK_COLS = [
   col('actual_cost', 'Actual cost', 'money'), col('gp_pct_theo', 'GP % theo', 'pct'), col('gp_pct_actual', 'GP % actual', 'pct'), col('target_gp', 'Target GP %', 'pct'),
 ];
 const TABS = [{ id: 'site', label: 'By site' }, { id: 'comps', label: 'Loyalty, staff and comps' }, { id: 'type', label: 'Food, drink, other' }, { id: 'week', label: 'Weekly trend' }];
+const ONE_ORDER = ['type', 'week', 'comps'];
 const MODES = [{ value: false, label: 'The period days' }, { value: true, label: 'Between two counts' }];
 const RAG = { gp_pct_theo: 'gp_pct', gp_pct_actual: 'gp_pct' };
 const TYPE_WORDS = { food: 'Food', drink: 'Drink', other: 'Other' };
@@ -42,12 +44,15 @@ const SORT_KEYS = { _week: 'week_start', _type: 'type' };
 const LEVEL_OF_TAB = { site: 'site', comps: 'site', type: 'type', week: 'week' };
 
 export default function StockCogs({ orgId, sites, siteById, range, compare, layout, initialOpts, onExport, onShare, api }) {
+  const one = useOneSite();
+  // 5.12.318: one site opens on Food, drink, other: its GP figures sit above every tab
+  const tabs = one ? [...oneSiteTabs(TABS)].sort((a, b) => ONE_ORDER.indexOf(a.id) - ONE_ORDER.indexOf(b.id)) : TABS;
   const rangeKey = `${range.fromDay}:${range.toDay}:${range.betweenCounts ? 1 : 0}`;
   const [modePick, setModePick] = useState(() => {
     const b = initialPick(initialOpts, 'between_counts', [true, false], null);
     return b == null ? null : { key: rangeKey, value: b };
   });
-  const [tab, setTab] = useState(() => initialPick(initialOpts, 'tab', Object.keys(LEVEL_OF_TAB), initialPick(initialOpts, 'level', ['site', 'week', 'type'], 'site')));
+  const [tab, setTab] = useState(() => initialPick(initialOpts, 'tab', tabs.map((tb) => tb.id), initialPick(initialOpts, 'level', ['site', 'week', 'type'].filter((id) => !one || id !== 'site'), tabs[0].id)));
   const [sort, setSort] = useState(null);
 
   const between = overrideValue(modePick, rangeKey, !!range.betweenCounts);
@@ -75,9 +80,9 @@ export default function StockCogs({ orgId, sites, siteById, range, compare, layo
     <StockReportFrame title={TITLE} sub={SUB} meta={meta} extraLines={notes} onExport={ex.run} exportLabel={ex.atOnce ? 'Export CSV' : 'Export all rows as a file'} onShare={onShare ? share : undefined}>
       <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
         <Segmented small value={between} options={MODES} onChange={(v) => { setModePick({ key: rangeKey, value: v }); setSort(null); }} />
-        <span style={{ fontSize:15, color: 'var(--t4)' }}>Actual cost needs an opening and a closing count; between two counts uses each site's own.</span>
+        <span style={{ fontSize:15, color: 'var(--t4)' }}>Actual cost needs an opening and a closing count; {one ? 'between two counts uses your last two.' : "between two counts uses each site's own."}</span>
       </div>
-      <TabBar tabs={TABS} value={tab} onChange={(t) => { setTab(t); setSort(null); }} />
+      <TabBar tabs={tabs} value={tab} onChange={(t) => { setTab(t); setSort(null); }} />
 
       {error && <StockError error={error} />}
       {loading && !totals && !error && <StockLoading words="Reading the sales and stock day totals" />}
@@ -109,7 +114,7 @@ export default function StockCogs({ orgId, sites, siteById, range, compare, layo
                 return (
                   <div key={g.key} style={{ background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 14, padding: 16 }}>
                     <div style={{ display: 'flex', gap: 10, alignItems: 'baseline', marginBottom: 10 }}>
-                      <b style={{ fontSize:16 }}>{nameOf(g.key)}</b>
+                      <b style={{ fontSize:16 }}>{one ? 'Weekly trend' : nameOf(g.key)}</b>
                       <span style={{ fontSize:15, color: 'var(--t4)' }}>GP % actual by week from the ledger{target != null ? `, target ${fmtPct(target)}` : ''}</span>
                     </div>
                     {g.rows.map((r) => {

@@ -11,6 +11,10 @@
  * people use as the count and buy default), stock_save_supplier_item when a supplier was picked.
  * When a later one fails the item stays saved and the words say what did not.
  *
+ * 5.12.318: a ONE SITE company gets the same form with no Sites choice: the item starts at its one site, and
+ * a picked supplier is the one it orders from (site.is_preferred, so its price is the item's cost). Every
+ * company can add a category from here (+ New category), as the older one site form could by typing it.
+ *
  * A picked supplier with agreed prices (Accept price changes unticked) also shows Agreed until and
  * Allowed difference % (agreedPriceRules.js), checked before anything saves and sent with its pack.
  */
@@ -43,18 +47,22 @@ const BLANK = {
   supplierId: '', supplierProductName: '', packQty: '1', innerQty: '', innerUnit: 'each', price: '', allergens: [],
   agreed_until: '', allowed_diff_pct: '',
 };
+const NEW_CATEGORY = '__new_category__';
 const twoCol = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '0 16px' };
 
 export default function AddItemModal({ orgCtx = null, local = false, presetSites = [], onSaved, onClose }) {
   const sc = useStockScope();
   const showToast = useStore((s) => s.showToast);
   const orgId = sc.orgId;
+  const one = !sc.multi;
   const sites = useMemo(() => sortSites(siteList(sc.sites, sc.siteName)), [sc.sites, sc.siteName]);
   const groups = useMemo(() => checklistGroups(sc.groups, sites.map((s) => s.id)), [sc.groups, sites]);
   const localSiteId = local ? (presetSites || [])[0] || sc.oneSite?.id || null : null;
   const localName = localSiteId ? sc.siteName(localSiteId) : '';
   const [form, setForm] = useState(BLANK);
-  const [chosen, setChosen] = useState(() => (presetSites || []).filter((id) => sites.some((s) => s.id === id)));
+  const [picked, setChosen] = useState(() => (presetSites || []).filter((id) => sites.some((s) => s.id === id)));
+  const chosen = one ? [sc.oneSite?.id].filter(Boolean) : picked;   // one site: nothing to choose
+  const [newCat, setNewCat] = useState('');
   // 5.12.57: the words and units follow the site it is for (a local item), else the signed in venue
   const unitSite = localSiteId || chosen[0] || null;
   const tw = useSiteTaxWords(unitSite);
@@ -91,15 +99,25 @@ export default function AddItemModal({ orgCtx = null, local = false, presetSites
   const save = async () => {
     const plan = addItemPlan(form, { local, siteIds: chosen, localSiteId });
     if (plan.error) { setError(plan.error); return; }
+    const catName = form.categoryId === NEW_CATEGORY ? newCat.trim() : '';
+    if (form.categoryId === NEW_CATEGORY && !catName) { setError('Type the name of the new category, or pick one from the list.'); return; }
     const agreed = agreedPatch(form, agreedHere && !!plan.si);
     if (agreed.problem) { setError(agreed.problem); return; }
-    if (plan.si) Object.assign(plan.si, agreed.patch);
+    if (plan.si) Object.assign(plan.si, agreed.patch, one ? { site: { is_preferred: true } } : {});
     // Drop 2 (contract 3.4): with a supplier picked, the allergen chips go on the supplier pack (what
     // is in it comes from what you buy); the database rolls them up to the item. With no supplier they
     // stay on the item as before.
     const allergensOnPack = !!(plan.si && Array.isArray(plan.item.allergens) && plan.item.allergens.length);
     if (allergensOnPack) { plan.si.allergens = plan.item.allergens; delete plan.item.allergens; }
     setBusy(true); setError('');
+    if (catName) {
+      // the same name in the list already is that category, never a second one
+      const known = cats.find((c) => String(c.name || '').trim().toLowerCase() === catName.toLowerCase());
+      const c = known ? { data: known } : await stockApi.saveCategory({ org_id: orgId, name: catName }, null);
+      if (c.error || !c.data?.id) { setBusy(false); setError(c.error?.message || 'The category did not save. Try again.'); return; }
+      if (!known) { setCats((l) => [...l, { id: c.data.id, name: catName }]); setForm((f) => ({ ...f, categoryId: c.data.id })); }
+      plan.item.category_id = c.data.id;
+    }
     const made = await stockApi.saveItem({ item: plan.item, sites: plan.sites, version: null });
     if (made.error) { setBusy(false); setError(made.error.message); return; }
     const id = made.data?.id;
@@ -117,10 +135,10 @@ export default function AddItemModal({ orgCtx = null, local = false, presetSites
     const n = local ? 1 : (made.data?.sites || plan.sites || []).length;
     try {
       if (missed.length) showToast?.(`Item saved. ${missed.join(' ')}`, 'warning');
-      else showToast?.(addItemSavedWords(plan.item.name, n), 'success');
-      if (made.queued?.length) showToast?.(queuedWords(made.queued), 'info');
+      else showToast?.(addItemSavedWords(plan.item.name, n, { one }), 'success');
+      if (made.queued?.length) showToast?.(queuedWords(made.queued, { one }), 'info');
     } catch { /* no toast, no harm */ }
-    onSaved?.({ id, item: made.data, missed, by: orgCtx?.userName || null });
+    onSaved?.({ id, kind: form.kind, item: made.data, missed, by: orgCtx?.userName || null });
   };
 
   const title = local ? `Add a local item (${localName || 'this site'} only)` : 'Add item';
@@ -135,7 +153,11 @@ export default function AddItemModal({ orgCtx = null, local = false, presetSites
           <select value={form.categoryId} onChange={(e) => set('categoryId', e.target.value)} aria-label="Category" style={ui.input}>
             <option value="">No category</option>
             {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            {sc.canEditCompany('inventory') && <option value={NEW_CATEGORY}>+ New category</option>}
           </select>
+          {form.categoryId === NEW_CATEGORY && (
+            <input value={newCat} onChange={(e) => setNewCat(e.target.value)} placeholder="Name of the new category" aria-label="Name of the new category" style={{ ...ui.input, marginTop: 8 }} autoFocus />
+          )}
         </Field>
         <Field label="Type">
           <select value={form.type} onChange={(e) => set('type', e.target.value)} aria-label="Type" style={ui.input}>
@@ -206,7 +228,7 @@ export default function AddItemModal({ orgCtx = null, local = false, presetSites
         </div>
       </Field>
 
-      {!local && (
+      {!local && !one && (
         <Field label="Sites" hint="Already checked from the picker. Each checked site gets it at once, on hand 0.">
           <SiteChecklist sites={sites} value={chosen} onChange={setChosen} groups={groups} />
         </Field>

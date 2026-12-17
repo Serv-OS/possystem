@@ -23,6 +23,12 @@
  * Lands in, the temperature and Dry goods, over 8 C turned away, Save for later, Not coming, Add a line,
  * the photo of the note, short lines to a balance order). The panel that was here is gone, so the two ways
  * cannot drift apart again. Receive with no order and Shop buy sit in the header, as on Deliveries.
+ *
+ * 5.12.318 (one set of screens): the order form of this screen is the order form of EVERY company. Orders
+ * (OrdersCompany.jsx) opens it for + New order and Change order with `start` ({ id, approval } for a draft,
+ * {} for a new one): the form alone, with a back link in place of the list and the page title. Every send goes
+ * through submitAndSend (orderActions.js), so the approval limit, the maximum and the delivery fee hold here
+ * as they do on the Order pad. The screen with its own list is only for a scope that could not be read.
  */
 
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
@@ -34,9 +40,10 @@ import { displayInUnits } from '../../../lib/stock/uom';
 import { fetchSuppliers, fetchInventoryItems, fetchUsageRates, fetchUsageByWeekday } from '../../../lib/stock/data';
 import { fetchParLevels } from '../../../lib/stock/counts';
 import { outstandingOnOrder } from '../../../lib/stock/onOrder';
-import { nextDelivery, rulesFromDeliveryDays } from '../../../lib/stock/purchasingRules';
+import { nextDelivery, rulesFromDeliveryDays, padSupplierOf, padNext, basketRules } from '../../../lib/stock/purchasingRules';
+import { stockApi } from '../../../lib/stock/stockApi';
 import { buildPoItemRows, filterSortPoItems, pinnedLines, categoriesOf, areasOf, countLine, applyQty, dropEmptyLines, unlistedLineCheck, rowLineValue, relineForSupplier } from '../../../lib/stock/poItemList';
-import { fetchPurchaseOrders, savePurchaseOrder, setPOStatus, setPOExpectedDate, attachInvoiceToPO, fetchPOInvoices, fnErrorText } from '../../../lib/stock/purchasing';
+import { fetchPurchaseOrders, fetchPurchaseOrder, savePurchaseOrder, setPOExpectedDate, attachInvoiceToPO, fetchPOInvoices } from '../../../lib/stock/purchasing';
 import { reportSave } from '../../../lib/saveHealth';
 import { fmtYmd } from '../../../lib/venueDate';
 import NumberField from '../../../components/NumberField';
@@ -46,11 +53,15 @@ import { useSiteStockContext } from '../../../lib/stock/siteContext';
 import { useSiteMoney } from '../stock/useSiteCurrency';
 import { stockTaxWords, purchaseRateDec } from '../../../lib/stock/stockRegion';
 import { useStockScope } from '../../StockScope';
+import { Btn, useConfirm } from '../stock/stockUi';
+import { submitAndSend, cancelOrder } from './orderActions';
+import { atWords, oneSiteApprovalWords, oneSiteSaid, sendBackToast, PAD_WORDS } from '../../../lib/stock/purchasingWords';
+import BasketRulesLine from './BasketRulesLine';
 import ReceivePanel from './ReceivePanel';
 import ReceiveNoOrder from './ReceiveNoOrder';
 import { activeText, activeWord } from '../../../lib/venueWords.js';   // 5.12.314: UK and US words
 
-const field = { width: '100%', background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 6, padding: '8px 10px', fontSize:16, outline: 'none', boxSizing: 'border-box' };
+const field = { width: '100%', minHeight: 48, background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 12, padding: '10px 12px', fontSize: 17, fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box' };
 const lbl = { display: 'block', fontSize:15, fontWeight: 700, color: 'var(--t3)', marginBottom: 5 };
 const tick = { fontSize:15, color: 'var(--t3)', display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', whiteSpace: 'nowrap' };
 // PO status to reportKit Tag tone. Labels still carry the exact status word.
@@ -59,7 +70,7 @@ const NO_LINES_TEXT = "No lines yet. Add quantities to the supplier's items belo
 
 // v5.11.89 (multi site stock Drop 1): siteId is the picker's site (the signed in venue for a one site
 // company). Another site's order is worked out on THAT site's tax rates (siteContext.js).
-export default function PurchaseOrdersSite({ siteId = null } = {}) {
+export default function PurchaseOrdersSite({ siteId = null, start = null, onBack = null } = {}) {
   const showToast = useStore(s => s.showToast);
   const sc = useStockScope(); // the site's name on the receive panel
   const { taxRates } = useSiteStockContext(siteId);
@@ -78,6 +89,9 @@ export default function PurchaseOrdersSite({ siteId = null } = {}) {
   // The venue's timezone: the expected date and the day of week the suggestion walks from are the
   // venue's, never the laptop's (project invariant). null = Europe/London until resolved.
   const [venueTz, setVenueTz] = useState(null);
+  // 5.12.318: the order rules, days off, minimum, maximum, fee and approval limit of each supplier, the same
+  // read as the Order pad's. null when it cannot be read: the supplier's own two columns decide, as before.
+  const [ctx, setCtx] = useState(null);
   const [loading, setLoading] = useState(true);
   const [draft, setDraft] = useState(null);
   const [selId, setSelId] = useState(null);
@@ -91,6 +105,12 @@ export default function PurchaseOrdersSite({ siteId = null } = {}) {
   // The panel reads the lines, the areas (Lands in) and whether it is a kitchen order itself.
   const [receiving, setReceiving] = useState(null);
   const [poInvoices, setPoInvoices] = useState([]);
+  const formOnly = !!start;                          // 5.12.318: Orders opened the form alone
+  const startedRef = useRef(false);                  // the form's order is opened once, when the reads are in
+  const [startError, setStartError] = useState(null);
+  const [confirm, confirmDialog] = useConfirm();
+  const openedRef = useRef('');                      // the order as it was opened or last saved
+  const opened = (p) => { openedRef.current = JSON.stringify([p?.supplierId, p?.reference, p?.expectedDate, dropEmptyLines(p?.lines)]); };
 
   const reload = useCallback(async (keepId) => {
     const loc = locId || getActiveLocationSync() || await getLocationId().catch(() => null);
@@ -98,16 +118,18 @@ export default function PurchaseOrdersSite({ siteId = null } = {}) {
     const cfg = await getLocationConfig(loc).catch(() => null);
     setVenueTz(cfg?.timezone || null);
     // 14 Dec 2026: the stock areas (Lands in) are read by the receive panel when it opens.
-    const [{ data: p }, { data: s }, { data: it }, { data: par }, { data: rate, error: rateErr }, { data: wk, error: wkErr }] = await Promise.all([
+    const [{ data: p }, { data: s }, { data: it }, { data: par }, { data: rate, error: rateErr }, { data: wk, error: wkErr }, cx] = await Promise.all([
       fetchPurchaseOrders(loc), fetchSuppliers(loc), fetchInventoryItems(loc), fetchParLevels(loc), fetchUsageRates(28, loc), fetchUsageByWeekday(8, loc),
+      stockApi.orderPadContext(loc),
     ]);
+    setCtx(cx?.error ? null : (cx?.data || null));
     // v5.11.79: usage is read in pages; a page that fails gives no usage rather than part of it, so say so.
     if (rateErr || wkErr) showToast?.('Usage could not be read in full, so suggested quantities may be low. Reload to try again.', 'error');
     // On order the way the Order pad counts it: SENT and PARTIAL orders, in the item's base unit.
     const byId = Object.fromEntries((it || []).map(i => [i.id, i]));
     const { byItem } = outstandingOnOrder(p || [], byId, { todayYmd: buildScheduleCtx(cfg?.timezone).ymd });
     setPos(p || []); setSuppliers(s || []); setItems(it || []); setPars(par || {}); setUsage(rate || {}); setWeekday(wk); setOnOrder(byItem); setLoading(false);
-    if (keepId) { const f = (p || []).find(x => x.id === keepId); if (f) { setDraft(structuredClone(f)); setSelId(keepId); } }
+    if (keepId) { const f = (p || []).find(x => x.id === keepId); if (f) { setDraft(structuredClone(f)); setSelId(keepId); opened(f); } }
   }, [locId, showToast]);
   useEffect(() => { reload(); /* eslint-disable-next-line */ }, []);
 
@@ -144,14 +166,35 @@ export default function PurchaseOrdersSite({ siteId = null } = {}) {
 
   // The day a new order should arrive: the supplier's next delivery day from the venue's today
   // (tomorrow for a supplier with no schedule). One rule with the Order pad (nextDeliveryYmd).
-  const defaultExpected = useCallback((supplierId) => (supplierId ? nextDelivery({ rules: rulesFromDeliveryDays(supById[supplierId]?.deliveryDays, supById[supplierId]?.cutoffTime), nowVenue: buildScheduleCtx(venueTz) })?.deliveryYmd || '' : ''), [supById, venueTz]);
+  const defaultExpected = useCallback((supplierId) => {
+    if (!supplierId) return '';
+    const now = buildScheduleCtx(venueTz);
+    const next = padNext(padSupplierOf(ctx, supplierId), now) || nextDelivery({ rules: rulesFromDeliveryDays(supById[supplierId]?.deliveryDays, supById[supplierId]?.cutoffTime), nowVenue: now });
+    return next?.deliveryYmd || '';
+  }, [supById, venueTz, ctx]);
   const newPO = () => {
     const supplierId = suppliers[0]?.id || '';
     resetItemFilters();
     setDraft({ supplierId, reference: '', expectedDate: defaultExpected(supplierId), notes: '', status: 'DRAFT', lines: [] });
     setSelId(null);
   };
-  const openOrder = (p) => { resetItemFilters(); setDraft(structuredClone(p)); setSelId(p.id); };
+  // 5.12.318: the form alone: open the draft asked for (read on its own when it is not in the newest 100), or
+  // a new order, as soon as the suppliers, items and pars are in.
+  useEffect(() => {
+    if (!formOnly || loading || startedRef.current) return undefined;
+    startedRef.current = true;
+    if (!start.id) { newPO(); return undefined; }
+    const known = pos.find((p) => p.id === start.id);
+    if (known) { openOrder(known); return undefined; }
+    let on = true;
+    fetchPurchaseOrder(start.id, locId).then(({ data, error }) => {
+      if (!on) return;
+      if (data) openOrder(data); else setStartError(error?.message || 'This order could not be read. Go back and try again.');
+    });
+    return () => { on = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [formOnly, loading]);
+  const openOrder = (p) => { opened(p); resetItemFilters(); setDraft(structuredClone(p)); setSelId(p.id); };
 
   const upd = (k, v) => setDraft(d => ({ ...d, [k]: v }));
   // Choosing the supplier on a NEW order sets the expected date to that supplier's next delivery
@@ -176,7 +219,8 @@ export default function PurchaseOrdersSite({ siteId = null } = {}) {
   const total = useMemo(() => (draft?.lines || []).reduce((s, l) => s + qtyFor(l) * (Number(l.unitPrice) || 0), 0), [draft, qtyFor]);
   const vatTotal = useMemo(() => (draft?.lines || []).reduce((s, l) => s + qtyFor(l) * (Number(l.unitPrice) || 0) * lineRateDec(l), 0), [draft, qtyFor, lineRateDec]);
 
-  const save = async (status) => {
+  // quiet: the step before a send, which says its own words
+  const save = async (status, { quiet = false } = {}) => {
     if (!draft.supplierId) { showToast?.('Pick a supplier', 'error'); return; }
     setBusy(true);
     // A box left at 0 is not an order line.
@@ -185,38 +229,44 @@ export default function PurchaseOrdersSite({ siteId = null } = {}) {
     setBusy(false);
     reportSave('purchase order', error);
     if (error) { showToast?.(error.message, 'error'); return; }
-    showToast?.(status === 'SENT' ? 'Marked sent' : 'Saved', 'success');
-    await reload(data?.id || selId);
+    if (!quiet) { showToast?.('Saved', 'success'); await reload(data?.id || selId); }
     return data;
   };
-  // v5.5.921: actually SEND the order. Saves first (so what the supplier gets is what is on
-  // screen), then po-send emails the order table and flips the status server-side only after
-  // the email succeeded, so SENT finally means sent. Falls back to mark-sent when the supplier
-  // has no email on file.
+  // v5.5.921: actually SEND the order. Saves first (so what the supplier gets is what is on screen), then the
+  // database decides, then po-send emails it and marks it sent only once the email went, so SENT means sent.
+  // email false is Mark sent (the supplier was phoned, or has no email): the same rules, no email.
+  // 5.12.318: one step for both (submitAndSend), so an order over the approval limit waits for a second person
+  // here too, whichever button is pressed.
   const supplierEmail = supById[draft?.supplierId]?.email || null;
-  const sendToSupplier = async () => {
+  const [approval, setApproval] = useState(start?.approval || null); // 'waiting', 'sent_back' or null
+  const sendNow = async (email) => {
     if (!dropEmptyLines(draft?.lines).length) { showToast?.('Nothing to send: every quantity is 0', 'error'); return; }
-    const saved = await save('DRAFT');
+    const saved = await save('DRAFT', { quiet: true });
     if (!saved?.id) return;
     setBusy(true);
-    const { data: res, error } = await supabase.functions.invoke('po-send', {
-      body: { po_id: saved.id, location_id: locId },
+    const r = await submitAndSend({
+      poId: saved.id, locationId: locId, email, held: approval === 'waiting' || approval === 'sent_back',
+      copy: async () => { const { data } = await savePurchaseOrder({ ...draft, id: undefined, status: 'DRAFT' }, dropEmptyLines(draft.lines), locId); return data?.id || null; },
     });
     setBusy(false);
-    if (error || res?.error) {
-      // v5.11.64: the order is real even when the email is not. Keep it on the books as SENT,
-      // exactly as the Order pad does, so it counts as on order and the Resend button appears;
-      // and say what went wrong in plain words, not the SDK's "non-2xx status code". A supplier
-      // with no email lands here too (po-send answers 422, so res is null and the old
-      // res?.error check could never match); cleanFnError names that case in plain words.
-      const reason = await fnErrorText(res, error, 'the email could not be sent');
-      await setPOStatus(saved.id, 'SENT', locId);
-      await reload(saved.id);
-      showToast?.(`Order saved and on the books, but the email did not send: ${reason}. Use Resend to supplier once the address is fixed.`, 'error');
+    const one = !sc.multi;
+    const why = one ? oneSiteSaid(r.error?.message) : r.error?.message;
+    if (r.state === 'refused') {
+      showToast?.(`Order saved, not sent: ${why}`, 'error');
+      // the old order was cancelled and its copy did not save: what was typed stays, as a new order
+      if (!r.poId) { setApproval(null); setSelId(null); setDraft((d) => ({ ...d, id: undefined, status: 'DRAFT' })); return; }
+      await reload(r.poId);
       return;
     }
-    showToast?.(`Order emailed to ${res?.to}`, 'success');
-    await reload(saved.id);
+    if (r.state === 'approval') {
+      setApproval('waiting');
+      showToast?.(one ? oneSiteApprovalWords({ approvers: r.approvers, orderBy: atWords(r.orderBy, venueTz) }) : `${PAD_WORDS.sentForApprovalBold}${PAD_WORDS.sentForApproval}`, one && !r.approvers.length ? 'info' : 'success');
+    } else if (r.state === 'not_emailed') {
+      showToast?.(`Order saved and on the books, but the email did not send: ${why}. Use Resend to supplier once the address is fixed.`, 'error');
+    } else if (r.state === 'internal') showToast?.('Sent to the central kitchen.', 'success');
+    else showToast?.(email ? `Order emailed to ${r.to || supplierEmail}` : 'Marked sent', 'success');
+    if (formOnly) { onBack?.(true); return; }
+    await reload(r.poId);
   };
   // Expected date on an order already sent: a one column update (never the full save, which
   // would reinsert the lines and break receiving). Draft orders keep the normal save path.
@@ -261,11 +311,12 @@ export default function PurchaseOrdersSite({ siteId = null } = {}) {
   }, [draft?.id]);
   const cancel = async () => {
     if (!draft?.id) return;
-    const { error } = await setPOStatus(draft.id, 'CANCELLED', locId);
+    const { error } = await cancelOrder({ poId: draft.id, locationId: locId, held: approval === 'waiting' || approval === 'sent_back' });
     reportSave('purchase order status', error);
     // A cancel that didn't land leaves a live order the supplier will still deliver.
     if (error) { showToast?.(activeText('Order NOT [[cancelled]]. It is still open'), 'error'); return; }
     showToast?.(activeText('Order [[cancelled]]'), 'info');
+    if (formOnly) { onBack?.(true); return; }
     await reload(draft.id);
   };
 
@@ -318,9 +369,197 @@ export default function PurchaseOrdersSite({ siteId = null } = {}) {
     showToast?.(`${it.name} added with the pack and price you typed. ${supName(draft.supplierId)} has no pack on file for it: add one on the item's Suppliers tab to reuse it next time.`, 'info');
   };
   const lineCount = (draft?.lines || []).length;
+  // the minimum, the maximum, the delivery fee and the approval limit, before it is sent
+  const ctxSup = padSupplierOf(ctx, draft?.supplierId);
+  const worked = editable && draft?.supplierId && lineCount > 0
+    ? basketRules({ goods: total, minOrder: ctxSup ? ctxSup.min_order_value : supById[draft.supplierId]?.minOrderValue, maxOrder: ctxSup?.max_order_value, fee: ctxSup?.delivery_fee, feeWaivedOverMin: ctxSup?.fee_waived_over_min === true, approvalLimit: ctxSup?.approval_limit, symbol: currencySymbol() })
+    : null;
+  const orderRules = worked && ctxSup?.approval_limit == null ? { ...worked, approval: null } : worked;
   // Lines with a quantity above 0: what save() writes. The send buttons follow this, not the
   // raw count, so an order whose only lines sit at 0 cannot be marked sent or emailed empty.
   const liveLines = useMemo(() => dropEmptyLines(draft?.lines).length, [draft]);
+
+  // what was typed since the order was opened or saved: going back asks first
+  const typed = JSON.stringify([draft?.supplierId, draft?.reference, draft?.expectedDate, dropEmptyLines(draft?.lines)]);
+  const back = async () => {
+    const clean = !draft || !editable || typed === openedRef.current || (!draft.id && !liveLines);
+    if (!clean && !(await confirm({ title: 'Leave this order?', words: 'What you typed since it was last saved is lost.', yes: 'Leave', no: 'Stay here' }))) return;
+    onBack?.(true);
+  };
+  const heading = draft?.id ? `Order · ${supName(draft.supplierId)}` : 'New purchase order';
+  const orderForm = draft && (
+    <div style={{ padding: formOnly ? '0 0 48px' : '24px 32px 48px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 16, flexWrap: 'wrap' }}>
+        {(!formOnly || draft.id) && <h2 style={{ fontSize: 19, fontWeight: 700, letterSpacing: '-.3px', margin: 0, color: 'var(--t1)', flex: 1 }}>{heading}</h2>}
+        {draft.id && <Tag label={activeWord(draft.status)} tone={STATUS_TONE[draft.status]} />}
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: 14, marginBottom: 16 }}>
+        <div><label style={lbl}>Supplier</label>
+          <select disabled={!editable} value={draft.supplierId} onChange={e => changeSupplier(e.target.value)} style={field}>
+            <option value="">choose a supplier</option>
+            {suppliers.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </select>
+        </div>
+        <div><label style={lbl}>Reference</label><input disabled={!editable} value={draft.reference || ''} onChange={e => upd('reference', e.target.value)} style={field} /></div>
+        <div><label style={lbl}>Expected date</label>
+          <input disabled={!dateEditable} type="date" value={draft.expectedDate || ''} onChange={e => changeExpectedDate(e.target.value)} style={field} title={dateEditable && !editable ? 'Saved as soon as you pick a date' : (editable ? "The supplier's next delivery day. Change it if you need another day." : undefined)} />
+          {editable && draft.expectedDate && <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 4 }}>{fmtYmd(draft.expectedDate, { weekday: true })}</div>}
+        </div>
+      </div>
+
+      {editable ? (
+        <>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, flexWrap: 'wrap', marginBottom: 8 }}>
+            <label style={{ ...lbl, marginBottom: 0 }}>{draft.supplierId ? `${supName(draft.supplierId)}'s items` : 'Items'}</label>
+            <span style={{ fontSize:15, color: 'var(--t3)' }}>
+              {lineCount === 0 ? NO_LINES_TEXT : `${lineCount} line${lineCount === 1 ? '' : 's'} on this order. Type a quantity to add an item; clear the box to take it off.`}
+            </span>
+          </div>
+          {draft.supplierId ? (
+            <>
+              <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 10 }}>
+                <SearchField value={itemQ} onChange={setItemQ} placeholder="Search name, SKU or supplier code…" width={260} />
+                {cats.length > 0 && (
+                  <select value={cat} onChange={e => setCat(e.target.value)} style={{ ...field, width: 'auto', minWidth: 140 }} aria-label="Category">
+                    <option value="">All categories</option>
+                    {cats.map(c => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                )}
+                {areaChoices.length > 0 && (
+                  <select value={area} onChange={e => setArea(e.target.value)} style={{ ...field, width: 'auto', minWidth: 140 }} aria-label="Storage area">
+                    <option value="">All areas</option>
+                    {areaChoices.map(a => <option key={a} value={a}>{a}</option>)}
+                  </select>
+                )}
+                <label style={tick}><input type="checkbox" checked={belowPar} onChange={e => setBelowPar(e.target.checked)} />Below par only</label>
+                <label style={tick}><input type="checkbox" checked={onOrderOnly} onChange={e => setOnOrderOnly(e.target.checked)} />On order only</label>
+                <label style={tick}><input type="checkbox" checked={onThisOrder} onChange={e => setOnThisOrder(e.target.checked)} />On this order only</label>
+                <span style={{ marginLeft: 'auto', fontSize:16, color: 'var(--t3)', fontVariantNumeric: 'tabular-nums' }}>{countLine(shown.length, rows.length)}</span>
+              </div>
+              {rows.length === 0 && (
+                <div style={{ fontSize:16, color: 'var(--t3)', padding: '14px 0' }}>
+                  {supName(draft.supplierId)} has no items on file. Add this supplier's pack on each item's Suppliers tab (Stock items), or check "Show all items" below to add an item with its pack and price typed in.
+                </div>
+              )}
+              {rows.length > 0 && (
+                <SupplierItemTable key={filterKey} rows={shown} onQty={setRowQty} onQtyBlur={blurRowQty} onPrice={setRowPrice} lineRateDec={lineRateDec} cur={cur} />
+              )}
+            </>
+          ) : (
+            <div style={{ fontSize:16, color: 'var(--t3)', padding: '14px 0' }}>Choose a supplier to see their items.</div>
+          )}
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginTop: 12 }}>
+            {draft.supplierId && (
+              <label style={tick}>
+                <input type="checkbox" checked={showAllItems} onChange={e => { setShowAllItems(e.target.checked); if (!e.target.checked) setUnlisted(null); }} />
+                Show all items, not just {supName(draft.supplierId)}'s
+              </label>
+            )}
+            {showAllItems && draft.supplierId && <ItemPicker items={items} onPick={pickAnyItem} />}
+          </div>
+          {unlisted && (
+            <div style={{ marginTop: 10, border: '1px solid var(--bdr)', borderRadius: 10, padding: 14, background: 'var(--bg1)', maxWidth: 720 }}>
+              <div style={{ fontSize:17, fontWeight: 700, color: 'var(--t1)', marginBottom: 4 }}>{unlisted.it.name}</div>
+              <div style={{ fontSize:15, color: 'var(--t3)', marginBottom: 10 }}>
+                {supName(draft.supplierId)} has no pack on file for this item, so there is no pack size or price to order it by. Enter the pack and the price of one pack ({tw.exTax}) and it joins the order.
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <span style={{ fontSize:15, color: 'var(--t3)' }}>Pack of</span>
+                <NumberField width={72} value={unlisted.packQty} onChange={v => setUnlisted(u => ({ ...u, packQty: v }))} title="inner units in a pack" />
+                <span style={{ fontSize:15, color: 'var(--t3)' }}>x</span>
+                <NumberField width={88} value={unlisted.innerQty} onChange={v => setUnlisted(u => ({ ...u, innerQty: v }))} title="how much each inner unit holds" />
+                <input value={unlisted.innerUnit} onChange={e => setUnlisted(u => ({ ...u, innerUnit: e.target.value }))} placeholder={unlisted.it.baseUnit || 'each'} style={{ ...field, width: 80 }} title="the unit (each, kg, l)" />
+                <span style={{ fontSize:15, color: 'var(--t3)' }}>at {currencySymbol()}</span>
+                <NumberField width={112} unit="a pack" value={unlisted.unitPrice} onChange={v => setUnlisted(u => ({ ...u, unitPrice: v }))} title={`price of one pack, ${tw.exTax}`} />
+                <PrimaryBtn onClick={addUnlisted}>Add to order</PrimaryBtn>
+                <button onClick={() => setUnlisted(null)} style={{ padding: '9px 14px', borderRadius: 8, background: 'transparent', border: '1px solid var(--bdr)', color: 'var(--t3)', fontSize:16, cursor: 'pointer' }}>Cancel</button>
+              </div>
+            </div>
+          )}
+        </>
+      ) : (
+        <>
+          <label style={lbl}>Lines</label>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 10 }}>
+            {draft.lines.length === 0 && <div style={{ fontSize:15, color: 'var(--t3)' }}>No lines on this order.</div>}
+            {draft.lines.map((l, i) => (
+              <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 7, padding: '8px 10px' }}>
+                <span style={{ flex: 1, minWidth: 0, fontSize:16, color: 'var(--t1)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{itemName(l.inventoryItemId) || l.description}</span>
+                {/* v5.11.65: the shared NumberField (wide enough for 125.50, unit inside, no spinner); the pack reads as words, not a formula */}
+                <NumberField disabled width={104} unit="packs" value={l.qtyPacks} onChange={v => updLine(i, 'qtyPacks', v)} title="packs ordered" />
+                <span style={{ fontSize:15, color: 'var(--t3)', whiteSpace: 'nowrap' }}>of {l.packQty} x {l.innerQty} {l.innerUnit} at {currencySymbol()}</span>
+                <NumberField disabled width={112} unit="a pack" value={l.unitPrice} onChange={v => updLine(i, 'unitPrice', v)} title={`price per pack, ${tw.exTax}`} />
+                {lineRateDec(l) > 0 && <span style={{ fontSize:15, fontWeight: 700, color: 'var(--t4)' }} title={`purchase ${tw.tax}`}>+{Math.round(lineRateDec(l) * 100)}%</span>}
+                {draft.status === 'RECEIVED' && Number(l.qtyReceived) !== Number(l.qtyPacks) && <span style={{ fontSize:15, fontWeight: 700, color: 'var(--org, #f59e0b)' }} title="short: the remainder is on the balance order">rec {Number(l.qtyReceived) || 0}</span>}
+                <span style={{ width: 70, textAlign: 'right', fontSize:16, color: 'var(--t2)' }}>{money(qtyFor(l) * (Number(l.unitPrice) || 0))}</span>
+                {editable && <button onClick={() => rmLine(i)} style={{ background: 'transparent', border: 0, color: 'var(--t3)', cursor: 'pointer', fontSize: 16 }}>×</button>}
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 18, flexWrap: 'wrap' }}>
+        <div style={{ fontSize:17, color: 'var(--t1)', marginRight: 'auto' }}>
+          Subtotal ({tw.exTax}): <b>{money(total)}</b>
+          {vatTotal > 0.005 && <span style={{ color: 'var(--t3)' }}> · {tw.Tax} {money(vatTotal)} · <b style={{ color: 'var(--t1)' }}>pay {money(total + vatTotal)}</b></span>}
+          {orderRules && <div style={{ marginTop: 6 }}><BasketRulesLine rules={orderRules} /></div>}
+        </div>
+        {editable && <Btn onClick={() => save('DRAFT')} disabled={busy}>Save draft</Btn>}
+        {editable && supplierEmail && <Btn kind="primary" onClick={() => sendNow(true)} disabled={busy || !liveLines}>Send to supplier</Btn>}
+        {editable && <Btn kind={supplierEmail ? 'ghost' : 'primary'} onClick={() => sendNow(false)} disabled={busy || !liveLines} title={supplierEmail ? 'Mark sent without emailing' : 'No supplier email on file: marks the order sent without emailing'}>Mark sent</Btn>}
+        {draft.id && (draft.status === 'SENT' || draft.status === 'PARTIAL') && !receiving && (
+          <button onClick={async () => {
+            setBusy(true);
+            const { data: res, error: e } = await supabase.functions.invoke('po-send', { body: { po_id: draft.id, location_id: locId } });
+            setBusy(false);
+            let msg = '';
+            if (!e && res?.ok) msg = `Emailed to ${res.to}`;
+            else { try { msg = res?.error || (e?.context ? (await e.context.json())?.error : e?.message) || 'send failed'; } catch { msg = e?.message || 'send failed'; } }
+            showToast?.(msg, (!e && res?.ok) ? 'success' : 'error');
+          }} disabled={busy} style={{ padding: '9px 14px', borderRadius: 8, background: 'var(--bg2)', border: '1px solid var(--bdr)', color: 'var(--t1)', fontSize:16, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <Icon name="mail" size={15} />Resend to supplier
+          </button>
+        )}
+        {draft.id && (draft.status === 'SENT' || draft.status === 'PARTIAL') && !receiving && <PrimaryBtn onClick={openReceive} disabled={busy}>Accept delivery…</PrimaryBtn>}
+        {draft.id && draft.status !== 'RECEIVED' && draft.status !== 'CANCELLED' && <Btn kind="danger" onClick={cancel} disabled={busy}>Cancel order</Btn>}
+      </div>
+      {receiving && <ReceivePanel po={receiving} onDone={() => closeReceive(true)} onClose={() => closeReceive(false)} />}
+      {poInvoices.length > 0 && (
+        <div style={{ marginTop: 12, fontSize:15, color: 'var(--t3)' }}>
+          <Icon name="paperclip" size={13} style={{ display: 'inline-block', verticalAlign: '-2px', marginRight: 4 }} />{poInvoices.length} invoice{poInvoices.length === 1 ? '' : 's'} attached
+          {draft.status === 'RECEIVED' && (
+            <label style={{ marginLeft: 10, cursor: 'pointer', textDecoration: 'underline' }}>
+              add another<input type="file" accept="image/*,.pdf" style={{ display: 'none' }} onChange={e => { const f = e.target.files?.[0]; if (f) attachInvoice(f); e.target.value = ''; }} />
+            </label>
+          )}
+        </div>
+      )}
+      {draft.status === 'RECEIVED' && poInvoices.length === 0 && (
+        <div style={{ marginTop: 12, fontSize:15, color: 'var(--t3)' }}>
+          <label style={{ cursor: 'pointer', textDecoration: 'underline' }}><Icon name="paperclip" size={13} style={{ display: 'inline-block', verticalAlign: '-2px', marginRight: 4 }} />Attach the supplier invoice
+            <input type="file" accept="image/*,.pdf" style={{ display: 'none' }} onChange={e => { const f = e.target.files?.[0]; if (f) attachInvoice(f); e.target.value = ''; }} />
+          </label>
+          {' '}(paperwork only, the stock is already in).
+        </div>
+      )}
+      {draft.status === 'RECEIVED' && <div style={{ marginTop: 12, fontSize:15, color: 'var(--grn)' }}>✓ Received into stock, costs updated. See each item's Stock tab for the delivery movement.</div>}
+    </div>
+  );
+  if (formOnly) {
+    return (
+      <div>
+        {confirmDialog}
+        <Btn kind="link" small onClick={back} style={{ paddingLeft: 0, marginBottom: 8 }}>‹ Orders</Btn>
+        {startError && <div role="alert" style={{ color: 'var(--red)', fontSize: 17 }}>{startError}</div>}
+        {!draft && !startError && <div style={{ color: 'var(--t3)', fontSize: 17 }}>Loading…</div>}
+        {approval === 'sent_back' && <div style={{ fontSize: 17, color: 'var(--t2)', marginBottom: 12 }}>{sendBackToast(start?.raisedBy)}</div>}
+        {orderForm}
+      </div>
+    );
+  }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, background: 'var(--bg)' }}>
@@ -357,166 +596,7 @@ export default function PurchaseOrdersSite({ siteId = null } = {}) {
 
       <main style={{ overflowY: 'auto', minHeight: 0 }}>
         {!draft && <div style={{ display: 'grid', placeItems: 'center', height: '100%', color: 'var(--t3)' }}>Select an order, or create one.</div>}
-        {draft && (
-          <div style={{ padding: '24px 32px 48px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 16, flexWrap: 'wrap' }}>
-              <h2 style={{ fontSize: 19, fontWeight: 700, letterSpacing: '-.3px', margin: 0, color: 'var(--t1)', flex: 1 }}>{draft.id ? `Order · ${supName(draft.supplierId)}` : 'New purchase order'}</h2>
-              {draft.id && <Tag label={activeWord(draft.status)} tone={STATUS_TONE[draft.status]} />}
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: 14, marginBottom: 16 }}>
-              <div><label style={lbl}>Supplier</label>
-                <select disabled={!editable} value={draft.supplierId} onChange={e => changeSupplier(e.target.value)} style={field}>
-                  <option value="">choose a supplier</option>
-                  {suppliers.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-                </select>
-              </div>
-              <div><label style={lbl}>Reference</label><input disabled={!editable} value={draft.reference || ''} onChange={e => upd('reference', e.target.value)} style={field} /></div>
-              <div><label style={lbl}>Expected date</label>
-                <input disabled={!dateEditable} type="date" value={draft.expectedDate || ''} onChange={e => changeExpectedDate(e.target.value)} style={field} title={dateEditable && !editable ? 'Saved as soon as you pick a date' : (editable ? "The supplier's next delivery day. Change it if you need another day." : undefined)} />
-                {editable && draft.expectedDate && <div style={{ fontSize:15, color: 'var(--t3)', marginTop: 4 }}>{fmtYmd(draft.expectedDate, { weekday: true })}</div>}
-              </div>
-            </div>
-
-            {editable ? (
-              <>
-                <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, flexWrap: 'wrap', marginBottom: 8 }}>
-                  <label style={{ ...lbl, marginBottom: 0 }}>{draft.supplierId ? `${supName(draft.supplierId)}'s items` : 'Items'}</label>
-                  <span style={{ fontSize:15, color: 'var(--t3)' }}>
-                    {lineCount === 0 ? NO_LINES_TEXT : `${lineCount} line${lineCount === 1 ? '' : 's'} on this order. Type a quantity to add an item; clear the box to take it off.`}
-                  </span>
-                </div>
-                {draft.supplierId ? (
-                  <>
-                    <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 10 }}>
-                      <SearchField value={itemQ} onChange={setItemQ} placeholder="Search name, SKU or supplier code…" width={260} />
-                      {cats.length > 0 && (
-                        <select value={cat} onChange={e => setCat(e.target.value)} style={{ ...field, width: 'auto', minWidth: 140 }} aria-label="Category">
-                          <option value="">All categories</option>
-                          {cats.map(c => <option key={c} value={c}>{c}</option>)}
-                        </select>
-                      )}
-                      {areaChoices.length > 0 && (
-                        <select value={area} onChange={e => setArea(e.target.value)} style={{ ...field, width: 'auto', minWidth: 140 }} aria-label="Storage area">
-                          <option value="">All areas</option>
-                          {areaChoices.map(a => <option key={a} value={a}>{a}</option>)}
-                        </select>
-                      )}
-                      <label style={tick}><input type="checkbox" checked={belowPar} onChange={e => setBelowPar(e.target.checked)} />Below par only</label>
-                      <label style={tick}><input type="checkbox" checked={onOrderOnly} onChange={e => setOnOrderOnly(e.target.checked)} />On order only</label>
-                      <label style={tick}><input type="checkbox" checked={onThisOrder} onChange={e => setOnThisOrder(e.target.checked)} />On this order only</label>
-                      <span style={{ marginLeft: 'auto', fontSize:16, color: 'var(--t3)', fontVariantNumeric: 'tabular-nums' }}>{countLine(shown.length, rows.length)}</span>
-                    </div>
-                    {rows.length === 0 && (
-                      <div style={{ fontSize:16, color: 'var(--t3)', padding: '14px 0' }}>
-                        {supName(draft.supplierId)} has no items on file. Add this supplier's pack on each item's Suppliers tab (Stock items), or check "Show all items" below to add an item with its pack and price typed in.
-                      </div>
-                    )}
-                    {rows.length > 0 && (
-                      <SupplierItemTable key={filterKey} rows={shown} onQty={setRowQty} onQtyBlur={blurRowQty} onPrice={setRowPrice} lineRateDec={lineRateDec} cur={cur} />
-                    )}
-                  </>
-                ) : (
-                  <div style={{ fontSize:16, color: 'var(--t3)', padding: '14px 0' }}>Choose a supplier to see their items.</div>
-                )}
-
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginTop: 12 }}>
-                  {draft.supplierId && (
-                    <label style={tick}>
-                      <input type="checkbox" checked={showAllItems} onChange={e => { setShowAllItems(e.target.checked); if (!e.target.checked) setUnlisted(null); }} />
-                      Show all items, not just {supName(draft.supplierId)}'s
-                    </label>
-                  )}
-                  {showAllItems && draft.supplierId && <ItemPicker items={items} onPick={pickAnyItem} />}
-                </div>
-                {unlisted && (
-                  <div style={{ marginTop: 10, border: '1px solid var(--bdr)', borderRadius: 10, padding: 14, background: 'var(--bg1)', maxWidth: 720 }}>
-                    <div style={{ fontSize:17, fontWeight: 700, color: 'var(--t1)', marginBottom: 4 }}>{unlisted.it.name}</div>
-                    <div style={{ fontSize:15, color: 'var(--t3)', marginBottom: 10 }}>
-                      {supName(draft.supplierId)} has no pack on file for this item, so there is no pack size or price to order it by. Enter the pack and the price of one pack ({tw.exTax}) and it joins the order.
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                      <span style={{ fontSize:15, color: 'var(--t3)' }}>Pack of</span>
-                      <NumberField width={72} value={unlisted.packQty} onChange={v => setUnlisted(u => ({ ...u, packQty: v }))} title="inner units in a pack" />
-                      <span style={{ fontSize:15, color: 'var(--t3)' }}>x</span>
-                      <NumberField width={88} value={unlisted.innerQty} onChange={v => setUnlisted(u => ({ ...u, innerQty: v }))} title="how much each inner unit holds" />
-                      <input value={unlisted.innerUnit} onChange={e => setUnlisted(u => ({ ...u, innerUnit: e.target.value }))} placeholder={unlisted.it.baseUnit || 'each'} style={{ ...field, width: 80 }} title="the unit (each, kg, l)" />
-                      <span style={{ fontSize:15, color: 'var(--t3)' }}>at {currencySymbol()}</span>
-                      <NumberField width={112} unit="a pack" value={unlisted.unitPrice} onChange={v => setUnlisted(u => ({ ...u, unitPrice: v }))} title={`price of one pack, ${tw.exTax}`} />
-                      <PrimaryBtn onClick={addUnlisted}>Add to order</PrimaryBtn>
-                      <button onClick={() => setUnlisted(null)} style={{ padding: '9px 14px', borderRadius: 8, background: 'transparent', border: '1px solid var(--bdr)', color: 'var(--t3)', fontSize:16, cursor: 'pointer' }}>Cancel</button>
-                    </div>
-                  </div>
-                )}
-              </>
-            ) : (
-              <>
-                <label style={lbl}>Lines</label>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 10 }}>
-                  {draft.lines.length === 0 && <div style={{ fontSize:15, color: 'var(--t3)' }}>No lines on this order.</div>}
-                  {draft.lines.map((l, i) => (
-                    <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 7, padding: '8px 10px' }}>
-                      <span style={{ flex: 1, minWidth: 0, fontSize:16, color: 'var(--t1)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{itemName(l.inventoryItemId) || l.description}</span>
-                      {/* v5.11.65: the shared NumberField (wide enough for 125.50, unit inside, no spinner); the pack reads as words, not a formula */}
-                      <NumberField disabled width={104} unit="packs" value={l.qtyPacks} onChange={v => updLine(i, 'qtyPacks', v)} title="packs ordered" />
-                      <span style={{ fontSize:15, color: 'var(--t3)', whiteSpace: 'nowrap' }}>of {l.packQty} x {l.innerQty} {l.innerUnit} at {currencySymbol()}</span>
-                      <NumberField disabled width={112} unit="a pack" value={l.unitPrice} onChange={v => updLine(i, 'unitPrice', v)} title={`price per pack, ${tw.exTax}`} />
-                      {lineRateDec(l) > 0 && <span style={{ fontSize:15, fontWeight: 700, color: 'var(--t4)' }} title={`purchase ${tw.tax}`}>+{Math.round(lineRateDec(l) * 100)}%</span>}
-                      {draft.status === 'RECEIVED' && Number(l.qtyReceived) !== Number(l.qtyPacks) && <span style={{ fontSize:15, fontWeight: 700, color: 'var(--org, #f59e0b)' }} title="short: the remainder is on the balance order">rec {Number(l.qtyReceived) || 0}</span>}
-                      <span style={{ width: 70, textAlign: 'right', fontSize:16, color: 'var(--t2)' }}>{money(qtyFor(l) * (Number(l.unitPrice) || 0))}</span>
-                      {editable && <button onClick={() => rmLine(i)} style={{ background: 'transparent', border: 0, color: 'var(--t3)', cursor: 'pointer', fontSize: 16 }}>×</button>}
-                    </div>
-                  ))}
-                </div>
-              </>
-            )}
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 18, flexWrap: 'wrap' }}>
-              <div style={{ fontSize:17, color: 'var(--t1)', marginRight: 'auto' }}>
-                Subtotal ({tw.exTax}): <b>{money(total)}</b>
-                {vatTotal > 0.005 && <span style={{ color: 'var(--t3)' }}> · {tw.Tax} {money(vatTotal)} · <b style={{ color: 'var(--t1)' }}>pay {money(total + vatTotal)}</b></span>}
-              </div>
-              {editable && <button onClick={() => save('DRAFT')} disabled={busy} style={{ padding: '9px 16px', borderRadius: 8, background: 'var(--bg2)', border: '1px solid var(--bdr)', color: 'var(--t1)', fontSize:16, cursor: 'pointer' }}>Save draft</button>}
-              {editable && supplierEmail && <PrimaryBtn onClick={sendToSupplier} disabled={busy || !liveLines}>Send to supplier</PrimaryBtn>}
-              {editable && <button onClick={() => save('SENT')} disabled={busy || !liveLines} style={{ padding: '9px 16px', borderRadius: 8, background: supplierEmail ? 'var(--bg2)' : 'var(--acc)', border: supplierEmail ? '1px solid var(--bdr)' : 0, color: supplierEmail ? 'var(--t1)' : '#0b0c10', fontSize:17, fontWeight: 700, cursor: 'pointer', opacity: busy || !liveLines ? 0.6 : 1 }} title={supplierEmail ? 'Mark sent without emailing' : 'No supplier email on file: marks the order sent without emailing'}>Mark sent</button>}
-              {draft.id && (draft.status === 'SENT' || draft.status === 'PARTIAL') && !receiving && (
-                <button onClick={async () => {
-                  setBusy(true);
-                  const { data: res, error: e } = await supabase.functions.invoke('po-send', { body: { po_id: draft.id, location_id: locId } });
-                  setBusy(false);
-                  let msg = '';
-                  if (!e && res?.ok) msg = `Emailed to ${res.to}`;
-                  else { try { msg = res?.error || (e?.context ? (await e.context.json())?.error : e?.message) || 'send failed'; } catch { msg = e?.message || 'send failed'; } }
-                  showToast?.(msg, (!e && res?.ok) ? 'success' : 'error');
-                }} disabled={busy} style={{ padding: '9px 14px', borderRadius: 8, background: 'var(--bg2)', border: '1px solid var(--bdr)', color: 'var(--t1)', fontSize:16, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                  <Icon name="mail" size={15} />Resend to supplier
-                </button>
-              )}
-              {draft.id && (draft.status === 'SENT' || draft.status === 'PARTIAL') && !receiving && <PrimaryBtn onClick={openReceive} disabled={busy}>Accept delivery…</PrimaryBtn>}
-              {draft.id && draft.status !== 'RECEIVED' && draft.status !== 'CANCELLED' && <button onClick={cancel} style={{ padding: '9px 14px', borderRadius: 8, background: 'transparent', border: '1px solid var(--bdr)', color: 'var(--t3)', fontSize:16, cursor: 'pointer' }}>Cancel order</button>}
-            </div>
-            {receiving && <ReceivePanel po={receiving} onDone={() => closeReceive(true)} onClose={() => closeReceive(false)} />}
-            {poInvoices.length > 0 && (
-              <div style={{ marginTop: 12, fontSize:15, color: 'var(--t3)' }}>
-                <Icon name="paperclip" size={13} style={{ display: 'inline-block', verticalAlign: '-2px', marginRight: 4 }} />{poInvoices.length} invoice{poInvoices.length === 1 ? '' : 's'} attached
-                {draft.status === 'RECEIVED' && (
-                  <label style={{ marginLeft: 10, cursor: 'pointer', textDecoration: 'underline' }}>
-                    add another<input type="file" accept="image/*,.pdf" style={{ display: 'none' }} onChange={e => { const f = e.target.files?.[0]; if (f) attachInvoice(f); e.target.value = ''; }} />
-                  </label>
-                )}
-              </div>
-            )}
-            {draft.status === 'RECEIVED' && poInvoices.length === 0 && (
-              <div style={{ marginTop: 12, fontSize:15, color: 'var(--t3)' }}>
-                <label style={{ cursor: 'pointer', textDecoration: 'underline' }}><Icon name="paperclip" size={13} style={{ display: 'inline-block', verticalAlign: '-2px', marginRight: 4 }} />Attach the supplier invoice
-                  <input type="file" accept="image/*,.pdf" style={{ display: 'none' }} onChange={e => { const f = e.target.files?.[0]; if (f) attachInvoice(f); e.target.value = ''; }} />
-                </label>
-                {' '}(paperwork only, the stock is already in).
-              </div>
-            )}
-            {draft.status === 'RECEIVED' && <div style={{ marginTop: 12, fontSize:15, color: 'var(--grn)' }}>✓ Received into stock, costs updated. See each item's Stock tab for the delivery movement.</div>}
-          </div>
-        )}
+        {orderForm}
       </main>
       </div>
     </div>
@@ -544,6 +624,10 @@ const COLS = [
 const FIXED_COLS = [130, 150, 104, 96, 84, 92, 124, 104];
 const ITEM_MIN_W = 260;
 const TABLE_MIN_W = ITEM_MIN_W + FIXED_COLS.reduce((a, b) => a + b, 0);
+// 5.12.318: the two columns the screen is for, the packs to order and what they come to, stay in view at the
+// right while the rest scrolls under them (at 1,024 px the box to type in was out of sight).
+const LINE_W = FIXED_COLS[FIXED_COLS.length - 1];
+const pinnedAt = (i) => (i === COLS.length - 1 ? { position: 'sticky', right: 0, zIndex: 1 } : i === COLS.length - 2 ? { position: 'sticky', right: LINE_W, zIndex: 1, boxShadow: 'inset 1px 0 0 var(--bdr)' } : null);
 const fmtQty = (v) => Number(v || 0).toLocaleString('en-GB', { maximumFractionDigits: 3 });
 
 // The parent keys this component by its search and filter state, so a new search starts the list
@@ -573,7 +657,7 @@ function SupplierItemTable({ rows, onQty, onQtyBlur, onPrice, lineRateDec, cur =
         <colgroup>
           <col />{FIXED_COLS.map((w, i) => <col key={i} style={{ width: w }} />)}
         </colgroup>
-        <thead><tr>{COLS.map(([h, align]) => <th key={h} style={{ ...th, textAlign: align }}>{h === 'Line (ex VAT)' ? `Line (${stockTaxWords(cur).exTax})` : h}</th>)}</tr></thead>
+        <thead><tr>{COLS.map(([h, align], i) => <th key={h} style={{ ...th, textAlign: align, ...(pinnedAt(i) ? { right: pinnedAt(i).right, zIndex: 3 } : {}) }}>{h === 'Line (ex VAT)' ? `Line (${stockTaxWords(cur).exTax})` : h}</th>)}</tr></thead>
         <tbody>
           {rows.length === 0 && <tr><td colSpan={COLS.length} style={{ ...td, textAlign: 'center', color: 'var(--t4)', height: 88, borderBottom: 'none' }}>No items match.</td></tr>}
           {topPad > 0 && <tr aria-hidden="true"><td colSpan={COLS.length} style={{ height: topPad, padding: 0, border: 0 }} /></tr>}
@@ -591,6 +675,7 @@ function ItemRow({ r, last, onQty, onQtyBlur, onPrice, lineRateDec, cur = null }
   const uom = it ? { baseUnit: it.baseUnit, formats: it.packaging || [], itemConversions: it.conversions || [] } : null;
   const show = (base) => { if (!uom) return ''; const d = displayInUnits(base, uom); return `${fmtQty(d.qty)} ${d.label}`; };
   const cell = last ? { borderBottom: 'none' } : null;
+  const pin = (i) => ({ ...pinnedAt(i), background: r.line ? 'color-mix(in srgb, var(--acc) 7%, var(--bg1))' : 'var(--bg1)' });
   const qty = r.line ? String(r.line.qtyPacks ?? '') : '';
   const rate = r.line ? lineRateDec(r.line) : 0;
   const tw = stockTaxWords(cur); // 5.12.57: the site's tax words
@@ -618,10 +703,10 @@ function ItemRow({ r, last, onQty, onQtyBlur, onPrice, lineRateDec, cur = null }
           ? <button onClick={() => onQty(r, String(r.suggestedPacks))} title="Order the suggested packs (the Order pad rule: usage to the next delivery, or top up to par)" style={{ background: 'transparent', border: '1px solid var(--acc)', color: 'var(--acc)', borderRadius: 7, padding: '3px 9px', fontSize:15, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', fontVariantNumeric: 'tabular-nums' }}>{r.suggestedPacks}</button>
           : <span style={{ color: 'var(--t4)' }}>{r.extra ? '' : '0'}</span>}
       </td>
-      <td style={{ ...num, ...cell }}>
+      <td style={{ ...num, ...cell, ...pin(COLS.length - 2) }}>
         <NumberField width={100} unit="packs" value={qty} onChange={v => onQty(r, v)} onBlur={() => onQtyBlur(r)} title="packs to order; clear the box to take the item off the order" inputStyle={{ fontSize:16, padding: '5px 0' }} />
       </td>
-      <td style={{ ...num, ...cell, fontWeight: 600 }}>{r.line && Number(r.line.qtyPacks) > 0 ? money(rowLineValue(r), cur) : ''}</td>
+      <td style={{ ...num, ...cell, ...pin(COLS.length - 1), fontWeight: 600 }}>{r.line && Number(r.line.qtyPacks) > 0 ? money(rowLineValue(r), cur) : ''}</td>
     </tr>
   );
 }

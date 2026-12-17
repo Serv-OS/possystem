@@ -50,11 +50,15 @@ const scopeOf = (level, mine = [PROVO, L2, LEEDS]) => ({
   canEditSite: (id, what) => mine.includes(id) && (what === 'site_facts' || level === 'sites_full' || level === 'all'),
 });
 
-test('itemTabs: Details, Packs, Suppliers, Sites, Used in, Changes; no Sites tab for one site', () => {
+test('itemTabs: Details, Packs, Suppliers, Sites, Used in, Changes; Sites reads Stock and price for one site; Recipe for a made item', () => {
   assert.deepEqual(itemTabs(true).map((t) => t.label), ['Details', 'Packs', 'Suppliers', 'Sites', 'Used in', 'Changes']);
-  assert.deepEqual(itemTabs(false).map((t) => t.label), ['Details', 'Packs', 'Suppliers', 'Used in', 'Changes']);
+  // 5.12.318: a one site company has every tab, what is set at its site under Stock and price
+  assert.deepEqual(itemTabs(false).map((t) => t.label), ['Details', 'Packs', 'Suppliers', 'Stock and price', 'Used in', 'Changes']);
+  assert.deepEqual(itemTabs(false).map((t) => t.value), itemTabs(true).map((t) => t.value), 'the same tabs, one site or many');
+  for (const multi of [true, false]) assert.deepEqual(itemTabs(multi, { made: true }).map((t) => t.value), ['details', 'packs', 'suppliers', 'sites', 'recipe', 'usedin', 'changes']);
+  assert.equal(itemTabs(true).some((t) => t.value === 'recipe'), false, 'a purchased item has no Recipe tab');
   assert.equal(startTabOf(itemTabs(true), 'sites'), 'sites');
-  assert.equal(startTabOf(itemTabs(false), 'sites'), 'details');
+  assert.equal(startTabOf(itemTabs(false), 'sites'), 'sites');
   assert.equal(startTabOf(itemTabs(true), 'nonsense'), 'details');
   for (const t of itemTabs(true)) { assert.equal(t.key, t.value); assert.equal(t.id, t.value, 'stockUi TabBar keys on id'); }
 });
@@ -329,7 +333,8 @@ test('whenWords, lastPaidWords and nextPriceWords use the venue clock and the pa
 
 const ITEM_DIR = new URL('../../backoffice/sections/stock/items/', import.meta.url);
 const MINE = ['ItemPage.jsx', 'ItemDetailsTab.jsx', 'ItemPacksTab.jsx', 'UnitsTab.jsx', 'DimensionTab.jsx', 'ItemSuppliersTab.jsx',
-  'ItemSitesTab.jsx', 'UntickChoiceModal.jsx', 'StockTab.jsx', 'ItemUsedInTab.jsx', 'ItemChangesTab.jsx', 'CloneItemModal.jsx'];
+  'ItemSitesTab.jsx', 'UntickChoiceModal.jsx', 'StockTab.jsx', 'ItemUsedInTab.jsx', 'ItemChangesTab.jsx', 'CloneItemModal.jsx',
+  'ThisSiteTab.jsx', 'ItemRecipeTab.jsx'];
 const readMine = (f) => fs.readFileSync(new URL(f, ITEM_DIR), 'utf8');
 
 test('every item page file exists and keeps the house rules (no dash, no window.confirm, no picker writes)', () => {
@@ -396,19 +401,11 @@ test('the Sites tab says what the mockup says', () => {
   assert.match(modal, /export default function UntickChoiceModal\(\{ itemName, siteName, holds, usedBy = \[\], busy = false, onRunOut, onRemoveNow, onClose \}\)/);
 });
 
-test('one site companies keep today\'s screen: the item page is only reached in a multi site company', () => {
+test('5.12.318: one set of screens: every company whose scope was read reaches the item page, one site or many', () => {
   const router = fs.readFileSync(new URL('../../backoffice/sections/StockItems.jsx', import.meta.url), 'utf8');
-  const mineRe = /from '\.\/stock\/items\/(ItemPage|ItemDetailsTab|ItemPacksTab|UnitsTab|DimensionTab|ItemSuppliersTab|ItemSitesTab|StockTab|ItemUsedInTab|ItemChangesTab|CloneItemModal)'/;
-  if (/useStockScope\(\)/.test(router)) {
-    // the Drop 1 router: the one site screen is returned before the item page can render
-    const oneSite = router.indexOf('if (!sc.multi) return <OneSiteStockItems'); // 14 Dec 2026: OneSiteStockItems wraps StockItemsSplit (Import)
-    const page = router.indexOf('<ItemPage');
-    assert.ok(oneSite > 0, 'the router returns the one site screen when the company is not multi site');
-    assert.ok(page < 0 || oneSite < page, 'nothing of the item page renders before the one site return');
-  } else {
-    // still today's file (the router lands with web-items): it must not import any item page file
-    assert.doesNotMatch(router, mineRe);
-  }
+  const notRead = router.indexOf('if (!sc.company) return <OneSiteStockItems');
+  assert.ok(notRead > 0 && notRead < router.indexOf('<ItemPage'), 'the older screen is only for a scope that could not be read');
+  assert.doesNotMatch(router, /sc\.multi/, 'the number of sites never decides the screen');
   const splitUrl = new URL('../../backoffice/sections/stock/items/StockItemsSplit.jsx', import.meta.url);
   if (fs.existsSync(splitUrl)) {
     const split = fs.readFileSync(splitUrl, 'utf8');
@@ -422,11 +419,10 @@ test('one site companies keep today\'s screen: the item page is only reached in 
     assert.doesNotMatch(sup, /from '[^']*(packPrice|itemPageRules)(\.js)?'/, 'the one site Suppliers screen keeps today\'s figures too');
     assert.doesNotMatch(sup, /from '[^']*items\/(ItemPage|ItemSitesTab|UntickChoiceModal)'/);
   }
-  // and the item page itself never offers a Sites tab to a one site company
+  // the Sites tab is drawn for one site by its own form, which names no site
   const page = readMine('ItemPage.jsx');
-  assert.match(page, /itemTabs\(sc\.multi\)/);
-  // with no scope provider (a one site company's default answer) there is no Sites tab
-  assert.equal(itemTabs(false).some((t) => t.id === 'sites'), false);
+  assert.match(page, /itemTabs\(sc\.multi, \{ made \}\)/);
+  assert.match(page, /shownTab === 'sites' && \(one \? <ThisSiteTab [^\n]*\/> : <ItemSitesTab \{\.\.\.common\} \/>\)/);
 });
 
 test('onTopRows: only the fields THEY changed that this screen says otherwise; Save mine on top sends what the table calls Yours', () => {

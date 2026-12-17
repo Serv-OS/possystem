@@ -9,8 +9,9 @@
 //   - State: view, period, customRange, serverFilter, orderTypeFilter
 //   - Data: rangeChecks (current period), prevChecks (previous period) — fetched on period change.
 //
-// v5.11.92 (multi site stock Drop 4a, contract 2.3): the same shell is Reports > Stock and GP for a
-// multi site company (BackOfficeApp renders it on 'stock-gp' with initialView 'stock_home'). A stock
+// v5.11.92 (multi site stock Drop 4a, contract 2.3): the same shell is Reports > Stock and GP for
+// every company, one site or many (5.12.318; one site has no Sites control, no Side by side and no
+// words about other sites: useOneSite in reports/_stockKit.jsx) (BackOfficeApp renders it on 'stock-gp' with initialView 'stock_home'). A stock
 // view (an id starting stock_) reads nothing from the closed checks: its figures are the database's,
 // from the stored day totals, through the report component it mounts (one stock_report_* call each,
 // src/lib/stock/reportsData.js). Its sites come from the stock site scope (every open site this login
@@ -48,6 +49,7 @@ import { stockApi } from '../../lib/stock/stockApi';
 import { stockReportsApi } from '../../lib/stock/stockReportsApi';
 import { isStockReportId, reportFnOf, EXPORTABLE_REPORTS, STOCK_LATER, LATER_WORDS, writeShareLink, applyShareLink } from '../../lib/stock/reportLink';
 import { LaterTile } from './reports/_stockKit';
+import { oneSiteText, reportWords } from '../../lib/stock/oneSiteReports';
 import SalesSummary from './reports/SalesSummary';
 import Exceptions   from './reports/Exceptions';
 import Payments     from './reports/Payments';
@@ -149,7 +151,8 @@ export default function BOReports({ setSection, canOpen, initialView = 'catalog'
 
   // ── Stock and GP (v5.11.92): the stock site scope, the layout, the compare, the link ──────────
   const stock = useStockScope();
-  const stockReady = !!stock.ready && !!stock.multi;
+  const stockReady = !!stock.ready && !!stock.company;   // 5.12.318: every company, one site or many
+  const stockOne = stockReady && !stock.multi;                // one site: the same reports, in words for that site
   const [stockTicked, setStockTicked] = useState(null);      // null = follow the top bar picker's choice
   const [stockShowClosed, setStockShowClosed] = useState(false);
   const [compareMode, setCompareMode] = useState('prev');    // 'prev' | 'last_year'
@@ -613,6 +616,7 @@ export default function BOReports({ setSection, canOpen, initialView = 'catalog'
     // The link is applied once, as it arrives; the scope and the callback are read then.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stockLink, stockReady]);
+  const currentLabelOf = (id) => (REPORT_INDEX[id] ? reportWords({ id, label: REPORT_INDEX[id].label }, stockOne).label : id);
   const toast = (words, kind = 'success') => { try { showToast?.(words, kind); } catch { /* a toast never breaks a report */ } };
   // Export all rows as a file: the database builds it in the background (stock_report_export_start),
   // ExportStatus follows it. reportName is the function name ('gap'); the screen may pass its own.
@@ -625,8 +629,8 @@ export default function BOReports({ setSection, canOpen, initialView = 'catalog'
       opts: { ...(stockOpts || {}), between_counts: !!stockRange.betweenCounts },
     };
     const r = await stockReportsApi.exportStart(fn, callArgs);
-    if (r.error) { toast(r.error.message || 'The export did not start.', 'error'); return; }
-    if (r.data?.job_id) { setExportJob({ id: r.data.job_id, report: fn, label: REPORT_INDEX[view]?.label || view, from: callArgs.from, to: callArgs.to }); toast('Building your file. It shows here when it is ready.', 'info'); }
+    if (r.error) { toast((stockOne ? oneSiteText(r.error.message) : r.error.message) || 'The export did not start.', 'error'); return; }
+    if (r.data?.job_id) { setExportJob({ id: r.data.job_id, report: fn, label: currentLabelOf(view), from: callArgs.from, to: callArgs.to }); toast('Building your file. It shows here when it is ready.', 'info'); }
   };
   // A share link keeps the sites (by id), period, compare, layout, the stock value date and the
   // report's options: never a site name, never a figure.
@@ -641,7 +645,7 @@ export default function BOReports({ setSection, canOpen, initialView = 'catalog'
     const link = writeShareLink({ report: view, sites: sitesPart, period, custom: customRange, compare: compareMode, layout, at, opts: rest });
     if (!link) return;
     const url = `${window.location.origin}${window.location.pathname}${link}`;
-    const done = () => toast('Link copied. It keeps the sites, period, compare and layout.');
+    const done = () => toast(stockOne ? 'Link copied. It keeps the period and the compare.' : 'Link copied. It keeps the sites, period, compare and layout.');
     const failed = () => toast('Could not copy the link. Copy it from the address bar instead.', 'error');
     try { navigator.clipboard.writeText(url).then(done, failed); } catch { failed(); }
   };
@@ -659,9 +663,10 @@ export default function BOReports({ setSection, canOpen, initialView = 'catalog'
     groups: stockScope ? stockScope.groups : [],
     range: stockRange ? { fromDay: stockRange.fromDay, toDay: stockRange.toDay, betweenCounts: !!stockRange.betweenCounts } : null,
     compare: stockCompare ? { from: stockCompare.fromDay, to: stockCompare.toDay, label: stockCompare.label, detail: stockCompare.detail, nothing: stockCompare.nothing, mode: compareMode } : null,
-    layout,
+    layout: stockOne ? 'side' : layout,   // one site has no company total of its own
     level: stock.level,
-    canFix: stock.level === 'all',
+    // Fix queues a resync (stock_resync_site): head office in a multi site company; one site: the Inventory rule, as the database does
+    canFix: stockOne ? !!stock.canEditCompany?.('inventory') : stock.level === 'all',
     initialOpts: stockOpts,
     onOpenReport: openStockView,
     onSites: pickStockSites,
@@ -670,9 +675,10 @@ export default function BOReports({ setSection, canOpen, initialView = 'catalog'
     api: stockReportsApi,
     // the callbacks close over this render's state on purpose: they read the latest filters when pressed
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [stock.orgId, stock.siteById, stock.level, stockSites, stockScope, stockRange, stockCompare, compareMode, layout, stockOpts]);
+  }), [stock.orgId, stock.siteById, stock.level, stock.canEditCompany, stockOne, stockSites, stockScope, stockRange, stockCompare, compareMode, layout, stockOpts]);
 
   const current = REPORT_INDEX[view];
+  const currentLabel = currentLabelOf(view);
   const categoryForView = current ? CATEGORIES.find(c => c.id === current.category) : null;
   const needsCustomPick = period === 'custom' && (!customRange.from || !customRange.to);
 
@@ -690,7 +696,7 @@ export default function BOReports({ setSection, canOpen, initialView = 'catalog'
   const backView = isStock && view !== 'stock_home' && STOCK_VIEWS(initialView) ? 'stock_home' : 'catalog';
   const periodPills = isStock ? buildStockPeriods(locationConfig) : buildPeriods(locationConfig);
   const shownRange = isStock && stockRange ? stockRange : range;
-  const periodWords = isStock && period === 'between-counts' ? 'each site between its last two full counts' : periodLabel(period, customRange, shownRange);
+  const periodWords = isStock && period === 'between-counts' ? (stockOne ? 'between your last two full counts' : 'each site between its last two full counts') : periodLabel(period, customRange, shownRange);
   const stockLater = isStock && STOCK_LATER[view] ? LATER_WORDS[STOCK_LATER[view]] : null;
 
   // Detail view (filter row + the selected report)
@@ -708,14 +714,14 @@ export default function BOReports({ setSection, canOpen, initialView = 'catalog'
             <span>Reports</span>
             {categoryForView && <><span>/</span><span>{categoryForView.label}</span></>}
           </div>
-          <h1 className="sv-h1">{current?.label || view}</h1>
+          <h1 className="sv-h1">{currentLabel}</h1>
           <div style={{ fontSize:19, fontWeight:700, color:'var(--t1)', marginTop:6 }}>
             {periodPills.find(p => p.id === period)?.label}
             <span style={{ color:'var(--t3)', fontWeight:400, fontSize:17, marginLeft:10 }}>{periodWords}</span>
           </div>
           {isStock ? (
             <div style={{ fontSize:15, color:'var(--t3)', marginTop:4 }} data-testid="stock-shell-line">
-              {stockScope ? stockSitesLabel(stockScope) : 'Sites'} · each venue on its own business day{stockCompare ? ` · compared with ${stockCompare.label.replace(/^vs /, '')}` : ''}
+              {stockOne ? 'By business day' : `${stockScope ? stockSitesLabel(stockScope) : 'Sites'} · each venue on its own business day`}{stockCompare ? ` · compared with ${stockCompare.label.replace(/^vs /, '')}` : ''}
             </div>
           ) : (
             <div style={{ fontSize:15, color:'var(--t3)', marginTop:4, visibility: (viewSites.mode === 'all' && scope?.hasChoice) || daySums || capLine ? 'hidden' : 'visible' }}>
@@ -728,7 +734,7 @@ export default function BOReports({ setSection, canOpen, initialView = 'catalog'
             </div>
           )}
         </div>
-        {isStock && (
+        {isStock && !stockOne && (
           <div style={{ display:'flex', gap:8, alignItems:'center', flexWrap:'wrap' }}>
             <SegToggle value={layout} onChange={setLayout} options={LAYOUTS}/>
           </div>
@@ -809,9 +815,9 @@ export default function BOReports({ setSection, canOpen, initialView = 'catalog'
         !stock.ready || !locationConfig ? (
           <div style={{ textAlign:'center', padding:'48px 0', color:'var(--t4)', fontSize:16 }}>Loading…</div>
         ) : !stockReady ? (
-          <div style={{ textAlign:'center', padding:'48px 0', color:'var(--t2)', fontSize:17 }}>Stock and GP is for a company with two or more sites. Inventory &gt; Reports has this venue's stock reports.</div>
+          <div style={{ textAlign:'center', padding:'48px 0', color:'var(--t2)', fontSize:17 }}>Your company could not be read, so these reports cannot open. Reload Back Office and try again.</div>
         ) : stockLater ? (
-          <LaterTile words={stockLater} title={current?.label || view}/>
+          <LaterTile words={stockLater} title={currentLabel}/>
         ) : (
           <>
             {view === 'stock_home' && <StockDashboard {...stockProps}/>}

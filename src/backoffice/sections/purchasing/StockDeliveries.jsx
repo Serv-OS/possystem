@@ -65,7 +65,7 @@ export default function StockDeliveries({ orgCtx = null }) {
       <Td right>
         {kitchen
           ? (r.transfer_id ? <Btn small onClick={() => sc.go('stock-transfers', { open: { transferId: r.transfer_id } })}>Receive</Btn> : <span style={ui.sub}>Not picked yet</span>)
-          : <Btn small kind="primary" onClick={() => setReceiving(r)}>Receive</Btn>}
+          : <Btn small kind="primary" onClick={() => setReceiving(one ? { ...r, site_name: null } : r)}>Receive</Btn>}
       </Td>
     </tr>
   );

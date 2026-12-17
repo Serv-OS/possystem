@@ -147,8 +147,8 @@ test('New batch: refuses a made to order recipe, says Bought in, for a company w
   assert.match(wrap, /setMadeHere\(stockApi, \{ siteId, recipe \}\)/);
   assert.match(wrap, /<BatchesSite siteId=\{siteId\} loadHow=\{loadHow\} howWho=\{howWho\} onSetMadeHere=\{onSetMadeHere\} \/>/);
   const router = at('../../backoffice/sections/Batches.jsx');
-  assert.match(router, /if \(!sc\.multi\) return <BatchSiteTools[^\n]*<BatchesSiteHow siteId=\{siteId\} \/>/, 'a one site company reads How too: never stuck on a made to order item');
-  assert.match(router, /<BatchesSiteHow key=\{sc\.oneSite\.id\} siteId=\{sc\.oneSite\.id\} \/>/);
+  // 5.12.318: one line for one site and for a picked site of many, so the two can never differ
+  assert.match(router, /return <BatchSiteTools siteId=\{id\} orgCtx=\{orgCtx\}><BatchesSiteHow key=\{id\} siteId=\{id\} \/><\/BatchSiteTools>;/, 'every one site view reads How: never stuck on a made to order item');
   assert.doesNotMatch(router, /<BatchesSite /, 'no Batches screen without the How line');
   // Set to Made here: only beside a made to order item, only for whoever may change it, then read again
   for (const w of ["const canSetHere = blocked && !!howWho?.canChange && typeof onSetMadeHere === 'function';", '{canSetHere && (', '{settingHere ? \'Saving…\' : SET_HERE_LABEL}',

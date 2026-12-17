@@ -13,6 +13,7 @@ import { buildRows, cardKcalWords, useByWords as cardUseByWords, portionHeading,
 import { stepsOf } from '../../lib/recipeSteps';
 import { supabase } from '../../lib/supabase';
 import FollowRecipe from '../../components/FollowRecipe';
+import BatchLabelButton from '../../components/BatchLabelButton';
 import RecipeStepsList from '../../components/RecipeStepsList';
 import { ALLERGENS } from '../../data/seed';
 import { Header, mono } from './ui';
@@ -108,6 +109,8 @@ export default function ManagerRecipeCard({ ctx, onClose }) {
                 {useBy && <div>{useBy}</div>}
                 <div style={{ color: 'var(--t3)' }}>{card.signed_off ? 'Allergens checked at this site.' : 'Allergens not checked at this site yet.'}</div>
               </div>
+              {/* 5.12.318: a batch label for what is made here, as if it were made now */}
+              {picked.made && <div style={{ display: 'flex', flexWrap: 'wrap' }}><BatchLabelButton client={supabase} locationId={loc} recipeId={picked.recipe_id} name={card.name || picked.name} /></div>}
             </>
           )}
           <div style={{ display: 'flex', gap: 8 }}>

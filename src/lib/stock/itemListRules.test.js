@@ -124,6 +124,8 @@ test('listColumns: the contract words for the company view and the one site view
   assert.deepEqual(R.listColumns({ oneSite: null, multi: true }).map((c) => c.label), ['Name', 'Category', 'Type', 'Main supplier', 'Price', 'Sites', 'Stock value']);
   assert.deepEqual(R.listColumns({ oneSite: 'a', multi: true }).map((c) => c.label), ['Name', 'Category', 'Supplier here', 'Price here', 'Cost here', 'On hand', 'Par', 'Stock value']);
   assert.ok(!R.listColumns({ oneSite: null, multi: false }).some((c) => c.label === 'Sites'), 'no Sites column when not multi');
+  assert.deepEqual(R.listColumns({ oneSite: 'a', multi: false }).map((c) => c.label), ['Name', 'Category', 'Supplier', 'Price', 'Cost', 'On hand', 'Par', 'Stock value'], 'a one site company: nothing is "here"');
+  assert.deepEqual(R.listColumns({ oneSite: 'a', multi: false, area: true }).map((c) => c.key).slice(-2), ['area', 'stock_value'], 'the Area column when the site has stock areas');
   assert.deepEqual(R.listColumns({ oneSite: 'a' }).filter((c) => c.right).map((c) => c.key), ['price_here', 'cost_here', 'on_hand', 'par', 'stock_value']);
 });
 
@@ -217,10 +219,13 @@ test('exportRows: the item, its company price and Sites words, then On, Price he
 });
 
 // ── bulk tools ──
-test('the bulk bar buttons, in the contract words and order; site tools only for a multi site company', () => {
+test('the bulk bar buttons, in the contract words and order; a one site company has every one that needs no second site', () => {
   assert.deepEqual(R.BULK_ACTIONS.map((a) => a.label), ['Add to sites', 'Remove from sites', 'Stop ordering, run out', 'Set par at sites', 'Change category', 'Pause', 'Change prices', 'Archive', 'Export']);
   assert.deepEqual(R.BULK_ACTIONS.map((a) => a.kind), ['add_sites', 'remove_sites', 'run_out', 'set_par', 'category', 'pause', 'prices', 'archive', 'export']);
-  assert.deepEqual(R.bulkActions(false).map((a) => a.kind), ['category', 'pause', 'prices', 'archive', 'export']);
+  // 5.12.318: one set of tools for every company: only Add to sites and Remove from sites need another site
+  assert.deepEqual(R.bulkActions(false).map((a) => a.kind), ['run_out', 'set_par', 'category', 'pause', 'prices', 'archive', 'export']);
+  assert.deepEqual(R.bulkActions(false).map((a) => a.label), ['Stop ordering, run out', 'Set par', 'Change category', 'Pause', 'Change prices', 'Archive', 'Export'], 'in words for one site');
+  assert.equal(R.BULK_ACTIONS.find((a) => a.kind === 'set_par').label, 'Set par at sites', 'the many sites words are not changed');
   assert.equal(R.bulkActions(true).length, 9);
 });
 
@@ -559,9 +564,10 @@ test('the company list: the contract words, the one site view filter, Start a co
     'Stop ordering, run out at ${site}. It stays on the count until it reaches zero.',
     'Removed from ${site}. The row is archived, never deleted.',
     'Back to the company price at ${site}.', "Only ${site}'s cost moved.",
-    "words: 'Only when no site holds it. Archived items keep their history.'",
+    "'Only when no site holds it. Archived items keep their history.'",
   ]) assert.ok(src.includes(words), words);
-  assert.match(src, /filtersToServer\(\{ \.\.\.filt, notAt: oneId \? '' : filt\.notAt, onAt: oneId \}\)/, 'the one site view sends on_at = that site');
+  assert.match(src, /filtersToServer\(\{ \.\.\.filt, notAt: oneId \? '' : filt\.notAt, onAt \}\)/, 'the one site view sends on_at = that site');
+  assert.match(src, /const onAt = one && filt\.archived \? '' : oneId;/, 'a one site company on Archived sees every archived item');
   assert.match(src, /const id = await sc\.askWhichSite\('Start a count'\);\s*if \(id\) sc\.go\('stock-counts', \{ openNew: true \}\);/);
   assert.match(src, /onOpen\(row\.id, \{ tab: 'sites', siteId: oneId \}\)/);
   assert.match(src, /stockApi\.itemsPage\(\{ orgId, sites: sitesArg, search: q \|\| null, filters, after: null, limit: PAGE \}\)/, 'pages of 100 from the server');
@@ -596,10 +602,10 @@ test('the modals: the contract words and the calls', () => {
   has('AddToSitesModal.jsx', ['Add ${n} ${n === 1 ? \'item\' : \'items\'} to sites', 'Each site gets its row at once, on hand 0. Nothing else moves.', '>Cancel<', "'Add'", 'Added to ${k} ${k === 1 ? \'site\' : \'sites\'}. On hand starts at 0.', 'stockApi.setItemSites({ items: ids, add: chosen })']);
   has('RemoveFromSitesModal.jsx', ['Remove ${n} ${n === 1 ? \'item\' : \'items\'} from sites', "label: 'Stop ordering, run out'", "label: 'Remove now'", 'stockApi.setItemSites({ items: ids, remove })', 'These were not removed:']);
   has('RunOutModal.jsx', ['title="Stop ordering, run out"', "mode: 'runout'"]);
-  const par = has('SetParModal.jsx', ['title="Set par at sites"', 'sub="Type one par, or one per site."', 'Leave a box empty to keep what each site has.']);
+  const par = has('SetParModal.jsx', ["'Set par at sites'", "'Type one par, or one per site.'", 'Leave a box empty to keep what each site has.']);
   assert.match(par, /runLimited\([^\n]*stockApi\.saveItemSite\(c\.itemId, c\.locationId, c\.patch, null\)\), 4,/, 'at most 4 calls at a time');
   has('ChangeCategoryModal.jsx', ['title="Change category"', 'version: it.row_version ?? null', 'category_id: pick']);
-  const pause = has('PauseModal.jsx', ["label: 'At chosen sites'", "label: 'Everywhere'", 'label="From"', 'label="Until"', 'Empty = until you unpause.', '>Unpause<', "'Pause'", 'stockApi.pauseItems(plan.args)']);
+  const pause = has('PauseModal.jsx', ["label: 'At chosen sites'", "label: 'Everywhere'", 'label="From"', 'label="Until"', 'Empty = until you unpause.', '>Unpause<', "'Pause'", ': await stockApi.pauseItems(plan.args);', 'await pauseOneSite(stockApi, {']);
   // Safari draws today in grey in an empty date box: each box says in words whether a day is set.
   assert.match(pause, /dateBoxWords\(value, \{ set, empty \}\)/);
   assert.match(pause, /<DateBox label="From" [^\n]*empty="Empty = from now\." \/>/);
@@ -608,7 +614,7 @@ test('the modals: the contract words and the calls', () => {
   assert.ok(prices.indexOf('preview: true') < prices.indexOf('preview: false'), 'the preview comes before the save');
   assert.match(prices, /disabled=\{busy \|\| !rows\.length\} onClick=\{apply\}/, 'Apply only after a preview with rows');
   assert.match(prices, /dateBoxWords\(fromDay, \{ set: 'From', empty: 'No day picked yet\.' \}\)/, 'the From a date box says whether a day is set');
-  has('CategoriesModal.jsx', ['title="Categories"', 'sub="One list for every site. Each category can carry an accounting code and a GP target."', '<Th>Category</Th>', '<Th>Accounting code</Th>', '<Th right>GP target</Th>', '<Th right>Items</Th>', '+ Add a category', '>Archive<', 'stockApi.archiveCategory(']);
+  has('CategoriesModal.jsx', ['title="Categories"', "'One list for every site. Each category can carry an accounting code and a GP target.'", '<Th>Category</Th>', '<Th>Accounting code</Th>', '<Th right>GP target</Th>', '<Th right>Items</Th>', '+ Add a category', '>Archive<', 'stockApi.archiveCategory(']);
   const imp = has('ImportModal.jsx', ["label: 'Import CSV'", "label: 'Import from Nory or MarketMan'", 'pars, recipes (one ingredient a line), or unit bridges (Item, This much, Unit, Equals, Equal unit)', 'A recipe with a POS item is linked to that product at each site that has it.', '{unusedWords(unknown)}', "'Import'", 'stockApi.importCommit(jobId, chosen)', 'stockApi.importCancel(', 'stageFile(kept, { siteIdByName: sc.sites, currency: unitPicks.code, oneSite, portionsLive })']);
   // 5.12.304: a dish of 4 portions comes in as 4 portions only once the database divides a sale by them
   assert.match(imp, /const portionsLive = await askPortionsRule\(\);/, 'the import asks the database before it reads the recipes');
@@ -662,7 +668,7 @@ test('What is in it, the allergen rule and Make it a new item: the contract word
   const i = make.indexOf('stockApi.saveItem('); const s = make.indexOf('stockApi.saveSupplierItem('); const x = make.indexOf('stockApi.archiveSupplierItem(');
   assert.ok(i > 0 && i < s && s < x, 'the new item, then the copy of the pack, then the old pack archived (never deleted)');
   assert.ok(make.indexOf('copy.error') < x, 'the old pack is archived only once its copy saved');
-  const sup = has('ItemSuppliersTab.jsx', ['<Th>What is in it</Th>', '>What is in it<', 'differRule(detail?.facts, item.name)', "label: 'Make it a new item'", '{rule.words}',
+  const sup = has('ItemSuppliersTab.jsx', ['<Th>What is in it</Th>', '>What is in it<', 'differRule(detail?.facts, item.name)', "label: 'Make it a new item'", '{one ? differWordsOne(rule.words) : rule.words}',
     '<WhatIsInIt key={`${si.id}:${si.row_version ?? 0}`} detail={detail} supplierItem={si} editable={editable} reload={reload} tz={tz}', '<MakeNewItemModal detail={detail} supplierItem={makeNew}']);
   assert.match(sup, /import WhatIsInIt from '\.\/WhatIsInIt';/);
   assert.match(sup, /import MakeNewItemModal from '\.\/MakeNewItemModal';/);

@@ -15,7 +15,7 @@ import {
 import { useStockScope } from '../StockScope';
 import TillSitesPanel from './TillSitesPanel';
 import { stockApi } from '../../lib/stock/stockApi';
-import { STOCK_CONTROL_CHOICES, stockControlLine, canChangeStockControl, savedWords } from '../../lib/stock/stockControlWords';
+import { controlChoices, stockControlLine, canChangeStockControl, savedWords } from '../../lib/stock/stockControlWords';
 import { Icon } from '../../components/ServOSIcons';
 // 5.12.91 (HR feedback batch 2, 24 Nov 2026): a PIN can be generated (free at the site, not an easy
 // guess) and texted to the mobile on the person's Workforce record.
@@ -170,7 +170,9 @@ export default function StaffManager({ orgCtx = null } = {}) {
   // company or ServOS staff, for a login of this company that is not an owner and not their own;
   // the database decides again in set_stock_control, whatever this screen shows.
   const stockScope = useStockScope();
-  const stockMulti = !isMock && stockScope.ready && stockScope.multi;
+  // 5.12.318: every company whose stock was read, one site too (its own words and two choices)
+  const stockLine = !isMock && stockScope.ready && stockScope.company;
+  const oneSiteStock = stockLine && !stockScope.multi;
   const stockCompanyId = orgCtx?.venueOrgId || stockScope.orgId || null;
   const [editStock, setEditStock] = useState(null); // { staffId, level } | null
   const [payrollBusy, setPayrollBusy] = useState(null); // staffId while saving Can see payroll details
@@ -784,7 +786,7 @@ export default function StaffManager({ orgCtx = null } = {}) {
     if (r.data?.ok !== true || r.data?.level !== level) { showToast('Not saved. Reload the page and check.', 'error', 9000); return; }
     setAuthLinks(prev => (prev[staffId] ? { ...prev, [staffId]: { ...prev[staffId], stockControl: level === 'sites' ? null : level } } : prev));
     setEditStock(null);
-    showToast(savedWords(level), 'success', 5000);
+    showToast(savedWords(level, oneSiteStock), 'success', 5000);
   };
 
   // 5.12.57 (Peter, 3 Nov 2026): Can see payroll details, the tick that lets a login see staff ID numbers
@@ -828,7 +830,7 @@ export default function StaffManager({ orgCtx = null } = {}) {
   // The Stock control line of a login (multi site companies only), under What can they open?
   const stockControlAccess = (staffId, link) => {
     const target = { id: link.authUserId, role: link.role, org_id: link.orgId, stock_control: link.stockControl };
-    const line = stockControlLine({ profile: target, companyOrgId: stockCompanyId });
+    const line = stockControlLine({ profile: target, companyOrgId: stockCompanyId, one: oneSiteStock });
     const change = canChangeStockControl({ caller: { id: myId, role: myRole, orgId: orgCtx?.orgId ?? null }, target, companyOrgId: stockCompanyId });
     const editing = change.ok && editStock?.staffId === staffId;
     return (
@@ -840,14 +842,14 @@ export default function StaffManager({ orgCtx = null } = {}) {
             {!change.ok && change.why && <div style={{ fontSize:15, color:'var(--t3)', marginTop:3 }}>{change.why}</div>}
           </div>
           {change.ok && !editing && (
-            <button onClick={()=>setEditStock({ staffId, level: line.level || 'sites' })}
+            <button onClick={()=>setEditStock({ staffId, level: oneSiteStock && line.level !== 'all' ? 'sites' : line.level || 'sites' })}
               style={{ padding:'4px 10px', borderRadius:7, cursor:'pointer', fontFamily:'inherit', background:'var(--bg3)', border:'1px solid var(--bdr2)', color:'var(--t2)', fontSize:15, fontWeight:600 }}>Change</button>
           )}
         </div>
         {editing && (
           <div style={{ marginTop:10 }}>
             <div role="radiogroup" aria-label="Stock control" style={{ display:'flex', flexDirection:'column', gap:6 }}>
-              {STOCK_CONTROL_CHOICES.map(c => {
+              {controlChoices(oneSiteStock).map(c => {
                 const on = editStock.level === c.level;
                 return (
                   <label key={c.level} style={{ display:'flex', alignItems:'flex-start', gap:9, padding:'8px 11px', borderRadius:8, cursor: stockBusy ? 'default' : 'pointer',
@@ -1076,7 +1078,7 @@ export default function StaffManager({ orgCtx = null } = {}) {
                       )}
                     </div>
                     {sectionAccess(sel.id, link)}
-                    {stockMulti && stockControlAccess(sel.id, link)}
+                    {stockLine && stockControlAccess(sel.id, link)}
                     {payrollDetailsAccess(sel.id, link)}
                     <div style={{ display:'flex', gap:6, justifyContent:'flex-end' }}>
                       <button

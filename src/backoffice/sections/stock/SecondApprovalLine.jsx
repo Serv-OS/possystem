@@ -11,6 +11,7 @@ import { useState } from 'react';
 import { useStore } from '../../../store';
 import { stockApi } from '../../../lib/stock/stockApi';
 import { secondApprovalState, secondApprovalWords } from '../../../lib/stock/countPlanRules';
+import { oneSiteText } from '../../../lib/stock/oneSiteReports';
 import { useStockScope } from '../../StockScope';
 import { Notice } from './stockUi';
 import { useSiteMoney } from './useSiteCurrency';
@@ -23,13 +24,13 @@ export default function SecondApprovalLine({ count, onApproved, limit = null }) 
   const { symbol } = useSiteMoney(count?.locationId || null);
   const companyEditor = !!sc.canEditCompany?.('inventory');
   const linkedHere = !!count?.locationId && (sc.sites || []).some((s) => s.id === count.locationId);
-  const st = secondApprovalState(count, { userId: sc.userId, companyEditor, linkedHere });
+  const st = secondApprovalState(count, { userId: sc.userId, companyEditor, linkedHere, one: !sc.multi });
   if (!st.waiting) return null;
   const give = async () => {
     setBusy(true);
     const r = await stockApi.secondApproveCount(count.id);
     setBusy(false);
-    if (r.error) { showToast?.(r.error.message, 'error'); return; }
+    if (r.error) { showToast?.(sc.multi ? r.error.message : oneSiteText(r.error.message), 'error'); return; }
     showToast?.('Second approval given. The count is posted.', 'success');
     onApproved?.(r.data);
   };

@@ -120,6 +120,15 @@ export function suggestTillProduct({ recipe, sites = [], menuItems = [], siteId 
 }
 
 /**
+ * 5.12.318: the POS product to offer first for a recipe at the only site: the free one (no recipe yet, as
+ * useSiteRecipes lists them) with the recipe's own name. free: [{ id, name }]. Answer its id, or null.
+ */
+export function suggestFreeProduct(recipe, free = []) {
+  const name = normName(recipe?.name);
+  return (name && (free || []).find((p) => normName(p?.name) === name)?.id) || null;
+}
+
+/**
  * The Suggested recipe cell of Recipe missing: 'No match' when the database found none; "Use
  * <site>'s recipe here" when it matched through the Multi site menu or a master id and the recipe
  * is on at another site (fromSiteName); else the recipe's name.

@@ -10,8 +10,10 @@ import { noteRows, notesCountWords, noteLine, notesText, notesCsvRows, notesFile
 import { toCsv, downloadCsv } from '../../reports/_csv';
 import { Btn, uiSv as ui } from '../stockUi';
 
-export default function ImportNotesPanel({ notes, fileName = '' }) {
+export default function ImportNotesPanel({ notes: given, fileName = '' }) {
   const sc = useStockScope();
+  // 5.12.318: with one site no note says which site it is about
+  const notes = given && !sc.multi && given.notes?.length ? { ...given, notes: given.notes.map((n) => (n?.location_id ? { ...n, location_id: null } : n)) } : given;
   const showToast = useStore((st) => st.showToast);
   const siteName = sc.siteName;
   if (!notes || !notes.notes?.length) return null;
@@ -22,7 +24,7 @@ export default function ImportNotesPanel({ notes, fileName = '' }) {
   const copy = async () => {
     try { await navigator.clipboard.writeText(notesText(notes, fileName, { siteName })); say('Notes copied.'); } catch { say('Could not copy. Use Download instead.', 'error'); }
   };
-  const download = () => { downloadCsv(notesFileName(fileName), toCsv(notesCsvRows(notes, { siteName }), NOTE_HEADERS)); };
+  const download = () => { downloadCsv(notesFileName(fileName), toCsv(notesCsvRows(notes, { siteName }), sc.multi ? NOTE_HEADERS : NOTE_HEADERS.filter((h) => h.key !== 'site'))); };
   return (
     <div style={{ ...ui.card, marginTop: 8 }}>
       <div style={{ ...ui.row, flexWrap: 'wrap', marginBottom: 8 }}>

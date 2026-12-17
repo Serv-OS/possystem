@@ -101,7 +101,7 @@ test('answers from the server read the venue\'s way', () => {
 
 test('a saved value is never handed to the word list', () => {
   const src = (f) => readFileSync(new URL(`../backoffice/sections/${f}`, import.meta.url), 'utf8');
-  assert.match(src('purchasing/PurchaseOrdersSite.jsx'), /setPOStatus\(draft\.id, 'CANCELLED', locId\)/);
+  assert.match(src('purchasing/orderActions.js'), /setPOStatus\(poId, 'CANCELLED', locationId\)/); // 5.12.318: the one cancel of every Orders screen
   assert.match(src('UberDirect.jsx'), /<option value="subsidise">/);
   assert.match(src('CateringSettings.jsx'), /takeout_dining_option: 'collection'/);
 });

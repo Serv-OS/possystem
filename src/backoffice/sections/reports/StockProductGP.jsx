@@ -8,15 +8,17 @@
 // <day>' where a site's takes start inside the window. Every figure is stock_report_product_gp's.
 
 import { useState } from 'react';
-import { StockReportFrame, SiteTotalsTable, DrillTable, StockLoading, StockError, useStockReport } from './_stockKit';
+import { StockReportFrame, SiteTotalsTable, DrillTable, StockLoading, StockError, useStockReport, useOneSite } from './_stockKit';
 import { TabBar, Pill } from '../stock/stockUi';
 import { useExportFlow } from './ExportStatus';
 import { col, withSites, siteNameOf, siteLabel, toggleSort, sortLoaded, notesOf, dayWords, fmtPct, fmtInt, initialPick, initialSite } from '../../../lib/stock/reportView.js';
 import { classifyProducts, engineeringSummary, pivotBySite, spreadPct, plateCostNotes, CLASSES, CLASS_WORDS } from '../../../lib/stock/menuEngineering.js';
 import { money } from '../../../lib/currency';
+import { oneSiteTabs } from '../../../lib/stock/oneSiteReports.js';
 
 const TITLE = 'Product GP and menu engineering';
 const SUB = 'Per product: sold, net sales after spread discounts and rewards, plate cost from the takes, GP. Adds up to site GP.';
+const SUB_ONE = SUB.replace('site GP', 'your GP');   // 5.12.318
 
 const TOTALS = [
   col('sales_net', 'Sales', 'money'), col('theo_cost', 'Plate cost', 'money'), col('gp', 'GP', 'money'), col('gp_pct', 'GP %', 'pct'),
@@ -40,12 +42,14 @@ const SORT_KEYS = { _type: 'type', _low_site: 'plate_cost_low_site', _high_site:
 const PLATE_LINE = 'Plate cost not known before';
 
 export default function StockProductGP({ orgId, sites, siteById, range, compare, layout, initialOpts, onExport, onShare, api }) {
-  const [tab, setTab] = useState(() => initialPick(initialOpts, 'view', TABS.map((tb) => tb.id), 'gp'));
+  const one = useOneSite();
+  const tabs = one ? oneSiteTabs(TABS, {}, ['spread']) : TABS;   // the spread compares one product across sites
+  const [tab, setTab] = useState(() => initialPick(initialOpts, 'view', tabs.map((tb) => tb.id), 'gp'));
   const [sort, setSort] = useState(null);
-  const [site, setSite] = useState(() => initialSite(initialOpts, sites));
+  const [site, setSite] = useState(() => (one ? null : initialSite(initialOpts, sites)));
 
   // Side by side on the GP tab reads one row per product per site and pivots them; every other view is the company total per product.
-  const perSite = tab === 'gp' && layout === 'side' && !site;
+  const perSite = !one && tab === 'gp' && layout === 'side' && !site;
   const level = perSite ? 'site_product' : site ? 'site_product' : 'product';
   const opts = { level, view: tab, site: site || undefined };
   const args = { orgId, sites, from: range.fromDay, to: range.toDay, opts, compare };
@@ -83,9 +87,9 @@ export default function StockProductGP({ orgId, sites, siteById, range, compare,
   const cols = tab === 'spread' ? SPREAD_COLS : tab === 'engineering' ? ENG_COLS : (pivotCols || GP_COLS);
 
   return (
-    <StockReportFrame title={TITLE} sub={SUB} meta={meta} extraLines={notes} onExport={ex.run} exportLabel={ex.atOnce ? 'Export CSV' : 'Export all rows as a file'} onShare={onShare ? share : undefined}>
+    <StockReportFrame title={TITLE} sub={one ? SUB_ONE : SUB} meta={meta} extraLines={notes} onExport={ex.run} exportLabel={ex.atOnce ? 'Export CSV' : 'Export all rows as a file'} onShare={onShare ? share : undefined}>
       <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
-        <TabBar tabs={TABS} value={tab} onChange={(t) => { setTab(t); setSort(null); }} />
+        <TabBar tabs={tabs} value={tab} onChange={(t) => { setTab(t); setSort(null); }} />
       </div>
 
       {error && <StockError error={error} />}
@@ -97,7 +101,9 @@ export default function StockProductGP({ orgId, sites, siteById, range, compare,
           <div style={{ display: 'grid', gap: 4, fontSize:16, color: 'var(--t3)', margin: '8px 2px' }}>
             {plateNotes.map((n) => (
               <div key={n.location_id}>
-                {n.day
+                {one ? (n.day
+                  ? `${PLATE_LINE} ${dayWords(n.day)}. Those days are left out of the product figures, never shown as 100% GP.`
+                  : 'Plate cost not known yet. No sale has taken stock off, so no GP is shown.') : n.day
                   ? `${nameOf(n.location_id)}: ${PLATE_LINE} ${dayWords(n.day)}. Those days are left out of the product figures, never shown as 100% GP.`
                   : `${nameOf(n.location_id)}: plate cost not known yet. No sale has taken stock off there, so no GP is shown.`}
               </div>
@@ -106,7 +112,7 @@ export default function StockProductGP({ orgId, sites, siteById, range, compare,
 
           <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', margin: '12px 0 10px' }}>
             <b style={{ fontSize:17 }}>
-              {tab === 'gp' ? (site ? `Products at ${nameOf(site)}` : perSite ? 'Products, a GP % column per site' : 'Products, company total') : tab === 'spread' ? 'The same product at each site' : 'Menu engineering'}
+              {tab === 'gp' ? (site ? `Products at ${nameOf(site)}` : perSite ? 'Products, a GP % column per site' : one ? 'Products' : 'Products, company total') : tab === 'spread' ? 'The same product at each site' : 'Menu engineering'}
             </b>
             {site && <Pill tone="neutral" style={{ cursor: 'pointer' }} title="Back to every site"><span onClick={() => { setSite(null); setSort(null); }}>Every site</span></Pill>}
             {tab === 'gp' && perSite && !oneCurrency && <span style={{ fontSize:15, color: 'var(--t4)' }}>Shown per currency: the company cells add sites of one currency only.</span>}

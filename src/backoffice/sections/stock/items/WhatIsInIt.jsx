@@ -9,7 +9,7 @@
 //         ingredients_text, nutrition } and the row version this screen read. The database clears
 //         'checked', rolls the allergens up to the item and rebuilds the facts of every till product
 //         whose recipe uses the item, at every site. Toast: 'Saved. Every recipe using <item> at
-//         every site now shows these allergens.'
+//         every site now shows these allergens.' (no "at every site" for a company with one, 5.12.318)
 // A login that cannot change company records sees every field greyed under the lock line drawn by
 // ItemPage (never hidden). An allergen is never taken off anywhere by itself: the recipe facts keep
 // the union and ask someone to check (the database's rule).
@@ -81,8 +81,8 @@ export default function WhatIsInIt({ detail, supplierItem, editable = false, rel
     const r = await stockApi.saveSupplierItem({ id: si.id, location_id: homeSiteId || undefined, ...patch }, si.row_version ?? null, 'inventory');
     setBusy(false);
     if (r.error) { setProblem(r.error.message); return; }
-    const note = queuedNote(r.queued);
-    say(`${savedFactsWords(item.name)}${note ? ` ${note}` : ''}`);
+    const note = queuedNote(r.queued, { one: !sc.multi });
+    say(`${sc.multi ? savedFactsWords(item.name) : `Saved. Every recipe using ${item.name || 'this item'} now shows these allergens.`}${note ? ` ${note}` : ''}`);
     reload?.();
   };
 
@@ -137,7 +137,7 @@ export default function WhatIsInIt({ detail, supplierItem, editable = false, rel
           <Btn kind="ghost" small disabled={busy} onClick={() => onMakeNewItem(si)}>Make it a new item</Btn>
         )}
         <span style={{ flex: 1 }} />
-        <span style={ui.sub}>Every site that buys this pack gets these facts in its recipes.</span>
+        <span style={ui.sub}>{sc.multi ? 'Every site that buys this pack gets these facts in its recipes.' : 'Every recipe that uses it gets these facts.'}</span>
       </div>
     </div>
   );

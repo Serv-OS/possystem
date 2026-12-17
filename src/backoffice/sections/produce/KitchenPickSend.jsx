@@ -13,6 +13,8 @@ import { useEffect, useState } from 'react';
 import { useStore } from '../../../store';
 import { stockApi } from '../../../lib/stock/stockApi';
 import { printLabel } from '../../../lib/labelPrint';
+import { supabase } from '../../../lib/supabase';
+import { useLabelPrinter } from '../../../components/LabelPrinterPicker';
 import { batchLabelDoc, labelCols } from '../../../lib/stock/batchLabel';
 import { pickLines, shortLines, sentAsOrdered, deliveryNote, labelsOf, q3 } from '../../../lib/stock/kitchenRules';
 import { Btn, Notice, TableWrap, Th, Td, ErrorLine, EmptyLine, uiSv as ui } from '../stock/stockUi';
@@ -55,6 +57,7 @@ export default function KitchenPickSend({ kitchenId, day }) {
     setReloads((n) => n + 1);
   };
 
+  const { pick: pickPrinter, picker } = useLabelPrinter({ siteId: kitchenId, client: supabase });   // 5.12.318
   const printAll = async (poId) => {
     const note = notes[poId];
     if (!note) return;
@@ -63,9 +66,12 @@ export default function KitchenPickSend({ kitchenId, day }) {
     await new Promise((res) => setTimeout(res, 60));
     try { window.print(); } catch { /* no print dialog here */ }
     let failed = 0; let firstError = '';
+    const choice = labelsOf(note).length ? await pickPrinter() : null;
+    if (labelsOf(note).length && !choice?.printer) { setPrinting(null); if (choice?.error) showToast?.(choice.error, 'error'); return; }
     for (const lab of labelsOf(note)) {
       const res = await printLabel((p, spec) => batchLabelDoc({ name: lab.name, useBy: lab.useBy || null, lot: lab.lot || null, qty: lab.qty, unit: lab.pack || '', madeBy: note.kitchen || null, allergens: lab.allergens }, { cols: labelCols({ ...p, cols: spec?.cols }) }), {
         label: `Delivery label: ${lab.name}`, metadata: { kind: 'central_kitchen', location_id: kitchenId, site: note.site, reference: note.reference },
+        printer: choice.printer, locationId: kitchenId,
       });
       if (!res?.ok) { failed++; firstError ||= res?.error || 'The label did not print.'; }
     }
@@ -79,6 +85,7 @@ export default function KitchenPickSend({ kitchenId, day }) {
 
   return (
     <div>
+      {picker}
       <Notice tone="info">Amounts sent, lot and use by from the batch, delivery note and labels. Stock shows as in transit until the site receives it.</Notice>
       <ErrorLine error={error} />
       {!error && toPick.length === 0 && shownNotes.length === 0 && <EmptyLine>Nothing left to pick for this day.</EmptyLine>}

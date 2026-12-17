@@ -9,6 +9,7 @@
 // from the stored day totals, never from the stock take off. Words and sums: dashboardRules.js.
 
 import { Btn, Pill } from '../stock/stockUi';
+import { useOneSite } from './_stockKit';
 import { tileRows, tileOf, CHOOSE_KEY_ITEMS, KEY_ITEMS_HINT } from '../../../lib/stock/dashboardRules';
 
 const grid = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12, marginBottom: 16 };
@@ -24,6 +25,7 @@ const big = { fontSize: 18, fontWeight: 700, fontVariantNumeric: 'tabular-nums',
  * onOpenTargets(): the empty tile's button (shown when canEdit).
  */
 export default function StockKeyItemTiles({ keyItems, onOpenReport, onOpenTargets, canEdit = false }) {
+  const one = useOneSite();
   const rows = tileRows(keyItems);
   if (!rows.length) {
     return (
@@ -34,7 +36,7 @@ export default function StockKeyItemTiles({ keyItems, onOpenReport, onOpenTarget
           <span style={{ fontSize:15, color: 'var(--t4)', lineHeight: 1.5 }}>{KEY_ITEMS_HINT}.</span>
           {canEdit
             ? <span><Btn kind="soft" small onClick={onOpenTargets}>Open Targets</Btn></span>
-            : <span style={{ fontSize:15, color: 'var(--t4)' }}>A Stock control All sites login chooses them in Targets.</span>}
+            : <span style={{ fontSize:15, color: 'var(--t4)' }}>{one ? 'The owner chooses them in Targets. Ask the owner.' : 'A Stock control All sites login chooses them in Targets.'}</span>}
         </div>
       </div>
     );

@@ -30,23 +30,25 @@ test('phone waste reasons: the company list when set, else the standard list (as
   assert.match(snap, /wasteReasons: kitchenWasteReasons \}/);
 });
 
-test('one site Overview: a Stock settings card with the waste PIN limit and waste reasons only', () => {
+test('one site Overview: the full Stock settings card, every setting a many sites company has (5.12.318)', () => {
   const ov = read('backoffice/sections/StockOverview.jsx');
-  assert.match(ov, /\{!multi && <OneSiteStockSettingsCard \/>\}/);
+  assert.match(ov, /\{multi \? \(sc\.multi \? <SiteCostRuleCard siteId=\{locId\} \/> : <CompanySettingsCard orgId=\{sc\.orgId\} \/>\)/);
   const card = read('backoffice/sections/stock/CompanySettingsCard.jsx');
-  assert.match(card, /<Drop3Settings orgId=\{company\} editable=\{editable\} oneSite \/>/);
-  // the many sites only settings are hidden for a one site company; the PIN limit and reasons are not
-  assert.match(card, /\{!oneSite && <label[^\n]*\n\s*<input type="checkbox" checked=\{form\.sendUnapproved\}/);
-  assert.match(card, /\{!oneSite && <div>\n\s*<div style=\{label\}>Counts over this value need a second approval/);
-  assert.match(card, /\{!oneSite && <div>\n\s*<div style=\{label\}>Invoice tolerance/);
-  const pin = card.indexOf('Waste over this value needs a manager PIN');
-  assert.ok(pin > 0 && !card.slice(pin - 120, pin).includes('!oneSite'), 'the waste PIN limit shows for every company');
-  assert.doesNotMatch(card.slice(card.indexOf('export function OneSiteStockSettingsCard')), /^[^\n]*[–—]/m);
+  assert.match(card, /<Drop3Settings orgId=\{company\} editable=\{editable\} one=\{one\} \/>/);
+  // nothing is held back from one site: the order approval, the waste PIN, the second approval, the
+  // invoice tolerance and the reasons are drawn with no condition in front of them
+  const drop3 = card.slice(card.indexOf('function Drop3Settings('), card.indexOf('/** Overview, one site of a multi site company'));
+  for (const words of ['Send at the order by time when nobody approves', 'Waste over this value needs a manager PIN', 'Counts over this value need a second approval', 'Invoice tolerance', 'Waste reasons']) {
+    const i = drop3.indexOf(`${words}</`);
+    assert.ok(i > 0, words);
+    assert.doesNotMatch(drop3.slice(Math.max(0, i - 60), i), /\{!?one(Site)? &&/, `${words}: for every company`);
+  }
+  assert.doesNotMatch(card, /OneSiteStockSettingsCard/, 'the smaller card is gone: one card for every company');
 });
 
 test('one site Batches: Print labels opens the same labels screen as many sites', () => {
   const tools = read('backoffice/sections/produce/BatchSiteTools.jsx');
-  const one = tools.slice(tools.indexOf('if (!sc.multi) {'), tools.indexOf("const siteName = sc.siteName(siteId) || 'this site';"));
+  const one = tools.slice(tools.indexOf('export default function BatchSiteTools'));   // 5.12.318: one layout for both
   assert.match(one, />Print labels<\/Btn>/);
   assert.match(one, /<BatchLabels siteId=\{siteId\}/);
 });

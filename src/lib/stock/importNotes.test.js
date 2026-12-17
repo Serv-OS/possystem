@@ -128,7 +128,7 @@ const ITEMS = new URL('../../backoffice/sections/stock/items/', import.meta.url)
 const src = (f) => fs.readFileSync(new URL(f, ITEMS), 'utf8');
 test('the panel, the strip and the pop up: one list of notes, to read, copy and download', () => {
   const panel = src('ImportNotesPanel.jsx');
-  for (const w of ['>Copy<', '>Download CSV<', 'downloadCsv(notesFileName(fileName), toCsv(notesCsvRows(notes, { siteName }), NOTE_HEADERS))',
+  for (const w of ['>Copy<', '>Download CSV<', 'downloadCsv(notesFileName(fileName), toCsv(notesCsvRows(notes, { siteName }), sc.multi ? NOTE_HEADERS : NOTE_HEADERS.filter((h) => h.key !== \'site\')))',
     'navigator.clipboard.writeText(notesText(notes, fileName, { siteName }))', 'noteRows(notes, { siteName })', 'const siteName = sc.siteName;', 'notesCountWords(notes)',
     'const { reading, cut, canRetry } = notesReadState(notes);', 'disabled={reading}', '{canRetry && <Btn small onClick={notes.retry}>Try again</Btn>}',
     "{cut ? ' Could not read the full list, so these are the first ones only.' : ''}"]) assert.ok(panel.includes(w), w);

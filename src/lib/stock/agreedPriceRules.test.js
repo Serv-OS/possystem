@@ -149,10 +149,10 @@ test('every place a pack price is set offers the terms for an agreed supplier, a
   for (const w of ['label="Agreed until"', 'label="Allowed difference %"', 'agreedUntilHint(v.agreed_until, { venue, today })',
     "'Empty: each checked item keeps its own date.'", "'Empty: each checked item keeps its own.'", "'Empty: 0.'", 'Clear it on every checked item', "clear('clear_until', 'agreed_until', e.target.checked)", "clear('clear_pct', 'allowed_diff_pct', e.target.checked)"]) assert.ok(fields.includes(w), w);
   const add = read('items/AddItemModal.jsx');
-  for (const w of ['agreed: s.accepts_price_changes === false', '{agreedHere && <AgreedTermsFields value={form} onChange={set} today={today} />}', 'agreedPatch(form, agreedHere && !!plan.si)', 'Object.assign(plan.si, agreed.patch)']) assert.ok(add.includes(w), w);
+  for (const w of ['agreed: s.accepts_price_changes === false', '{agreedHere && <AgreedTermsFields value={form} onChange={set} today={today} />}', 'agreedPatch(form, agreedHere && !!plan.si)', 'Object.assign(plan.si, agreed.patch, one ? { site: { is_preferred: true } } : {})']) assert.ok(add.includes(w), w);
   assert.ok(add.indexOf('agreedPatch(form,') < add.indexOf('stockApi.saveItem('), '+ Add item: checked before the item saves');
   const clone = read('items/CloneItemModal.jsx');
-  assert.match(clone, /price_includes_tax: si\.price_includes_tax === true,\n\s+\/\/ agreed prices[^\n]*\n\s+\.\.\.agreedCopy\(si\),\n\s+\}, null, 'inventory'\);/, 'Clone item copies the terms with the pack');
+  assert.match(clone, /price_includes_tax: si\.price_includes_tax === true,\n\s+\/\/ agreed prices[^\n]*\n\s+\.\.\.agreedCopy\(si\),\n\s+\.\.\.\(one && si\.id === used \? \{ site: \{ is_preferred: true \} \} : \{\}\),\n\s+\}, null, 'inventory'\);/, 'Clone item copies the terms with the pack');
   const sup = read('suppliers/SupplierItemsTab.jsx');
   for (const w of ['hasAgreedPrices(s)', '{agreed && <Th>Agreed price</Th>}', 'agreedWords(row, { venue: cur, today })', "{editor && agreed && <Btn small onClick={() => setModal('agreed')}", '<SetAgreedTermsModal rows={tickedRows}']) assert.ok(sup.includes(w), w);
   const bulk = read('suppliers/SetAgreedTermsModal.jsx');

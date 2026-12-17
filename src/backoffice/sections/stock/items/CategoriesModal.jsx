@@ -11,10 +11,12 @@ import { useCallback, useEffect, useState } from 'react';
 import { useStore } from '../../../../store';
 import { stockApi } from '../../../../lib/stock/stockApi';
 import { pctInput, runLimited } from '../../../../lib/stock/itemListRules';
+import { useStockScope } from '../../../StockScope';
 import { Btn, Modal, TableWrap, Th, Td, CellInput, ErrorLine, EmptyLine, useConfirm, uiSv as ui } from '../stockUi';
 
 export default function CategoriesModal({ orgId, onClose }) {
   const showToast = useStore((s) => s.showToast);
+  const one = !useStockScope().multi;
   const toast = useCallback((w, t = 'success') => { try { showToast?.(w, t); } catch { /* no toast, no harm */ } }, [showToast]);
   const [confirm, confirmDialog] = useConfirm();
   const [list, setList] = useState(null);
@@ -98,7 +100,7 @@ export default function CategoriesModal({ orgId, onClose }) {
   const shown = (list || []).filter((c) => showArchived || !c.archived_at);
 
   return (
-    <Modal title="Categories" sub="One list for every site. Each category can carry an accounting code and a GP target." onClose={onClose} width={760}
+    <Modal title="Categories" sub={one ? 'Each category can carry an accounting code and a GP target.' : 'One list for every site. Each category can carry an accounting code and a GP target.'} onClose={onClose} width={760}
       footer={<>
         <label style={{ ...ui.row, fontSize:16, color: 'var(--t3)' }}>
           <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} /> Show archived

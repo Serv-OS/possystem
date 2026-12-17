@@ -1,10 +1,12 @@
 /**
- * SupplierList: Purchasing > Suppliers for a multi site company (mockup scrSuppliers, Drop 1
+ * SupplierList: Purchasing > Suppliers, every company (mockup scrSuppliers, Drop 1
  * contract 3.4 and 4.3). One company list, 100 a page through stock_suppliers_page (keyset, Show
  * more). The picker decides the sites in view: All sites, a group, or one site; the Can order
  * column counts only those sites.
  *
- * A one site company never sees this screen: Suppliers.jsx sends it to SuppliersSplit.
+ * 5.12.318 (one set of screens): the Suppliers list of every company. With one site there is no Can order
+ * column; who to call is under each name, as the older one site list had it; + Add supplier takes the whole
+ * supplier in one go (account number, delivery days, order by time); and a supplier opens on Details.
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -12,9 +14,10 @@ import { useStore } from '../../../../store';
 import { useStockScope } from '../../../StockScope';
 import { stockApi } from '../../../../lib/stock/stockApi';
 import { getActiveCurrencyCode } from '../../../../lib/currency';
-import { canOrderText, pricesText, howOrdersText, spendText, listSites } from '../../../../lib/stock/supplierListRules';
+import { canOrderText, pricesText, howOrdersText, spendText, listSites, contactLine } from '../../../../lib/stock/supplierListRules';
 import { Btn, Pill, uiSv as ui, PageHead, TableWrap, Th, Td, ShowMore, ErrorLine, EmptyLine } from '../stockUi';
 import AddSupplierModal from './AddSupplierModal';
+import AddSupplierOneSite from './AddSupplierOneSite';
 
 const ids = (list) => (Array.isArray(list) ? list : []).map((s) => (typeof s === 'string' ? s : s?.id)).filter(Boolean);
 
@@ -32,6 +35,8 @@ export default function SupplierList({ onOpen }) {
   const scopeKey = scopeIds.join(',');
   const sites = useMemo(() => listSites({ isAll: sc.isAll, scopeSites: sc.scopeSites }), [sc.isAll, sc.scopeSites]);
   const editor = sc.canEditCompany('purchasing');
+  const one = !sc.multi; // one site: no Can order column, words for one site
+  const home = one ? 'details' : 'sites'; // the tab a supplier opens on
   // 5.12.57: a site with no currency is the active venue's currency, never GBP.
   const currency = (sc.scopeSites || [])[0]?.currency || getActiveCurrencyCode();
   const pageKey = `${sc.isAll ? 'all' : scopeKey}|${query}|${archived ? 'archived' : 'live'}`;
@@ -80,7 +85,7 @@ export default function SupplierList({ onOpen }) {
     setAdding(null);
     showToast?.(`${name} saved.`, 'success');
     setAgain((n) => n + 1);
-    if (id) onOpen?.(id, { tab: 'sites' });
+    if (id) onOpen?.(id, { tab: home });
   };
 
   const emptyWords = query ? 'No supplier matches that search.'
@@ -89,7 +94,7 @@ export default function SupplierList({ onOpen }) {
 
   return (
     <div style={ui.page}>
-      <PageHead title="Suppliers" sub="One company list. Each supplier says which sites may order from it, with each site's account number and delivery days.">
+      <PageHead title="Suppliers" sub={one ? 'Who you buy from: contact details, payment terms, delivery days and order by times.' : "One company list. Each supplier says which sites may order from it, with each site's account number and delivery days."}>
         <Btn kind="primary" onClick={add}>{editor ? '+ Add supplier' : '+ Add a local supplier'}</Btn>
       </PageHead>
 
@@ -105,11 +110,11 @@ export default function SupplierList({ onOpen }) {
       : !rows.length ? <div style={ui.card}><EmptyLine>{emptyWords}</EmptyLine></div>
       : (
         <>
-          <TableWrap minWidth={760}>
+          <TableWrap minWidth={one ? 640 : 760}>
             <thead>
               <tr>
                 <Th>Supplier</Th>
-                <Th>Can order</Th>
+                {!one && <Th>Can order</Th>}
                 <Th right>Items</Th>
                 <Th>Prices</Th>
                 <Th>How orders reach them</Th>
@@ -122,10 +127,12 @@ export default function SupplierList({ onOpen }) {
                 return (
                   <tr key={row.id}>
                     <Td strong>
-                      <Btn kind="link" small onClick={() => onOpen?.(row.id, { tab: 'sites' })} style={{ padding: 0, fontSize:16 }}>{row.name}</Btn>
+                      <Btn kind="link" small onClick={() => onOpen?.(row.id, { tab: home })} style={{ padding: 0, fontSize:16 }}>{row.name}</Btn>
                       {row.archived_at && <Pill style={{ marginLeft: 6 }}>Archived</Pill>}
+                      {one && !row.archived_at && !(row.sites || []).some((x) => x?.can_order) && <Pill tone="warn" style={{ marginLeft: 6 }}>Cannot order</Pill>}
+                      {one && contactLine(row) && <div style={{ ...ui.sub, fontSize: 15, fontWeight: 400 }}>{contactLine(row)}</div>}
                     </Td>
-                    <Td>{canOrderText(row, scopeIds, sc.siteName)}</Td>
+                    {!one && <Td>{canOrderText(row, scopeIds, sc.siteName)}</Td>}
                     <Td right num>{row.items ?? 0}</Td>
                     <Td>{prices.pill ? <Pill>{prices.words}</Pill> : prices.words}</Td>
                     <Td>{howOrdersText(row)}</Td>
@@ -140,7 +147,8 @@ export default function SupplierList({ onOpen }) {
         </>
       )}
 
-      {adding && (
+      {adding && one && <AddSupplierOneSite siteId={sc.oneSite?.id || scopeIds[0] || null} onSaved={saved} onClose={() => setAdding(null)} />}
+      {adding && !one && (
         <AddSupplierModal local={adding.local} presetSites={adding.presetSites} onSaved={saved} onClose={() => setAdding(null)} />
       )}
     </div>

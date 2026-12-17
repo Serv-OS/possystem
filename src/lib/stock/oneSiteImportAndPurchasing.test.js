@@ -36,9 +36,9 @@ const stage = (csv, { source = null, oneSite = SITE } = {}) => {
 
 // ── Gap 1: Import on the one site Stock items screen ──────────────────────────────────────────────
 
-test('Import: the router hands a one site company OneSiteStockItems; a many sites company is untouched', () => {
+test('Import: every company whose scope was read gets the company list (5.12.318); OneSiteStockItems is for a scope that was not', () => {
   const src = read('backoffice/sections/StockItems.jsx');
-  assert.match(src, /if \(!sc\.multi\) return <OneSiteStockItems orgCtx=\{orgCtx\} siteId=\{siteId\} \/>;/);
+  assert.match(src, /if \(!sc\.company\) return <OneSiteStockItems orgCtx=\{orgCtx\} siteId=\{siteId\} \/>;/);
   assert.match(src, /return <CompanyItemList orgCtx=\{orgCtx\} onOpen=/);
 });
 
@@ -73,7 +73,7 @@ test('Import: only a login that may change stock items, and only once the compan
 test('Import: the Sites choice is hidden for one site, shown as before everywhere else', () => {
   const modal = read('backoffice/sections/stock/items/ImportModal.jsx');
   assert.match(modal, /supplier = null, hideSites = false, allowKinds = null, onClose/);
-  assert.match(modal, /const oneSite = hideSites && \(sites \|\| \[\]\)\.length === 1 \? sites\[0\] : null;/, 'the one site: hideSites with exactly one site');
+  assert.match(modal, /const oneSite = \(hideSites \|\| !sc\.multi\) && \(sites \|\| \[\]\)\.length === 1 \? sites\[0\] : null;/, 'the one site: a one site company (or hideSites) with exactly one site, whoever opens Import');
   assert.match(modal, /\{step === 'check' && !oneSite && \(\n\s+<Field label="Sites"/);
   assert.match(read('backoffice/sections/stock/items/OneSiteStockItems.jsx'), /<ImportModal orgId=\{orgId\} sites=\{sites\} source=\{source\} hideSites allowKinds=\{allowKinds\} /);
   const many = read('backoffice/sections/stock/items/CompanyItemList.jsx');
@@ -379,7 +379,8 @@ test('Import rights: each kind needs the section of the screen that changes it; 
   assert.equal(leftOutWords(['suppliers', 'supplier_items', 'recipes']), 'Left out: the suppliers, prices and recipes in this file. Changing them needs the Purchasing and Produce sections.');
   assert.equal(leftOutWords([]), '');
   const modal = read('backoffice/sections/stock/items/ImportModal.jsx');
-  assert.match(modal, /const dropped = allowKinds \? order\.filter\(\(k\) => !allowKinds\.includes\(k\)\) : \[\];/);
+  assert.match(modal, /const mayImport = allowKinds \|\| \(sc\.multi \? null : importKindsFor\(\(section\) => !!sc\.canEditCompany\(section\)\)\);/, 'a one site login imports only what its sections change, from any screen');
+  assert.match(modal, /const dropped = mayImport \? order\.filter\(\(k\) => !mayImport\.includes\(k\)\) : \[\];/);
   assert.match(modal, /Nothing else in this file can be imported\./);
   const page = read('backoffice/sections/stock/items/OneSiteStockItems.jsx');
   assert.match(page, /importKindsFor\(\(section\) => !!sc\.canEditCompany\?\.\(section\)\)/);
@@ -421,11 +422,9 @@ test('Deliveries: one site gets the board with no Site column and no kitchen gro
   for (const src of [board, panel]) assert.doesNotMatch(src.slice(src.indexOf('export default')), /[\u2013\u2014]/);
 });
 
-test('Order pad: a one site company sees the budget it set on Budgets, from the read it already makes', () => {
+test('Order pad: every company sees the budget set on Budgets, from the read the pad already makes', () => {
   const pad = read('backoffice/sections/OrderPad.jsx');
-  assert.match(pad, /setOneBudget\(cx\.error \? null : \(cx\.data\?\.budget \|\| null\)\);/);
-  assert.match(pad, /<BudgetBar budget=\{multi \? ctx\?\.budget : oneBudget\} basketTotal=\{basketTotal\} symbol=\{symbol\} \/>/);
-  assert.doesNotMatch(pad, /\{multi && <BudgetBar/, 'not many sites only any more');
+  assert.match(pad, /\n        <BudgetBar budget=\{ctx\?\.budget\} basketTotal=\{basketTotal\} symbol=\{symbol\} \/>/, 'on its own line: behind no condition');
   const sql = fs.readFileSync(new URL('../../../supabase/migrations/20261027a_OPS_stock_native_3.sql', import.meta.url), 'utf8');
   const ctx = sql.slice(sql.indexOf('create or replace function public.stock_order_pad_context('));
   assert.match(ctx.slice(0, ctx.indexOf('$fn$;', ctx.indexOf('as $fn$'))), /'budget', v_budget/, 'the read answers the budget for any site');

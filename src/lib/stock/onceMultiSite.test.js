@@ -103,23 +103,23 @@ test('what it sees: the many sites screens on the one open site, never the one s
   assert.equal(sc.oneSite.id, OPEN);
   // every screen this branch touches picks its one site or many sites shape by sc.multi alone, never by a count of sites
   const ROUTED = {
-    'backoffice/sections/StockItems.jsx': /if \(!sc\.multi\) return <OneSiteStockItems /,
-    'backoffice/sections/PurchaseOrders.jsx': /if \(!sc\.multi\) return <PurchaseOrdersSite /,
-    'backoffice/sections/Invoices.jsx': /if \(!sc\.multi\) return <InvoicesSite /,
+    'backoffice/sections/StockItems.jsx': /if \(!sc\.company\) return <OneSiteStockItems /,   // 5.12.318: the same screens, one site or many
+    'backoffice/sections/PurchaseOrders.jsx': /if \(!sc\.company\) return <PurchaseOrdersSite /,
+    'backoffice/sections/Invoices.jsx': /if \(!sc\.company\) return <InvoicesSite /,
     'backoffice/sections/purchasing/DueToOrder.jsx': /const one = !sc\.multi;/,
     'backoffice/sections/purchasing/StockDeliveries.jsx': /const one = !sc\.multi;/,
     'backoffice/sections/purchasing/Credits.jsx': /const one = !sc\.multi;/,
     'backoffice/sections/purchasing/Budgets.jsx': /const one = !sc\.multi;/,
     'backoffice/sections/purchasing/CreditRequestModal.jsx': /\{sc\.multi && <Field label="Site">/,
-    'backoffice/sections/OrderPad.jsx': /const \{ multi, siteName \} = useStockScope\(\);/,
+    'backoffice/sections/OrderPad.jsx': /const \{ multi: many, siteName \} = useStockScope\(\);/,
   };
   for (const [rel, re] of Object.entries(ROUTED)) {
     const src = read(rel);
     assert.match(src, re, rel);
     assert.doesNotMatch(src, /openCount|open_count|multiSince|\bsites\.length\s*(===|<|<=|>|>=)\s*[12]\b|scopeSites\.length/, `${rel}: no count of sites decides one site or many`);
   }
-  // the import pop up hides the Sites choice only when the one site screen asks (hideSites), never by a count alone
-  assert.match(read('backoffice/sections/stock/items/ImportModal.jsx'), /const oneSite = hideSites && \(sites \|\| \[\]\)\.length === 1 \? sites\[0\] : null;/);
+  // the import pop up hides the Sites choice only for a one site company (or a screen that asks), never by a count alone
+  assert.match(read('backoffice/sections/stock/items/ImportModal.jsx'), /const oneSite = \(hideSites \|\| !sc\.multi\) && \(sites \|\| \[\]\)\.length === 1 \? sites\[0\] : null;/);
   assert.doesNotMatch(read('backoffice/sections/stock/items/CompanyItemList.jsx'), /hideSites/);
 });
 

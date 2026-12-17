@@ -7,10 +7,11 @@
 // approved it. Every figure is stock_report_count_compliance's.
 
 import { useState } from 'react';
-import { StockReportFrame, SiteTotalsTable, DrillTable, StockLoading, StockError, useStockReport } from './_stockKit';
+import { StockReportFrame, SiteTotalsTable, DrillTable, StockLoading, StockError, useStockReport, useOneSite } from './_stockKit';
 import { TabBar, Btn, EmptyLine, TableWrap, Th, Td } from '../stock/stockUi';
 import { useExportFlow } from './ExportStatus';
 import { col, withSites, siteNameOf, toggleSort, sortLoaded, notesOf, whenAt, dayWords, daysOfRange, initialPick, initialSite } from '../../../lib/stock/reportView.js';
+import { oneSiteTabs } from '../../../lib/stock/oneSiteReports.js';
 
 const TITLE = 'Count compliance';
 const SUB = 'Counts due from the count plans, done on time, late or missed; lines counted against estimated; time taken, variance and second approvals.';
@@ -99,9 +100,40 @@ function CountCalendar({ rows, siteIds, from, to, nameOf }) {
   );
 }
 
+/** 5.12.318: the same calendar for one site: a card a day, wrapped, with the day's worst plan status. No Site column, no sideways scroll. */
+function OneSiteCalendar({ rows, from, to }) {
+  const days = daysOfRange(from, to, 62);
+  const byDay = new Map();
+  for (const r of rows || []) {
+    const k = String(r.day).slice(0, 10);
+    if (!byDay.has(k)) byDay.set(k, []);
+    byDay.get(k).push(r);
+  }
+  if (!days.length) return null;
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(128px, 1fr))', gap: 8, marginBottom: 14 }} data-testid="stock-one-site-calendar">
+      {days.map((d) => {
+        const list = byDay.get(d) || [];
+        const s = STATUS[worst(list)] || null;
+        return (
+          <div key={d} title={list.map((r) => `${r.plan_name || 'Count'}: ${STATUS[r.status]?.words || r.status}`).join(', ') || undefined}
+            style={{ border: '1px solid var(--bdr)', borderRadius: 10, padding: '8px 10px', background: 'var(--bg1)', display: 'grid', gap: 4 }}>
+            <span style={{ fontSize:15, color: 'var(--t3)' }}>{dayWords(d)}</span>
+            {s ? <span style={{ justifySelf: 'start', padding: '2px 8px', borderRadius: 6, background: s.bg, color: s.fg, fontSize:15, fontWeight: 700 }}>{s.words}</span>
+              : <span style={{ fontSize:15, color: 'var(--t4)' }}>Nothing due</span>}
+          </div>
+        );
+      })}
+      {days.length >= 62 && <span style={{ fontSize:15, color: 'var(--t3)' }}>The calendar shows the first 62 days.</span>}
+    </div>
+  );
+}
+
 export default function StockCountCompliance({ orgId, sites, siteById, range, compare, layout, initialOpts, onExport, onShare, api }) {
-  const [tab, setTab] = useState(() => initialPick(initialOpts, 'level', TABS.map((tb) => tb.id), 'site'));
-  const [site, setSite] = useState(() => initialSite(initialOpts, sites));
+  const one = useOneSite();
+  const tabs = one ? oneSiteTabs(TABS) : TABS;
+  const [tab, setTab] = useState(() => initialPick(initialOpts, 'level', tabs.map((tb) => tb.id), tabs[0].id));
+  const [site, setSite] = useState(() => (one ? null : initialSite(initialOpts, sites)));
   const [sort, setSort] = useState(null);
 
   const opts = { level: tab, site: site || undefined };
@@ -128,7 +160,7 @@ export default function StockCountCompliance({ orgId, sites, siteById, range, co
   return (
     <StockReportFrame title={TITLE} sub={SUB} meta={meta} extraLines={notes} onExport={ex.run} exportLabel={ex.atOnce ? 'Export CSV' : 'Export all rows as a file'} onShare={onShare ? share : undefined}>
       <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
-        <TabBar tabs={TABS} value={tab} onChange={(t) => { setTab(t); setSort(null); }} />
+        <TabBar tabs={tabs} value={tab} onChange={(t) => { setTab(t); setSort(null); }} />
       </div>
 
       {error && <StockError error={error} />}
@@ -144,9 +176,10 @@ export default function StockCountCompliance({ orgId, sites, siteById, range, co
               <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', margin: '12px 0 10px' }}>
                 <b style={{ fontSize:17 }}>{TABS.find((x) => x.id === tab)?.label}{site ? ` at ${nameOf(site)}` : ''}</b>
                 {site && <Btn kind="link" small onClick={() => { setSite(null); setSort(null); }}>Every site</Btn>}
-                {tab === 'calendar' && <span style={{ fontSize:15, color: 'var(--t4)' }}>Each site's plan days on its own business day.</span>}
+                {tab === 'calendar' && <span style={{ fontSize:15, color: 'var(--t4)' }}>{one ? 'The days your count plans ask for a count. Set the plans in Inventory, Stock counts.' : "Each site's plan days on its own business day."}</span>}
               </div>
-              {tab === 'calendar' && <CountCalendar rows={shownRows} siteIds={calendarSites} from={range.fromDay} to={range.toDay} nameOf={nameOf} />}
+              {tab === 'calendar' && one && <OneSiteCalendar rows={shownRows} from={range.fromDay} to={range.toDay} />}
+              {tab === 'calendar' && !one && <CountCalendar rows={shownRows} siteIds={calendarSites} from={range.fromDay} to={range.toDay} nameOf={nameOf} />}
               <DrillTable columns={tab === 'calendar' ? CAL_COLS : COUNT_COLS} rows={sortLoaded(shownRows, sort, SORT_KEYS)} next={next} onMore={more} busy={moreBusy} capped={capped}
                 sort={sort} onSort={(k) => setSort((s) => toggleSort(s, k))} empty={tab === 'calendar' ? 'No count plan days in these days.' : 'No counts approved in these days.'} />
             </>

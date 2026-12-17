@@ -382,6 +382,35 @@ export function soldOutFindings({ sites = [], items = [], eightySix = [], nowMs 
   return out;
 }
 
+/**
+ * 5.12.318: the same help for a company with ONE site, which has no other site to compare with: what has been
+ * 86'd since yesterday or longer (and not for over two weeks: that one is off the menu). One note a day.
+ * @param items, eightySix  that site's, as soldOutFindings takes them. @param today  the venue's day, YYYY-MM-DD
+ * @returns the finding, or null
+ */
+export const STILL_OUT_FROM_MS = 20 * 3600000;   // marked the day before, not this shift
+export const STILL_OUT_TO_MS = 14 * 86400000;
+export function stillOutFinding({ items = [], eightySix = [], nowMs, today }) {
+  const byId = new Map(items.filter((i) => i && !i.archived && i.type !== 'spacer').map((i) => [String(i.id), i]));
+  const out = [];
+  for (const e of eightySix) {
+    const row = byId.get(String(e?.item_id));
+    const age = nowMs - ms(e?.created_at);
+    if (!row || !Number.isFinite(age) || age < STILL_OUT_FROM_MS || age > STILL_OUT_TO_MS) continue;
+    out.push({ name: clean(row.menu_name || row.name || 'An item', 50), days: Math.max(1, Math.round(age / 86400000)) });
+  }
+  if (!out.length || !today) return null;
+  out.sort((a, b) => b.days - a.days || a.name.localeCompare(b.name));
+  const since = (n) => (n === 1 ? 'since yesterday' : `for ${n} days`);
+  return {
+    kind: 'note', target_key: `stillout:${today}`,
+    title: out.length === 1 ? `${out[0].name} has been sold out ${since(out[0].days)}` : `${out.length} items are still sold out from before today`,
+    why: `${out.slice(0, 4).map((x) => `${x.name} ${since(x.days)}`).join(', ')}${out.length > 4 ? ` and ${out.length - 4} more` : ''}. If it is back, put it back on sale. If not, check with the supplier.`,
+    payload: { open: 'menu', display: out.slice(0, 12).map((x) => `${x.name}: sold out ${since(x.days)}`) },
+    expires_at: new Date(nowMs + 86400000).toISOString(),
+  };
+}
+
 const WEEKDAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 /**

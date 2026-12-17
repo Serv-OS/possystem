@@ -1,8 +1,9 @@
 // src/backoffice/sections/produce/RecipeList.jsx
 //
-// MULTI SITE STOCK Drop 2 (mockup scrRecipes, contract 3.2): the company recipe list. Only a multi
-// site company ever sees it (sections/Recipes.jsx returns today's RecipesSite first for a one site
-// company). Company view (the picker on All sites or a group): Name, Type, Sold as, Sites, Cost
+// MULTI SITE STOCK Drop 2 (mockup scrRecipes, contract 3.2): the recipe list, for every company (5.12.318).
+// With one site in view (a one site company, or one site picked) two more tabs, Dishes and Prep
+// (RecipeFromMenu.jsx): every POS product of that site with its recipe or none. A one site company opens on
+// Dishes and reads no word about sites. Company view (the picker on All sites or a group): Name, Type, Sold as, Sites, Cost
 // (avg), Price, GP %, Target, Allergens. One site view: Cost here, Price here (filters.on_at).
 // Tabs All recipes | Recipe missing <n>. Pages of 100 from stock_recipes_page (keyset), 'Show more'.
 // Cost, price and GP come from recipe_cost_daily (last night and every save since), never
@@ -26,6 +27,9 @@ import { headOfficeGpTarget } from '../../../lib/hq/targets';
 import { useHeadOfficeTargets } from './useHeadOfficeTargets';
 import { Btn, Pill, PageHead, TabBar, TableWrap, Th, Td, ShowMore, ErrorLine, EmptyLine, uiSv as ui } from '../stock/stockUi';
 import RecipeMissing from './RecipeMissing';
+import { RecipeDishes, RecipePreps } from './RecipeFromMenu';
+import useSiteRecipes from './useSiteRecipes';
+import { joinBeforeSwap, swapJoinWords } from '../../../lib/stock/oneSiteRecipeTools';
 import SwapIngredientModal from './SwapIngredientModal';
 
 const PAGE = 100;
@@ -35,8 +39,10 @@ const grey = { color: 'var(--t4)' };
 const HO_HINT = 'From Head office, Targets (COGS %). Open the recipe and set Target GP on Details to give it its own.';
 const card = { ...ui.card, padding: '4px 16px' };
 
-export default function RecipeList({ orgCtx, onOpen }) {
+// kept / onKeep: the tab, the search and the place in the list, held by the router while a recipe is open.
+export default function RecipeList({ orgCtx, onOpen, kept = null, onKeep = null }) {
   const sc = useStockScope();
+  const single = !sc.multi;
   const showToast = useStore((s) => s.showToast);
   const toast = useCallback((words, type = 'success') => { try { showToast?.(words, type); } catch { /* a toast never breaks a read */ } }, [showToast]);
 
@@ -50,14 +56,19 @@ export default function RecipeList({ orgCtx, onOpen }) {
   const editor = !!sc.canEditCompany('produce');
   const sites = useMemo(() => sortSites(siteList(sc.scopeSites, sc.siteName)), [sc.scopeSites, sc.siteName]);
   const siteIds = useMemo(() => sites.map((s) => s.id), [sites]);
-  const scope = useMemo(() => ({ sites, siteById: sc.siteById }), [sites, sc.siteById]);
+  const scope = useMemo(() => ({ sites, siteById: sc.siteById, single }), [sites, sc.siteById, single]);
   const cur = (oneId ? sites.find((s) => s.id === oneId)?.currency : sites[0]?.currency) || undefined;
-  const columns = listColumns({ oneSite: oneId });
+  const columns = listColumns({ oneSite: oneId, single });
+  const site = useSiteRecipes(oneId);
 
-  const [tab, setTab] = useState('all');
-  const [search, setSearch] = useState('');
-  const [q, setQ] = useState('');
-  const [filt, setFilt] = useState(BLANK_FILTERS);
+  const [askedTab, setTab] = useState(kept?.tab || (single ? 'dishes' : 'all'));
+  const tab = !oneId && (askedTab === 'dishes' || askedTab === 'prep') ? 'all' : askedTab;   // a menu belongs to one site
+  const [search, setSearch] = useState(kept?.search || '');
+  const [q, setQ] = useState(kept?.search?.trim() || '');
+  const [filt, setFilt] = useState(kept?.filt || BLANK_FILTERS);
+  const dishes = useRef(kept?.dishes || {});
+  const openIt = (recipeId, opts) => { onKeep?.({ tab, search, filt, dishes: dishes.current }); onOpen?.(recipeId, opts); };
+  const [again, setAgain] = useState(0);
   const [page, setPage] = useState({ key: null, rows: [], next: null, total: null, error: null });
   const [moreBusy, setMoreBusy] = useState(false);
   const [missingTotal, setMissingTotal] = useState(null);
@@ -75,9 +86,11 @@ export default function RecipeList({ orgCtx, onOpen }) {
     return () => { live = false; };
   }, [clockSite]);
 
-  const filters = useMemo(() => filtersToServer(filt, oneId), [filt, oneId]);
-  const sitesArg = useMemo(() => pageSites({ isAll: !!sc.isAll && !oneId, showClosed: !!sc.showClosed, scopeIds: siteIds }), [sc.isAll, sc.showClosed, oneId, siteIds]);
-  const key = JSON.stringify([orgId, sitesArg, q, filters]);
+  // a one site company is asked for the whole company, so a recipe that is not in use is found too
+  const wholeCompany = single && (sc.sites || []).some((s) => s.id === oneId);
+  const filters = useMemo(() => filtersToServer(filt, wholeCompany ? null : oneId), [filt, oneId, wholeCompany]);
+  const sitesArg = useMemo(() => (wholeCompany ? null : pageSites({ isAll: !!sc.isAll && !oneId, showClosed: !!sc.showClosed, scopeIds: siteIds })), [sc.isAll, sc.showClosed, oneId, siteIds, wholeCompany]);
+  const key = JSON.stringify([orgId, sitesArg, q, filters, again]);
   const keyRef = useRef(key);
   useEffect(() => { keyRef.current = key; }, [key]);
 
@@ -92,10 +105,10 @@ export default function RecipeList({ orgCtx, onOpen }) {
     return () => { live = false; };
   }, [orgId, sitesArg, q, filters, key]);
 
-  // the Recipe missing count: the first page's total (read again when the tab comes back to All recipes)
-  const missingKey = JSON.stringify([orgId, sitesArg, tab === 'all']);
+  // the Recipe missing count: the first page's total (read again when the tab closes)
+  const missingKey = JSON.stringify([orgId, sitesArg, tab !== 'missing']);
   useEffect(() => {
-    if (!orgId || tab !== 'all') return undefined;
+    if (!orgId || tab === 'missing') return undefined;
     let live = true;
     stockApi.recipeMissing({ orgId, sites: sitesArg, after: null }).then((r) => {
       if (!live) return;
@@ -139,19 +152,34 @@ export default function RecipeList({ orgCtx, onOpen }) {
   const setF = (k, v) => setFilt((f) => ({ ...f, [k]: v }));
   const searching = !!q || filtersActive(filt);
   const emptyWords = searching ? 'No recipes match. Clear the search or a filter to see more.' : 'No recipes here yet. Press + New recipe to add one.';
-  const sub = oneId
+  // Swap changes company records only, so a recipe here with none yet is joined to the company first, and one
+  // that cannot be is named at the top of the dialog (oneSiteRecipeTools.js joinBeforeSwap)
+  const joins = useRef(new Map());
+  const [swapNotice, setSwapNotice] = useState(null);
+  const [joining, setJoining] = useState(false);
+  const openSwap = async () => {
+    setJoining(true);
+    const ans = await joinBeforeSwap(stockApi, site.recipes, { joins: joins.current });
+    setJoining(false);
+    if (ans.made > 0) site.reload();
+    setSwapNotice(swapJoinWords(ans));
+    setModal('swap');
+  };
+  const afterSwap = () => { setModal(null); setAgain((n) => n + 1); site.reload(); };
+
+  const sub = single ? 'What each dish and prep is made of, what it costs and what it makes.' : oneId
     ? `What ${oneName} sells through a recipe, with its own cost and GP.`
     : 'Company recipes. Each one says which sites use it, with the sale price, cost and GP at each.';
 
   const pills = (row) => (
     <>
-      {row.local_location_id && <Pill tone="blue" style={{ marginLeft: 6 }} title={`Local to ${sc.siteName(row.local_location_id) || 'one site'}`}>Local</Pill>}
+      {sc.multi && row.local_location_id && <Pill tone="blue" style={{ marginLeft: 6 }} title={`Local to ${sc.siteName(row.local_location_id) || 'one site'}`}>Local</Pill>}
       {row.archived_at && <Pill style={{ marginLeft: 6 }}>Archived</Pill>}
     </>
   );
   const nameCell = (row) => (
     <Td strong>
-      <button type="button" style={linkBtn} onClick={() => onOpen?.(row.id, { tab: 'details', siteId: oneId })}>{row.name}</button>
+      <button type="button" style={linkBtn} onClick={() => openIt(row.id, { tab: single ? 'ingredients' : 'details', siteId: oneId })}>{row.name}</button>
       {pills(row)}
     </Td>
   );
@@ -164,7 +192,7 @@ export default function RecipeList({ orgCtx, onOpen }) {
   const targetCell = (row) => {
     const t = targetOfRow(row, hoTarget);
     if (t.pct == null) return <span style={grey}>None</span>;
-    return t.fromHeadOffice ? <span style={grey} title={HO_HINT}>{pctWords(t.pct)}</span> : pctWords(t.pct);
+    return t.fromHeadOffice ? <span style={grey} title={single ? 'The standard target. Open the recipe and set Target GP on Details to give it its own.' : HO_HINT}>{pctWords(t.pct)}</span> : pctWords(t.pct);
   };
   const companyCells = (row) => {
     const onIds = (row.sites || []).filter((s) => s.on).map((s) => s.location_id);
@@ -186,7 +214,7 @@ export default function RecipeList({ orgCtx, onOpen }) {
     return (
       <>
         <Td>{typeCell(row) || <span style={grey}>Not set</span>}</Td>
-        <Td>{f?.menu_item_name || soldAsWords(row) || <span style={grey}>Not linked yet</span>}</Td>
+        <Td>{f?.menu_item_name || soldAsWords(row) || <span style={grey}>{single && !f ? 'Not in use' : 'Not linked yet'}</span>}</Td>
         <Td right num>{costAvgWords(f?.cost ?? row.cost_avg, cur, { oneSite: true })}</Td>
         <Td right num>{f?.sale_price != null ? money(f.sale_price, cur) : ''}</Td>
         {gpCell(f?.gp_pct, f?.gp_pct, { gp_target_pct: row.gp_target_pct, gp_pct: f?.gp_pct })}
@@ -196,17 +224,22 @@ export default function RecipeList({ orgCtx, onOpen }) {
     );
   };
 
+  const oneSiteTabs = oneId ? [{ id: 'dishes', label: 'Dishes' }, { id: 'prep', label: 'Prep' }] : [];
+  const allTab = { id: 'all', label: 'All recipes' };
+  const tabs = [...(single ? [...oneSiteTabs, allTab] : [allTab, ...oneSiteTabs]), { id: 'missing', label: 'Recipe missing', count: missingTotal || 0 }];
   return (
     <div style={ui.page}>
       <PageHead title="Recipes" sub={sub}>
-        {editor && <Btn onClick={() => setModal('swap')}>Swap an ingredient</Btn>}
+        {editor && <Btn disabled={joining} onClick={openSwap}>{joining ? 'Getting recipes ready…' : 'Swap an ingredient'}</Btn>}
         {editor && <Btn onClick={exportCsv}>Export</Btn>}
-        {editor && <Btn kind="primary" onClick={() => onOpen?.('new', { tab: 'details', siteId: oneId })}>+ New recipe</Btn>}
+        {editor && <Btn kind="primary" onClick={() => openIt('new', { tab: 'details', siteId: oneId })}>+ New recipe</Btn>}
       </PageHead>
 
-      <TabBar tabs={[{ id: 'all', label: 'All recipes' }, { id: 'missing', label: 'Recipe missing', count: missingTotal || 0 }]} value={tab} onChange={setTab} />
+      <TabBar tabs={tabs} value={tab} onChange={setTab} />
 
-      {tab === 'missing' ? <RecipeMissing orgCtx={orgCtx} onOpen={onOpen} /> : (
+      {tab === 'missing' ? <RecipeMissing orgCtx={orgCtx} onOpen={openIt} />
+        : tab === 'dishes' ? <RecipeDishes key={oneId} site={site} editor={editor} currency={cur} target={hoTarget} kept={kept?.dishes || undefined} onKeep={(k) => { dishes.current = k; }} onOpen={openIt} />
+          : tab === 'prep' ? <RecipePreps key={oneId} site={site} editor={editor} currency={cur} onOpen={openIt} /> : (
         <>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', margin: '0 0 12px' }}>
             <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search recipes and POS products" aria-label="Search recipes and POS products"
@@ -230,7 +263,7 @@ export default function RecipeList({ orgCtx, onOpen }) {
                 </optgroup>
               </select>
             )}
-            {FILTER_CHIPS.map((c) => (
+            {FILTER_CHIPS.filter((c) => sc.multi || c.key !== 'local').map((c) => (
               <Btn key={c.key} small kind={filt[c.key] ? 'soft' : 'ghost'} aria-pressed={!!filt[c.key]} onClick={() => setF(c.key, !filt[c.key])}
                 style={filt[c.key] ? { borderColor: 'var(--acc)', color: 'var(--t1)' } : undefined}>{c.label}</Btn>
             ))}
@@ -240,7 +273,7 @@ export default function RecipeList({ orgCtx, onOpen }) {
           {page.error && !loading && <div style={{ marginBottom: 12 }}><ErrorLine error={page.error} /></div>}
 
           {loading ? <div style={card}><EmptyLine>Loading…</EmptyLine></div> : !rows.length ? <div style={card}><EmptyLine>{emptyWords}</EmptyLine></div> : (
-            <TableWrap minWidth={oneId ? 900 : 1040}>
+            <TableWrap minWidth={single ? undefined : oneId ? 900 : 1040}>
               <thead>
                 <tr>{columns.map((c) => <Th key={c.key} right={c.right}>{c.label}</Th>)}</tr>
               </thead>
@@ -259,7 +292,7 @@ export default function RecipeList({ orgCtx, onOpen }) {
         </>
       )}
 
-      {modal === 'swap' && <SwapIngredientModal orgId={orgId} onDone={() => { setModal(null); setPage((p) => ({ ...p, key: null })); }} onClose={() => setModal(null)} />}
+      {modal === 'swap' && <SwapIngredientModal orgId={orgId} notice={swapNotice} onDone={afterSwap} onClose={() => setModal(null)} />}
     </div>
   );
 }

@@ -8,13 +8,16 @@
 // totals); 'Counted' or 'Estimated (ledger)' under Opening and Closing from the site's window.
 
 import { useState } from 'react';
-import { StockReportFrame, SiteTotalsTable, DrillTable, StockLoading, StockError, useStockReport } from './_stockKit';
+import { StockReportFrame, SiteTotalsTable, DrillTable, StockLoading, StockError, useStockReport, useOneSite } from './_stockKit';
 import { Btn, Segmented, EmptyLine } from '../stock/stockUi';
 import { useExportFlow } from './ExportStatus';
 import { col, withSites, siteNameOf, metaSite, crumbsFor, toggleSort, sortLoaded, notesOf, overrideValue, documentWords, whenWords, initialPick, initialSite, LATER_WORDS } from '../../../lib/stock/reportView.js';
+import { oneSiteColumns } from '../../../lib/stock/oneSiteReports.js';
 
 const TITLE = 'Stock movement';
 const SUB = 'Opening to closing at every site, between two counts by default. Expected closing = opening + received + transfers in + made + revalued, less sold, used in batches, transfers out and waste. Gap = counted closing less expected.';
+// 5.12.318: one site opens on its items; a transfer is between its own areas, so out and in are the same stock
+const SUB_ONE = SUB.replace('Opening to closing at every site, between', 'Opening to closing, between');
 
 const MOVE_COLS = [
   col('opening_value', 'Opening', 'money'),
@@ -33,6 +36,9 @@ const MODES = [{ value: true, label: 'Between two counts' }, { value: false, lab
 const SORT_KEYS = { _when: 'occurred_at', _document: 'movement_type' };
 
 export default function StockMovement({ orgId, sites, siteById, range, compare, layout, initialOpts, onExport, onShare, api }) {
+  const one = useOneSite();
+  const moveCols = one ? oneSiteColumns(MOVE_COLS, ['from_kitchen']) : MOVE_COLS;
+  const itemCols = one ? oneSiteColumns(ITEM_COLS, ['from_kitchen']) : ITEM_COLS;
   const rangeKey = `${range.fromDay}:${range.toDay}:${range.betweenCounts ? 1 : 0}`;
   const [modePick, setModePick] = useState(() => {
     const b = initialPick(initialOpts, 'between_counts', [true, false], null);
@@ -40,7 +46,7 @@ export default function StockMovement({ orgId, sites, siteById, range, compare, 
   });
   // A league click or a share link may open one site's items, or one item's movements.
   const [drill, setDrill] = useState(() => {
-    const site = initialSite(initialOpts, sites);
+    const site = one ? (sites || [])[0] || null : initialSite(initialOpts, sites);
     const item = site ? initialPick(initialOpts, 'item_id', null, null) : null;
     return { level: item ? 'movement' : site ? 'item' : 'site', site, item_id: item, item_name: null };
   });
@@ -61,7 +67,7 @@ export default function StockMovement({ orgId, sites, siteById, range, compare, 
   const shownRows = withSites(rows, meta, siteById);
   const tz = drill.site ? metaSite(meta, drill.site)?.timezone : undefined;
   const deepRows = level === 'movement' ? shownRows.map((r) => ({ ...r, _when: whenWords(r.occurred_at, tz), _document: documentWords(r.document) })) : null;
-  const crumbs = crumbsFor(drill, nameOf);
+  const crumbs = crumbsFor(drill, nameOf, {}, { one: one ? 'All items' : null });
   const goTo = (id) => {
     if (id === 'company') setDrill({ level: 'site', site: null, item_id: null, item_name: null });
     else if (id === 'site') setDrill((d) => ({ level: 'item', site: d.site, item_id: null, item_name: null }));
@@ -72,10 +78,10 @@ export default function StockMovement({ orgId, sites, siteById, range, compare, 
   const notes = notesOf(meta);
 
   return (
-    <StockReportFrame title={TITLE} sub={SUB} meta={meta} extraLines={notes} onExport={ex.run} exportLabel={ex.atOnce ? 'Export CSV' : 'Export all rows as a file'} onShare={onShare ? share : undefined}>
+    <StockReportFrame title={TITLE} sub={one ? SUB_ONE : SUB} meta={meta} extraLines={notes} onExport={ex.run} exportLabel={ex.atOnce ? 'Export CSV' : 'Export all rows as a file'} onShare={onShare ? share : undefined}>
       <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
         <Segmented small value={between} options={MODES} onChange={(v) => { setModePick({ key: rangeKey, value: v }); setSort(null); }} />
-        <span style={{ fontSize:15, color: 'var(--t4)' }}>{between ? 'Each site: its latest two full approved counts up to the period end.' : 'Opening and closing from the ledger at the period ends.'}</span>
+        <span style={{ fontSize:15, color: 'var(--t4)' }}>{between ? (one ? 'Your latest two full approved counts up to the period end.' : 'Each site: its latest two full approved counts up to the period end.') : 'Opening and closing from the ledger at the period ends.'}</span>
       </div>
 
       {error && <StockError error={error} />}
@@ -83,7 +89,7 @@ export default function StockMovement({ orgId, sites, siteById, range, compare, 
 
       {totals && (
         <>
-          <SiteTotalsTable meta={meta} totals={shownTotals} columns={MOVE_COLS} layout={layout} onSite={openSite} then={then?.totals || null} thenLoaded={thenLoaded} compare={compare} />
+          <SiteTotalsTable meta={meta} totals={shownTotals} columns={moveCols} layout={layout} onSite={openSite} then={then?.totals || null} thenLoaded={thenLoaded} compare={compare} />
 
           <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', margin: '12px 0 10px' }}>
             {crumbs.map((c, i) => (
@@ -99,7 +105,7 @@ export default function StockMovement({ orgId, sites, siteById, range, compare, 
 
           {level === 'site' && <EmptyLine>Pick a site above to see its items, biggest gap first.</EmptyLine>}
           {level === 'item' && (
-            <DrillTable columns={ITEM_COLS} rows={sortLoaded(shownRows, sort, SORT_KEYS)} next={next} onMore={more} busy={moreBusy} capped={capped} onRow={openItem} sort={sort} onSort={(k) => setSort((s) => toggleSort(s, k))} />
+            <DrillTable columns={itemCols} rows={sortLoaded(shownRows, sort, SORT_KEYS)} next={next} onMore={more} busy={moreBusy} capped={capped} onRow={openItem} sort={sort} onSort={(k) => setSort((s) => toggleSort(s, k))} />
           )}
           {level === 'movement' && (
             <DrillTable columns={DEEP_COLS} rows={sortLoaded(deepRows, sort, SORT_KEYS)} next={next} onMore={more} busy={moreBusy} capped={capped} sort={sort} onSort={(k) => setSort((s) => toggleSort(s, k))} />

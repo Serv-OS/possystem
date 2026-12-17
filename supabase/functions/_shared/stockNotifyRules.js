@@ -386,7 +386,8 @@ export function weeklyEmail({ payload = {}, league = null, origin = null } = {})
   const ws = dayShort(p.week_start);
   const we = dayShort(p.week_end);
   const rows = (Array.isArray(league?.rows) ? league.rows : []).filter((r) => r && r.location_id != null && (!siteRow || String(r.location_id) === siteRow));
-  const company = siteRow ? [] : (Array.isArray(league?.totals) ? league.totals : []).filter((r) => r && r.location_id == null);
+  // one site: its own row is the whole company, so no second line with the same figures
+  const company = siteRow || rows.length < 2 ? [] : (Array.isArray(league?.totals) ? league.totals : []).filter((r) => r && r.location_id == null);
   const title = clean(p.title) || `Weekly stock: week of ${ws || 'last week'}`;
   const th = (t) => `<th style="text-align:left;padding:6px 8px;border-bottom:1px solid #ddd;font-size:12px;color:#555">${esc(t)}</th>`;
   const td = (t, bold = false) => `<td style="padding:6px 8px;border-bottom:1px solid #eee;font-size:13px${bold ? ';font-weight:bold' : ''}">${esc(t)}</td>`;
@@ -410,7 +411,7 @@ export function weeklyEmail({ payload = {}, league = null, origin = null } = {})
   const lateLine = late.length ? `<p style="margin:10px 0 0;color:#333">Count not in at ${esc(late.join(', '))}. Their closing figures are estimated from the ledger.</p>` : '';
   const link = origin ? boLink(origin, 'stock-gp') : null;
   const open = link ? `<p style="margin:14px 0 0"><a href="${esc(link)}" style="color:#0F1211;font-weight:bold">Open Stock and GP in Back Office</a></p>` : '';
-  const scope = siteRow ? clean(p.site_name || rows[0]?.site || 'Your site') : 'Every site';
+  const scope = siteRow ? clean(p.site_name || rows[0]?.site || 'Your site') : rows.length === 1 ? clean(rows[0].site || 'Your site') : 'Every site';
   return {
     subject: `ServOS stock: ${title}`.slice(0, 200),
     html: `<div style="font-family:Arial,sans-serif;max-width:760px"><h3 style="margin:0 0 6px">${esc(title)}</h3>`

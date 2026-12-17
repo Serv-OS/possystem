@@ -23,11 +23,14 @@ import { stockApi } from '../../../lib/stock/stockApi';
 import { supabase } from '../../../lib/supabase';
 import { TARGET_METRICS, TARGET_DEFAULTS, BETTER_HIGH, targetWords } from '../../../lib/stock/targetRules';
 import {
-  READ_ONLY_TARGETS, KEY_ITEMS_HINT, MAX_KEY_ITEMS, USED_UNITS, SOLD_RULE_CHOICES,
+  READ_ONLY_TARGETS, READ_ONLY_TARGETS_ONE, KEY_ITEMS_HINT, MAX_KEY_ITEMS, USED_UNITS, SOLD_RULE_CHOICES,
   targetKey, metricList, effectiveTarget, savedTarget, parseTargetCell, targetProblems, targetSaveRows,
   targetConflictRows, withFreshVersions, siteNameOf,
   soldRuleChoice, soldRuleWords, keyRatioProblem, keyRatioSaveRow, keyRatioDraft, searchMenuProducts,
 } from '../../../lib/stock/dashboardRules';
+import { useOneSite } from './_stockKit';
+import { oneSiteText } from '../../../lib/stock/oneSiteReports.js';
+import { useStockScope } from '../../StockScope';
 import { activeText } from '../../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 const box = { width: 64, boxSizing: 'border-box', padding: '5px 8px', borderRadius: 7, fontSize:16, fontFamily: 'inherit', outline: 'none', textAlign: 'right', fontVariantNumeric: 'tabular-nums', background: 'var(--bg2)', border: '1px solid var(--bdr2)', color: 'var(--t1)' };
@@ -51,11 +54,15 @@ const draftFrom = (saved, metrics, siteIds) => {
 export default function StockTargetsPanel({ orgId, sites, siteById, level, api, onClose, onSaved }) {
   const showToast = useStore((s) => s.showToast);
   const [confirm, confirmDialog] = useConfirm();
-  const canEdit = level === 'all';
+  const one = useOneSite();   // 5.12.318: one site: one target a metric (the company row), as a plain form
+  const sc = useStockScope();
+  // 5.12.318: one site: whoever may change Inventory (the database asks the same); 2 or more: Stock control All sites
+  const canEdit = one ? !!sc.canEditCompany('inventory') : level === 'all';
   const metrics = useMemo(() => metricList(TARGET_METRICS), []);
   // Keyed on the ids themselves, so a parent render with a new array of the same sites asks nothing again.
   const siteKey = (sites || []).filter(Boolean).map(String).join(',');
   const siteIds = useMemo(() => (siteKey ? siteKey.split(',') : []), [siteKey]);
+  const targetSites = useMemo(() => (one ? [] : siteIds), [one, siteIds]);
   const nameOf = (id) => siteNameOf(siteById, id, 'A site');
   const [tab, setTab] = useState('targets');
 
@@ -74,10 +81,10 @@ export default function StockTargetsPanel({ orgId, sites, siteById, level, api, 
       if (!live) return;
       const rows = r.error ? null : (Array.isArray(r.data) ? r.data : []);
       setSaved({ rows, error: r.error || null });
-      if (rows) setDraft(draftFrom(rows, metrics, siteIds));
+      if (rows) setDraft(draftFrom(rows, metrics, targetSites));
     });
     return () => { live = false; };
-  }, [orgId, api, reloads, metrics, siteIds]);
+  }, [orgId, api, reloads, metrics, targetSites]);
 
   const rows = saved?.rows || null;
   const problems = useMemo(() => targetProblems(draft, BETTER_HIGH), [draft]);
@@ -97,12 +104,12 @@ export default function StockTargetsPanel({ orgId, sites, siteById, level, api, 
     if (r.conflict) {
       const fresh = await api.targets(orgId);
       const freshRows = Array.isArray(fresh.data) ? fresh.data : [];
-      setClash({ byName: r.conflict.by_name || 'Someone', at: r.conflict.at || null, rows: targetConflictRows(toSave, freshRows, metrics, nameOf), saveRows: toSave, fresh: freshRows });
+      setClash({ byName: r.conflict.by_name || 'Someone', at: r.conflict.at || null, rows: targetConflictRows(toSave, freshRows, metrics, nameOf, { one }), saveRows: toSave, fresh: freshRows });
       return false;
     }
-    if (r.error) { setProblem(r.error.message || 'It did not save. Try again.'); return false; }
+    if (r.error) { setProblem((one ? oneSiteText(r.error.message) : r.error.message) || 'It did not save. Try again.'); return false; }
     setClash(null);
-    showToast?.(activeText('Targets saved. The league [[colours]] use them now.'), 'success');
+    showToast?.(activeText(one ? 'Targets saved. The [[colours]] in your reports use them now.' : 'Targets saved. The league [[colours]] use them now.'), 'success');
     setReloads((n) => n + 1);
     onSaved?.();
     return true;
@@ -169,7 +176,7 @@ export default function StockTargetsPanel({ orgId, sites, siteById, level, api, 
   const tabs = [{ id: 'targets', label: 'Targets' }, { id: 'key', label: 'Key items', count: liveRatios.length || undefined }];
 
   return (
-    <Sheet title="Targets and key items" sub="Company default, site override. Cells go green, amber, red against these." onClose={onClose} width={900}
+    <Sheet title="Targets and key items" sub={one ? 'Your figures go green, amber or red against these.' : 'Company default, site override. Cells go green, amber, red against these.'} onClose={onClose} width={900}
       dirty={dirty && canEdit} dirtyWords="You have target changes that are not saved."
       footer={tab === 'targets' ? (
         <>
@@ -185,17 +192,28 @@ export default function StockTargetsPanel({ orgId, sites, siteById, level, api, 
         </>
       )}>
       {confirmDialog}
-      {!canEdit && <Notice tone="warn">{READ_ONLY_TARGETS}</Notice>}
+      {!canEdit && <Notice tone="warn">{one ? READ_ONLY_TARGETS_ONE : READ_ONLY_TARGETS}</Notice>}
       <TabBar tabs={tabs} value={tab} onChange={setTab} />
 
       {tab === 'targets' && (
         <div data-testid="stock-targets-tab">
           <div style={{ ...ui.sub, marginBottom: 10 }}>
-            GP %: green from the green number. Every other metric: green up to it. Amber up to the amber number, red past it. Empty site boxes follow the company default.
+            GP %: green from the green number. Every other metric: green up to it. Amber up to the amber number, red past it. {one ? 'Leave a pair empty to use the usual target.' : 'Empty site boxes follow the company default.'}
           </div>
           <ErrorLine error={saved?.error} />
           {!saved && <EmptyLine>Loading targets{'…'}</EmptyLine>}
-          {rows && draft && (
+          {rows && draft && one && (
+            <div style={{ display: 'grid', gap: 0 }} data-testid="stock-targets-one-site">
+              {metrics.map((m) => (
+                <div key={m.key} style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap', padding: '12px 2px', borderBottom: '1px solid var(--bdr)' }}>
+                  <span style={{ flex: '1 1 200px', fontSize: 17, fontWeight: 600, color: 'var(--t1)' }}>{m.label}</span>
+                  <CellPair one metric={m.key} cellKey={targetKey(null, m.key)} draft={draft} saved={rows} canEdit={canEdit}
+                    problem={problems[targetKey(null, m.key)]} onChange={setCell} onClear={clearCell} />
+                </div>
+              ))}
+            </div>
+          )}
+          {rows && draft && !one && (
             <TableWrap minWidth={220 + metrics.length * 190}>
               <thead>
                 <tr>
@@ -227,7 +245,7 @@ export default function StockTargetsPanel({ orgId, sites, siteById, level, api, 
               </tbody>
             </TableWrap>
           )}
-          {rows && !siteIds.length && <EmptyLine>No sites in scope: only the company default shows.</EmptyLine>}
+          {rows && !one && !siteIds.length && <EmptyLine>No sites in scope: only the company default shows.</EmptyLine>}
         </div>
       )}
 
@@ -281,7 +299,7 @@ export default function StockTargetsPanel({ orgId, sites, siteById, level, api, 
       )}
 
       {editing && (
-        <KeyItemEditor draft={editing} orgId={orgId} sites={siteIds} siteName={nameOf} api={api} busy={ratioBusy} live={ratios?.rows || []}
+        <KeyItemEditor one={one} draft={editing} orgId={orgId} sites={siteIds} siteName={nameOf} api={api} busy={ratioBusy} live={ratios?.rows || []}
           onChange={setEditing} onClose={() => setEditing(null)}
           onSave={async () => { const r = await saveRatio(editing); if (!r.error) setEditing(null); return r; }} />
       )}
@@ -301,7 +319,7 @@ export default function StockTargetsPanel({ orgId, sites, siteById, level, api, 
  * shows what it follows in grey placeholders; the words under say the target the site is measured
  * against and where it comes from.
  */
-function CellPair({ metric, cellKey, siteId = null, draft, saved, canEdit, problem, onChange, onClear }) {
+function CellPair({ metric, cellKey, siteId = null, draft, saved, canEdit, problem, onChange, onClear, one = false }) {
   const cell = draft[cellKey] || { green_to: '', amber_to: '' };
   const typed = parseTargetCell(cell);
   const hasValue = typed.green_to != null || typed.amber_to != null;
@@ -309,25 +327,28 @@ function CellPair({ metric, cellKey, siteId = null, draft, saved, canEdit, probl
   const measured = hasValue && typed.green_to != null && typed.amber_to != null && typeof typed.green_to === 'number' && typeof typed.amber_to === 'number'
     ? { green_to: typed.green_to, amber_to: typed.amber_to }
     : { green_to: follows.green_to, amber_to: follows.amber_to };
-  const source = hasValue ? (siteId ? 'Own target' : 'Company default') : siteId ? (follows.source === 'site' ? 'Own target' : follows.source === 'company' ? 'Follows the company' : 'Default') : 'Default';
+  const source = one ? (hasValue ? 'Your target' : 'The usual target') : hasValue ? (siteId ? 'Own target' : 'Company default') : siteId ? (follows.source === 'site' ? 'Own target' : follows.source === 'company' ? 'Follows the company' : 'Default') : 'Default';
+  // one site: a calm form, the boxes at the size of the screens around it, each with its word
+  const boxOf = one ? { ...box, width: 92, minHeight: 48, fontSize: 17, borderRadius: 10 } : box;
   const placeholder = (v) => (v == null ? '' : String(v));
   return (
     <span style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'flex-end', gap: 3 }}>
+      {one && <span style={{ display: 'inline-flex', gap: 6, fontSize: 15, color: 'var(--t3)' }}><span style={{ width: 92, textAlign: 'right' }}>Green</span><span style={{ width: 92, textAlign: 'right' }}>Amber</span></span>}
       <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
         <input type="text" inputMode="decimal" aria-label={`${metric} green${siteId ? ' at this site' : ''}`} value={cell.green_to} disabled={!canEdit}
           placeholder={placeholder(follows.green_to)} onChange={(e) => onChange(cellKey, 'green_to', e.target.value)}
-          style={{ ...box, borderColor: problem ? 'var(--red)' : 'var(--bdr2)', opacity: canEdit ? 1 : 0.55 }} />
+          style={{ ...boxOf, borderColor: problem ? 'var(--red)' : 'var(--bdr2)', opacity: canEdit ? 1 : 0.55 }} />
         <input type="text" inputMode="decimal" aria-label={`${metric} amber${siteId ? ' at this site' : ''}`} value={cell.amber_to} disabled={!canEdit}
           placeholder={placeholder(follows.amber_to)} onChange={(e) => onChange(cellKey, 'amber_to', e.target.value)}
-          style={{ ...box, borderColor: problem ? 'var(--red)' : 'var(--bdr2)', opacity: canEdit ? 1 : 0.55 }} />
+          style={{ ...boxOf, borderColor: problem ? 'var(--red)' : 'var(--bdr2)', opacity: canEdit ? 1 : 0.55 }} />
       </span>
-      <span style={{ ...tiny, textAlign: 'right' }}>
+      <span style={{ ...tiny, textAlign: 'right', ...(one ? { maxWidth: 300 } : {}) }}>
         {problem ? <span style={{ color: 'var(--red)' }}>{problem}</span> : (
           <>
             <span style={{ color: hasValue ? 'var(--t3)' : 'var(--t4)' }}>{source}</span>
             {' · '}
             {targetWords(metric, measured)}
-            {canEdit && siteId && hasValue && <> {' '}<button type="button" style={linkBtn} onClick={() => onClear(cellKey)}>Clear</button></>}
+            {canEdit && (siteId || one) && hasValue && <> {' '}<button type="button" style={linkBtn} onClick={() => onClear(cellKey)}>Clear</button></>}
           </>
         )}
       </span>
@@ -336,7 +357,7 @@ function CellPair({ metric, cellKey, siteId = null, draft, saved, canEdit, probl
 }
 
 /** The add or edit box of one key item. */
-function KeyItemEditor({ draft, orgId, sites, siteName, api, busy, live, onChange, onClose, onSave }) {
+function KeyItemEditor({ one = false, draft, orgId, sites, siteName, api, busy, live, onChange, onClose, onSave }) {
   const [problem, setProblem] = useState('');
   const [search, setSearch] = useState('');
   const [foundFor, setFoundFor] = useState(null);      // { q, rows }: the last answer and the words it answered
@@ -415,7 +436,7 @@ function KeyItemEditor({ draft, orgId, sites, siteName, api, busy, live, onChang
         <input value={draft.name} maxLength={80} autoFocus onChange={(e) => set({ name: e.target.value })} style={ui.input} aria-label="Name" />
       </Field>
       <Field label="Stock item it uses" hint={draft.used_item_name ? `Using ${draft.used_item_name}` : 'Type two or more letters of the item\'s name'}>
-        <input value={search} placeholder={draft.used_item_name || 'Search the company stock items'} onChange={(e) => setSearch(e.target.value)} style={ui.input} aria-label="Search stock items" />
+        <input value={search} placeholder={draft.used_item_name || (one ? 'Search your stock items' : 'Search the company stock items')} onChange={(e) => setSearch(e.target.value)} style={ui.input} aria-label="Search stock items" />
         {found && (
           <div style={{ marginTop: 6, border: '1px solid var(--bdr)', borderRadius: 9, maxHeight: 180, overflowY: 'auto', background: 'var(--bg1)' }}>
             {!found.length && <EmptyLine>No item matches that.</EmptyLine>}
@@ -448,7 +469,7 @@ function KeyItemEditor({ draft, orgId, sites, siteName, api, busy, live, onChang
             style={{ ...ui.input, marginTop: 8 }} aria-label="Accounting group" />
         )}
         {choice === 'items' && !canPickProducts && (
-          <div style={{ marginTop: 8 }}><Notice tone="warn">Pick at least one site first: the products come from the sites in scope.</Notice></div>
+          <div style={{ marginTop: 8 }}><Notice tone="warn">{one ? 'Your products could not be read. Reload and try again.' : 'Pick at least one site first: the products come from the sites in scope.'}</Notice></div>
         )}
         {choice === 'items' && canPickProducts && (
           <div style={{ marginTop: 8 }}>
@@ -462,7 +483,7 @@ function KeyItemEditor({ draft, orgId, sites, siteName, api, busy, live, onChang
                   <label key={p.id} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '7px 10px', borderBottom: '1px solid var(--bdr)', fontSize:16, cursor: 'pointer' }}>
                     <input type="checkbox" checked={chosen.includes(p.id)} onChange={() => toggleProduct(p.id)} />
                     <span>{p.name}</span>
-                    {(p.site || p.location_id) && <Pill tone="neutral">{p.site || siteName(p.location_id)}</Pill>}
+                    {!one && (p.site || p.location_id) && <Pill tone="neutral">{p.site || siteName(p.location_id)}</Pill>}
                   </label>
                 ))}
               </div>

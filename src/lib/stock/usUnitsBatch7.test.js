@@ -286,8 +286,6 @@ const UK_BRANCHES = [
   ['StockItemsSplit.jsx', "inc VAT → ${money(netPackOf(row))} net`"],
   ['StockItemsSplit.jsx', "VAT`}"],
   ['StockItemsSplit.jsx', 'No purchase VAT set for this item'],   // the UK side of tw.keptInCost ? ... : ...
-  // OrderPad: the default of headersOne; the screen always passes tw.exTax
-  ['OrderPad.jsx', "const headersOne = (symbol, exTax = 'ex VAT') =>"],
   // ItemSuppliersTab: the UK checkbox, hidden at a US site ({!tw.us && ...})
   ['ItemSuppliersTab.jsx', '/> The price includes VAT'],
   // StockPurchases: the UK segment words, swapped for tw.withTax at an all US report

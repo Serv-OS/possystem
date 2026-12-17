@@ -139,11 +139,27 @@ export const SUPPLIER_TABS = Object.freeze([
   Object.freeze({ id: 'changes', label: 'Changes' }),
 ]);
 
-/** A start tab the page knows ('orderrules' and 'order rules' read as 'rules'), else 'sites'. */
-export function tabOrDefault(tab) {
+/**
+ * 5.12.318: the same page with one site. There is nothing to choose between sites, so the site's own
+ * account number, order email, CC emails, minimum, delivery fee and approval limit are on Details with the
+ * rest of the supplier (one value each), and Order rules is the delivery days of the one site.
+ */
+export const ONE_SITE_SUPPLIER_TABS = Object.freeze([
+  Object.freeze({ id: 'details', label: 'Details' }),
+  Object.freeze({ id: 'rules', label: 'Delivery days' }),
+  Object.freeze({ id: 'items', label: 'Items' }),
+  Object.freeze({ id: 'changes', label: 'Changes' }),
+]);
+export const supplierTabs = (multi = true) => (multi ? SUPPLIER_TABS : ONE_SITE_SUPPLIER_TABS);
+
+/**
+ * A start tab the page knows ('orderrules' and 'order rules' read as 'rules'), else the first one that
+ * matters: 'sites' with 2 or more sites, 'details' with one (where a link to 'sites' lands too).
+ */
+export function tabOrDefault(tab, multi = true) {
   const t = String(tab || '').toLowerCase().replace(/[\s_-]/g, '');
   const key = t === 'orderrules' ? 'rules' : t;
-  return SUPPLIER_TABS.some((x) => x.id === key) ? key : 'sites';
+  return supplierTabs(multi).some((x) => x.id === key) ? key : (multi ? 'sites' : 'details');
 }
 
 /** The ids of the sites in view for stock_suppliers_page: null on All sites (the server's scope). */
@@ -410,6 +426,111 @@ export function onTopPlan(loaded, mine, theirs, currency = null) {
   return { patch: M, rows, theirsChanged };
 }
 
+// ── one site (5.12.318) ─────────────────────────────────────────────────────────────────────────
+// A company with one site has ONE value for each thing about a supplier. The database keeps two rows (the
+// company's and the site's) and orders read the site's: its email, minimum, fee, notes and limit. So the
+// page shows the site's value and a save writes both rows with the same value. Until 5.12.318 the one site
+// form wrote only the site's row, so the company's copy can be old: never show it in place of the site's.
+
+/** The fields the site's row holds and the company's row has a copy of. */
+const BOTH_ROWS = Object.freeze(['email', 'min_order_value', 'delivery_fee', 'notes']);
+const isMoney = (k) => k === 'min_order_value' || k === 'delivery_fee';
+const listKey = (v) => (Array.isArray(v) ? v.filter(Boolean).map((x) => String(x).trim().toLowerCase()).join(',') : '');
+
+/** stock_supplier_detail's answer as one supplier row for the one site (siteId). link.notes: read beside it. */
+export function oneSiteRow(detail, siteId) {
+  const s = detail?.supplier || {};
+  const link = (detail?.sites || []).find((d) => d && d.location_id === siteId) || null;
+  if (!link) return { ...s, account_number: null, cc_emails: null, approval_limit: null, can_order: false, link: null };
+  return {
+    ...s,
+    email: link.email ?? null,
+    min_order_value: link.min_order_value ?? null,
+    delivery_fee: link.delivery_fee ?? null,
+    notes: link.notes ?? s.notes ?? null,
+    account_number: link.account_number ?? null,
+    cc_emails: link.cc_emails ?? null,
+    approval_limit: link.approval_limit ?? null,
+    can_order: !!link.can_order,
+    // the site's comments not read: what shows stands in, so a save never writes over comments nobody saw
+    link: 'notes' in link ? link : { ...link, notes: s.notes ?? null },
+  };
+}
+
+/** The Details form values with one site: the company fields and the site's own three. */
+export function oneSiteDraft(row) {
+  const r = row || {};
+  return { ...detailsDraft(r), account_number: str(r.account_number), cc_emails: ccText(r.cc_emails), approval_limit: str(r.approval_limit) };
+}
+
+/**
+ * The site keys stock_save_supplier takes beside the company ones: only what differs from the site's row now
+ * (link), so a save never writes over a value somebody else just changed there. {} when nothing does.
+ */
+export function oneSitePatch(values, link) {
+  const v = values || {};
+  const l = link || {};
+  const out = {};
+  for (const k of BOTH_ROWS) if (k in v && !sameValue(v[k], l[k], isMoney(k) ? 'money' : 'text')) out[k] = v[k];
+  // the same words in other capitals are still a change of the notes
+  if ('notes' in v && !('notes' in out) && str(v.notes).trim() !== str(l.notes).trim()) out.notes = v.notes;
+  return out;
+}
+
+/**
+ * The one site Details form, checked: { ok: true, supplier, site, approval } or { ok: false, error }.
+ *   supplier  the company keys (detailsPayload)
+ *   site      the site keys that changed, in the same call (oneSitePatch, the account number, CC emails)
+ *   approval  the new approval limit, or undefined when it is as it was (its own call:
+ *             stock_save_supplier_site, the only one that takes it)
+ */
+export function oneSitePayload(draft, row) {
+  const d = draft || {};
+  const checked = detailsPayload(d);
+  if (!checked.ok) return checked;
+  const cc = parseCc(d.cc_emails);
+  if (!cc.ok) return cc;
+  const limit = parseMoneyInput(d.approval_limit, 'The approval limit');
+  if (!limit.ok) return limit;
+  const site = oneSitePatch(checked.supplier, row?.link);
+  const account = str(d.account_number).trim() || null;
+  if (account !== (str(row?.account_number).trim() || null)) site.account_number = account;
+  if (listKey(cc.value) !== listKey(row?.cc_emails)) site.cc_emails = cc.value;
+  return { ok: true, supplier: checked.supplier, site, approval: limit.value === num(row?.approval_limit) ? undefined : limit.value };
+}
+
+/**
+ * + Add supplier with one site: everything about a new supplier in ONE save (stock_save_supplier with its
+ * site), as the one site form always did: no second screen before it can be ordered from. draft is
+ * oneSiteDraft(null) plus delivery_days (['mon', ...]) and cutoff_time ('16:00').
+ */
+export function newOneSiteSupplier(draft, siteId) {
+  const checked = oneSitePayload(draft, null);
+  if (!checked.ok) return checked;
+  const cutoff = str(draft?.cutoff_time).trim();
+  if (cutoff && !/^([01]\d|2[0-3]):[0-5]\d$/.test(cutoff)) return { ok: false, error: 'The order by time must be a time such as 16:00.' };
+  const days = Array.isArray(draft?.delivery_days) ? draft.delivery_days : [];
+  if (cutoff && !days.length) return { ok: false, error: 'Pick the delivery days the order by time is for.' };
+  const { delivery_time: when, ...supplier } = checked.supplier;
+  return {
+    ok: true,
+    approval: checked.approval,
+    supplier: {
+      location_id: siteId, ...supplier, ...(when ? { delivery_time: when } : {}),
+      site: {
+        account_number: str(draft?.account_number).trim() || null, email: supplier.email, min_order_value: supplier.min_order_value,
+        delivery_fee: supplier.delivery_fee, notes: supplier.notes, delivery_days: days, cutoff_time: cutoff || null,
+        ...(checked.site.cc_emails ? { cc_emails: checked.site.cc_emails } : {}),
+      },
+    },
+  };
+}
+
+/** The line under a supplier's name in the list, as the one site list had it: who to call. */
+export function contactLine(row) {
+  return str(row?.contact_name).trim() || str(row?.email).trim() || str(row?.phone).trim();
+}
+
 // ── the Changes tab ─────────────────────────────────────────────────────────────────────────────
 
 /** The change log field names in plain words (stock_change_log.field of a supplier). */
@@ -430,8 +551,12 @@ const humanField = (field) => {
   return words ? words.charAt(0).toUpperCase() + words.slice(1) : 'A change';
 };
 
-/** The What cell: 'Account number/name at Leeds', 'Name'. */
-export function changeWhat(row, siteName = (id) => id) {
+/** The field names that say "company" or "local", for a company with one site. */
+const ONE_SITE_FIELD_WORDS = Object.freeze({ pack_price: 'Price', price_here: 'Price', off_here: 'Can be ordered', local_location_id: 'Site', order_rules: 'Delivery days', approval_limit: 'Approval limit' });
+
+/** The What cell: 'Account number/name at Leeds', 'Name'. With one site (one) no site is named. */
+export function changeWhat(row, siteName = (id) => id, { one = false } = {}) {
+  if (one) return ONE_SITE_FIELD_WORDS[row?.field] || humanField(row?.field);
   const what = humanField(row?.field);
   return row?.location_id ? `${what} at ${siteName(row.location_id)}` : what;
 }
@@ -469,7 +594,8 @@ export function changeValueText(value, field) {
  * 'company' or a site id (then a "Price at <site>" column, empty when off there).
  */
 // 5.12.57: taxLabel is the site's word for the tax column ('Tax' at a US site)
-export function exportPriceRows(rows, { priceFor = 'company', siteName = (id) => id, taxLabel = 'VAT' } = {}) {
+// 5.12.318: one = a company with one site (priceFor is that site): one Price column, no site columns
+export function exportPriceRows(rows, { priceFor = 'company', siteName = (id) => id, taxLabel = 'VAT', one = false } = {}) {
   const site = priceFor && priceFor !== 'company' ? priceFor : null;
   const headers = [
     { label: 'Item', key: 'item' }, { label: 'Their name', key: 'their_name' }, { label: 'SKU', key: 'sku' },
@@ -487,7 +613,9 @@ export function exportPriceRows(rows, { priceFor = 'company', siteName = (id) =>
     sites_on: num(r.sites_on) === null ? '' : String(num(r.sites_on)), low: fix(r.spread?.low), high: fix(r.spread?.high),
     paused: r.paused ? 'Yes' : 'No',
   }));
-  return { headers, rows: out };
+  if (!one) return { headers, rows: out };
+  const drop = new Set(['company_price', 'sites_on', 'low', 'high']);
+  return { headers: headers.filter((h) => !drop.has(h.key)).map((h) => (h.key === 'site_price' ? { ...h, label: 'Price' } : h)), rows: out };
 }
 
 /** A file name from a supplier name: letters, numbers and spaces only. */

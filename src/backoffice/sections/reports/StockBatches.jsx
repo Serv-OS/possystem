@@ -6,13 +6,15 @@
 // per batch. Every figure is stock_report_batches's (production_batches and the ledger day totals).
 
 import { useState } from 'react';
-import { StockReportFrame, SiteTotalsTable, DrillTable, StockLoading, StockError, useStockReport } from './_stockKit';
+import { StockReportFrame, SiteTotalsTable, DrillTable, StockLoading, StockError, useStockReport, useOneSite } from './_stockKit';
 import { TabBar, Btn, EmptyLine } from '../stock/stockUi';
 import { useExportFlow } from './ExportStatus';
 import { col, withSites, siteNameOf, toggleSort, sortLoaded, notesOf, whenAt, initialPick, initialSite } from '../../../lib/stock/reportView.js';
+import { oneSiteTabs } from '../../../lib/stock/oneSiteReports.js';
 
 const TITLE = 'Batches and production';
 const SUB = 'Batches made per site, planned against actual yield, the value made against the value used, theoretical against actual cost.';
+const SUB_ONE = SUB.replace('Batches made per site,', 'Batches made,');   // 5.12.318
 
 const TOTALS = [
   col('batches', 'Batches', 'int'), col('planned_qty', 'Planned', 'qty'), col('actual_qty', 'Actual', 'qty'), col('yield_pct', 'Yield', 'pct'),
@@ -31,8 +33,10 @@ const TABS = [{ id: 'site', label: 'By site' }, { id: 'recipe', label: 'By recip
 const SORT_KEYS = { _when: 'produced_at', _planned: 'planned_qty', _actual: 'actual_qty' };
 
 export default function StockBatches({ orgId, sites, siteById, range, compare, layout, initialOpts, onExport, onShare, api }) {
-  const [tab, setTab] = useState(() => initialPick(initialOpts, 'level', TABS.map((tb) => tb.id), 'site'));
-  const [site, setSite] = useState(() => initialSite(initialOpts, sites));
+  const one = useOneSite();
+  const tabs = one ? oneSiteTabs(TABS) : TABS;
+  const [tab, setTab] = useState(() => initialPick(initialOpts, 'level', tabs.map((tb) => tb.id), tabs[0].id));
+  const [site, setSite] = useState(() => (one ? null : initialSite(initialOpts, sites)));
   const [sort, setSort] = useState(null);
 
   const opts = { level: tab, site: site || undefined };
@@ -52,9 +56,9 @@ export default function StockBatches({ orgId, sites, siteById, range, compare, l
   const notes = notesOf(meta);
 
   return (
-    <StockReportFrame title={TITLE} sub={SUB} meta={meta} extraLines={notes} onExport={ex.run} exportLabel={ex.atOnce ? 'Export CSV' : 'Export all rows as a file'} onShare={onShare ? share : undefined}>
+    <StockReportFrame title={TITLE} sub={one ? SUB_ONE : SUB} meta={meta} extraLines={notes} onExport={ex.run} exportLabel={ex.atOnce ? 'Export CSV' : 'Export all rows as a file'} onShare={onShare ? share : undefined}>
       <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
-        <TabBar tabs={TABS} value={tab} onChange={(t) => { setTab(t); setSort(null); }} />
+        <TabBar tabs={tabs} value={tab} onChange={(t) => { setTab(t); setSort(null); }} />
       </div>
 
       {error && <StockError error={error} />}

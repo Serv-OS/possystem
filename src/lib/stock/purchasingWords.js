@@ -203,6 +203,74 @@ export const PAD_WORDS = Object.freeze({
 // 5.12.57: the money heading is in the site's own symbol ('Line $ (ex VAT)' at a US site).
 // 5.12.57: exTax is the site's words ('before tax' at a US site)
 export const HEADERS_MULTI_OF = (deliveryDow, symbol = currencySymbol(), exTax = 'ex VAT') => ['Item', 'On hand', 'Forecast use', `Par (${deliveryDow == null ? 'next' : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][deliveryDow]})`, 'Suggested', 'Order', 'Supplier', `Line ${symbol} (${exTax})`];
+
+/**
+ * 5.12.318: the same words for a company with one site. Nobody is called head office or an area manager
+ * there. An order over the approval limit waits for a second person: any other login that opens Purchasing
+ * at the site (the database never lets someone approve the order they raised), told at once and again 60 and
+ * 30 minutes before the order by time; then it is sent, marked "sent unapproved". One person on their own
+ * has nobody to ask, so every place that says it is waiting also says how to send it now.
+ */
+export const ONE_SITE_WORDS = Object.freeze({
+  approvalsNoticeBold: 'An order over the approval limit needs a second person.',
+  approvalsNotice: ' Everyone else who can approve it is told at once, and again 60 and 30 minutes before the order by time. At the order by time it is sent and marked "sent unapproved".',
+  approvalHint: 'An order over this waits for a second person to approve it: anyone else who opens Purchasing here. Nobody can approve their own order. Leave it empty if one person does the ordering.',
+  orderSent: ' to the supplier, with your account number and a CSV attached.',
+  reminded: ' The people who can approve it were reminded.',
+  ownOrder: 'Nobody can approve their own order, so somebody else has to approve it. To send it now, press Change order and take it under the limit, or raise the approval limit on the supplier, then send it again.',
+});
+
+/** Who can approve, after an order was held back: the names the database gave, or how to send it alone. */
+export function oneSiteApprovalWords({ approvers = [], orderBy = '' } = {}) {
+  const names = (Array.isArray(approvers) ? approvers : []).map((n) => String(n ?? '').trim()).filter(Boolean);
+  if (names.length) {
+    const who = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}`;
+    return `Waiting for approval. ${who} can approve it in Orders.`;
+  }
+  return `Waiting for approval, and nobody else here can approve it. ${orderBy ? `It is sent at the order by time (${orderBy}). ` : ''}To send it now, raise the approval limit on the supplier, then send it again from Orders.`;
+}
+
+/** What the database says with "head office" in it, for a company with one site. Anything else as it was. */
+export function oneSiteSaid(text) {
+  if (typeof text !== 'string') return text;
+  return text
+    .replace(/^(Over the maximum .*)\. Split the order or ask head office\.$/, '$1. Split the order, or change the maximum on the supplier.')
+    .replace(/\. Ask head office to set it, or order it by hand for approval\.$/, '. Ask the owner to set it up, or order it by hand for approval.');
+}
+
+// ── the lists that show more than one status (5.12.318) ─────────────────────────────────────────
+/** Orders still to do: not sent, sent, or part received. The list the owner works from, as it always was. */
+export const OPEN_ORDER_STATUSES = Object.freeze(['DRAFT', 'SENT', 'PARTIAL']);
+
+/**
+ * One page of several statuses, from a reader that takes one. fetchOne(status, after) answers stockApi's
+ * { data: { rows, next }, error }. `after` is this function's own next ({ status: cursor }): a status with no
+ * more pages is left out. Rows come back sorted by `sort`. Any error is the page's error.
+ */
+export async function pageOfStatuses(fetchOne, statuses, after = null, sort = null) {
+  const ask = after ? statuses.filter((s) => after[s]) : statuses;
+  const got = await Promise.all(ask.map((s) => fetchOne(s, after ? after[s] : null)));
+  const bad = got.find((g) => g?.error);
+  if (bad) return bad;
+  const rows = got.flatMap((g) => g?.data?.rows || []);
+  const next = {};
+  ask.forEach((s, i) => { if (got[i]?.data?.next) next[s] = got[i].data.next; });
+  return { data: { rows: sort ? rows.slice().sort(sort) : rows, next: Object.keys(next).length ? next : null }, error: null };
+}
+
+const newest = (a, b, k) => String(b?.[k] || '').localeCompare(String(a?.[k] || ''));
+/** Orders as stock_orders_page sorts them: waiting for approval, then the newest; one never sent is on top. */
+export const byOrderedAt = (a, b) => {
+  const g = (r) => (r?.approval?.status === 'waiting' ? 0 : 1);
+  const d = (r) => (r?.ordered_at ? 1 : 0);
+  return g(a) - g(b) || d(a) - d(b) || newest(a, b, 'ordered_at') || String(a?.id).localeCompare(String(b?.id));
+};
+/** Inbox files, newest first. */
+export const byCreatedAt = (a, b) => newest(a, b, 'created_at') || String(a?.id).localeCompare(String(b?.id));
+
+/** The line of who and what an order holds: '12 lines'. */
+export const linesWords = (n) => (Number.isFinite(Number(n)) && n !== null && n !== undefined ? `${Number(n)} line${Number(n) === 1 ? '' : 's'}` : '');
+
 export const noRulesWords = (supplier) => `No delivery days set for ${supplier || 'this supplier'}.`;
 export const sendBackToast = (name) => `Sent back to ${name || 'the person who raised it'} to change.`;
 export const manyOrdersWords = (orders, suppliers) => `${orders} order${orders === 1 ? '' : 's'} to ${suppliers} supplier${suppliers === 1 ? '' : 's'}`;

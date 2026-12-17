@@ -187,9 +187,9 @@ test('each screen takes { siteId = null } and starts from it', () => {
     'backoffice/sections/StockReports.jsx': /export default function StockReports\(\{ siteId = null \} = \{\}\)/,
     // v5.11.96 (Drop 3, contract 3.2): the pad also takes orgCtx; the three moved screens keep their signature, renamed
     'backoffice/sections/OrderPad.jsx': /export default function OrderPad\(\{ siteId = null, orgCtx = null \} = \{\}\)/,
-    'backoffice/sections/purchasing/PurchaseOrdersSite.jsx': /export default function PurchaseOrdersSite\(\{ siteId = null \} = \{\}\)/,
-    'backoffice/sections/purchasing/InvoicesSite.jsx': /export default function InvoicesSite\(\{ siteId = null \} = \{\}\)/,
-    'backoffice/sections/purchasing/PriceChangesSite.jsx': /export default function PriceChangesSite\(\{ siteId = null \} = \{\}\)/,
+    'backoffice/sections/purchasing/PurchaseOrdersSite.jsx': /export default function PurchaseOrdersSite\(\{ siteId = null, start = null, onBack = null \} = \{\}\)/,
+    'backoffice/sections/purchasing/InvoicesSite.jsx': /export default function InvoicesSite\(\{ siteId = null, inTab = false, from = null, onPosted = null \} = \{\}\)/,
+    'backoffice/sections/purchasing/PriceChangesSite.jsx': /export default function PriceChangesSite\(\{ siteId = null, inTab = false \} = \{\}\)/,
     'backoffice/sections/produce/RecipesSite.jsx': /export default function RecipesSite\(\{ siteId = null \} = \{\}\)/,
     'backoffice/sections/produce/BatchesSite.jsx': /export default function BatchesSite\(\{ siteId = null(?:, loadHow = null, howWho = null(?:, onSetMadeHere = null)?)? \} = \{\}\)/,
   };
@@ -785,12 +785,11 @@ test('siteContext: only a site that is not the signed in venue is read; the sign
   assert.ok(none.error, 'no site: says so');
 });
 
-test('Drop 3: Order pad and Orders keep a one site proof against main 4f15e759 (oneSiteIdentityPurchasing.test.js)', () => {
-  const file = path.join(HERE, 'oneSiteIdentityPurchasing.test.js');
-  assert.ok(fs.existsSync(file), 'oneSiteIdentityPurchasing.test.js is there (web-purchasing, contract 3.2)');
-  const src = readAbs(file);
-  // contract 0: main 4f15e759's OrderPad.jsx and PurchaseOrders.jsx, from the first import line
-  assert.ok(src.includes('d4d5573525e8feac1068245f1be18365e7810c9269c4ce5ed2bdf00426b15559'), 'the OrderPad pin');
-  assert.ok(src.includes('bd6e0a75e18971b5bb69ce12473e6fde813558cff7dfcf94c29a077caa7cdf2b'), 'the PurchaseOrders pin');
+test('Order pad and Orders are proven in their own files (5.12.318: the company screens for every company, no proof against main any more)', () => {
+  const draws = readAbs(path.join(HERE, 'oneSiteIdentityPurchasing.test.js'));
+  assert.ok(draws.includes("test('OrderPad: one path for every company"), 'the Order pad has one path');
+  assert.ok(draws.includes("test('the three routers: Loading, the company screen for every company"), 'Orders opens the company list');
+  const kept = readAbs(path.join(HERE, 'oneSetOfScreens.purchasing.test.js'));
+  assert.ok(kept.includes("'Orders: the order form: every item of the supplier"), 'nothing the older Orders did is lost');
   assert.deepEqual([...D3_ELSEWHERE].sort(), ['backoffice/sections/OrderPad.jsx', 'backoffice/sections/PurchaseOrders.jsx']);
 });

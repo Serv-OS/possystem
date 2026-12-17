@@ -162,7 +162,7 @@ test('Options: shown under a saved dish only, through the company editor and sto
   assert.equal(toolsFor({ id: 's1', companyRef: null, recipeType: 'MENU' }, detail).saved, true, 'a company_ref never stamped');
   // a saved option rule refreshes only the company read: the recipe on screen (and any change to it that
   // is not saved) stays as it is (review: a reload of the screen put the saved row over unsaved edits)
-  assert.match(TOOLS_FILE, /<RecipeOptionsEditor detail=\{detail\} editable=\{!locked\} reload=\{onDetailChanged\} oneSite \/>/);
+  assert.match(TOOLS_FILE, /<RecipeOptionsEditor detail=\{detail\} editable=\{!locked\} reload=\{onDetailChanged\} \/>/);
   assert.doesNotMatch(TOOLS_FILE, /reload=\{onChanged\}/);
   assert.match(SITE_FILE, /onDetailChanged=\{\(\) => setDetailTick\(t => t \+ 1\)\}/, 'the company read only, never setDraft');
   assert.match(TOOLS_FILE, />Options<\/Btn>/);
@@ -171,7 +171,7 @@ test('Options: shown under a saved dish only, through the company editor and sto
   assert.equal(c.calls[0].fn, 'stock_save_option_rule');
   assert.equal(c.calls[0].args.p_rule.recipe_id, CO, 'the rule belongs to the company recipe');
   // a one site company has no Multi site menu: its box is left out, every other box stays
-  assert.match(OPTIONS_FILE, /\{!oneSite && \(\n\s+<Field label="Menu product \(optional\)"/);
+  assert.match(OPTIONS_FILE, /\{sc\.multi && \(\n\s+<Field label="Menu product \(optional\)"/);
   assert.match(OPTIONS_FILE, /label="Option name"/);
 });
 
@@ -521,7 +521,7 @@ test('Dish Yield: the one site Portions box shows what a sale divides by and ref
 test('Dish Yield: the Details tab and the one site dish form both ask for the portions a recipe makes', () => {
   assert.match(DETAILS_FILE, /<Field label="Portions this recipe makes" hint=\{yieldLive \? 'A sale takes 1 portion: each ingredient amount divided by this number\.' : PORTIONS_WAIT_WORDS\}>/);
   assert.match(DETAILS_FILE, /onChange=\{\(e\) => onChange\?\.\(\{ \.\.\.d, yield_qty: e\.target\.value, yield_unit: 'each' \}\)\}/, 'typing portions saves a count');
-  assert.match(DETAILS_FILE, /\{made \? \(\s+<Field label="Yield" hint="How much one batch makes \(10 l, 20 each\)\.">/, 'a batch or prep keeps its Yield and unit');
+  assert.match(DETAILS_FILE, /\(made \? \(\s+<Field label="Yield" hint="How much one batch makes \(10 l, 20 each\)\.">/, 'a batch or prep keeps its Yield and unit');
   assert.doesNotMatch(DETAILS_FILE, /A dish is 1 plate unless it makes more/);
   assert.match(SITE_FILE, /<label style=\{lbl\}>Portions this recipe makes<\/label>/);
   assert.match(SITE_FILE, /A sale takes 1 portion: each amount below divided by this number\./);

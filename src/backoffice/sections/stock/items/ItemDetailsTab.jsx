@@ -16,6 +16,9 @@
 // each site buys), so the chips become one read only line, 'Allergens: Milk, Gluten · from
 // Freshways (3 sites)', with 'Change them on the Suppliers tab'. The chips stay editable only when
 // the item has no supplier item (stock_item_detail facts.source 'item').
+// 5.12.318, a ONE SITE company: the chips always stay (the save puts them on the pack it orders, as the
+// older one site screen did), and Notes are saved on the site's own row as well as the item's, where
+// that screen kept them, so both read the same. Accounting group is here for every company.
 
 import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../../../../store';
@@ -35,7 +38,7 @@ import SavedFirstModal from '../SavedFirstModal';
 import CategoriesModal from './CategoriesModal';
 
 const NEW_CATEGORY = '__new_category__';
-const DETAIL_KEYS = ['name', 'category_id', 'type', 'base_unit', 'sku', 'barcode', 'purchase_vat_rate',
+const DETAIL_KEYS = ['name', 'category_id', 'accounting_group', 'type', 'base_unit', 'sku', 'barcode', 'purchase_vat_rate',
   'shelf_life_days', 'notes', 'exclude_from_gp', 'key_item', 'returns_to_shelf', 'allergens'];
 // 5.12.57: a US site reads 'Sales tax paid' for Purchase VAT
 const detailWordsFor = (currency) => { const w = itemFieldWords(currency); return Object.freeze(Object.fromEntries(DETAIL_KEYS.map((k) => [k, w[k]]))); };
@@ -43,8 +46,9 @@ const detailWordsFor = (currency) => { const w = itemFieldWords(currency); retur
 const off = (locked) => (locked ? { opacity: 0.55, cursor: 'not-allowed' } : null);
 const tickRow = { display: 'flex', gap: 7, alignItems: 'center', fontSize:16, color: 'var(--t2)' };
 
-export default function ItemDetailsTab({ detail, editable = false, reload, homeSiteId = null, onTab = null }) {
+export default function ItemDetailsTab({ detail, editable = false, reload, homeSiteId = null, readItem = null, onTab = null }) {
   const sc = useStockScope();
+  const one = !sc.multi;
   const showToast = useStore((s) => s.showToast);
   const storeRates = useStore((s) => s.taxRates);
   // 5.12.57: the item's own site decides its purchase tax words and choices (a US site: sales tax
@@ -100,7 +104,7 @@ export default function ItemDetailsTab({ detail, editable = false, reload, homeS
   // Someone saved first: read their version, list only what THEY changed that this screen says
   // otherwise. Nothing of theirs clashes: save again on their version (once), no question.
   const openConflict = async (c, again = true) => {
-    const fresh = await stockApi.itemDetail(item.id);
+    const fresh = await (readItem ? readItem() : stockApi.itemDetail(item.id));
     const freshItem = fresh.data?.item || null;
     if (!freshItem) { say(fresh.error?.message || c.message || 'Someone saved this first. Reload it, then save again.', 'error'); return false; }
     const names = Object.fromEntries(cats.rows.map((x) => [x.id, x.name]));
@@ -125,13 +129,15 @@ export default function ItemDetailsTab({ detail, editable = false, reload, homeS
       return true;
     }
     setSaving(true);
-    const r = await stockApi.saveItem({ item: { id: item.id, location_id: homeSiteId || undefined, ...patch }, version: versionOverride ?? detail?.row_version ?? item.row_version ?? null });
+    // one site: the notes go on the site's own row too, where the count sheet and the older screen keep them
+    const site = one && homeSiteId && 'notes' in patch ? { site: { notes: patch.notes } } : {};
+    const r = await stockApi.saveItem({ item: { id: item.id, location_id: homeSiteId || undefined, ...patch, ...site }, version: versionOverride ?? detail?.row_version ?? item.row_version ?? null });
     setSaving(false);
     if (r.conflict) { await openConflict(r.conflict, again && !onTop); return false; }
     if (r.error) { say(r.error.message, 'error'); return false; }
-    const note = queuedNote(r.queued);
+    const note = queuedNote(r.queued, { one });
     // after "Save mine on top" SavedFirstModal says 'Saved on top of <First>'s version...' itself
-    if (!onTop) say(`Saved. Changed at every site straight away.${note ? ` ${note}` : ''}`);
+    if (!onTop) say(`${one ? 'Saved.' : 'Saved. Changed at every site straight away.'}${note ? ` ${note}` : ''}`);
     setConflict(null);
     reload?.();
     return true;
@@ -150,13 +156,14 @@ export default function ItemDetailsTab({ detail, editable = false, reload, homeS
             {!locked && sc.canEditCompany('inventory') && <option value={NEW_CATEGORY}>+ New category</option>}
           </select>
         </Field>
+        <Field label="Accounting group"><input value={draft.accounting_group} disabled={locked} onChange={(e) => upd('accounting_group', e.target.value)} placeholder="e.g. Beverages" style={field} /></Field>
         <Field label="Type">
           <select value={draft.type || ''} disabled={locked} onChange={(e) => upd('type', e.target.value || null)} style={field}>
             <option value="">Not set</option>
             {ITEM_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
           </select>
         </Field>
-        <Field label="Base unit" hint={unitLocked ? 'Locked: a site has stock, counts, pars or orders on it.' : null}>
+        <Field label="Base unit" hint={unitLocked ? (one ? 'Locked: it has stock, counts, pars or orders on it.' : 'Locked: a site has stock, counts, pars or orders on it.') : null}>
           <select value={draft.base_unit || ''} disabled={locked || unitLocked} onChange={(e) => upd('base_unit', e.target.value)} style={{ ...field, ...off(locked || unitLocked) }}>
             <UnitOptions siteId={homeSiteId} />
           </select>
@@ -193,7 +200,7 @@ export default function ItemDetailsTab({ detail, editable = false, reload, homeS
           </div>
         </Field>
       ) : (
-      <Field label="Allergens">
+      <Field label="Allergens" hint={one && (detail?.supplier_items || []).some((s) => s && !s.archived_at) ? 'Saved on the supplier pack you order. May contain, diets and nutrition are under What is in it, on the Suppliers tab.' : null}>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
           {(ALLERGENS || []).map((a) => {
             const id = a.id || a;

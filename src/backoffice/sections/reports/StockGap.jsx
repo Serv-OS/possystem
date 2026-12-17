@@ -8,13 +8,14 @@
 // site is marked. Every figure is stock_report_gap's (count adjustments in the ledger day totals).
 
 import { useState } from 'react';
-import { StockReportFrame, SiteTotalsTable, DrillTable, StockLoading, StockError, useStockReport } from './_stockKit';
+import { StockReportFrame, SiteTotalsTable, DrillTable, StockLoading, StockError, useStockReport, useOneSite } from './_stockKit';
 import { Btn, Segmented, Switch } from '../stock/stockUi';
 import { useExportFlow } from './ExportStatus';
 import { col, withSites, siteNameOf, siteLabel, crumbsFor, toggleSort, sortLoaded, notesOf, overrideValue, fmtInt, initialPick, initialSite } from '../../../lib/stock/reportView.js';
 
 const TITLE = 'Theoretical against actual';
 const SUB = 'The gap per site: what the recipes say was used against what the counts found. Negative = stock missing. Split into logged waste, unaccounted and surplus.';
+const SUB_ONE = SUB.replace('The gap per site: what', 'The gap: what');   // 5.12.318
 
 const TOTALS = [
   col('sales_net', 'Sales', 'money'), col('gap_value', 'Gap', 'money', { hint: 'negative = missing' }), col('gap_pct', 'Gap % of sales', 'pct'),
@@ -39,6 +40,7 @@ const sitesWords = (v, nameOf) => {
 };
 
 export default function StockGap({ orgId, sites, siteById, range, compare, layout, initialOpts, onOpenReport, onExport, onShare, api }) {
+  const one = useOneSite();
   const rangeKey = `${range.fromDay}:${range.toDay}:${range.betweenCounts ? 1 : 0}`;
   const [modePick, setModePick] = useState(() => {
     const b = initialPick(initialOpts, 'between_counts', [true, false], null);
@@ -47,7 +49,7 @@ export default function StockGap({ orgId, sites, siteById, range, compare, layou
   const [keyOnly, setKeyOnly] = useState(() => initialPick(initialOpts, 'key_items_only', [true, false], false));
   const [category, setCategory] = useState('');
   const [drill, setDrill] = useState(() => {
-    const site = initialSite(initialOpts, sites);
+    const site = one ? (sites || [])[0] || null : initialSite(initialOpts, sites);
     return { level: site ? 'item' : 'site', site };
   });
   const [sort, setSort] = useState(null);
@@ -69,7 +71,7 @@ export default function StockGap({ orgId, sites, siteById, range, compare, layou
     _best: siteLabel(meta, siteById, r.best_site),
     _worst: siteLabel(meta, siteById, r.worst_site),
     _counted_at: sitesWords(r.counted_sites, nameOf),
-    _not_counted: sitesWords(r.not_counted_sites, nameOf) || (r.not_counted ? 'Not counted' : ''),
+    _not_counted: one ? (Number(r.not_counted_sites) > 0 || r.not_counted === true || (Array.isArray(r.not_counted_sites) && r.not_counted_sites.length > 0) ? 'Not counted at both ends' : '') : sitesWords(r.not_counted_sites, nameOf) || (r.not_counted ? 'Not counted' : ''),
   }));
   const categories = [...new Set(allRows.map((r) => r.category).filter(Boolean))].sort();
   const shownRows = category ? allRows.filter((r) => r.category === category) : allRows;
@@ -84,7 +86,7 @@ export default function StockGap({ orgId, sites, siteById, range, compare, layou
   const notes = notesOf(meta);
 
   return (
-    <StockReportFrame title={TITLE} sub={SUB} meta={meta} extraLines={notes} onExport={ex.run} exportLabel={ex.atOnce ? 'Export CSV' : 'Export all rows as a file'} onShare={onShare ? share : undefined}>
+    <StockReportFrame title={TITLE} sub={one ? SUB_ONE : SUB} meta={meta} extraLines={notes} onExport={ex.run} exportLabel={ex.atOnce ? 'Export CSV' : 'Export all rows as a file'} onShare={onShare ? share : undefined}>
       <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
         <Segmented small value={between} options={MODES} onChange={(v) => { setModePick({ key: rangeKey, value: v }); setSort(null); }} />
         <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize:16, color: 'var(--t2)' }}>
@@ -105,8 +107,8 @@ export default function StockGap({ orgId, sites, siteById, range, compare, layou
           <SiteTotalsTable meta={meta} totals={shownTotals} columns={TOTALS} layout={layout} rag={RAG} onSite={openSite} then={then?.totals || null} thenLoaded={thenLoaded} compare={compare} />
 
           <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', margin: '12px 0 10px' }}>
-            <b style={{ fontSize:17 }}>{drill.site ? `Items at ${nameOf(drill.site)}` : 'Top items across all sites'}</b>
-            {crumbs.length > 1 && <Btn kind="link" small onClick={goTo}>Every site</Btn>}
+            <b style={{ fontSize:17 }}>{one ? 'Items' : drill.site ? `Items at ${nameOf(drill.site)}` : 'Top items across all sites'}</b>
+            {!one && crumbs.length > 1 && <Btn kind="link" small onClick={goTo}>Every site</Btn>}
             <span style={{ fontSize:15, color: 'var(--t4)' }}>{openMovement ? 'Biggest loss first. Click an item for every movement and its document.' : 'Biggest loss first. An item not in both end counts at a site says so.'}</span>
           </div>
           <DrillTable columns={ITEM_COLS} rows={sortLoaded(shownRows, sort, SORT_KEYS)} next={next} onMore={more} busy={moreBusy} capped={capped} onRow={openMovement} sort={sort} onSort={(k) => setSort((s) => toggleSort(s, k))} />

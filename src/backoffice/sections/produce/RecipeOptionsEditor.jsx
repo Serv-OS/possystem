@@ -21,9 +21,10 @@ import { ItemSearch, SearchPick } from './RecipeLinesEditor';
 
 const BLANK = Object.freeze({ kind: 'replace', option_name: '', option_company_item_id: null, option_item_name: '', option_msm_product_id: null, msm_name: '', replaces_item_id: '', removes_item_id: '' });
 
-// oneSite: a one site company has no Multi site menu, so the Menu product box is left out (5.12.304).
-export default function RecipeOptionsEditor({ detail, editable = false, reload, oneSite = false }) {
+// A one site company has no Multi site menu, so the Menu product box is left out (5.12.304).
+export default function RecipeOptionsEditor({ detail, editable = false, reload }) {
   const sc = useStockScope();
+  const single = !sc.multi;
   const showToast = useStore((s) => s.showToast);
   const say = (words, tone = 'success') => { try { showToast?.(words, tone); } catch { /* no toast, no harm */ } };
   const recipe = detail?.recipe || {};
@@ -54,7 +55,7 @@ export default function RecipeOptionsEditor({ detail, editable = false, reload, 
     setBusy(null);
     if (r.error) { setProblem(r.error.message); say(r.error.message, 'error'); return null; }
     const notFound = r.data?.not_found || [];
-    say(`${okWords}${notFound.length ? ` Not found at ${notFound.join(', ')}: link it under the rule.` : ''}`, notFound.length ? 'warning' : 'success');
+    say(`${okWords}${notFound.length ? ` Not found ${single ? 'on your menu' : `at ${notFound.join(', ')}`}: link it under the rule.` : ''}`, notFound.length ? 'warning' : 'success');
     reload?.();
     return r.data;
   };
@@ -105,7 +106,7 @@ export default function RecipeOptionsEditor({ detail, editable = false, reload, 
       id: rule.id, recipe_id: recipe.id, kind: rule.kind, option_name: rule.option_name, option_msm_product_id: rule.option_msm_product_id || null,
       option_company_item_id: rule.option_company_item_id || null, replaces_item_id: rule.replaces_item_id || null, removes_item_id: rule.removes_item_id || null,
       site_modifiers: [...kept, { location_id: siteId, site_modifier_id: modifierId }],
-    }, rule.row_version ?? null, `Linked at ${site}.`);
+    }, rule.row_version ?? null, single ? 'Linked.' : `Linked at ${site}.`);
   };
 
   const searchMenuProducts = useMemo(() => async (text) => {
@@ -135,17 +136,17 @@ export default function RecipeOptionsEditor({ detail, editable = false, reload, 
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
               {sitesOn.map((s) => {
                 const row = (rule.sites || []).find((x) => x.location_id === s.location_id) || null;
-                const w = optionSiteWords(row, s.name || sc.siteName(s.location_id));
+                const w = optionSiteWords(row, s.name || sc.siteName(s.location_id), single);
                 if (w.found || !editable) return <Pill key={s.location_id} tone={w.found ? 'good' : 'warn'}>{w.words}</Pill>;
                 const list = subItems[s.location_id];
                 return (
                   <Popover key={s.location_id} label={<Pill tone="warn">{w.words}</Pill>} kind="link" width={300} ariaLabel={w.words}>
                     {(close) => (
                       <div onMouseEnter={() => loadSubItems(s.location_id)} onFocus={() => loadSubItems(s.location_id)}>
-                        <div style={{ fontSize:17, fontWeight: 800, marginBottom: 6 }}>Which option on the menu at {s.name || sc.siteName(s.location_id)}?</div>
+                        <div style={{ fontSize:17, fontWeight: 800, marginBottom: 6 }}>{single ? 'Which option on your menu?' : `Which option on the menu at ${s.name || sc.siteName(s.location_id)}?`}</div>
                         {!list && <Btn small kind="soft" onClick={() => loadSubItems(s.location_id)}>Show the sub items</Btn>}
                         {list === 'loading' && <div style={ui.sub}>Loading…</div>}
-                        {Array.isArray(list) && list.length === 0 && <div style={ui.sub}>This site's menu has no sub items.</div>}
+                        {Array.isArray(list) && list.length === 0 && <div style={ui.sub}>{single ? 'Your menu has no sub items.' : "This site's menu has no sub items."}</div>}
                         {Array.isArray(list) && list.length > 0 && (
                           <div style={{ display: 'grid', gap: 2, maxHeight: 240, overflowY: 'auto' }}>
                             {list.map((m) => (
@@ -159,7 +160,7 @@ export default function RecipeOptionsEditor({ detail, editable = false, reload, 
                   </Popover>
                 );
               })}
-              {sitesOn.length === 0 && <span style={ui.sub}>The recipe is on at no site yet.</span>}
+              {sitesOn.length === 0 && <span style={ui.sub}>{single ? 'This recipe is not in use yet.' : 'The recipe is on at no site yet.'}</span>}
             </div>
           </div>
         ))}
@@ -180,8 +181,8 @@ export default function RecipeOptionsEditor({ detail, editable = false, reload, 
                     {lines.map((l) => <option key={l.component_item_id} value={l.component_item_id}>{l.name}</option>)}
                   </select>
                 </Field>
-                <Field label="With" hint="The company stock item the option uses instead. Its name is the option's name unless you type one.">
-                  <ItemSearch orgId={orgId} label={f.option_item_name} placeholder="Search the company stock items"
+                <Field label="With" hint={`The ${single ? '' : 'company '}stock item the option uses instead. Its name is the option's name unless you type one.`}>
+                  <ItemSearch orgId={orgId} label={f.option_item_name}
                     onPick={(it) => upd({ option_company_item_id: it?.id || null, option_item_name: it?.name || '', option_name: f.option_name || it?.name || '' })} />
                 </Field>
               </>
@@ -193,10 +194,10 @@ export default function RecipeOptionsEditor({ detail, editable = false, reload, 
                 </select>
               </Field>
             )}
-            <Field label="Option name" hint="As the customer sees it on the POS ('Oat milk', 'No cheese'). Each site's own option is found by this name when nothing else matches.">
+            <Field label="Option name" hint={`As the customer sees it on the POS ('Oat milk', 'No cheese'). ${single ? 'It is found on your menu by this name.' : "Each site's own option is found by this name when nothing else matches."}`}>
               <input value={f.option_name} onChange={(e) => upd({ option_name: e.target.value })} style={ui.input} aria-label="Option name" />
             </Field>
-            {!oneSite && (
+            {sc.multi && (
               <Field label="Menu product (optional)" hint="The option product in the Multi site menu, so every site's own option is found at once.">
                 <SearchPick label={f.msm_name} placeholder="Search the Multi site menu" search={searchMenuProducts} allowClear clearWords="No menu product"
                   onPick={(r) => upd({ option_msm_product_id: r?.id || null, msm_name: r?.name || '', option_name: f.option_name || r?.name || '' })} />

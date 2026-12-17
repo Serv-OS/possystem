@@ -32,8 +32,10 @@
  * 5.12.100: a file of unit bridges too ('30 oz of this item = 40 fl oz'): one bridge a line, checked and
  * imported like the rest; the item's cost at each site follows.
  *
- * hideSites (14 Dec 2026, OneSiteStockItems): a ONE SITE company has no Sites choice to make. With its one
- * site (sites holds exactly one), the file is read for that site (importMappers oneSite):
+ * ONE SITE (14 Dec 2026; 5.12.318: worked out here from the stock scope, so every screen that opens Import for
+ * a one site company gets it, the list and a supplier's Items tab; hideSites asks for it from a screen whose
+ * scope was not read): a ONE SITE company has no Sites choice to make. With its one site (sites holds
+ * exactly one), the file is read for that site (importMappers oneSite):
  *  - every row goes to the one site, whatever site the file names (a Nory Location or a MarketMan Buyer
  *    name is often not the venue's ServOS name); one line says so when the file names another site;
  *  - a par or price row that names the venue by its ServOS name wins over the rows of other sites, and an
@@ -42,9 +44,10 @@
  *  - pars need only Item and Par level (no Site column);
  *  - each dish recipe is linked to its POS product before it goes up (importOneSite.linkDishes): the one
  *    its POS item names, else the one with its own name. A dish with no single match is shown in red and
- *    Import waits, because an unlinked dish would not show on the one site Recipes screen.
+ *    Import waits, because an unlinked dish takes no stock off when it sells.
  * allowKinds (14 Dec 2026, one site): the kinds this login may import (importOneSite.importKindsFor); the
- * rest of the file is left out, in words. Null: every kind (the many sites list and the supplier tab).
+ * rest of the file is left out, in words. Not given: worked out for a one site company from the login's
+ * sections, every kind for many sites (their Import is for Stock control 'all').
  *
  * Used by Stock items (Import) and a supplier's Items tab ('Import price list': kind
  * 'supplier_item', and that supplier for every row that names none).
@@ -59,7 +62,7 @@ import { askPortionsRule } from '../../produce/usePortionsRule';
 import {
   importCountWords, importDoneWords, importKey, importKindsWords, importProblems, importProgressWords, stageWithSupplier, IMPORT_WAITING,
 } from '../../../../lib/stock/itemListRules';
-import { leftOutWords, linkDishes, blockerWords, replaceWords, otherSitesWords, siteRowsWords } from '../../../../lib/stock/importOneSite';
+import { importKindsFor, leftOutWords, linkDishes, blockerWords, replaceWords, otherSitesWords, siteRowsWords } from '../../../../lib/stock/importOneSite';
 import { useSiteStockContext } from '../../../../lib/stock/siteContext';
 import { fetchRecipes } from '../../../../lib/stock/recipes';
 import { fullCounts } from '../../../../lib/stock/importNotes';
@@ -81,8 +84,9 @@ const AGREED_HINT = 'A price list may also carry Agreed until and Allowed differ
 
 export default function ImportModal({ orgId, sites, kind = null, source = null, supplier = null, hideSites = false, allowKinds = null, onClose, onStarted = null }) {
   const sc = useStockScope();
-  // 14 Dec 2026: a one site company's own site (hideSites with exactly one site), else null (Sites choice shown)
-  const oneSite = hideSites && (sites || []).length === 1 ? sites[0] : null;
+  // 14 Dec 2026: a one site company's own site, else null (Sites choice shown)
+  const oneSite = (hideSites || !sc.multi) && (sites || []).length === 1 ? sites[0] : null;
+  const mayImport = allowKinds || (sc.multi ? null : importKindsFor((section) => !!sc.canEditCompany(section)));
   // its POS products, to link each dish recipe (the store's menu for the signed in venue: no read)
   const { menuItems: posProducts } = useSiteStockContext(oneSite?.id || null);
   // 5.12.57: the company's own venue decides how units and tax read (a US venue: US gallons, 'tax')
@@ -162,7 +166,7 @@ export default function ImportModal({ orgId, sites, kind = null, source = null, 
     const mapped = mapFile(table, { source: src, kinds: wanted, oneSite: oneSite || false });
     let order = (mapped.order || []).filter((k) => mapped.kinds?.[k]);
     // 14 Dec 2026 (one site): only the kinds this login may change; the rest of the file is left out, in words
-    const dropped = allowKinds ? order.filter((k) => !allowKinds.includes(k)) : [];
+    const dropped = mayImport ? order.filter((k) => !mayImport.includes(k)) : [];
     order = order.filter((k) => !dropped.includes(k));
     const leftOutLine = leftOutWords(dropped);
     const missing = order.flatMap((k) => mapped.kinds[k].missing || []);
@@ -238,10 +242,7 @@ export default function ImportModal({ orgId, sites, kind = null, source = null, 
   // The file's own count of recipes, for the line under the headline while the database counts actions.
   const recipesInFile = Number(fileCounts?.recipe) || 0;
   const title = supplier ? `Import price list for ${supplier.name}` : 'Import';
-  // the agreed price hint only where a price list can be imported (any file, or a price list), and never
-  // for a one site company: no one site screen has the Accept price changes box the hint points to, so the
-  // file's agreed terms are left out there and the check step says so (siteRowsWords)
-  // 5.12.305: a one site company has the Accept price changes box too, so the hint shows for it as well
+  // the agreed price hint only where a price list can be imported (any file, or a price list)
   const takesPrices = !kind || importKey(kind) === 'supplier_items';
   const done = job?.status === 'done';
   const failed = job?.status === 'failed';
@@ -309,7 +310,7 @@ export default function ImportModal({ orgId, sites, kind = null, source = null, 
           )}
           {blockers.length > 0 && step === 'check' && (
             <div style={{ ...ui.err, marginBottom: 6 }}>
-              <div>{blockers.length === 1 ? '1 dish has' : `${blockers.length} dishes have`} no POS product to link to, so {blockers.length === 1 ? 'it' : 'they'} would not show on Recipes or take stock off when sold:</div>
+              <div>{blockers.length === 1 ? '1 dish has' : `${blockers.length} dishes have`} no POS product to link to, so {blockers.length === 1 ? 'it' : 'they'} would not take stock off when sold:</div>
               {blockers.slice(0, 5).map((b, i) => <div key={i}>{blockerWords(b)}</div>)}
               {blockers.length > 5 && <div>And {blockers.length - 5} more {blockers.length - 5 === 1 ? 'dish' : 'dishes'} like this.</div>}
             </div>

@@ -9,7 +9,8 @@
 // The copy changes only what the house rules need: no em or en dash in the words, and money in the
 // site's own currency (the optional `currency` prop). `draft` is that site's row in today's item
 // shape (id = the site's inventory_items id), built by ItemSitesTab from the item detail read.
-// One site companies never see this file: their Stock tab is the one inside StockItemsSplit.
+// 5.12.318 (`full`): a one site company has it open on the item's Stock and price tab (ThisSiteTab.jsx), at the size
+// of the page, with Min and Par by day beside the par. Leaving a par box as it was saves nothing.
 
 import { useState, useEffect, useCallback } from 'react';
 import { getLocationConfig } from '../../../../lib/locationTime';
@@ -20,10 +21,12 @@ import { fetchParLevels, upsertParLevel } from '../../../../lib/stock/counts';
 import { reportSave } from '../../../../lib/saveHealth';
 import { toBase, fromBase, formatToken, displayInUnits } from '../../../../lib/stock/uom';
 import { Icon } from '../../../../components/ServOSIcons';
+import OneSiteParByDay from './OneSiteParByDay';
 
 const INV = Object.freeze({ section: 'inventory' });
 
-const fieldStyle = { width: '100%', background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 6, padding: '8px 10px', fontSize:16, outline: 'none', boxSizing: 'border-box' };
+const sideField = { width: '100%', background: 'var(--bg2)', color: 'var(--t1)', border: '1px solid var(--bdr)', borderRadius: 6, padding: '8px 10px', fontSize:16, outline: 'none', boxSizing: 'border-box' };
+const pageField = { ...sideField, borderRadius: 12, minHeight: 48, padding: '10px 14px', fontSize: 17, fontFamily: 'inherit' };
 const labelStyle = { display: 'block', fontSize:15, fontWeight: 700, color: 'var(--t3)', marginBottom: 5 };
 
 function Field({ label, children }) {
@@ -40,14 +43,15 @@ function fmtUnitCost(v, currency) {
   return currencySymbol(currency) + Number(v).toFixed(4).replace(/0+$/, '').replace(/\.$/, '');
 }
 
-export default function StockTab({ draft, locId, onChanged, showToast, areas = null, holdings = {}, currency = null }) {
+export default function StockTab({ draft, locId, onChanged, showToast, areas = null, holdings = {}, currency = null, full = false, locked = false, itemId = null, parByDaySet = false }) {
+  const fieldStyle = full ? pageField : sideField;
   const [moves, setMoves] = useState(null);
   const [count, setCount] = useState('');
   const [busy, setBusy] = useState(false);
   // par and reorder are STORED in base units (the Order pad maths and the low stock alert depend on
   // that) but EDITED in the unit people count in. parBase mirrors the server; parEdit is the boxes.
-  const [parBase, setParBase] = useState({ parLevel: '', reorderPoint: '' });
-  const [parEdit, setParEdit] = useState({ parLevel: '', reorderPoint: '' });
+  const [parBase, setParBase] = useState({ parLevel: '', reorderPoint: '', minLevel: '' });
+  const [parEdit, setParEdit] = useState({ parLevel: '', reorderPoint: '', minLevel: '' });
   const [countUnit, setCountUnit] = useState(() => { const fmts = draft.packaging || []; const cd = fmts.find(f => f.isCountDefault) || fmts[0]; return cd ? formatToken(cd.id) : draft.baseUnit; });
   // the movement history is dated on the venue's clock and shown in the count unit
   const [venueTz, setVenueTz] = useState(null);
@@ -62,7 +66,7 @@ export default function StockTab({ draft, locId, onChanged, showToast, areas = n
     if (!draft.id) return;
     const { data } = await fetchParLevels(locId);
     const p = data?.[draft.id];
-    setParBase({ parLevel: p?.parLevel ?? '', reorderPoint: p?.reorderPoint ?? '' });
+    setParBase({ parLevel: p?.parLevel ?? '', reorderPoint: p?.reorderPoint ?? '', minLevel: p?.minLevel ?? '' });
   }, [draft.id, locId]);
   useEffect(() => { loadMoves(); loadPar(); }, [loadMoves, loadPar]);
 
@@ -81,9 +85,9 @@ export default function StockTab({ draft, locId, onChanged, showToast, areas = n
   };
   // Every hook sits above the `!draft.id` early return below, so the hook order never changes.
   useEffect(() => {
-    setParEdit({ parLevel: parToEdit(parBase.parLevel), reorderPoint: parToEdit(parBase.reorderPoint) });
+    setParEdit({ parLevel: parToEdit(parBase.parLevel), reorderPoint: parToEdit(parBase.reorderPoint), minLevel: parToEdit(parBase.minLevel) });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [parBase.parLevel, parBase.reorderPoint, countUnit]);
+  }, [parBase.parLevel, parBase.reorderPoint, parBase.minLevel, countUnit]);
 
   if (!draft.id) return <NeedSaveFirst />;
 
@@ -102,10 +106,13 @@ export default function StockTab({ draft, locId, onChanged, showToast, areas = n
       if (v === '' || v == null) return '';
       try { const b = toBase(Number(v), countUnit, uomItem); return Number.isFinite(b) ? b : ''; } catch { return ''; }
     };
-    const nextBase = { parLevel: conv(edit.parLevel), reorderPoint: conv(edit.reorderPoint) };
+    // only the boxes whose words changed: a figure shown rounded (33.3 bags) is never saved back rounded
+    const changed = ['parLevel', 'reorderPoint', 'minLevel'].filter((k) => String(edit[k] ?? '') !== parToEdit(parBase[k]));
+    if (!changed.length) return;
+    const patch = Object.fromEntries(changed.map((k) => [k, conv(edit[k])]));
     const prevBase = parBase;
-    setParBase(nextBase);
-    const { error } = await upsertParLevel(draft.id, nextBase, locId, INV);
+    setParBase({ ...parBase, ...patch });
+    const { error } = await upsertParLevel(draft.id, patch, locId, INV);
     reportSave('par level', error);
     // Par and reorder drive suggested ordering and the low stock alert: a refused value left in the
     // box would have staff ordering to a number the system does not hold.
@@ -113,6 +120,9 @@ export default function StockTab({ draft, locId, onChanged, showToast, areas = n
     onChanged?.();
   };
   const parUnitLabel = (countOpts.find(o => o.token === countUnit)?.label) || draft.baseUnit;
+  // how many base units one of the counting unit holds (the Par by day sheet types in it)
+  let parPackQty = null;
+  if (full && countUnit !== draft.baseUnit) { try { const one = toBase(1, countUnit, uomItem); parPackQty = Number.isFinite(one) && one > 0 ? one : null; } catch { parPackQty = null; } }
 
   const applyCount = async () => {
     if (countBase == null || !(countBase >= 0)) { showToast?.('Enter a count', 'error'); return; }
@@ -130,15 +140,15 @@ export default function StockTab({ draft, locId, onChanged, showToast, areas = n
   const rows = (moves || []).map((m) => { const r = { ...m, balanceAfter: running }; running -= m.qtyBase; return r; });
 
   return (
-    <div style={{ maxWidth: 820 }}>
+    <div style={{ maxWidth: full ? 960 : 820 }}>
       <div style={{ display: 'flex', alignItems: 'flex-end', gap: 12, marginBottom: 18, flexWrap: 'wrap' }}>
         <Field label="Set count (how much you have now)">
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <input type="number" min="0" step="any" value={count} onChange={e => setCount(e.target.value)} placeholder="0" style={{ ...fieldStyle, width: 100 }} />
+            <input type="number" min="0" step="any" value={count} disabled={locked} aria-label="How much you have now" onChange={e => setCount(e.target.value)} placeholder="0" style={{ ...fieldStyle, width: 100 }} />
             <select value={countUnit} onChange={e => setCountUnit(e.target.value)} style={{ ...fieldStyle, width: 150 }}>
               {countOpts.map(o => <option key={o.token} value={o.token}>{o.label}</option>)}
             </select>
-            <button onClick={applyCount} disabled={busy} style={{ padding: '8px 16px', borderRadius: 7, background: 'var(--acc)', color: '#fff', border: 0, cursor: 'pointer', fontSize:17, fontWeight: 700, opacity: busy ? 0.6 : 1 }}>Update stock</button>
+            <button onClick={applyCount} disabled={busy || locked} style={{ padding: '8px 16px', borderRadius: 7, background: 'var(--acc)', color: '#fff', border: 0, cursor: 'pointer', fontSize:17, fontWeight: 700, opacity: busy || locked ? 0.6 : 1, ...(full ? { minHeight: 48, padding: '0 20px', borderRadius: 12, color: '#0b0c10', fontFamily: 'inherit', whiteSpace: 'nowrap' } : {}) }}>Update stock</button>
             {countBase != null && countUnit !== draft.baseUnit && <span style={{ fontSize:15, color: 'var(--t4)' }}>= {Math.round(countBase * 1000) / 1000} {draft.baseUnit}</span>}
           </div>
         </Field>
@@ -175,11 +185,17 @@ export default function StockTab({ draft, locId, onChanged, showToast, areas = n
       {/* Par and reorder (drives low stock and suggested ordering) */}
       <div style={{ display: 'flex', alignItems: 'flex-end', gap: 12, marginBottom: 18, flexWrap: 'wrap' }}>
         <Field label={`Par level (${parUnitLabel})`}>
-          <input type="number" min="0" step="any" value={parEdit.parLevel} onChange={e => setParEdit(p => ({ ...p, parLevel: e.target.value }))} onBlur={() => savePar(parEdit)} placeholder="target" style={{ ...fieldStyle, width: 120 }} />
+          <input type="number" min="0" step="any" value={parEdit.parLevel} disabled={locked} aria-label="Par" onChange={e => setParEdit(p => ({ ...p, parLevel: e.target.value }))} onBlur={() => savePar(parEdit)} placeholder={full ? '' : 'target'} style={{ ...fieldStyle, width: 120 }} />
         </Field>
         <Field label={draft.kind === 'MADE' ? `Make more when below (${parUnitLabel})` : `Reorder at (${parUnitLabel})`}>
-          <input type="number" min="0" step="any" value={parEdit.reorderPoint} onChange={e => setParEdit(p => ({ ...p, reorderPoint: e.target.value }))} onBlur={() => savePar(parEdit)} placeholder="min before reorder" style={{ ...fieldStyle, width: 140 }} />
+          <input type="number" min="0" step="any" value={parEdit.reorderPoint} disabled={locked} aria-label="Reorder at" onChange={e => setParEdit(p => ({ ...p, reorderPoint: e.target.value }))} onBlur={() => savePar(parEdit)} placeholder={full ? '' : 'min before reorder'} style={{ ...fieldStyle, width: 140 }} />
         </Field>
+        {full && (
+          <Field label={`Min (${parUnitLabel})`}>
+            <input type="number" min="0" step="any" value={parEdit.minLevel} disabled={locked} aria-label="Min" onChange={e => setParEdit(p => ({ ...p, minLevel: e.target.value }))} onBlur={() => savePar(parEdit)} style={{ ...fieldStyle, width: 140 }} />
+          </Field>
+        )}
+        {full && !locked && draft.kind !== 'MADE' && <div style={{ marginBottom: 14 }}><OneSiteParByDay item={{ id: itemId || draft.id, name: draft.name }} locId={locId} packQty={parPackQty} unit={parUnitLabel} showToast={showToast} isSet={parByDaySet} onSaved={onChanged} /></div>}
         {countUnit !== draft.baseUnit && parBase.parLevel !== '' && (
           <div style={{ fontSize:15, color: 'var(--t4)', paddingBottom: 10 }}>
             = {Math.round(Number(parBase.parLevel) * 1000) / 1000} {draft.baseUnit} par

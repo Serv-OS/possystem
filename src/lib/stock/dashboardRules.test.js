@@ -650,7 +650,7 @@ test('the dashboard screens: one call, the later words from reportLink, a site c
   const panel = src('StockTargetsPanel.jsx');
   assert.match(panel, /api\.saveTargets\(orgId, toSave\)/);
   assert.match(panel, /api\.saveKeyRatios\(orgId, \[keyRatioSaveRow\(d, \{ archive \}\)\]\)/);
-  assert.match(panel, /const canEdit = level === 'all';/);
+  assert.match(panel, /const canEdit = one \? !!sc\.canEditCompany\('inventory'\) : level === 'all';/);
   assert.match(panel, /<SavedFirstModal /);
 });
 

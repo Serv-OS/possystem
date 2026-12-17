@@ -109,6 +109,21 @@ test('the plan shows on a site that has steps, or that has nothing on yet; never
   assert.equal(planShows(null), false);
 });
 
+test('one site (5.12.318): the plan shows while going live or while a started plan is open, never for ever; its steps name no other site', () => {
+  // stock_golive_plan answers all five steps with nothing in them for a company that never had a plan
+  const empty = GOLIVE_STEPS.map((st) => ({ step: st.step, due_day: null, done_at: null, done_by_name: null, note: null, row_version: null }));
+  const one = { one: true };
+  assert.equal(planShows({ steps: empty, facts: { items_on: 0, approved_counts: 0 } }, one), true, 'nothing on yet');
+  assert.equal(planShows({ steps: empty, facts: { items_on: 40, approved_counts: 0 } }, one), true, 'items on, not counted yet');
+  assert.equal(planShows({ steps: empty, facts: { items_on: 40, approved_counts: 3 } }, one), false, 'running for a while, no plan: no card');
+  const started = empty.map((x) => (x.step === 'switch_off' ? { ...x, due_day: '2026-12-20', row_version: 1 } : x));
+  assert.equal(planShows({ steps: started, facts: { items_on: 40, approved_counts: 3 } }, one), true, 'a plan somebody started');
+  const done = empty.map((x) => ({ ...x, done_at: '2026-12-01T10:00:00Z', row_version: 2 }));
+  assert.equal(planShows({ steps: done, facts: { items_on: 40, approved_counts: 3 } }, one), false, 'finished: gone');
+  assert.equal(planShows(null, one), false);
+  assert.deepEqual(planLines({ steps: empty, facts: {} }, '2026-12-16', one).map((l) => l.label), ['Add your stock items', 'Opening count', 'Train the team', 'Two weeks side by side', 'Switch the old system off']);
+});
+
 test('a go live save sends only what changed, a cleared day as null', () => {
   assert.deepEqual(goLiveStepPatch('side_by_side', { dueDay: '2026-11-03' }), { step: 'side_by_side', due_day: '2026-11-03' });
   assert.deepEqual(goLiveStepPatch('side_by_side', { dueDay: '' }), { step: 'side_by_side', due_day: null });
@@ -118,10 +133,11 @@ test('a go live save sends only what changed, a cleared day as null', () => {
   assert.equal(goLiveStepPatch('train_the_trainer', { note: 'x'.repeat(900) }).note.length, 500);
 });
 
-test('which Overview: one site companies always get today\'s screen; multi gets All sites or the one site view', () => {
+test('which Overview: every company that was read gets the company one, one site the site view; only a failed read gets the older screen', () => {
+  assert.equal(overviewMode({ ready: true, company: true, multi: false, oneSite: { id: S1 } }), 'site', '5.12.318: a one site company');
   assert.equal(overviewMode(null), 'loading');
   assert.equal(overviewMode({ ready: false, multi: true }), 'loading');
-  assert.equal(overviewMode({ ready: true, multi: false, oneSite: { id: S1 } }), 'one_site');
+  assert.equal(overviewMode({ ready: true, multi: false, oneSite: { id: S1 } }), 'one_site', 'a scope that could not be read');
   assert.equal(overviewMode({ ready: true, multi: false, oneSite: null }), 'one_site', 'even with no site known');
   assert.equal(overviewMode({ ready: true, failed: true, multi: false }), 'one_site', 'a scope that failed fails to today');
   assert.equal(overviewMode({ ready: true, multi: true, oneSite: null, isAll: true }), 'all');
@@ -239,7 +255,6 @@ const EDIT_CARD = ['{multi && <GoLivePlanCard siteId={locId} />}\n          {mul
 // 5.12.305: a one site company's Overview has its Stock settings card (waste PIN limit, waste reasons);
 // main's text never had it, so the undo takes the line out and the render proof takes its card out
 const EDIT_SETTINGS = ['{!multi && <OneSiteStockSettingsCard />}\n          ', ''];
-const noSettingsCard = (h) => h.replace(/<div style="[^"]*" data-testid="stock-one-site-settings">(?:(?!<div style="[^"]*" data-testid=).)*?Stock settings<\/div>(?:<div style="[^"]*">Only a login that can change Inventory can change these\.<\/div>)?<\/div>/, '');
 const times = (text, part) => text.split(part).length - 1;
 
 /** Today's StockOverview.jsx from its first import line, rebuilt from the new file. */
@@ -315,6 +330,7 @@ const SITES = "[{ id: 'site-home', name: 'North Site', status: 'active' }, { id:
 const MARKERS = {
   'stub:scope-one': scopeStub("{ ready: true, multi: false, orgId: 'org-1', homeSite: 'site-home', level: 'sites', sites: [{ id: 'site-home', name: 'North Site', status: 'active' }], closedSites: [], groups: [], editors: [] }"),
   'stub:scope-owner': scopeStub("{ ready: true, multi: false, orgId: 'org-1', homeSite: 'site-home', level: 'all', sites: [{ id: 'site-home', name: 'North Site', status: 'active' }], closedSites: [], groups: [], editors: [] }"),
+  'stub:scope-failed': scopeStub("{ ready: true, failed: true, multi: false, orgId: null, homeSite: 'site-home', level: 'sites', sites: [{ id: 'site-home', name: '', status: 'active' }], closedSites: [], groups: [], editors: [] }"),
   'stub:scope-loading': 'export const useStockScope = () => ({ ready: false, multi: false });',
   'stub:scope-all': scopeStub(`{ ready: true, multi: true, orgId: 'org-1', homeSite: 'site-home', level: 'all', sites: ${SITES}, closedSites: [], groups: [], editors: ['Pat Lee'] }`),
   'stub:scope-allsites-manager': scopeStub(`{ ready: true, multi: true, orgId: 'org-1', homeSite: 'site-home', level: 'sites', sites: ${SITES}, closedSites: [], groups: [], editors: ['Pat Lee'] }`),
@@ -387,21 +403,15 @@ if (transformSync) {
 const html = (Comp, props) => renderToStaticMarkup(createElement(Comp, props));
 const NO_ROLLDOWN = 'rolldown is not installed here, so the JSX cannot be compiled (the sha256 proof above still holds)';
 
-test('rendered: a one site company gets main\'s Overview HTML; loading shows today\'s line; All sites gets the company view', { skip: transformSync ? false : NO_ROLLDOWN }, async () => {
+test('rendered: every first paint is the Loading line; All sites gets the company view', { skip: transformSync ? false : NO_ROLLDOWN }, async () => {
   globalThis.__h = createElement;
-  VIRTUAL.set(MAIN_OVERVIEW_URL, overviewMainText(fs.readFileSync(OVERVIEW, 'utf8')));
-  const Main = (await import(MAIN_OVERVIEW_URL)).default;
-  const today = html(Main, { setSection: () => {}, canOpen: () => true });
-  assert.equal(today, '<div style="padding:26px;color:var(--t3)">Loading…</div>', 'today\'s first paint (its data loads after)');
-
+  const loadingLine = '<div style="padding:26px;color:var(--t3)">Loading…</div>';
+  for (const scope of ['one', 'owner', 'loading', 'failed']) {
+    const View = (await import(`${OVERVIEW.href}?scope=${scope}`)).default;
+    assert.equal(html(View, { setSection: () => {}, canOpen: () => true, siteId: 'site-home' }), loadingLine, scope);
+  }
   const One = (await import(`${OVERVIEW.href}?scope=one`)).default;
-  assert.equal(html(One, { setSection: () => {}, canOpen: () => true, siteId: 'site-home' }), today, 'one site company, given the signed in venue');
-  assert.equal(html(One, { setSection: () => {}, canOpen: () => true, siteId: null }), today, 'one site company, no site named');
-  const Owner = (await import(`${OVERVIEW.href}?scope=owner`)).default;
-  assert.equal(html(Owner, { setSection: () => {}, canOpen: () => true, siteId: 'site-home' }), today, 'the owner of a one site company: still today');
-
-  const Loading = (await import(`${OVERVIEW.href}?scope=loading`)).default;
-  assert.equal(html(Loading, { setSection: () => {}, siteId: 'site-home' }), today, 'the scope still loading: today\'s Loading line');
+  assert.equal(html(One, { setSection: () => {}, canOpen: () => true, siteId: null }), loadingLine, 'one site company, no site named');
 
   const All = (await import(`${OVERVIEW.href}?scope=all`)).default;
   assert.equal(html(All, { setSection: () => {}, canOpen: () => true, siteId: null }), '<overview-all-sites data-can="function"></overview-all-sites>', 'All sites: the company view in place of today\'s body');
@@ -426,34 +436,32 @@ const OVERVIEW_FIXTURE = {
   areas: null, holdings: {}, counts: [], health: null,
 };
 
-test('rendered with its data loaded: a one site company\'s Overview is main\'s HTML, both cost rules', { skip: transformSync ? false : NO_ROLLDOWN }, async () => {
+test('rendered with its data loaded (5.12.318): a one site company\'s Overview keeps all it had, with the full Stock settings and the Stock dashboard, in words for one site', { skip: transformSync ? false : NO_ROLLDOWN }, async () => {
   globalThis.__h = createElement;
-  VIRTUAL.set(MAIN_OVERVIEW_URL, overviewMainText(fs.readFileSync(OVERVIEW, 'utf8')));
-  const Main = (await import(MAIN_OVERVIEW_URL)).default;
-  const One = (await import(`${OVERVIEW.href}?scope=one`)).default;
+  const One = (await import(`${OVERVIEW.href}?scope=owner`)).default;
+  const Failed = (await import(`${OVERVIEW.href}?scope=failed`)).default;
   const SiteView = (await import(`${OVERVIEW.href}?scope=allsites-manager`)).default;
+  const HAD = ['Stock control', 'Set up your stock', 'Need a price', '1 item with no price', '1 item below zero', '1 menu item without a recipe', 'Recent stock movements', 'Cost here', 'Oat milk', 'Beef patty'];
   try {
-    for (const costRule of ['price_list', 'deliveries']) {
-      globalThis.__overviewPreset = { locId: 'site-home', d: OVERVIEW_FIXTURE, costRule };
-      const today = html(Main, { setSection: () => {}, canOpen: () => true });
-      for (const words of ['Stock control', 'Set up your stock', 'Need a price', '1 item with no price', '1 item below zero', '1 menu item without a recipe',
-        'Recent stock movements', 'Cost here', 'Oat milk', 'Beef patty']) assert.ok(today.includes(words), `${costRule}: today's page shows ${words}`);
-      const oneHtml = html(One, { setSection: () => {}, canOpen: () => true, siteId: 'site-home' });
-      assert.ok(oneHtml.includes('data-testid="stock-one-site-settings"') && oneHtml.includes('Stock settings'), `${costRule}: 5.12.305 the Stock settings card is there`);
-      assert.equal(noSettingsCard(oneHtml), today, `${costRule}: pixel for pixel, apart from the Stock settings card`);
-      assert.equal(noSettingsCard(html(One, { setSection: () => {}, canOpen: (s) => s !== 'recipes', siteId: 'site-home' })),
-        html(Main, { setSection: () => {}, canOpen: (s) => s !== 'recipes' }), `${costRule}: a login not shown Produce, the same buttons left out`);
-      assert.equal(noSettingsCard(html(One, { setSection: null, siteId: 'site-home' })), html(Main, { setSection: null }), `${costRule}: no route setter, the same`);
-    }
-    // the same data in a multi site company's one site view (a Their sites manager on their site):
-    // today's body, with the company's cost rule card, locked, in place of the site's own
     globalThis.__overviewPreset = { locId: 'site-home', d: OVERVIEW_FIXTURE, costRule: 'price_list' };
+    const one = html(One, { setSection: () => {}, canOpen: () => true, siteId: 'site-home' });
+    for (const words of HAD) assert.ok(one.includes(words), `one site: ${words}`);
+    assert.ok(one.includes('data-testid="stock-company-settings"') && one.includes('>Stock settings<'), 'the full settings card, named for one site');
+    assert.ok(one.includes('>Stock dashboard<'), 'the way into Reports, Stock and GP');
+    assert.doesNotMatch(one, /head office|company stock settings|every site|all sites|different rule at one site|this site/i, 'no words about other sites');
+    const noReports = html(One, { setSection: () => {}, canOpen: (r) => r !== 'stock-gp', siteId: 'site-home' });
+    assert.ok(!noReports.includes('>Stock dashboard<'), 'a login without Stock and GP is not shown a dead button');
+    assert.doesNotMatch(html(One, { setSection: null, siteId: 'site-home' }), />Stock dashboard</, 'no route setter, no button');
+    // a scope that could not be read: the older body, with the venue's own cost rule, and no company call
+    const failed = html(Failed, { setSection: () => {}, canOpen: () => true, siteId: 'site-home' });
+    for (const words of HAD) assert.ok(failed.includes(words), `failed read: ${words}`);
+    assert.ok(failed.includes('name="cost-rule"') && !failed.includes('stock-company-settings'));
+    // a multi site company's one site view (a Their sites manager on their site): the company's cost rule, locked
     const site = html(SiteView, { setSection: () => {}, canOpen: () => true, siteId: 'site-home' });
-    const today = html(Main, { setSection: () => {}, canOpen: () => true });
     for (const words of ['Set up your stock', '1 item below zero', 'Recent stock movements', 'Cost here', 'Set by head office. Ask Pat Lee to change it.'])
       assert.ok(site.includes(words), `one site view: ${words}`);
-    assert.ok(!today.includes('Set by head office'), 'never on a one site company\'s page');
     assert.ok(!site.includes('name="cost-rule"'), 'the site\'s own rule buttons are not drawn in a multi site company');
+    assert.ok(!site.includes('>Stock dashboard<'), 'a many sites company opens it from All sites, as before');
   } finally {
     globalThis.__overviewPreset = null;
   }

@@ -473,7 +473,7 @@ export async function drop3CountGate(sb, loc, c, pCosts, pinner = null) {
     const { data: first } = await sb.from('stock_count_lines').select('counted_at').eq('count_id', c.id).order('counted_at', { ascending: true }).limit(1);
     const at = first && first[0] && first[0].counted_at ? first[0].counted_at : null;
     const day = at ? new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(at)) : null;
-    if (day && day <= lockedUntil) return { ok: false, error: `That count is in a locked period (to ${dMon(lockedUntil)}). Ask head office to unlock it.` };
+    if (day && day <= lockedUntil) return { ok: false, error: `That count is in a locked period (to ${dMon(lockedUntil)}). Ask the owner or head office to unlock it.` };
   }
   // (a) a 'zero' plan: every uncounted line is 0
   if (row.plan_id) {

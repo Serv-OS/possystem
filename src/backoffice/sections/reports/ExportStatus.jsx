@@ -11,7 +11,8 @@
 
 import { useEffect, useState } from 'react';
 import { Btn, Pill, Notice, ErrorLine } from '../stock/stockUi';
-import { exportCsvNow } from './_stockKit';
+import { exportCsvNow, useOneSite } from './_stockKit';
+import { oneSiteTotals } from '../../../lib/stock/oneSiteReports.js';
 import { pollExport } from '../../../lib/stock/reportsData.js';
 import { downloadExport } from '../../../lib/stock/exportDownload.js';
 import { exportFileName } from '../../../lib/stock/reportRules.js';
@@ -150,7 +151,9 @@ export default function ExportStatus({ api, jobId, label, report, from, to, onCl
  * args is the hook's call { orgId, sites, from, to, opts }; the job stores it exactly.
  */
 // eslint-disable-next-line react-refresh/only-export-components
-export function useExportFlow({ api, report, label, args, meta, totals, rows, next, onExport }) {
+export function useExportFlow({ api, report, label, args, meta, totals: allTotals, rows, next, onExport }) {
+  const one = useOneSite();
+  const totals = one ? oneSiteTotals(allTotals) : allTotals;   // 5.12.318: one site: its figures once in the file
   const [jobId, setJobId] = useState(null);
   const [error, setError] = useState(null);
   const [open, setOpen] = useState(false);
