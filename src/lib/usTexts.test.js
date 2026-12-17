@@ -1,6 +1,6 @@
-// The US number is registered with the carriers for one thing: order texts to a guest who ordered on a
-// restaurant's online ordering page (Twilio campaign, resubmitted 16 Dec 2026). Staff texts join it when the
-// updated campaign is approved (US_STAFF_TEXTS_ON, staffTexts.test.js). Everything else must stay off it.
+// The US number is registered with the carriers for two things (Twilio campaign, approved 17 Dec 2026): order
+// texts to a guest who ordered on a restaurant's online ordering page, and work texts to staff who checked the
+// box in the staff app (US_STAFF_TEXTS_ON, staffTexts.test.js). Everything else must stay off it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';

@@ -19,10 +19,13 @@ test('the words are pinned: if they change, the proof page and the campaign chan
   assert.match(staffTextWords(''), /at your venue\./);
 });
 
-test('the switch is off until the updated campaign is approved', () => {
-  assert.equal(US_STAFF_TEXTS_ON, false);
-  assert.equal(usTextAllowed({ from: US, usFrom: US, type: 'rota_notification', staffConsent: true }), false);
-  assert.deepEqual(usTextRefusal({ type: 'rota_notification' }), { error: US_TEXT_WORDS, code: US_TEXT_CODE });
+test('the switch is on (campaign approved 17 Dec 2026), and nobody is texted without their own yes', () => {
+  assert.equal(US_STAFF_TEXTS_ON, true);
+  assert.equal(usTextAllowed({ from: US, usFrom: US, type: 'rota_notification', staffConsent: true }), true);
+  assert.equal(usTextAllowed({ from: US, usFrom: US, type: 'rota_notification' }), false);
+  assert.deepEqual(usTextRefusal({ type: 'rota_notification' }), { error: STAFF_NOT_ON_WORDS, code: STAFF_NOT_ON_CODE });
+  assert.equal(usTextAllowed({ from: US, usFrom: US, type: 'rota_notification', staffConsent: true, staffOn: false }), false);
+  assert.deepEqual(usTextRefusal({ type: 'rota_notification', staffOn: false }), { error: US_TEXT_WORDS, code: US_TEXT_CODE });
 });
 
 test('with the switch on: a yes lets the staff texts go, and only those', () => {
@@ -93,7 +96,7 @@ test('the staff app box: US sites only, one ask for every US site, saved for the
   });
   const t = tables(); const sb = db(t); const me = t.wf_staff[0];
   const box = await textBox(sb, me);
-  assert.deepEqual({ ...box, words: undefined }, { phone: '(801) 555-0142', phoneEnd: '0142', words: undefined, choice: null, live: false, startTo: null });
+  assert.deepEqual({ ...box, words: undefined }, { phone: '(801) 555-0142', phoneEnd: '0142', words: undefined, choice: null, live: true, startTo: null });
   assert.equal(box.words, staffTextWords(['Sandy', 'Provo']));
   const seen = { words: box.words, phoneEnd: box.phoneEnd };
   assert.match((await saveTextChoice(sb, me, true, { ...seen, words: 'old words' })).error, /changed since/);
