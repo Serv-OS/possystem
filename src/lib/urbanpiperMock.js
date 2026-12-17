@@ -211,7 +211,8 @@ export function createUrbanpiperMock({ now = () => Date.now(), wait = 250, start
       if (!s.menuSent) return { ok: true, skipped: 'Send the menu to UrbanPiper first.' };
       s.stock = {
         last_push_at: iso(now()), waiting_to_resend: false,
-        errors: [{ ref: 'item-lager', platform: 'ubereats', platform_name: 'Uber Eats', message: 'Item not found on the store.', at: iso(now()) }],
+        // the server's shape: the whole sentence, naming the app and the item
+        errors: [{ ref: 'item-lager', name: 'Lager', platform: 'ubereats', platform_name: 'Uber Eats', message: 'Uber Eats did not change Lager: Item not found on the store.', at: iso(now()) }],
       };
       return { ok: true };
     }

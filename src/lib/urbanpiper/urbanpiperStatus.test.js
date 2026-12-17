@@ -67,8 +67,11 @@ test('forward only: a status the order is at or past is never sent again; prep s
   assert.deepEqual(statuses(upStatusForAction('prep', link())), []);
   const done = upStatusForAction('ready', link({ pushed_status: 'Completed' }));
   assert.deepEqual(done.steps, []);
-  assert.equal(done.blocked, 'This order is already complete.');
-  assert.equal(upStatusForAction('accept', link({ up_state: 'Cancelled' })).blocked, 'This order is already cancelled.');
+  assert.equal(done.blocked, null, 'already finished is not a refusal');
+  assert.equal(done.already, 'Completed');
+  assert.equal(done.note, 'This order is already complete.');
+  const gone = upStatusForAction('accept', link({ up_state: 'Cancelled' }));
+  assert.deepEqual([gone.blocked, gone.already, gone.note, gone.steps], [null, 'Cancelled', 'This order is already cancelled.', []]);
   // the ranks are the docs' order
   assert.deepEqual(Object.keys(STATUS_RANK), ['Placed', 'Acknowledged', 'Confirmed', 'Food Ready', 'Dispatched', 'Completed', 'Cancelled']);
 });

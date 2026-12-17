@@ -176,7 +176,8 @@ test('demo backend: the same answers as the functions, step by step', async () =
   await api.resyncStock('l');
   s = await api.status('l');
   assert.ok(s.stock.last_push_at);
-  assert.deepEqual(Object.keys(s.stock.errors[0]), ['ref', 'platform', 'platform_name', 'message', 'at']);
+  assert.deepEqual(Object.keys(s.stock.errors[0]), ['ref', 'name', 'platform', 'platform_name', 'message', 'at']);
+  assert.equal(s.stock.errors[0].message, 'Uber Eats did not change Lager: Item not found on the store.', 'the server sentence, whole');
 
   const paused = await api.pause('l', { minutes: 15, platforms: ['deliveroo'] });
   assert.deepEqual(Object.keys(paused).sort(), ['ok', 'paused', 'request_id']);

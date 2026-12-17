@@ -168,7 +168,7 @@ test('guide 10: voiding an accepted UrbanPiper order asks first; when the app an
   const st = read('src/store/index.js');
   const voidFn = st.slice(st.indexOf('voidQueueOrder: (ref, { manager, reason, _upAsked = false }) => {'), st.indexOf('const lines = voidableLines(o.items);'));
   assert.ok(voidFn.includes('if (isUrbanpiperOrder(o) && !_upAsked) {'));
-  assert.ok(voidFn.includes('.then((r) => { if (!blockedSentence(r)) goOn(); }, goOn);'));
+  assert.ok(voidFn.includes('.then((r) => { if (voidMayGoOn(r)) goOn(); }, goOn);'), 'round 4: an already finished order goes on; a real blocked keeps it');
   assert.ok(voidFn.indexOf('return null;', voidFn.indexOf('if (isUrbanpiperOrder(o) && !_upAsked) {')) > 0, 'nothing is voided before the answer');
   assert.ok(st.includes("if (!_upAsked) pushOrderStatus(o, action, { locationId: getActiveLocationSync(), reason: `Voided: ${reason}` }).catch(() => {});"), 'never pushed twice');
 });

@@ -155,7 +155,14 @@ test('guide 9: ONE rule for an order for later: not asap, or wanted later than p
   assert.equal(at(30, 10, null).asap, false, 'is_asap follows the same rule');
   assert.equal(at(25, null, null).later, false, 'no prep sent: 15 + 15');
   assert.equal(at(31, null, null).later, true);
-  assert.equal(at(180, 10, true).later, true, 'the one rule: 3 hours ahead is for later whatever the flag');
+  assert.equal(at(180, 10, true).later, false, 'review 4, D: deliver_asap true always wins');
+  // a delivery order with no pickup time: the delivery time alone never makes an asap order scheduled
+  const del = fixture('hand_deliveroo_worked_example.json');
+  del.order.details.expected_pickup_time = null;
+  del.order.details.delivery_datetime = del.order.details.created + 50 * 60_000;
+  const r = upOrderToQueueRow(del, { locationId: 'l' }).row;
+  assert.equal(r.customer.scheduledFor, undefined);
+  assert.equal(r.is_asap, true);
   assert.equal(at(5, 10, false).later, true, 'the platform says not asap');
   const src = fs.readFileSync(new URL('../../../supabase/functions/_shared/urbanpiper-map.ts', import.meta.url), 'utf8');
   assert.doesNotMatch(src, /FUTURE_ORDER_AFTER_MINUTES/);

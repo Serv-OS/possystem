@@ -77,6 +77,9 @@ export function platformAcceptsFor(conn: any): Record<string, boolean> {
   for (const p of storePlatforms(conn)) if (!(p in out)) out[p] = false;
   const set = conn?.platform_accepts && typeof conn.platform_accepts === 'object' ? conn.platform_accepts : {};
   for (const [k, v] of Object.entries(set)) out[str(k).toLowerCase()] = v === true;
+  // Deliveroo and Just Eat relay an order only after their own tablet accepted it, and ignore our
+  // Accept and Reject: a saved false (from before round 4) is never honoured
+  for (const p of TABLET_ACCEPTED_PLATFORMS) out[p] = true;
   return out;
 }
 

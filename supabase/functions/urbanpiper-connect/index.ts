@@ -28,7 +28,7 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { secondStepRefusal } from '../_shared/second-step.ts';
-import { storePayload, CHANNEL_NAMES, UP_PREP_MINUTES, clampPrepMinutes } from '../_shared/urbanpiper-map.ts';
+import { storePayload, CHANNEL_NAMES, UP_PREP_MINUTES, clampPrepMinutes, TABLET_ACCEPTED_PLATFORMS } from '../_shared/urbanpiper-map.ts';
 import { requireUpAccess, registerWebhooks, connectionStatus, deviceAlerts, turnOffSite, UpUserError } from '../_shared/urbanpiper-sync.ts';
 import { connectionFor, patchConnection, upClientFor, nowIso } from '../_shared/urbanpiper-ingest.ts';
 import { cors, json, env, bodyLocation, errorAnswer } from '../_shared/urbanpiper-http.ts';
@@ -217,6 +217,8 @@ Deno.serve(async (req: Request) => {
         if (body?.platform_accepts && typeof body.platform_accepts === 'object' && !Array.isArray(body.platform_accepts)) {
           const pa: Record<string, boolean> = {};
           for (const [k, v] of Object.entries(body.platform_accepts)) if (typeof v === 'boolean' && /^[a-z0-9_]{2,40}$/.test(k.toLowerCase())) pa[k.toLowerCase()] = v;
+          // Deliveroo and Just Eat always accept on their own tablet: a false for them is dropped quietly
+          for (const p of TABLET_ACCEPTED_PLATFORMS) if (p in pa) pa[p] = true;
           patch.platform_accepts = pa;
         }
         if (body?.default_prep_minutes != null) {

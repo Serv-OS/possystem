@@ -1117,7 +1117,10 @@ export function upOrderToQueueRow(payload: any, ctx: any = {}): { row: any; link
   // platform says it is not asap, or it is wanted more than prep time plus SCHEDULED_MARGIN_MINUTES
   // after it was placed. customer.scheduledFor and is_asap both come from it.
   const prepMins = num(prep?.estimated) > 0 ? num(prep.estimated) : clampPrepMinutes(ctx.defaultPrepMinutes);
-  const scheduledFor = readyMs && created && (extras.deliver_asap === false || readyMs - created > (prepMins + SCHEDULED_MARGIN_MINUTES) * 60_000) ? isoOf(readyMs) : null;
+  // deliver_asap true always wins: expected_pickup_time can be null on a delivery order, and the
+  // delivery time alone would make an asap order look scheduled
+  const scheduledFor = extras.deliver_asap !== true && readyMs && created
+    && (extras.deliver_asap === false || readyMs - created > (prepMins + SCHEDULED_MARGIN_MINUTES) * 60_000) ? isoOf(readyMs) : null;
   const isAsap = !scheduledFor;
   // the time a ServOS accept is needed by (only an order the platform did not accept already)
   const autoAccepted = !platformAccepted && !!(ctx.autoAccept && ctx.autoAccept[code]);
@@ -1286,8 +1289,11 @@ export function upStatusForAction(action: string, link: any, order?: any, opts: 
     .reduce((best, s) => (rankOf(s) > rankOf(best) ? s : best), 'Placed');
   const ignores = platformIgnoredStatuses(code, deliveryType);
   const result: any = { steps: [], prepTimeChange: null, blocked: null, platformIgnores: [] as string[] };
+  // Already finished at UrbanPiper: nothing to send, and NOT a refusal (the POS goes on, e.g. a void).
+  // blocked is kept for real refusals only.
   if (current === 'Cancelled' || current === 'Completed') {
-    result.blocked = current === 'Cancelled' ? 'This order is already cancelled.' : 'This order is already complete.';
+    result.already = current;
+    result.note = current === 'Cancelled' ? 'This order is already cancelled.' : 'This order is already complete.';
     return result;
   }
   const prepAdjustable = !!(link?.prep_adjustable ?? order?.customer?.prepTime?.adjustable);

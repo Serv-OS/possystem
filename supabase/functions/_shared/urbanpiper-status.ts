@@ -17,11 +17,28 @@ import { connectionFor, upClientFor, nowIso, nowMs, type EnvGet } from './urbanp
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-/** A status push is tried this many times IN ALL (docs: "A maximum of 3 retry attempts to our system
- *  are allowed"): the POS's own call, then the reconcile run. The client makes one try per call. */
+/** A status push is tried this many times IN ALL for failures that are not UrbanPiper's passing
+ *  trouble (docs: "A maximum of 3 retry attempts to our system are allowed"). The client makes one try
+ *  per call; network, 429 and 5xx failures are spaced and not counted (failureKind). */
 export const PUSH_MAX_ATTEMPTS = 3;
 /** The reconcile run leaves a POS action this long to arrive by itself before sending it. */
 export const LOST_PUSH_GRACE_MS = 60_000;
+
+/** A failure that is UrbanPiper's (or the network's) passing trouble, not ours: it is tried again,
+ *  spaced, and does NOT count toward PUSH_MAX_ATTEMPTS, so an order gets through an outage. */
+export const PUSH_RETRY_SPACING_MS = 2 * 60_000;
+/** A passing failure is given up only once the order is this old (it no longer matters by then). */
+export const PUSH_GIVE_UP_AFTER_MS = 24 * 60 * 60_000;
+
+/** 'permanent' (a refusal: a 4xx other than 429, never tried again), 'transient' (network, timeout,
+ *  429, 5xx: tried again, not counted) or 'other' (anything else: counted toward PUSH_MAX_ATTEMPTS). */
+export function failureKind(e: any): 'permanent' | 'transient' | 'other' {
+  const status = Number(e?.status);
+  if (!Number.isFinite(status)) return 'other';
+  if (status === 0 || status === 429 || status >= 500) return 'transient';
+  if (status >= 400 && status < 500) return 'permanent';
+  return 'other';
+}
 
 /** Is this error worth trying again? Network, 5xx and 429 are; any other 4xx is a refusal. */
 export function retryable(e: any): boolean {
@@ -50,7 +67,10 @@ export async function sendOrderAction(sb: any, env: EnvGet, link: any, action: s
   if (plan.blocked || (!plan.steps.length && !plan.prepTimeChange)) {
     // nothing to send: a retry waiting for this action has nothing left to do either
     if (link.push_action === action) await sb.from('urbanpiper_order_links').update({ push_action: null, push_error: null, push_attempts: 0, push_error_final: false, updated_at: nowIso() }).eq('ref', link.ref);
-    return plan.blocked ? { ok: true, sent: [], blocked: plan.blocked } : { ok: true, sent: [], ...ignored };
+    if (plan.blocked) return { ok: true, sent: [], blocked: plan.blocked };
+    // already finished at UrbanPiper: not a refusal, the POS goes on (a void, a collected)
+    if (plan.already) return { ok: true, sent: [], already: plan.already, note: plan.note };
+    return { ok: true, sent: [], ...ignored };
   }
   const sent: string[] = [];
   try {
@@ -68,8 +88,11 @@ export async function sendOrderAction(sb: any, env: EnvGet, link: any, action: s
     return { ok: true, sent, ...ignored, ...(prepNote ? { note: prepNote } : {}) };
   } catch (e) {
     const msg = errText(e).slice(0, 300);
-    const attempts = (link.push_action === action ? Number(link.push_attempts) || 0 : 0) + 1;
-    const final = attempts >= PUSH_MAX_ATTEMPTS || !retryable(e);
+    const kind = failureKind(e);
+    const prev = link.push_action === action ? Number(link.push_attempts) || 0 : 0;
+    const attempts = kind === 'other' ? prev + 1 : prev;
+    const old = nowMs() - (Date.parse(link.created_at || '') || nowMs()) > PUSH_GIVE_UP_AFTER_MS;
+    const final = kind === 'permanent' || attempts >= PUSH_MAX_ATTEMPTS || (kind === 'transient' && old);
     await sb.from('urbanpiper_order_links').update({ push_error: msg, push_action: action, push_attempts: attempts, push_error_final: final, updated_at: nowIso() }).eq('ref', link.ref);
     const name = link.channel_name || 'The delivery app';
     return {
@@ -85,8 +108,10 @@ export async function sendOrderAction(sb: any, env: EnvGet, link: any, action: s
 /** The reconcile run: send again every push that failed at this site and may still go (25 a run).
  *  Given up pushes are left out in the query, so they can never fill the read (review 3, 4). */
 export async function retryFailedPushes(sb: any, env: EnvGet, loc: string, limit = 25) {
+  // spaced: a link is tried again only when its last try is PUSH_RETRY_SPACING_MS old
+  const before = new Date(nowMs() - PUSH_RETRY_SPACING_MS).toISOString();
   const { data } = await sb.from('urbanpiper_order_links').select('*').eq('location_id', loc)
-    .not('push_error', 'is', null).eq('push_error_final', false).order('updated_at').limit(limit);
+    .not('push_error', 'is', null).eq('push_error_final', false).lte('updated_at', before).order('updated_at').limit(limit);
   let ok = 0, failed = 0;
   for (const link of (data || []).filter((l: any) => l.push_action)) {
     const r = await sendOrderAction(sb, env, link, link.push_action);
@@ -109,7 +134,9 @@ export function actionForQueue(status: unknown, deliveryType: unknown): string |
 }
 
 /**
- * The reconcile run: what the POS did but UrbanPiper never heard (the POS call was lost). The site's
+ * The reconcile run: what the POS did but UrbanPiper never heard (the POS call was lost), a POS
+ * cancel or reject included (with the reason the POS saved in customer.cancelReasonCode, else
+ * unspecified). The site's
  * open links of the last day (closed ones filtered in the query, newest first), their queue rows in
  * one read. A row the POS changed less than LOST_PUSH_GRACE_MS ago is left to the POS's own call
  * (order_queue.updated_at, set on every update). Only links that actually send count toward `limit`.
@@ -129,14 +156,32 @@ export async function resendLostPushes(sb: any, env: EnvGet, loc: string, limit 
   for (const link of open) {
     if (sent >= limit) break;
     const row: any = byRef.get(String(link.ref));
-    if (!row) continue;
-    if (nowMs() - (Date.parse(row.updated_at || '') || 0) < LOST_PUSH_GRACE_MS) continue;   // the POS call may still be on its way
-    const action = actionForQueue(row.status, link.delivery_type);
+    let action: string | null;
+    let reasonCode: string | null = null;
+    if (!row) {
+      // The POS removes an order it rejects (it is never accepted first). A row gone while the order
+      // was never accepted by anyone, and never cancelled by the platform (the link would say
+      // Cancelled), is a reject whose call was lost.
+      if (link.pushed_status || String(link.up_state || 'Placed') !== 'Placed' || link.platform_accepted) continue;
+      action = 'reject';
+    } else {
+      if (nowMs() - (Date.parse(row.updated_at || '') || 0) < LOST_PUSH_GRACE_MS) continue;   // the POS call may still be on its way
+      if (row.status === 'cancelled') {
+        // a POS cancel (a platform cancel or an edit sets the link to Cancelled, so it is not here)
+        if (row.customer?.replacedBy || row.customer?.modified) continue;
+        action = 'cancel';
+        const saved = String(row.customer?.cancelReasonCode || '');
+        reasonCode = CANCEL_REASON_CODES.includes(saved) ? saved : 'unspecified';
+      } else {
+        action = actionForQueue(row.status, link.delivery_type);
+      }
+    }
     if (!action) continue;
-    const plan: any = upStatusForAction(action, link, row);
-    if (plan.blocked || !plan.steps.length) continue;
+    // the rules decide: a cancel only before Acknowledged, never on a tablet accepting platform
+    const plan: any = upStatusForAction(action, link, row || null, { reasonCode });
+    if (plan.blocked || plan.already || !plan.steps.length) continue;
     if (plan.steps.every((st: any) => rank(st.new_status) <= rank(link.pushed_status))) continue;
-    const r = await sendOrderAction(sb, env, link, action);
+    const r = await sendOrderAction(sb, env, link, action, reasonCode ? { reasonCode } : {});
     if (r.ok && r.sent?.length) sent++;
   }
   return { sent };

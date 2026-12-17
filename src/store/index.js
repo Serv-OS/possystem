@@ -76,7 +76,7 @@ import { printService } from '../lib/printer';
 // push router: the order goes back through the pipe it came in on; stock goes to every connected pipe.
 import { pushOrderStatus, pushStock as deliveryAppPushStock, isDeliveryAppConnected, isDeliveryAutoReceipt, setDeliveryAppBlockedHandler } from '../lib/deliveryAppPush';
 import { isDeliveryAppSource, channelCheckId, deliveryAppName, deliveryProvider } from '../../supabase/functions/_shared/deliveryApp.js';
-import { blockedSentence, collectedAction, deliveryKitchenNote, deliveryInfoLines, scheduledFireAt, receiptAtKitchenTime, isUrbanpiperOrder, TRAINING_DELIVERY_WORDS } from '../lib/urbanpiperPos.js';
+import { blockedSentence, collectedAction, deliveryKitchenNote, deliveryInfoLines, scheduledFireAt, receiptAtKitchenTime, isUrbanpiperOrder, TRAINING_DELIVERY_WORDS, receiptOrder, voidMayGoOn } from '../lib/urbanpiperPos.js';
 import { getUrbanpiperDefaultPrep } from '../lib/deliveryAppPush';
 import { buildChannelCloseFields } from '../lib/channelMoney';
 import { tillLineTaxRefs, tillLineTaxFields, tillLineCat, tillLineCats, tillLineUnitPrice } from '../lib/tillLine';
@@ -8831,7 +8831,7 @@ export const useStore = create((set, get) => ({
       // A HubRise order opened for payment is a display copy of the channel's order (its lines
       // carry hrpay uids the queue row does not have): a line void here would show one total and
       // charge another. The channel is told from the Orders screen instead.
-      if (order?._channelRef) { showToast('This is a channel order. Reject it from the Orders screen.', 'error'); return; }
+      if (order?._channelRef) { showToast('This is a delivery app order. Reject it on the Orders screen.', 'error'); return; }
       // 5.12.123: a line of a Combo voids the whole Combo, never a pick on its own (voidGroup).
       const { lines, gone, name } = voidGroup(order.items, item);
       get()._restoreDailyCounts(lines);
@@ -8890,7 +8890,7 @@ export const useStore = create((set, get) => ({
       if (!lines.length) return;
       // A HubRise order opened for payment is a channel's order: it is rejected from the
       // Orders screen (the channel is told), never voided here.
-      if (order._channelRef) { showToast('This is a channel order. Reject it from the Orders screen.', 'error'); return; }
+      if (order._channelRef) { showToast('This is a delivery app order. Reject it on the Orders screen.', 'error'); return; }
       const { orderType, customer, staff } = get();
       get()._restoreDailyCounts(lines);
       const label = orderVoidLabel({ orderType, customer, ref: order.ref });
@@ -8980,7 +8980,7 @@ export const useStore = create((set, get) => ({
       const action = o.status === 'received' ? 'reject' : 'cancel';
       const goOn = () => get().voidQueueOrder(ref, { manager, reason, _upAsked: true });
       Promise.resolve(pushOrderStatus(o, action, { locationId: getActiveLocationSync(), reason: `Voided: ${reason}` }))
-        .then((r) => { if (!blockedSentence(r)) goOn(); }, goOn);
+        .then((r) => { if (voidMayGoOn(r)) goOn(); }, goOn);   // Round 4: already finished on the app: void here too
       return null;
     }
     const lines = voidableLines(o.items);
@@ -9421,7 +9421,8 @@ export const useStore = create((set, get) => ({
       // Round 3: a scheduled UrbanPiper order reaches here at its kitchen time (the deferral above);
       // its dispatch receipt prints now, not on arrival. manual: the age gate must not stop it.
       if (!opts?.force && receiptAtKitchenTime(order) && isDeliveryAutoReceipt(order, locId)) {
-        get().printHubriseReceipt?.({ ...order, created_at: order.createdAt || null }, { manual: true });
+        // Round 4: the route order has no total: the queue copy (or the lines) gives it, so it never prints 0.00.
+        get().printHubriseReceipt?.(receiptOrder(order, (get().orderQueue || []).find((q) => q.ref === order.ref)), { manual: true });
       }
       // v5.11.52 (the quiet till): we are now COMMITTED to sending this order on this device,
       // and from here on the till speaks only when something needs attention. The "Routing"

@@ -245,7 +245,9 @@ test('BUILD.md worked example: Deliveroo order in, Ready, Collected, the sale bo
   assert.deepEqual(coll.body.sent, ['Completed']);
   const again = await call('urbanpiper-order-status', { ops_location_id: L1, ref: 'UP-7700001', action: 'collected' }, { token: DEVICE_L1 });
   assert.deepEqual(again.body.sent, []);
-  assert.equal(again.body.blocked, 'This order is already complete.');
+  assert.equal(again.body.blocked, undefined, 'already finished is not a refusal');
+  assert.equal(again.body.already, 'Completed');
+  assert.equal(again.body.note, 'This order is already complete.');
   assert.deepEqual(statusCalls(), ['Acknowledged', 'Food Ready', 'Completed']);
 
   // The book once rule: the POS books the sale under one fixed id; nothing on the server books it
@@ -500,6 +502,7 @@ test('reconcile: a lost event is processed, a failed status push is sent again, 
   assert.equal(link('UP-7700001').push_action, 'ready');
   delete upFail['PUT /external/api/v1/orders/7700001/status/'];
   upCalls.length = 0;
+  advance(3 * 60_000);                                     // retries are spaced 2 minutes
   await call('urbanpiper-reconcile', {});
   assert.deepEqual(statusCalls(), ['Acknowledged', 'Food Ready']);
   assert.equal(link('UP-7700001').push_error, null);
@@ -574,8 +577,10 @@ test('connect keeps the key server side, registers the webhooks with our secret 
   await call('urbanpiper-store-toggle', { ops_location_id: L3, action: 'resume' }, { token: 'tok-staff-3' });
   assert.equal(conn(L3).paused, null);
 
-  const pol = await call('urbanpiper-connect', { ops_location_id: L3, action: 'set_policy', platform_accepts: { deliveroo: false }, default_prep_minutes: 25 }, { token: 'tok-staff-3' });
-  assert.equal(pol.body.status.policy.platform_accepts.deliveroo, false);
+  const pol = await call('urbanpiper-connect', { ops_location_id: L3, action: 'set_policy', platform_accepts: { deliveroo: false, ubereats: true }, default_prep_minutes: 25 }, { token: 'tok-staff-3' });
+  assert.equal(pol.body.status.policy.platform_accepts.deliveroo, true, 'Deliveroo always accepts on its tablet: a false is dropped (review 4, G11)');
+  assert.equal(pol.body.status.policy.platform_accepts.ubereats, true);
+  assert.equal(conn(L3).platform_accepts.deliveroo, true);
   assert.equal(pol.body.status.policy.platform_accepts.justeat, true);
   assert.equal(pol.body.status.policy.default_prep_minutes, 25);
   const st = pol.body.status;
@@ -765,7 +770,7 @@ test('fault 8: a late relay of a finished order is never sent to the kitchen', a
   assert.equal(queueRow('UP-7700082').status, 'ready', 'our own rider left: not finished yet');
 });
 
-test('fault 9: a refused status push is not tried again; a failing one is tried 5 times at most', async () => {
+test('fault 9: a refused status push is not tried again', async () => {
   await hook(18, ue());
   upFail['PUT /external/api/v1/orders/7700003/status/'] = { status: 400, body: { status: 'error', message: 'Invalid state' } };
   const r = await call('urbanpiper-order-status', { ops_location_id: L1, ref: 'UP-7700003', action: 'accept' }, { token: STAFF });
@@ -776,15 +781,8 @@ test('fault 9: a refused status push is not tried again; a failing one is tried 
   upCalls.length = 0;
   await call('urbanpiper-reconcile', {});
   assert.equal(statusCalls().length, 0, 'a refusal is never retried');
-  // a 5xx: the POS call and 4 reconcile runs, then given up
-  const o = dd(); await hook(18, o);
-  upFail['PUT /external/api/v1/orders/7700002/status/'] = { status: 503 };
-  await fastRetries(() => call('urbanpiper-order-status', { ops_location_id: L1, ref: 'UP-7700002', action: 'accept' }, { token: STAFF }));
-  for (let i = 0; i < 6; i++) await fastRetries(() => call('urbanpiper-reconcile', {}));
-  assert.equal(link('UP-7700002').push_attempts, PUSH_MAX_ATTEMPTS);
-  assert.equal(link('UP-7700002').push_error_final, true);
   const al = await call('urbanpiper-connect', { ops_location_id: L1, action: 'device_status' }, { token: DEVICE_L1 });
-  assert.ok(al.body.alerts.some((a) => a.kind === 'order_failed' && /DoorDash did not take the change to order UP-7700002/.test(a.message)));
+  assert.ok(al.body.alerts.some((a) => a.kind === 'order_failed' && /Uber Eats did not take the change to order UP-7700003/.test(a.message)));
 });
 
 test('fault 10: a customer email is matched as itself, never as a pattern (UrbanPiper and HubRise)', async () => {
@@ -1008,15 +1006,40 @@ test('guide 3: prep minutes are one range, 1 to 180, default 15, everywhere on t
   assert.match(sql, /add constraint urbanpiper_connections_default_prep_minutes_check\s+check \(default_prep_minutes between 1 and 180\)/);
 });
 
-test('guide 12: a status push is tried 3 times in all; several stores go in one request for ServOS staff', async () => {
+test('guide 12 and review 4, E: one try per call; a failure of ours is tried 3 times in all; an UrbanPiper outage of 3 to 4 minutes is ridden out; several stores in one request', async () => {
   await hook(18, ue());
+  // E: UrbanPiper down (503) for about 4 minutes: spaced retries, never counted, then through
   upFail['PUT /external/api/v1/orders/7700003/status/'] = { status: 503 };
   const first = await call('urbanpiper-order-status', { ops_location_id: L1, ref: 'UP-7700003', action: 'accept' }, { token: STAFF });
   assert.equal(statusCallsFor('7700003').length, 1, 'one try per call: no retries inside the client');
   assert.equal(first.body.final, false);
-  for (let i = 0; i < 4; i++) await call('urbanpiper-reconcile', {});
-  assert.equal(statusCallsFor('7700003').length, 3, '3 in all');
-  assert.equal(link('UP-7700003').push_error_final, true);
+  advance(60_000);
+  await call('urbanpiper-reconcile', {});
+  assert.equal(statusCallsFor('7700003').length, 1, 'spaced: not again within 2 minutes');
+  advance(90_000);
+  await call('urbanpiper-reconcile', {});
+  assert.equal(statusCallsFor('7700003').length, 2);
+  upFail['PUT /external/api/v1/orders/7700003/status/'] = { status: 429 };
+  advance(130_000);
+  await call('urbanpiper-reconcile', {});
+  assert.equal(statusCallsFor('7700003').length, 3);
+  assert.equal(link('UP-7700003').push_attempts, 0, '429 and 5xx are not counted');
+  assert.equal(link('UP-7700003').push_error_final, false);
+  delete upFail['PUT /external/api/v1/orders/7700003/status/'];     // back after about 4 minutes
+  advance(130_000);
+  await call('urbanpiper-reconcile', {});
+  assert.equal(link('UP-7700003').pushed_status, 'Acknowledged', 'the order got through');
+  assert.equal(link('UP-7700003').push_error, null);
+  // a failure of ours (no key on the server): 3 in all, then given up
+  const dd2 = dd(); await hook(18, dd2);
+  const key = ENV.URBANPIPER_API_KEY;
+  delete ENV.URBANPIPER_API_KEY;
+  try {
+    await call('urbanpiper-order-status', { ops_location_id: L1, ref: 'UP-7700002', action: 'accept' }, { token: STAFF });
+    for (let i = 0; i < 4; i++) { advance(130_000); await call('urbanpiper-reconcile', {}); }
+  } finally { ENV.URBANPIPER_API_KEY = key; }
+  assert.equal(link('UP-7700002').push_attempts, PUSH_MAX_ATTEMPTS);
+  assert.equal(link('UP-7700002').push_error_final, true);
   // save_stores
   const L4 = '44444444-4444-4444-8444-444444444444', L5 = '55555555-5555-4555-8555-555555555555';
   for (const [id, ref] of [[L4, 'loc-0004'], [L5, 'loc-0005']]) {
@@ -1114,4 +1137,55 @@ test('customer.rider is always { state, name, phone, at }: the only writer is th
     const writes = src.match(/customer: \{[^}]*\brider\b[^}]*\}/g) || [];
     for (const w of writes) assert.match(w, /\brider \}/, `${f}: customer.rider is the whole rider object: ${w}`);
   }
+});
+
+// ── 13. review 4 (17 Dec 2026) ───────────────────────────────────────────────
+
+test('review 4, G11: a saved Deliveroo "accept in ServOS" is never honoured: its orders arrive accepted', async () => {
+  conn(L1).platform_accepts = { deliveroo: false, justeat: false };   // saved before round 4
+  await hook(18, fixture('hand_deliveroo_worked_example.json'));
+  assert.equal(queueRow('UP-7700001').status, 'prep');
+  assert.equal(link('UP-7700001').platform_accepted, true);
+  const st = (await call('urbanpiper-connect', { ops_location_id: L1, action: 'status' }, { token: STAFF })).body.status;
+  assert.equal(st.policy.platform_accepts.deliveroo, true);
+  assert.equal(st.policy.platform_accepts.justeat, true);
+});
+
+test('review 4, B: an order already finished at UrbanPiper answers already, not blocked, so the POS void goes on', async () => {
+  await hook(18, ue());
+  await hook(60008, { order_id: 7700003, new_state: 'Cancelled', from_aggregator: true, timestamp_unix: 9 });
+  const r = await call('urbanpiper-order-status', { ops_location_id: L1, ref: 'UP-7700003', action: 'cancel' }, { token: DEVICE_L1 });
+  assert.equal(r.status, 200);
+  assert.deepEqual([r.body.ok, r.body.blocked, r.body.already, r.body.note], [true, undefined, 'Cancelled', 'This order is already cancelled.']);
+  // a real refusal stays blocked
+  await hook(18, fixture('hand_deliveroo_worked_example.json'));
+  const d = await call('urbanpiper-order-status', { ops_location_id: L1, ref: 'UP-7700001', action: 'reject' }, { token: DEVICE_L1 });
+  assert.equal(d.body.blocked, 'Deliveroo does not take cancellations from the POS. Cancel the order on the Deliveroo tablet.');
+});
+
+test('review 4, writer 4: a POS cancel or reject whose call was lost is sent by the reconcile run, never a platform cancel', async () => {
+  const sb = (await import('./upEdgeMockDb.js')).createClient();
+  // a POS cancel with a saved reason (row cancelled, the platform never told)
+  seedLink('UP-9600001'); seedRow('UP-9600001', 'received');
+  await sb.from('order_queue').update({ status: 'cancelled', customer: { provider: 'urbanpiper', channel: 'Uber Eats', cancelReasonCode: 'store_busy' } }).eq('location_id', L1).eq('ref', 'UP-9600001');
+  // a POS reject (the POS removes the row): sent as unspecified
+  seedLink('UP-9600002');
+  // a platform cancel: the link says Cancelled, never sent back
+  seedLink('UP-9600003', { up_state: 'Cancelled' }); seedRow('UP-9600003', 'cancelled');
+  // an accepted order cancelled on the POS: the rule says cancel it with the app, so nothing is sent
+  seedLink('UP-9600004', { pushed_status: 'Acknowledged' }); seedRow('UP-9600004', 'cancelled');
+  // a tablet platform: never
+  seedLink('UP-9600005', { channel: 'deliveroo', channel_name: 'Deliveroo', platform_accepted: true }); seedRow('UP-9600005', 'cancelled');
+  await call('urbanpiper-reconcile', {});
+  assert.deepEqual(statusCallsFor('9600001'), [], 'inside the grace from the POS change');
+  advance(2 * 60_000);
+  await call('urbanpiper-reconcile', {});
+  const body = (id) => upCalls.filter((c) => c.path === `/external/api/v1/orders/${id}/status/`).map((c) => c.body);
+  assert.deepEqual(body('9600001'), [{ new_status: 'Cancelled', reason_code: 'store_busy' }]);
+  assert.deepEqual(body('9600002'), [{ new_status: 'Cancelled', reason_code: 'unspecified' }]);
+  for (const id of ['9600003', '9600004', '9600005']) assert.deepEqual(body(id), [], id);
+  upCalls.length = 0;
+  advance(3 * 60_000);
+  await call('urbanpiper-reconcile', {});
+  assert.equal(upCalls.filter((c) => /\/orders\/96\d+\/status\//.test(c.path)).length, 0, 'never twice');
 });

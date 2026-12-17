@@ -16,7 +16,7 @@ import { isSessionClosed } from '../sync/sessionClosure';
 import { decideOnDelete } from './bookings/standSessionSync.js';
 import { playOrderChime } from './orderChime';
 import { receiveKioskAlertRow, kioskAlertsRealtimeStarted, kioskAlertsRealtimeStopped, restoreKioskAlerts } from './kioskStaffAlerts';
-import { isDeliveryAutoReceipt, startDeviceStatusWatch } from './deliveryAppPush';
+import { isDeliveryAutoReceipt, startDeviceStatusWatch, isUrbanpiperConnected } from './deliveryAppPush';
 import { isDeliveryAppSource, DELIVERY_APP_SOURCES, channelCheckId } from '../../supabase/functions/_shared/deliveryApp.js';
 import { bookOnArrival, routeOnServerAccept, bookOnServerCollected, isReplacedCancel, isPlatformAccepted, routeOnArrival, receiptAtKitchenTime, bookOnCatchUp, CATCH_UP_BOOK_HOURS, BOOKABLE_STATUSES } from './urbanpiperPos.js';
 import { channelCancelAlert } from './ezcaterCatering';
@@ -1031,9 +1031,12 @@ export function stopRealtime() {
 // twice). Runs soon after realtime starts, then every 10 minutes (startRealtime). Quiet on any failure.
 const CATCH_UP_BOOK_GAP_MS = 10 * 60_000;
 let _lastCatchUpBook = 0;
-export async function bookMissedDeliverySales(store, locationId, { now = Date.now(), master = isMasterTillHere } = {}) {
+const CATCH_UP_BOOK_MIN_GAP_MS = 2 * 60_000;
+export async function bookMissedDeliverySales(store, locationId, { now = Date.now(), master = isMasterTillHere, connected = isUrbanpiperConnected } = {}) {
   if (!supabase || !locationId || !master(locationId)) return 0;
-  if (now - _lastCatchUpBook < CATCH_UP_BOOK_GAP_MS - 5_000) return 0;
+  if (!connected(locationId)) return 0;   // Round 4: only a venue connected to UrbanPiper
+  // Round 4: a floor, not the period: the 15 s run and the 10 minute timer both go (585 s apart).
+  if (now - _lastCatchUpBook < CATCH_UP_BOOK_MIN_GAP_MS) return 0;
   _lastCatchUpBook = now;
   try {
     const since = new Date(now - CATCH_UP_BOOK_HOURS * 3_600_000).toISOString();

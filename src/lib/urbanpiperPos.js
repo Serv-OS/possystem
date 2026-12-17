@@ -343,3 +343,23 @@ export const TRAINING_DELIVERY_WORDS = 'Training mode: use a live POS for real d
 
 /** The grey line on an edited order's old card when the new order is not known yet. */
 export const CHANGED_ON_APP_WORDS = 'This order was changed on the app';
+
+// ── Round 4 ──────────────────────────────────────────────────────────────────
+
+const lineTotal = (it) => (Number(it?.qty) || 1) * ((Number(it?.price) || 0) + (Array.isArray(it?.mods) ? it.mods : []).reduce((t, m) => t + (Number(m?.price) || 0) * (Number(m?.qty) || 1), 0));
+
+/**
+ * The order a dispatch receipt prints from. The route order (queueRowToRouteOrder) carries no
+ * total, so the queue copy of the same order wins when there is one; else the total is the lines
+ * with their paid options (what the delivery app charged for the food).
+ */
+export function receiptOrder(order, queueOrder) {
+  const base = queueOrder && order && queueOrder.ref === order.ref ? { ...order, ...queueOrder } : { ...(order || {}) };
+  if (!(Number(base.total) > 0)) base.total = Math.round((base.items || []).reduce((t, it) => t + lineTotal(it), 0) * 100) / 100;
+  return base;
+}
+
+/** After a cancel answer: void here unless the app refused it. "Already finished" (already) goes on. */
+export function voidMayGoOn(answer) {
+  return !blockedSentence(answer) || !!answer?.already;
+}

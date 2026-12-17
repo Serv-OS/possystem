@@ -332,9 +332,11 @@ export default function OrdersHub() {
         // the future is HELD, not live: shown violet with when it fires, and
         // left out of the live count. Online pre-orders are written as 'prep'
         // so this is derived, not read off the status.
-        held: !!(o.sentAt && Number(o.sentAt) > Date.now()),
-        dayKey: dayKeyOf(o.customer?.collection_at || o.sentAt || o.createdAt, hubTz),
-        firesLabel: (o.sentAt && Number(o.sentAt) > Date.now()) ? collectionLabel(Number(o.sentAt), hubTz) : null,
+        // Round 4: a delivery app order that still needs Accept is never held and sits on the day it
+        // came in (an order for tomorrow still needs Accept tonight).
+        held: !needsDeliveryDecision(o) && !!(o.sentAt && Number(o.sentAt) > Date.now()),
+        dayKey: needsDeliveryDecision(o) ? dayKeyOf(o.createdAt, hubTz) : dayKeyOf(o.customer?.collection_at || o.sentAt || o.createdAt, hubTz),
+        firesLabel: !needsDeliveryDecision(o) && (o.sentAt && Number(o.sentAt) > Date.now()) ? collectionLabel(Number(o.sentAt), hubTz) : null,
         whenLabel: orderCollectionLabel(o, hubTz),
         source: o.source || 'pos',
         paid: !!o.paid,

@@ -187,6 +187,10 @@ export function alcoholSentence(alcoholItems, alcoholIds) {
 /** A stock error [{ ref, platform, platform_name, message, at }] as one sentence. */
 export function stockErrorSentence(e) {
   if (typeof e === 'string') return e.trim();
+  // Round 4: the server now sends the whole sentence, naming the app and the item. Never prefix it again.
+  const said = String(e?.message || '').trim();
+  const appName = String(e?.platform_name || (e?.platform ? platformName(e.platform) : '')).trim();
+  if (said && appName && said.toLowerCase().startsWith(appName.toLowerCase())) return said;
   const app = String(e?.platform_name || (e?.platform ? platformName(e.platform) : '')).trim();
   const msg = String(e?.message || '').trim() || 'not changed';
   const what = e?.name ? String(e.name) : (e?.ref ? `item ${e.ref}` : 'an item');
