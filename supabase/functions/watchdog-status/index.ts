@@ -15,6 +15,8 @@
 //
 //   POST { windows: {...} }  with header  x-watchdog-token: <WATCHDOG_TOKEN>
 //   → { ok: true, cardStranded: [{venue,count}], ticketsLost: [...], printStuck: [...], ordersOpen: [...] }
+//   5.12.320 adds xeroBehind: [{venue,count}] (sites with 2 or more recent days that did not reach Xero)
+//   and xeroLimit (null, or one line saying the places for connected companies are nearly gone).
 //   v5.11.94 adds otpNotReady: [{venue,count,detail}] (venues whose loyalty code texts are
 //   refused; detail is the state, never a name or a provider message), otpAuditStale and
 //   otpAuditIncomplete (null, or one line saying the nightly check did not run or did not finish).
@@ -31,6 +33,7 @@
 // own key was missing.
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { sitesBehind, organisationsConnected, connectionLimit, connectionLimitWarning } from '../_shared/xeroWatch.js';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -159,6 +162,21 @@ Deno.serve(async (req) => {
       return [...counts.entries()].map(([venue, count]) => ({ venue, count }));
     };
 
+    // 5.12.320 Xero. A failed read is never a 503 and never an alert: it is logged, nothing is claimed.
+    const [xeroDaysRes, xeroOnRes, xeroOrgsRes] = await Promise.all([
+      realVenues(admin.from('xero_sync_log').select('location_id, ref_date, status')).eq('kind', 'daily_sales').neq('status', 'ok')
+        .gte('ref_date', ago(7 * 1440).slice(0, 10)).limit(1000),
+      admin.from('xero_config').select('location_id').eq('auto_daily', true).limit(1000),
+      admin.from('xero_connections').select('tenant_id').limit(1000),
+    ]);
+    const xeroFault = xeroDaysRes.error || xeroOnRes.error || xeroOrgsRes.error;
+    if (xeroFault) console.warn('[watchdog-status] the Xero checks could not be read:', xeroFault.message);
+    const xeroOn = new Set(((xeroOnRes.data ?? []) as Row[]).map((r) => String(r.location_id)));
+    const xeroBehind = xeroFault ? [] : sitesBehind(xeroDaysRes.data ?? []).filter((s) => xeroOn.has(s.locationId))
+      .map((s) => ({ venue: names.get(s.locationId) ?? 'an unnamed venue', count: s.days }));
+    const xeroLimit = xeroFault ? null : connectionLimitWarning(
+      organisationsConnected(((xeroOrgsRes.data ?? []) as Array<{ tenant_id: string }>).map((r) => r.tenant_id)), connectionLimit(Deno.env.get('XERO_CONNECTION_LIMIT')));
+
     // v5.11.94 loyalty code texts (migration 20261022b). Venues whose sign in code texts are
     // refused (their own text service is not ready), and whether the nightly check (04:10 UTC)
     // ran and finished. These are read from two service role only tables. Unlike the counts
@@ -215,6 +233,8 @@ Deno.serve(async (req) => {
       otpNotReady: [...otpByVenue.values()].map((v) => ({ venue: v.venue, count: v.count, detail: [...v.states].join(', ') })),
       boardsDark: byVenue(darkRows),
       boardWatchError,
+      xeroBehind,
+      xeroLimit,
       otpAuditStale,
       otpAuditIncomplete,
     });

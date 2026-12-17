@@ -167,6 +167,19 @@ export const SIGNALS = Object.freeze({
     title: 'The menu board check is not working',
     fix: 'Usually a column or table name changed under menu_board_screens or closed_checks. Read the detail, fix watchdog-status, deploy it.',
   },
+  xero_behind: {
+    // A site stopped sending on 11 Dec 2026 and the customer found it on the 17th.
+    severity: WARN,
+    say: (f) => `${f.count} recent days of sales at ${f.venue} have not reached Xero.`,
+    title: 'Sales are not reaching Xero',
+    fix: 'Back Office, Xero, at that site. A red box means they need to press Reconnect Xero. Then Postings, and Push on each day that was not sent.',
+  },
+  xero_limit: {
+    severity: WARN,
+    say: (f) => `${f.detail || 'The places for companies connected to Xero are nearly gone'}.`,
+    title: 'Xero connections are running out',
+    fix: 'developer.xero.com, My Apps, ServOS, Manage Plan. A new plan can start from the next month, so do it early. Then set the Supabase secret XERO_CONNECTION_LIMIT to the new number.',
+  },
 });
 
 /** Plain words for a venue's code text service state (otpServiceRules.js venueWords, short). */
@@ -213,7 +226,7 @@ export const WINDOWS = Object.freeze({
 });
 
 /** Signals that are about the system as a whole, not about one venue's count. */
-const ALWAYS = Object.freeze({ db_unreachable: true, watchdog_broken: true, otp_audit_stale: true, otp_audit_incomplete: true, board_watch_broken: true });
+const ALWAYS = Object.freeze({ db_unreachable: true, watchdog_broken: true, otp_audit_stale: true, otp_audit_incomplete: true, board_watch_broken: true, xero_limit: true });
 
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 
@@ -284,6 +297,8 @@ export function evaluate(measured = {}) {
   if (measured.otpAuditStale) add('otp_audit_stale', null, 1, String(measured.otpAuditStale));
   if (measured.otpAuditIncomplete) add('otp_audit_incomplete', null, 1, String(measured.otpAuditIncomplete));
   for (const r of measured.boardsDark || []) add('board_dark', r.venue, r.count);
+  for (const r of measured.xeroBehind || []) add('xero_behind', r.venue, r.count);
+  if (measured.xeroLimit) add('xero_limit', null, 1, String(measured.xeroLimit));
   if (measured.boardWatchError) add('board_watch_broken', null, 1, String(measured.boardWatchError));
   return out;
 }

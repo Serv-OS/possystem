@@ -1,5 +1,14 @@
 export const CHANGELOG = [
   {
+    v: '5.12.320',
+    date: '17 Dec 2026',
+    items: [
+      'Xero: a site no longer loses its sign in when the hourly job is stopped part way. The sales for the day are sent first, each site has its own time in the hour, and a stopped run is tried again a few minutes later.',
+      'Xero: a sign in that is not finished no longer uses up one of the places for connected companies, and left overs are tidied once a day.',
+      'ServOS is warned before the Xero places run out, and when two days of sales at a site have not reached Xero.',
+    ],
+  },
+  {
     v: '5.12.319',
     date: '17 Dec 2026',
     items: [

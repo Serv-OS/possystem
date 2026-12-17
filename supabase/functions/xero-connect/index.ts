@@ -7,6 +7,8 @@
 //     disconnect   { locationId }            -> revoke at Xero + delete the stored connection
 //     organisations    { locationId }           -> the organisations this site's sign in can see
 //     set_organisation { locationId, tenantId } -> post this site to another of them (7 Oct 2026)
+//     tidy             {}                       -> the daily job only (the service key): takes off
+//                         connections to organisations no site uses, and says how many are used
 //   GET ?code&state  -> Xero's redirect target; verifies state, exchanges the code, reads
 //                       the authorised organisation, stores tokens, redirects back to the BO.
 //
@@ -39,8 +41,9 @@
 // older xero-sales, that sentence is false: the hourly job does not read the note, and posts.
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { authorizeUrl, exchangeCode, getConnections, getValidAccessToken, signState, verifyState, XERO_SCOPES, XERO_PAYROLL_SCOPES } from '../_shared/xero.ts';
+import { appConnectionsToken, authorizeUrl, exchangeCode, getConnections, getValidAccessToken, removeConnection, signState, verifyState, XERO_SCOPES, XERO_PAYROLL_SCOPES } from '../_shared/xero.ts';
 import { organisationForSignIn, signInGrantFresh, shouldAskWhichOrganisation, autoPostHeld, signInHolds, organisationChoices, mappingForNewOrganisation, autoDailyAfterOrganisationChange, allowedOrganisations, previousOrganisation } from '../_shared/xeroOrg.js';
+import { madeByThisSignIn, unusedConnections, organisationsConnected, connectionLimit } from '../_shared/xeroWatch.js';
 import { secondStepRefusal } from '../_shared/second-step.ts';
 import { xeroUserIdFromToken, xeroAuthEventIdFromToken, isSignInRefused } from '../_shared/xeroTokens.js';
 
@@ -171,6 +174,41 @@ async function resetForNewOrganisation(locationId: string, prev: Org, next: Org,
   return { hadSetup: !!cfg, autoTurnedOff: !!cfg?.auto_daily && !autoAfter, postMode: cfg?.post_mode === 'sales_invoice' ? 'sales_invoice' : 'bank_tx' };
 }
 
+// 17 Dec 2026: Xero allows a set number of connected organisations. A sign in that ended with
+// nothing stored for the site must not leave its new connection behind, using up a place.
+// Every organisation any site uses; null when it could not be read (then nothing is removed).
+async function usedOrganisations(): Promise<string[] | null> {
+  const { data, error } = await sb.from('xero_connections').select('tenant_id').limit(1000);
+  if (error || !Array.isArray(data) || data.length >= 1000) return null;
+  return data.map((r: any) => r.tenant_id).filter(Boolean);
+}
+async function leaveNothingBehind(accessToken: string, conns: any[] | null) {
+  try {
+    const list = conns || await getConnections(accessToken);
+    for (const c of madeByThisSignIn(list, { authEventId: xeroAuthEventIdFromToken(accessToken), usedTenantIds: await usedOrganisations() })) {
+      await removeConnection(accessToken, c.id);
+      console.warn(`[xero-connect] took off a connection this sign in made and no site uses: ${c.tenantId}`);
+    }
+  } catch (e) { console.warn('[xero-connect] could not take off an unused connection', (e as Error)?.message || e); }
+}
+
+// The daily tidy, for what a sign in could not clean up itself (the window closed at Xero, say).
+async function tidyConnections() {
+  const token = await appConnectionsToken(CLIENT_ID, CLIENT_SECRET);
+  const conns = await getConnections(token);
+  const { remove, tooMany } = unusedConnections(conns, await usedOrganisations());
+  let removed = 0;
+  for (const c of remove) {
+    try { await removeConnection(token, c.id); removed++; console.warn(`[xero-connect] tidy took off a connection no site uses: ${c.tenantId}`); }
+    catch (e) { console.warn('[xero-connect] tidy', (e as Error)?.message || e); }
+  }
+  const gone = new Set(removed === remove.length ? remove.map((c: any) => c.id) : []);
+  const used = organisationsConnected(conns.filter((c: any) => !gone.has(c.id)).map((c: any) => c.tenantId));
+  const limit = connectionLimit(Deno.env.get('XERO_CONNECTION_LIMIT'));
+  console.log(`[xero-connect] tidy: ${used} of ${limit} organisations connected, ${removed} removed${tooMany ? `, ${tooMany} unused left for a person to look at` : ''}`);
+  return { ok: true, used, limit, removed, tooMany };
+}
+
 function redirect(url: string): Response {
   return new Response(null, { status: 302, headers: { ...cors, Location: url } });
 }
@@ -194,9 +232,17 @@ Deno.serve(async (req) => {
     if (err) return redirect(withParam(ret, 'xero', payload?.pr ? 'payroll_refused' : 'error'));
     if (!code || !payload || !payload.loc) return redirect(withParam(ret, 'xero', 'invalid'));
     // Freshness: state must be < 10 minutes old.
-    if (!payload.ts || (Date.now() - Number(payload.ts)) > 10 * 60 * 1000) return redirect(withParam(ret, 'xero', 'expired'));
+    if (!payload.ts || (Date.now() - Number(payload.ts)) > 10 * 60 * 1000) {
+      // Xero has connected the organisation by now, so the place it took is given back.
+      try { await leaveNothingBehind((await exchangeCode(CLIENT_ID, CLIENT_SECRET, REDIRECT_URI, code)).access_token, null); }
+      catch (e) { console.warn('[xero-connect] late sign in', (e as Error)?.message || e); }
+      return redirect(withParam(ret, 'xero', 'expired'));
+    }
+    let signedIn: string | null = null;
+    let listed: any[] | null = null;
     try {
       const t = await exchangeCode(CLIENT_ID, CLIENT_SECRET, REDIRECT_URI, code);
+      signedIn = t.access_token;
       const tokenSet = {
         access_token: t.access_token,
         refresh_token: t.refresh_token,
@@ -230,6 +276,7 @@ Deno.serve(async (req) => {
         } catch (e) { console.error('[xero-connect] the new token set did not reach the sites sharing this sign in:', (e as Error)?.message || e); }
       }
       const conns = await getConnections(t.access_token);
+      listed = conns;
       // 2. This site. What its Xero setup was made for: the connection row, else the last
       //    organisation record, else the organisation the cached setup itself names.
       const { data: existing, error: exErr } = await sb.from('xero_connections').select('tenant_id,tenant_name').eq('location_id', payload.loc).maybeSingle();
@@ -257,6 +304,7 @@ Deno.serve(async (req) => {
       // Xero, or the login lost it), the rule is the same and nothing changes, but "use the
       // login that connected this site" is the login they just used. So it gets its own code,
       // and the screen says what happened instead.
+      if (picked.otherLogin) await leaveNothingBehind(t.access_token, conns);
       if (picked.otherLogin && sameLogin) return redirect(withParam(ret, 'xero', 'org_gone'));
       if (picked.otherLogin) return redirect(withParam(ret, 'xero', 'other_login'));
       const org = picked.org;
@@ -298,6 +346,7 @@ Deno.serve(async (req) => {
       return redirect(withParam(ret, 'xero', 'connected'));
     } catch (e) {
       console.error('[xero-connect] callback', (e as Error)?.message || e);
+      if (signedIn) await leaveNothingBehind(signedIn, listed);
       return redirect(withParam(ret, 'xero', 'error'));
     }
   }
@@ -307,6 +356,12 @@ Deno.serve(async (req) => {
   let body: any = {};
   try { body = await req.json(); } catch { /* ignore */ }
   const action = body.action;
+  if (action === 'tidy') {
+    if ((req.headers.get('Authorization') || '').replace('Bearer ', '').trim() !== SERVICE_ROLE || !SERVICE_ROLE) return json({ error: 'Unauthorized' }, 401);
+    if (!CLIENT_ID || !CLIENT_SECRET) return json({ error: 'Xero is not configured yet.' }, 400);
+    try { return json(await tidyConnections()); }
+    catch (e) { console.error('[xero-connect] tidy failed', (e as Error)?.message || e); return json({ error: 'The Xero connections could not be read.' }, 500); }
+  }
   const locationId = body.locationId;
   if (!locationId) return json({ error: 'locationId required' }, 400);
 
