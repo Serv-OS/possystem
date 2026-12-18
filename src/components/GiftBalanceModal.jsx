@@ -12,15 +12,15 @@ import { giftCodeFromScan, giftBoxValue } from '../lib/scanText';
 import { useScanBurst } from '../lib/useScanBurst';
 import { ymdText } from '../lib/aamva';
 import { isUsVenue } from '../lib/foodLaw';
-import { venueToday } from '../lib/venueDates';
 
 export default function GiftBalanceModal({ initialCode = '', location = null, onClose }) {
   const [code, setCode] = useState(() => giftBoxValue(initialCode));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [card, setCard] = useState(null);
+  const [checkedAt, setCheckedAt] = useState(0);   // when the card was read: its expiry is judged then
   const inputRef = useRef(null);
-  const fmt = (m) => moneyMinor(m, location?.currency);
+  const fmt = (m) => moneyMinor(m, card?.currency || location?.currency);
 
   const check = async (raw) => {
     if (busy) return;
@@ -30,8 +30,11 @@ export default function GiftBalanceModal({ initialCode = '', location = null, on
     const token = await ensureAuthToken().catch(() => null);
     const r = await checkGiftBalanceAtTill({ code: read, locationId: location?.id || getActiveLocationSync() }, { functionsUrl: giftFunctionsUrl(), token });
     setBusy(false);
-    if (!r.ok) { setError(r.status === 404 ? 'No gift card has that code.' : r.error || 'Could not check the card'); return; }
-    setCard(r);
+    // The code stays selected, so the next card scanned or typed replaces it (never joins onto it).
+    setTimeout(() => inputRef.current?.select(), 0);
+    // A 404 is also "gift cards are not set up for this company": that reason is shown as it is.
+    if (!r.ok) { setError(/card not found/i.test(r.error || '') ? 'No gift card has that code.' : r.error || 'Could not check the card'); return; }
+    setCheckedAt(Date.now()); setCard(r);
   };
 
   // A card scanned with the window open: the box gets it, or this hears it if the box lost the cursor.
@@ -43,10 +46,11 @@ export default function GiftBalanceModal({ initialCode = '', location = null, on
     return () => clearTimeout(t);
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps
 
-  const words = card ? giftBalanceWords(card, fmt, venueToday(), (ymd) => ymdText(ymd, isUsVenue())) : null;
+  const words = card ? giftBalanceWords(card, fmt, checkedAt, (ymd) => ymdText(ymd, isUsVenue())) : null;
 
+  // Drawn over every other POS window (they share z-index 200), never hidden behind one.
   return (
-    <div className="modal-back" data-testid="gift-balance-modal">
+    <div className="modal-back" data-testid="gift-balance-modal" style={{ zIndex: 600 }}>
       <div className="modal-box" style={{ maxWidth: 400 }}>
         <div style={{ fontSize: 16, fontWeight: 600, marginBottom: 12, color: 'var(--t1)' }}>Gift card balance</div>
 

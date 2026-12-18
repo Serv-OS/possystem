@@ -352,7 +352,7 @@ export default function App() {
   // layer as ?mode=pos but with a portrait, single-column UI. Phase 1A: walk-in
   // only, cash + REST card.
   // Kiosk card problems stay on screen until staff tap OK (components/KioskStaffAlert.jsx).
-  if (deviceMode === 'mpos') return <><SyncBridge onSyncPulse={handleSyncPulse}/><MposDeviceProfileSync pairedDevice={pairedDevice}/><MPOSSurface /><KioskStaffAlert /><DeviceLinkBanner /></>;
+  if (deviceMode === 'mpos') return <><SyncBridge onSyncPulse={handleSyncPulse}/><MposDeviceProfileSync pairedDevice={pairedDevice}/><MPOSSurface /><GiftBalanceHost /><KioskStaffAlert /><DeviceLinkBanner /></>;
 
   // Time Clock — dedicated second-tablet surface for staff to clock in/out + breaks.
   // Pairs to a location like a POS; punches write server-side via workforce-clock.
@@ -1233,8 +1233,13 @@ function CardUserSwitch() {
     }
     if (!r.ok) {
       // 5.12.321: a gift card scanned on the order screen: say where it is used.
-      // Its balance opens (read only); the window says how to pay with it.
-      if (giftCodeFromScan(raw)) useStore.getState().openGiftBalance?.(raw);
+      // Its balance opens (read only); the window says how to pay with it. Not while another
+      // window is open (a payment, a split, a gift card box): there it would open behind it and
+      // pop up after the sale, so the old hint shows instead.
+      if (giftCodeFromScan(raw)) {
+        if (typeof document !== 'undefined' && document.querySelector('.modal-back')) showToast?.('That is a gift card. To pay with it, press Gift card on the payment screen.', 'info');
+        else useStore.getState().openGiftBalance?.(raw);
+      }
       return;                                       // genuinely unknown card → ignore quietly
     }
     if (staff && String(r.staff.id) === String(staff.id)) return;   // already this operator

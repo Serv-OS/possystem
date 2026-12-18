@@ -10,7 +10,7 @@
 // A table shows in every email app with nothing to load. Used by gift-fulfill and gift-resend.
 //
 // PURE: no imports. The functions make the squares with the qrcode package's create() and pass
-// them in. Tests: src/lib/giftEmailQr.test.js.
+// them in. Tests: src/lib/giftBalanceAndEmailQr.test.js.
 
 /**
  * The QR code as email safe HTML, or '' when there is nothing to draw.
@@ -26,7 +26,7 @@ export function qrTableHtml(modules, cell = 4) {
   const px = side * cell;
   // Squares of the same colour next to each other are one cell, and each row is its own small
   // table, so the email stays small (Gmail cuts off an email over about 100 KB).
-  const run = (on, k) => `<td width="${k * cell}" height="${cell}" bgcolor="${on ? '#000000' : '#ffffff'}" style="padding:0;font-size:0;line-height:0;"></td>`;
+  const run = (on, k) => `<td width="${k * cell}" height="${cell}" bgcolor="${on ? '#000000' : '#ffffff'}" style="padding:0;font-size:0;line-height:0;mso-line-height-rule:exactly;"></td>`;
   const rows = [];
   for (let y = -quiet; y < n + quiet; y++) {
     let r = '';

@@ -71,18 +71,22 @@ test('both gift card emails carry the QR code', () => {
 
 const card = { ok: true, status: 'active', balance: 1250, initial_amount: 2500, code_last4: 'NPQR', expires_at: '2027-12-31T00:00:00Z' };
 const fmt = (m) => `$${(m / 100).toFixed(2)}`;
+const NOW = Date.parse('2026-12-18T12:00:00Z');
 
 test('the balance words staff read out', () => {
-  const w = giftBalanceWords(card, fmt, '2026-12-18');
+  const w = giftBalanceWords(card, fmt, NOW);
   assert.equal(w.amount, '$12.50');
   assert.equal(w.usable, true);
   assert.deepEqual(w.lines, ['Card ending NPQR', 'Use by 2027-12-31', 'Loaded with $25.00 at first']);
-  assert.match(giftBalanceWords({ ...card, status: 'voided' }, fmt, '2026-12-18').lines.join(' '), /voided/);
-  assert.equal(giftBalanceWords({ ...card, status: 'voided' }, fmt, '2026-12-18').usable, false);
-  assert.match(giftBalanceWords({ ...card, expires_at: '2026-01-01' }, fmt, '2026-12-18').lines.join(' '), /expired/);
-  assert.match(giftBalanceWords({ ...card, balance: 0, status: 'redeemed' }, fmt, '2026-12-18').lines.join(' '), /Nothing left/);
-  assert.match(giftBalanceWords({ ...card, status: 'blank', balance: 0 }, fmt, '2026-12-18').lines.join(' '), /not been loaded/);
-  assert.equal(giftBalanceWords({ ...card, balance: -5 }, fmt, '2026-12-18').amount, '$0.00');
+  assert.match(giftBalanceWords({ ...card, status: 'voided' }, fmt, NOW).lines.join(' '), /voided/);
+  assert.equal(giftBalanceWords({ ...card, status: 'voided' }, fmt, NOW).usable, false);
+  assert.match(giftBalanceWords({ ...card, expires_at: '2026-01-01' }, fmt, NOW).lines.join(' '), /expired/);
+  // The exact moment, not the date: a card that ran out an hour ago is expired, one with an hour left is not.
+  assert.equal(giftBalanceWords({ ...card, expires_at: '2026-12-18T11:00:00Z' }, fmt, NOW).usable, false);
+  assert.equal(giftBalanceWords({ ...card, expires_at: '2026-12-18T13:00:00Z' }, fmt, NOW).usable, true);
+  assert.match(giftBalanceWords({ ...card, balance: 0, status: 'redeemed' }, fmt, NOW).lines.join(' '), /Nothing left/);
+  assert.match(giftBalanceWords({ ...card, status: 'blank', balance: 0 }, fmt, NOW).lines.join(' '), /not been loaded/);
+  assert.equal(giftBalanceWords({ ...card, balance: -5 }, fmt, NOW).amount, '$0.00');
 });
 
 test('the balance check only reads: gift-lookup with the 16 characters', async () => {
@@ -92,7 +96,7 @@ test('the balance check only reads: gift-lookup with the 16 characters', async (
   assert.equal(r.ok, true);
   assert.equal(r.balance, 1250);
   assert.equal(r.status, 'active', 'the card status, not the web reply number (found in the browser test)');
-  assert.equal(giftBalanceWords(r, fmt, '2026-12-18').usable, true);
+  assert.equal(giftBalanceWords(r, fmt, NOW).usable, true);
   assert.equal(call.url, 'https://x/functions/v1/gift-lookup');
   assert.deepEqual(call.body, { code: 'ABCDEFGHJKLMNPQR', location_id: 'loc-1' });
   assert.equal(call.auth, 'Bearer t');
@@ -112,4 +116,17 @@ test('the balance check is on the POS: the Gift card window, a scan, and the sca
   const app = read('src/App.jsx');
   assert.match(app, /<GiftBalanceHost \/>/, 'drawn over every POS screen');
   assert.match(read('src/store/index.js'), /openGiftBalance: \(code = ''\) =>/);
+});
+
+test('review fixes: never behind another window, a second scan replaces, the real reason, every way in', () => {
+  const app = read('src/App.jsx');
+  assert.match(app, /document\.querySelector\('\.modal-back'\)\) showToast\?\.\('That is a gift card/, 'a scan with a payment or box open does not open a hidden balance');
+  assert.match(app, /<MPOSSurface \/><GiftBalanceHost \/>/, 'MPOS draws the balance window');
+  const modal = read('src/components/GiftBalanceModal.jsx');
+  assert.match(modal, /zIndex: 600/, 'drawn over every other window');
+  assert.match(modal, /inputRef\.current\?\.select\(\)/, 'the next card replaces the old code');
+  assert.match(modal, /\/card not found\/i\.test\(r\.error/, 'a company without gift cards is told so');
+  assert.match(read('src/surfaces/POSSurface.jsx'), /data-testid="drawer-gift-balance"[\s\S]{0,120}openGiftBalance\(''\)/, 'the POS cash menu, for when the Gift button is hidden');
+  assert.match(read('src/surfaces/mpos/MHome.jsx'), /data-testid="mpos-gift-balance"[\s\S]{0,80}openGiftBalance\(''\)/, 'MPOS home');
+  assert.match(read('supabase/functions/_shared/giftEmailQr.js'), /mso-line-height-rule:exactly/, 'Outlook keeps the squares square');
 });

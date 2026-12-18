@@ -1526,6 +1526,12 @@ export default function POSSurface() {
                       style={{ padding:'14px 8px', borderRadius:10, border:'1.5px solid var(--bdr2)', background:'var(--bg2)', color:'var(--t2)', fontFamily:'inherit', fontWeight:800, fontSize:13, cursor:'pointer', display:'flex', flexDirection:'column', alignItems:'center', gap:2 }}>
                       <span>No sale</span><span style={{ fontSize:10, fontWeight:500, opacity:.75 }}>open drawer</span>
                     </button>
+                    {/* 5.12.321: the gift card balance, here as well as in the Gift window, because the left bar
+                        Gift button is hidden when online gift sales are off but cards still work at the POS. */}
+                    <button data-testid="drawer-gift-balance" onClick={() => { setShowDrawerMenu(false); useStore.getState().openGiftBalance(''); }}
+                      style={{ padding:'14px 8px', borderRadius:10, border:'1.5px solid var(--bdr2)', background:'var(--bg2)', color:'var(--t2)', fontFamily:'inherit', fontWeight:800, fontSize:13, cursor:'pointer', display:'flex', flexDirection:'column', alignItems:'center', gap:2 }}>
+                      <span>Gift card</span><span style={{ fontSize:10, fontWeight:500, opacity:.75 }}>check balance</span>
+                    </button>
                     <button disabled={!_mCan} onClick={async () => {
                         if (!requirePerm()) return;
                         setShowDrawerMenu(false);

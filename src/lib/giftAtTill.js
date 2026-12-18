@@ -63,11 +63,13 @@ export async function checkGiftBalanceAtTill({ code, locationId }, transport) {
  * The words for a looked up card, for staff to read out.
  *   { head: 'Balance', amount, lines: [...] }  every line plain words, money through fmtMinor
  */
-export function giftBalanceWords(card, fmtMinor = (m) => (Number(m || 0) / 100).toFixed(2), today = new Date().toISOString().slice(0, 10), fmtDate = (ymd) => ymd) {
+export function giftBalanceWords(card, fmtMinor = (m) => (Number(m || 0) / 100).toFixed(2), nowMs = Date.now(), fmtDate = (ymd) => ymd) {
   const status = String(card?.status || '');
   const lines = [];
   if (card?.code_last4) lines.push(`Card ending ${String(card.code_last4).toUpperCase()}`);
-  const expired = !!card?.expires_at && String(card.expires_at).slice(0, 10) < today;
+  // The exact moment, as the server checks it (a date alone was a few hours out at a US venue).
+  const expMs = card?.expires_at ? Date.parse(card.expires_at) : NaN;
+  const expired = Number.isFinite(expMs) && expMs <= nowMs;
   if (status === 'voided') lines.push('This card was voided in Back Office. It cannot be used.');
   else if (status === 'blank') lines.push('This card has not been loaded yet.');
   else if (expired || status === 'expired') lines.push('This card has expired. It cannot be used.');
