@@ -66,6 +66,14 @@ export default function MHome({ onTakeOrder, onSeeOrders, onSeeTables }) {
         </button>
       </div>
 
+      {/* 5.12.321: a customer asks what is left on their gift card */}
+      <div style={{ padding:'8px 14px 4px' }}>
+        <button data-testid="mpos-gift-balance" onClick={() => useStore.getState().openGiftBalance('')} style={{
+          width:'100%', padding:'12px 14px', borderRadius:12, border:'1px solid var(--bdr)', background:'var(--bg2)',
+          color:'var(--t1)', fontSize:15, fontWeight:700, fontFamily:'inherit', cursor:'pointer', minHeight:48,
+        }}>Gift card balance</button>
+      </div>
+
       {/* My open tables list */}
       {myTables.length > 0 && (
         <>

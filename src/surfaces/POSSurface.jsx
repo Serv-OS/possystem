@@ -1526,6 +1526,12 @@ export default function POSSurface() {
                       style={{ padding:'14px 8px', borderRadius:10, border:'1.5px solid var(--bdr2)', background:'var(--bg2)', color:'var(--t2)', fontFamily:'inherit', fontWeight:800, fontSize:13, cursor:'pointer', display:'flex', flexDirection:'column', alignItems:'center', gap:2 }}>
                       <span>No sale</span><span style={{ fontSize:10, fontWeight:500, opacity:.75 }}>open drawer</span>
                     </button>
+                    {/* 5.12.321: the gift card balance, here as well as in the Gift window, because the left bar
+                        Gift button is hidden when online gift sales are off but cards still work at the POS. */}
+                    <button data-testid="drawer-gift-balance" onClick={() => { setShowDrawerMenu(false); useStore.getState().openGiftBalance(''); }}
+                      style={{ padding:'14px 8px', borderRadius:10, border:'1.5px solid var(--bdr2)', background:'var(--bg2)', color:'var(--t2)', fontFamily:'inherit', fontWeight:800, fontSize:13, cursor:'pointer', display:'flex', flexDirection:'column', alignItems:'center', gap:2 }}>
+                      <span>Gift card</span><span style={{ fontSize:10, fontWeight:500, opacity:.75 }}>check balance</span>
+                    </button>
                     <button disabled={!_mCan} onClick={async () => {
                         if (!requirePerm()) return;
                         setShowDrawerMenu(false);
@@ -2659,6 +2665,8 @@ export default function POSSurface() {
         <div className="modal-back"><div className="modal-box" style={{maxWidth:360}} data-testid="gift-amount-modal">
           <div style={{fontSize:16,fontWeight:600,marginBottom:6,color:'var(--t1)'}}>Gift card</div>
           <div style={{fontSize:12,color:'var(--t3)',marginBottom:14}}>{activeTaxText('No VAT at the sale. The card is loaded or printed after payment.')}</div>
+          {/* 5.12.321 (Peter, 18 Dec 2026): check what is left on a card, without selling one. */}
+          <button className="btn btn-ghost" data-testid="gift-check-balance" style={{width:'100%',marginBottom:14}} onClick={()=>{setShowGift(false);setGiftAmount('');useStore.getState().openGiftBalance('');}}>Check a card's balance</button>
           <div style={{display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:8,marginBottom:12}}>
             {GIFT_CARD_PRESETS_MINOR.map(m=>(
               <button key={m} className="btn btn-ghost" style={{padding:'12px 0',fontSize:15,fontWeight:800,fontFamily:'var(--font-mono)'}} onClick={()=>add(m)}>{fmt(m)}</button>

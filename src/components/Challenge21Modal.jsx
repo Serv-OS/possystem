@@ -13,13 +13,17 @@
 // may need to refuse a sale rather than collect ID, and the report needs
 // to show that for licensing compliance.
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { resetChallenge21 } from '../lib/challenge21Counter';
 import { reportSave } from '../lib/saveHealth';
 import { useStore } from '../store';
 import { Icon } from './ServOSIcons';
-import { idTypesFor, idLast4, foodLawWords } from '../lib/foodLaw';
+import { idTypesFor, idLast4, foodLawWords, legalDrinkingAge } from '../lib/foodLaw';
+import { parseAamva, idVerdict } from '../lib/aamva';
+import { idScanProblem } from '../lib/scanText';   // 5.12.321: the hand scanner fills this form
+import { useScanBurst } from '../lib/useScanBurst';
+import { venueToday } from '../lib/venueDates';
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 
@@ -33,6 +37,36 @@ export default function Challenge21Modal({ open, onClose, opsLocationId, trigger
   const [error, setError] = useState('');
   const [cancelMode, setCancelMode] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
+  const [scanNote, setScanNote] = useState(null);   // { pass, words } once an ID is scanned
+  const typedTimer = useRef(null);
+
+  // 5.12.321 (Peter, 18 Dec 2026: "ID checks for driving licences ... scanning them with the QR code
+  // scanner works"): scanning the barcode on the back of the licence or state ID fills the form and
+  // says the age. Staff still press Save. Heard with no box holding the cursor (lib/useScanBurst.js),
+  // or typed into a box by a scanner (fromBox below).
+  const fillFromScan = (text) => {
+    const problem = idScanProblem(text);
+    if (problem) { setError(problem); return false; }
+    const c = parseAamva(text);
+    if (!c.ok) { setError(c.why); return false; }
+    setFirstName(c.firstName || '');
+    const initial = String(c.lastName || '').trim().charAt(0).toUpperCase();
+    if (LETTERS.includes(initial)) setLastInitial(initial);
+    setIdType('driving_license');
+    setIdNumber(c.licence || '');
+    const v = idVerdict(c, venueToday(), legalDrinkingAge());
+    setScanNote({ pass: !!v?.pass, words: v?.words || '' });
+    setError('');
+    return true;
+  };
+  useScanBurst(fillFromScan, { active: !!open && !cancelMode && !working, gapMs: 250, minLen: 4, maxKeyGapMs: 0 });
+  // A scanner typing into a box: the licence text starts with '@' or 'ANSI'. Wait for it to stop, read it.
+  const fromBox = (value, set) => {
+    set(value);
+    if (!/ANSI\s*\d{6}|DAQ.*DBB/.test(value)) return;
+    clearTimeout(typedTimer.current);
+    typedTimer.current = setTimeout(() => { if (!fillFromScan(value)) set(''); }, 300);
+  };
 
   if (!open) return null;
 
@@ -151,9 +185,13 @@ export default function Challenge21Modal({ open, onClose, opsLocationId, trigger
         <div style={{ padding: 24 }}>
           {!cancelMode ? (
             <>
+              <div data-testid="c21-scan-hint" style={{ fontSize: 13, color: 'var(--t2)', marginBottom: 12 }}>Scan the barcode on the back of the ID, or type the details.</div>
+              {scanNote && (
+                <div data-testid="c21-scan-verdict" style={{ fontSize: 15, fontWeight: 800, marginBottom: 12, color: scanNote.pass ? 'var(--green, #16a34a)' : 'var(--red)' }}>{scanNote.words}</div>
+              )}
               {/* First name */}
               <Field label="Customer first name">
-                <input type="text" autoFocus value={firstName} onChange={e => setFirstName(e.target.value)}
+                <input type="text" value={firstName} onChange={e => fromBox(e.target.value, setFirstName)}
                   placeholder="e.g. Alex"
                   style={inputStyle}/>
               </Field>
@@ -175,7 +213,7 @@ export default function Challenge21Modal({ open, onClose, opsLocationId, trigger
 
               {/* ID number */}
               <Field label="ID document number">
-                <input type="text" value={idNumber} onChange={e => setIdNumber(e.target.value)}
+                <input type="text" value={idNumber} onChange={e => fromBox(e.target.value, setIdNumber)}
                   placeholder="Number / reference on the ID"
                   style={{ ...inputStyle, fontFamily: 'var(--font-mono)', textTransform: 'uppercase' }}/>
                 <div style={{ fontSize: 11, color: 'var(--t3)', marginTop: 6 }}>Only the last 4 characters are kept.</div>

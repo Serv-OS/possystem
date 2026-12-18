@@ -77,7 +77,7 @@ export default function KioskCodeCard({ giftCardPayment, giftCardCredit, promoAp
             autoComplete="off"
             autoCorrect="off"
             spellCheck={false}
-            maxLength={40}
+            maxLength={400}
             style={{
               flex: 1, minWidth: 0, border: '2px solid var(--k2Hairline)', borderRadius: 18, padding: 22,
               fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 24, fontWeight: 600, letterSpacing: '0.08em',

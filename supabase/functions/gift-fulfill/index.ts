@@ -51,6 +51,7 @@ import {
 } from '../_shared/giftFulfilPlan.ts';
 import { giftReference, adyenLedgerProvesPurchase } from '../_shared/giftAdyenRules.js';
 import { expectedCharge, findPromo, cardTerms } from '../_shared/giftPromo.js';
+import { giftEmailQrFor } from '../_shared/giftEmailQr.js';   // 5.12.321: the e-gift card's QR code
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -173,7 +174,7 @@ interface EmailBranding {
 
 function buildGiftCardEmail(opts: {
   senderName: string; recipientName: string; message: string | null;
-  code: string; amountFormatted: string; expiresAt: string | null;
+  qrHtml?: string; code: string; amountFormatted: string; expiresAt: string | null;
   venueName: string; balanceUrl: string; branding?: EmailBranding | null; terms?: string | null;
 }): string {
   const { senderName, recipientName, message, code, amountFormatted, expiresAt, venueName, balanceUrl } = opts;
@@ -224,6 +225,7 @@ function buildGiftCardEmail(opts: {
       <div style="font-size:12px;color:#888;font-weight:600;margin-bottom:8px;">YOUR GIFT CARD CODE</div>
       <div style="font-size:22px;font-weight:800;font-family:monospace;letter-spacing:0.1em;color:#0e0e10;">${code}</div>
       <div style="font-size:12px;color:#888;margin-top:8px;">Present this code when ordering</div>
+      ${opts.qrHtml || ''}
     </div>
     ${expiryLine}
     ${termsBlock}
@@ -652,6 +654,7 @@ Deno.serve(async (req) => {
       : '';
 
     const html = buildGiftCardEmail({
+      qrHtml: await giftEmailQrFor(normalized),   // 5.12.321: the card as a QR code for the counter scanner
       senderName: purchase.sender_name,
       recipientName: purchase.recipient_name,
       message: purchase.message,

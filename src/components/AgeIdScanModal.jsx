@@ -7,12 +7,14 @@
 // check saved to the Challenge ID report (first name, last initial, last 4 of the ID number, age,
 // expiry, state, result). No camera. A card that will not scan can be typed in.
 
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { reportSave } from '../lib/saveHealth';
 import { useStore } from '../store';
 import { Icon } from './ServOSIcons';
-import { parseAamva, looksLikeAamva, idVerdict } from '../lib/aamva';
+import { parseAamva, idVerdict } from '../lib/aamva';
+import { idScanProblem } from '../lib/scanText';
+import { useScanBurst } from '../lib/useScanBurst';
 import { checkRow, withoutNewColumns } from '../lib/ageIdGate';
 import { legalDrinkingAge, isUsVenue } from '../lib/foodLaw';
 import { partsToYmd, ymdText } from '../lib/aamva';
@@ -35,8 +37,6 @@ export default function AgeIdScanModal({ open, itemName, opsLocationId, onPass, 
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [typed, setTyped] = useState({ firstName: '', lastName: '', dob: '', expiry: '', licence: '' });
-  const buf = useRef('');
-  const timer = useRef(null);
   const legalAge = legalDrinkingAge();
 
   // The POS mounts this fresh for each check, so it always starts on the scan.
@@ -50,29 +50,20 @@ export default function AgeIdScanModal({ open, itemName, opsLocationId, onPass, 
   };
 
   // The 2D scanner types the barcode like a keyboard: gather the keys, and read them once it stops.
-  useEffect(() => {
-    if (!open || phase !== 'scan') return undefined;
-    const onKey = (e) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.key === 'Enter') buf.current += '\n';
-      else if (e.key === 'Tab') buf.current += '\n';
-      else if (e.key && e.key.length === 1) buf.current += e.key;
-      else return;
-      e.preventDefault(); e.stopPropagation();
-      clearTimeout(timer.current);
-      timer.current = setTimeout(() => {
-        const text = buf.current; buf.current = '';
-        if (text.trim().length < 8) return;
-        if (!looksLikeAamva(text)) { setError('That was not the ID barcode. Scan the large barcode on the back of the card.'); return; }
-        const c = parseAamva(text);
-        if (!c.ok) { setError(c.why); return; }
-        setError('');
-        decide(c, 'scanned');
-      }, 250);
-    };
-    window.addEventListener('keydown', onKey, true);
-    return () => { window.removeEventListener('keydown', onKey, true); clearTimeout(timer.current); };
-  }, [open, phase]);   // eslint-disable-line react-hooks/exhaustive-deps
+  // 5.12.321 (Peter, 18 Dec 2026: "ID checks ... right now they don't work"): one shared reader
+  // (lib/useScanBurst.js) that first takes the cursor off any box on the screen behind, so the
+  // Android keyboard app cannot swallow the scan; it is on while the screen waits for a scan and
+  // after a refusal (scan the next ID straight away). A wrong code says which code it was.
+  const onScanText = (text) => {
+    const problem = idScanProblem(text);
+    if (problem) { setError(problem); setPhase('scan'); return; }
+    const c = parseAamva(text);
+    if (!c.ok) { setError(c.why); setPhase('scan'); return; }
+    setError('');
+    decide(c, 'scanned');
+  };
+  const listening = open && !saving && (phase === 'scan' || (phase === 'result' && verdict && !verdict.pass));
+  useScanBurst(onScanText, { active: listening, takeInInputs: true, gapMs: 250, minLen: 4, maxKeyGapMs: 0 });
 
   if (!open) return null;
 
