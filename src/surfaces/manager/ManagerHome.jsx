@@ -105,7 +105,7 @@ export default function ManagerHome({ ctx }) {
           </div>
           {m.forecastPct != null && (
             <span style={{ fontSize: 12, fontWeight: 800, color: m.forecastPct >= 100 ? 'var(--grn)' : 'var(--orn)', background: 'var(--acc-d)', padding: '5px 10px', borderRadius: 999, whiteSpace: 'nowrap', ...mono }}>
-              {m.forecastPct >= 100 ? '▲' : '▼'} {m.forecastPct}% fcast
+              {m.forecastPct >= 100 ? '▲' : '▼'} {m.forecastPct}% {m.forecastSource === 'ai' ? 'AI fcast' : 'fcast'}
             </span>
           )}
         </div>

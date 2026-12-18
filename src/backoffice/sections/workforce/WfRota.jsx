@@ -4,6 +4,11 @@
 // role's section) × the 7 days of the week. Cells hold shifts; footer rows hold
 // forecast / actual sales / wage cost / labour %. Publish pushes draft shifts
 // live. A "By section" view checks coverage against minCoverage.
+//
+// 5.12.322 (20270205a, one forecast): the AI figure and the actual sales come from forecast_days, the same
+// net sales (no VAT) on the venue's business day as the Forecast page, the Owner app and the reports.
+// Before, both were worked out here from check totals WITH VAT, so the rota's AI said 1,360 where the
+// Forecast page said 1,210 for the same day. Before that SQL runs, the old reads stand in.
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { Icon } from '../../../components/ServOSIcons';
@@ -32,6 +37,8 @@ import { mapLinkedShifts, otherSiteClash, otherSiteClashWords, weekHoursLine, as
 import { dayTotals, weekTotals, personWeek, hoursWords } from '../../../staff/rotaTotals';
 import { activeText, activeWord, activeWordsIn, venueText } from '../../../lib/venueWords.js';   // 5.12.311: UK and US words
 import { getActiveCurrencyCode } from '../../../lib/currency';
+import { stockApi } from '../../../lib/stock/stockApi';
+import { aiSuggestions, actualByDay } from '../../../../supabase/functions/_shared/oneForecast.js';
 
 const GRP_ORDER = ['mgmt', 'bar', 'floor', 'kitchen', 'door'];
 
@@ -351,6 +358,7 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
   const [aiReport, setAiReport] = useState(null);   // what the last build did: accepted, filled, rejected reasons, gaps
   const [openingHours, setOpeningHours] = useState(null);   // locations.opening_hours (rota rules)
   const [venueTz, setVenueTz] = useState(() => zoneOr(null)); // v5.11.101: the venue clock (has an open shift started yet); 5.12.57: never London for a venue elsewhere
+  const [fdays, setFdays] = useState(null);         // 5.12.322: forecast_days for the week (null before the SQL runs)
   const [history, setHistory] = useState({});       // { iso: sales } for the 8 weeks before this week (learned forecast)
   const [view, setView] = useState('staff');       // 'staff' | 'section'
   const [secs, setSecs] = useState(sections || []); // sections loaded fresh (Settings may have changed them)
@@ -388,12 +396,12 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
     wf.loadSalesHistory(ctx.locationId, iso(start), iso(end)).then(h => { if (alive) setHistory(h || {}); }).catch(() => {});
     return () => { alive = false; };
   }, [ctx.locationId, wk?.startIso]);
-  const suggested = useMemo(() => suggestForecast(history, (wk?.days || []).map(d => d.iso)), [history, wk]);
+  const suggested = useMemo(() => (fdays ? aiSuggestions(fdays) : suggestForecast(history, (wk?.days || []).map(d => d.iso))), [fdays, history, wk]);
 
   async function reload(w) {
     setLoading(true);
     try {
-      const [sh, fc, ac, sc, ts, lv, av, rc, ob, sw, ls] = await Promise.all([
+      const [sh, fc, ac, sc, ts, lv, av, rc, ob, sw, ls, fd] = await Promise.all([
         wf.loadShifts(ctx.locationId, w.startIso, w.endIso),
         wf.loadForecast(ctx.locationId, w.startIso, w.endIso),
         wf.loadActualSales(ctx.locationId, w.startIso, w.endIso),
@@ -405,13 +413,15 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
         wf.loadOnboarding(ctx.locationId),
         wf.loadSwapRequests(ctx.locationId),
         wf.loadLinkedShifts(ctx.locationId, ctx.orgId, staff, w.startIso, w.endIso).catch(() => null),
+        stockApi.forecastDays(ctx.locationId, w.startIso, w.endIso).catch(() => ({ error: true })),
       ]);
       wf.loadRotaChanges(ctx.locationId, w.startIso).then(setRotaChanges).catch(() => setRotaChanges([]));
       setShifts(sh || []);
       setOtherShifts(ls ? mapLinkedShifts({ ...ls, hereStaff: staff }) : []);
       setForecast(fc || {});
       setForecastReasons(fc?.reasons || {});
-      setActual(ac || {});
+      setFdays(fd && !fd.error ? fd.data : null);
+      setActual(fd && !fd.error ? actualByDay(fd.data) : (ac || {}));
       if (sc) setSecs(sc);
       setTimesheets(ts || []);
       setTimeOff(lv || []);
@@ -1093,7 +1103,10 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
   // ── Labour target strip (v5.8.93): the target, the budget it gives this week, and how the
   // plan and the actuals sit against it. It was only ever two grey footer rows before.
   const _sum = (m) => wk.days.reduce((a, d) => a + (Number(m[d.iso]) || 0), 0);
-  const weekForecast = _sum(forecast);
+  // 5.12.322: a day with no forecast set uses the AI one, as every other screen does
+  const fcOf = (iso) => (forecast[iso] != null && forecast[iso] !== '' ? Number(forecast[iso]) || 0 : suggested[iso]?.amount || 0);
+  const weekForecast = wk.days.reduce((a, d) => a + fcOf(d.iso), 0);
+  const weekAi = wk.days.some((d) => !(forecast[d.iso] != null && forecast[d.iso] !== '') && suggested[d.iso]);
   const weekActualSales = _sum(actual);
   const weekPlanWage = _sum(wageByIso);
   const weekActualWage = _sum(actualWageByIso);
@@ -1127,7 +1140,7 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
       <div style={tile}>
         <div style={tLab}>{activeWord('Labour')} budget this week</div>
         <div style={tVal}>{weekForecast > 0 ? money(weekBudget) : 'No forecast yet'}</div>
-        <div style={{ ...tSub, color: 'var(--t3)' }}>{weekForecast > 0 ? `${(targetPct * 100).toFixed(0)}% of ${money(weekForecast)} forecast` : 'Type a sales forecast per day below'}</div>
+        <div style={{ ...tSub, color: 'var(--t3)' }}>{weekForecast > 0 ? `${(targetPct * 100).toFixed(0)}% of ${money(weekForecast)} forecast${weekAi ? ' (AI where none is set)' : ''}` : 'Type a sales forecast per day below'}</div>
       </div>
       <div style={tile}>
         <div style={tLab}>Planned ({activeWord('rota')})</div>
@@ -1383,10 +1396,10 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
                     />
                     {forecastReasons[d.iso]?.reason && <div title={forecastReasons[d.iso].editedByName ? `Edited by ${forecastReasons[d.iso].editedByName}` : undefined} style={{ marginTop: 3, fontSize:15, color: 'var(--t4)' }}>{forecastReasonWords(forecastReasons[d.iso].reason)}</div>}
                     {suggested[d.iso] && Number(forecast[d.iso] || 0) !== suggested[d.iso].amount && (
-                      <div title={`Learned from the last ${suggested[d.iso].samples} ${d.label}s. Click to use it; type over it any time.`}
+                      <div title={`Worked out from this site's net sales on the last ${suggested[d.iso].samples} ${d.label}s. ${forecast[d.iso] == null ? 'No forecast is set, so this is used for the day. Click to keep it' : 'Click to use it'}; type over it any time.`}
                         onClick={() => saveForecastCell(d.iso, String(suggested[d.iso].amount))}
                         style={{ marginTop: 3, fontSize:15, fontWeight: 700, color: 'var(--acc)', cursor: 'pointer' }}>
-                        AI {money(suggested[d.iso].amount)}
+                        {forecast[d.iso] == null ? 'In use: ' : ''}AI {money(suggested[d.iso].amount)}
                       </div>
                     )}
                   </td>
@@ -1419,7 +1432,7 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
 
               <FooterRow label={activeText('[[Labour]] budget (target)')} tint="grey">
                 {wk.days.map(d => {
-                  const budget = (forecast[d.iso] || 0) * targetPct;
+                  const budget = fcOf(d.iso) * targetPct;
                   const wage = wageByIso[d.iso] || 0;
                   return (
                     <td key={d.iso} style={{ ...td, textAlign: 'center' }}>
@@ -1431,7 +1444,7 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
 
               <FooterRow label={activeText('[[Labour]] % (plan)')} tint="grey">
                 {wk.days.map(d => {
-                  const sales = forecast[d.iso] || actual[d.iso] || 0;
+                  const sales = fcOf(d.iso) || actual[d.iso] || 0;
                   const wage = wageByIso[d.iso] || 0;
                   const pct = labourPct(wage, sales); const over = pct > targetPct;
                   return (
@@ -1460,7 +1473,7 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
           </table>
         </div>
         <div style={{ marginTop: 10, fontSize:15, color: 'var(--t4)' }}>
-          {activeWord('Labour')} target {(targetPct * 100).toFixed(0)}% · <b>Plan</b> = scheduled wage ÷ forecast (or actual) sales · <b>Actual</b> = timesheet wage ÷ actual POS sales.
+          {activeWord('Labour')} target {(targetPct * 100).toFixed(0)}% · <b>Plan</b> = scheduled wage ÷ forecast (or actual) sales · <b>Actual</b> = timesheet wage ÷ actual net sales (before tax).
         </div>
       </Card>
 

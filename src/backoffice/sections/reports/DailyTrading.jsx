@@ -180,7 +180,7 @@ export default function DailyTrading({ fromDay, toDay, fmt }) {
 
       {/* quick KPIs */}
       <div style={S.kpis}>
-        <div style={S.kpi}><div style={S.kLab}>Forecast (net)</div><div style={S.kVal}>{money(totals.forecast)}</div></div>
+        <div style={S.kpi}><div style={S.kLab}>{rows.some(r => r.forecast_source === 'ai') ? 'Forecast (net, AI where none typed)' : 'Forecast (net)'}</div><div style={S.kVal}>{money(totals.forecast)}</div></div>
         <div style={S.kpi}><div style={S.kLab}>Net sales</div><div style={S.kVal}>{money(totals.actual_sales)}</div>
           <div style={{ fontSize:15, fontWeight: 700, ...sign(totals.actual_sales - totals.forecast) }}>{totals.actual_sales - totals.forecast >= 0 ? '+' : ''}{money(totals.actual_sales - totals.forecast)} vs forecast{vsFc(totals.actual_sales, totals.forecast) != null ? ` (${vsFcText(vsFc(totals.actual_sales, totals.forecast))})` : ''}</div></div>
         <div style={S.kpi}><div style={S.kLab}>{tw.uk ? 'VAT (to HMRC)' : tw.Sales}</div><div style={S.kVal}>{money(totals.vat)}</div>
@@ -210,9 +210,11 @@ export default function DailyTrading({ fromDay, toDay, fmt }) {
               <tr key={r.date}>
                 <td style={{ ...S.td, ...S.tdL }}>{dow(r.date)} {activeUsWords() ? localeDateString(new Date(r.date + 'T00:00:00'), { day: 'numeric', month: 'short' }) : r.date.slice(5)}</td>
                 <td style={S.td}>
-                  <input style={S.fInp} defaultValue={r.forecast || ''} placeholder="0"
+                  {/* 5.12.322: a day with no forecast typed shows the AI one, which the figures use until one is typed */}
+                  <input style={S.fInp} defaultValue={(r.forecast_source === undefined ? r.forecast : r.forecast_saved) || ''} placeholder={r.forecast_source === 'ai' ? String(r.forecast) : '0'}
                     onKeyDown={e => { if (e.key === 'Enter') setForecast(r.date, e.target.value); }}
-                    onBlur={e => { if (Number(e.target.value || 0) !== r.forecast) setForecast(r.date, e.target.value); }} />
+                    onBlur={e => { const was = r.forecast_source === undefined ? r.forecast : (r.forecast_saved ?? 0); const v = e.target.value.trim(); if (v === '' && !was) return; if (Number(v || 0) !== was) setForecast(r.date, e.target.value); }} />
+                  {r.forecast_source === 'ai' && <span style={{ ...S.ly, color: 'var(--grn)' }} title="No forecast is typed for this day, so the AI forecast is used. Click to keep it." onClick={() => setForecast(r.date, r.forecast)}>AI {money(r.forecast)}</span>}
                   {r.last_year > 0 && <span style={S.ly} title="Use same weekday last year" onClick={() => setForecast(r.date, r.last_year)}>LY {money(r.last_year)}</span>}
                 </td>
                 <td style={S.td}>{money(r.gross_sales)}</td>

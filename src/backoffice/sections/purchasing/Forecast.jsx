@@ -16,6 +16,11 @@
 // '(add on)' after; Stock needed by day takes their stock and shows the part they add in From add ons
 // (only when a row has some), straight or through a made item (the Garlic in a garlic sauce). Before that
 // SQL runs, the line under the tabs says they are not counted yet.
+// 5.12.322 (20270205a, one forecast): Peter saw two AI figures for one site (the rota's was worked out from
+// sales with VAT). The AI figure now comes from the database (forecast_days, the same figure the rota, the
+// Owner and Manager apps and the stock plan use); a day with no forecast set shows it in the Forecast column
+// as 'AI' and it is the forecast everywhere until someone sets one. The page names its site, so a figure is
+// never read against the wrong one. Before the SQL runs it works it out here as before.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../../../store';
@@ -24,6 +29,7 @@ import { useSiteMoney } from '../stock/useSiteCurrency';
 import { stockApi } from '../../../lib/stock/stockApi';
 import { getLocationConfig, buildScheduleCtx } from '../../../lib/locationTime';
 import { suggestForecast, historyFromRows } from '../../../../supabase/functions/_shared/salesForecast.js';
+import { aiSuggestions, AI_WORD } from '../../../../supabase/functions/_shared/oneForecast.js';
 import { dayWords, moneyWords } from '../../../lib/stock/purchasingRules';
 import { forecastReasonWords } from '../../../lib/stock/purchasingWords';
 import { weekStartOf, monthStartYmd, forecastMonths, addDaysYmd, isYmd } from '../../../lib/stock/forecastNav';
@@ -47,6 +53,7 @@ export default function Forecast({ orgCtx = null, siteId }) {
   const [weekStart, setWeekStart] = useState(null);
   const [week, setWeek] = useState(null);       // stock_forecast_week answer
   const [hist, setHist] = useState(null);       // stock_sales_history answer
+  const [fdays, setFdays] = useState(null);     // forecast_days answer (5.12.322), null before the SQL runs
   const [error, setError] = useState(null);
   const [open, setOpen] = useState(null);       // a day row
   const [busy, setBusy] = useState(false);
@@ -74,10 +81,10 @@ export default function Forecast({ orgCtx = null, siteId }) {
   useEffect(() => {
     if (!weekStart || !siteId) return undefined;
     let on = true;
-    Promise.all([stockApi.forecastWeek(siteId, weekStart), stockApi.salesHistory(siteId, 84)]).then(([w, h]) => {
+    Promise.all([stockApi.forecastWeek(siteId, weekStart), stockApi.salesHistory(siteId, 84), stockApi.forecastDays(siteId, weekStart, addDays(weekStart, 6))]).then(([w, h, f]) => {
       if (!on) return;
       setError(w.error || h.error || null);
-      setWeek(w.error ? null : w.data); setHist(h.error ? null : h.data);
+      setWeek(w.error ? null : w.data); setHist(h.error ? null : h.data); setFdays(f.error ? null : f.data);
     });
     return () => { on = false; };
   }, [siteId, weekStart, again]);
@@ -113,8 +120,11 @@ export default function Forecast({ orgCtx = null, siteId }) {
   const anyAddOn = sRows.some((r) => r.addOnTotal !== 0);
 
   const days = useMemo(() => (weekStart ? Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)) : []), [weekStart]);
-  const suggested = useMemo(() => suggestForecast(historyFromRows(hist?.rows), days), [hist, days]);
+  // the AI figure: the database's (the one every screen uses), else worked out here as before the SQL ran
+  const suggested = useMemo(() => (fdays ? aiSuggestions(fdays) : suggestForecast(historyFromRows(hist?.rows), days)), [fdays, hist, days]);
   const byDay = useMemo(() => Object.fromEntries((week?.days || []).map((d) => [String(d.day).slice(0, 10), d])), [week]);
+  // days of this week with no forecast set, where the AI one stands in everywhere
+  const aiDays = days.filter((d) => byDay[d]?.amount == null && suggested[d]).length;
   const actualOf = useCallback((ymd) => {
     const a = week?.actuals;
     if (!a) return null;
@@ -137,13 +147,13 @@ export default function Forecast({ orgCtx = null, siteId }) {
     setBusy(false);
     if (r.error) { showToast?.(r.error.message, 'error'); return; }
     setAgain((n) => n + 1);
-    showToast?.(`Saved the suggestion for ${rows.length} day${rows.length === 1 ? '' : 's'}.`, 'success');
+    showToast?.(`Saved the AI forecast for ${rows.length} day${rows.length === 1 ? '' : 's'}.`, 'success');
   };
 
   const editor = sc.canEditCompany('purchasing');
   return (
     <div style={ui.page} ref={topRef}>
-      <PageHead title="Forecast" sub={activeText('One number for staff and stock: the same forecast as the AI [[rota]].')}>
+      <PageHead title={sc.siteName?.(siteId) ? `Forecast: ${sc.siteName(siteId)}` : 'Forecast'} sub={activeText('One number for staff and stock: the same forecast as the AI [[rota]].')}>
         <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 15, fontWeight: 600, color: 'var(--t2)' }}>
           Go to date
           <input type="date" value={weekStart || ''} disabled={!weekStart} onChange={(e) => goTo(e.target.value)} style={{ ...ui.input, width: 180 }} aria-label="Go to date" />
@@ -168,7 +178,7 @@ export default function Forecast({ orgCtx = null, siteId }) {
               {view === 'items' && (mRows.length === 0 ? <EmptyLine>{find.trim() ? 'No item has that name.' : 'Nothing to show for this week yet.'}</EmptyLine> : (
                 <>
                   <TableWrap minWidth={860}>
-                    <thead><tr><Th>Item</Th>{pDays.map((d) => <Th key={d.k} right hint={d.source === 'none' ? 'No forecast' : moneyWords(d.amount, symbol)}>{dayWords(d.day)}</Th>)}<Th right>Week</Th></tr></thead>
+                    <thead><tr><Th>Item</Th>{pDays.map((d) => <Th key={d.k} right hint={d.source === 'none' ? 'No forecast' : `${d.source === 'ai' ? `${AI_WORD} forecast ` : ''}${moneyWords(d.amount, symbol)}`}>{dayWords(d.day)}</Th>)}<Th right>Week</Th></tr></thead>
                     <tbody>
                       {(allItems || find.trim() ? mRows : mRows.slice(0, 60)).map((r) => (
                         <tr key={`${r.id}|${r.addOn ? 'add' : 'item'}`}>
@@ -214,9 +224,12 @@ export default function Forecast({ orgCtx = null, siteId }) {
         </div>
       )}
       {view === 'sales' && <ErrorLine error={error} />}
+      {view === 'sales' && aiDays > 0 && (
+        <div style={{ margin: '14px 0' }}><Notice tone="info">{`No forecast is set for ${aiDays === 1 ? '1 day' : `${aiDays} days`} this week, so the AI forecast is used for them everywhere: the ${activeWord('rota')}, the Owner and Manager apps, the stock plan and the reports. Press Use these to keep it, or click a day to set your own.`}</Notice></div>
+      )}
       {view !== 'sales' ? null : !weekStart ? <EmptyLine>Loading…</EmptyLine> : (
         <TableWrap minWidth={720}>
-          <thead><tr><Th>Day</Th><Th right>Suggested</Th><Th right>Forecast</Th><Th right>Actual</Th><Th>Reason</Th><Th>Edited by</Th></tr></thead>
+          <thead><tr><Th>Day</Th><Th right hint="Worked out from this site's own net sales, the same weekday over the last 12 weeks, the newest counting most">AI forecast</Th><Th right>Forecast</Th><Th right>Actual</Th><Th>Reason</Th><Th>Edited by</Th></tr></thead>
           <tbody>
             {days.map((d) => {
               const row = byDay[d] || {};
@@ -225,7 +238,7 @@ export default function Forecast({ orgCtx = null, siteId }) {
                 <tr key={d}>
                   <Td strong>{dayWords(d)}</Td>
                   <Td num grey>{suggested[d] ? moneyWords(suggested[d].amount, symbol) : ''}</Td>
-                  <Td num><Btn kind="link" small onClick={() => setOpen({ day: d, row })}>{row.amount != null ? moneyWords(row.amount, symbol) : 'Set'}</Btn>{(row.hours || []).length > 0 && <span style={{ fontSize:15, color: 'var(--t4)', marginLeft: 4 }}>by hour</span>}</Td>
+                  <Td num><Btn kind="link" small onClick={() => setOpen({ day: d, row })}>{row.amount != null ? moneyWords(row.amount, symbol) : suggested[d] ? <span style={{ color: 'var(--grn)' }} title="No forecast is set for this day, so the AI forecast is used. Click to set one.">{AI_WORD} {moneyWords(suggested[d].amount, symbol)}</span> : 'Set'}</Btn>{(row.hours || []).length > 0 && <span style={{ fontSize:15, color: 'var(--t4)', marginLeft: 4 }}>by hour</span>}</Td>
                   <Td num>{act != null ? moneyWords(act, symbol) : ''}</Td>
                   <Td>{forecastReasonWords(row.reason)}{row.reason_note ? <span style={{ color: 'var(--t3)' }}>: {row.reason_note}</span> : null}</Td>
                   <Td grey>{row.edited_by_name || ''}</Td>
@@ -257,7 +270,7 @@ export default function Forecast({ orgCtx = null, siteId }) {
           </TableWrap>
         </div>
       )}
-      {view === 'sales' && hist?.borrowed && <div style={{ ...ui.sub, marginTop: 10 }}>Suggestions use {hist.borrowed.from_name}'s sales times {hist.borrowed.scale} until this site has 4 weeks of its own.</div>}
+      {view === 'sales' && hist?.borrowed && <div style={{ ...ui.sub, marginTop: 10 }}>The AI forecast uses {hist.borrowed.from_name}'s sales times {hist.borrowed.scale} until this site has 4 weeks of its own.</div>}
       {view === 'sales' && sc.multi && editor && hist && Number(hist.own_days) < 28 && <ForecastSourceCard siteId={siteId} borrowed={hist.borrowed} onSaved={() => setAgain((n) => n + 1)} />}
       {open && <ForecastDayModal day={open.day} amount={open.row.amount ?? null} suggested={suggested[open.day]?.amount ?? null} reason={open.row.reason || null} note={open.row.reason_note || ''} hours={open.row.hours || []} onSave={saveDay} onClose={() => setOpen(null)} siteId={siteId} />}
     </div>

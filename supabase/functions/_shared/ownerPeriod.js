@@ -338,6 +338,8 @@ export function rollupTotals(list, compares = null) {
     labour_pct: t.net_sales > 0 ? r2(t.labour / t.net_sales * 100) : null,
     like_net_sales: like, cmp_locations: cmpLocations,
     vs_cmp_pct: g ? g.pct : vsPct(like, t.cmp_net_sales),
+    // 5.12.322: present (true) only when the AI forecast stands in for a day with none set at any venue
+    ...((list || []).some((p) => p?.forecast_ai === true) ? { forecast_ai: true } : {}),
   };
   if (withGross) {
     Object.assign(out, gt, {

@@ -1,5 +1,17 @@
 export const CHANGELOG = [
   {
+    v: '5.12.322',
+    date: '18 Dec 2026',
+    items: [
+      'Forecast: one forecast everywhere. The forecast for a day is the one you set, or, if none is set, the AI forecast. The rota, the Forecast page, the stock plan, the Order pad, the Owner app, the Manager app, Daily Trading and the AI assistant now all show and use the same figure.',
+      'The AI forecast is worked out once, from the site\u2019s own sales before tax on each business day: the same weekday over the last 12 weeks, the newest counting most. The rota\u2019s AI figure was worked out from sales including VAT before, so it was higher than the Forecast page\u2019s for the same day.',
+      'Rota: a day with no forecast set shows \u201cIn use: AI\u201d with the figure. The labour budget and the plan labour % use it. Actual sales on the rota are now sales before tax on the business day, the same as every report.',
+      'Forecast page: the title names the site it is showing. A day with no forecast set shows the AI forecast in the Forecast column, and a note says it is being used everywhere until one is set. Suggested is now called AI forecast.',
+      'Owner app and Manager app: a site with no forecast set shows its sales against the AI forecast, marked AI, instead of \u201cno forecast\u201d. The Manager app forecast screen shows the AI figure on days with none set.',
+      'Daily Trading: a day with no forecast typed shows the AI forecast in grey. Click it to keep it, or type over it.',
+    ],
+  },
+  {
     v: '5.12.321',
     date: '18 Dec 2026',
     items: [

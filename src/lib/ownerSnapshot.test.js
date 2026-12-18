@@ -1390,7 +1390,7 @@ test('v5.11.92: the stock block per venue comes from one stock_report_league cal
   const ops = fakeOps(stockTables(leeds()), { rpc: leagueFor({ L: leagueRow('L') }) });
   const snap = await build(ops, 'week');
   const l = snap.locations[0];
-  const calls = ops.log.filter((q) => q.rpc);
+  const calls = ops.log.filter((q) => q.rpc && q.rpc !== 'forecast_days_many');
   assert.deepEqual(calls, [{ rpc: 'stock_report_league', args: { p_org: ORG, p_sites: ['L'], p_from: l.range.from, p_to: l.range.to, p_opts: { between_counts: false } } }],
     'one call for the company, over the venue\'s own business days for the period');
   assert.equal(l.stock_reason, null);
@@ -1423,11 +1423,11 @@ test('v5.11.92: the reasons: not installed, no stock, failed; the snapshot never
   // no stock item at the venue: no call is made at all
   const none = fakeOps({ ...stockTables(leeds()), inventory_items: [] }, { rpc: leagueFor({ L: leagueRow('L') }) });
   assert.equal((await build(none, 'today')).locations[0].stock_reason, 'no_stock');
-  assert.equal(none.log.filter((q) => q.rpc).length, 0);
+  assert.equal(none.log.filter((q) => q.rpc && q.rpc !== 'forecast_days_many').length, 0);
   // a venue in no company: no call
   const noOrg = fakeOps({ ...stockTables(leeds()), locations: [{ id: 'L', org_id: null }] }, { rpc: leagueFor({ L: leagueRow('L') }) });
   assert.equal((await build(noOrg, 'today')).locations[0].stock_reason, 'no_stock');
-  assert.equal(noOrg.log.filter((q) => q.rpc).length, 0);
+  assert.equal(noOrg.log.filter((q) => q.rpc && q.rpc !== 'forecast_days_many').length, 0);
   // the companies read failed: the venue says failed, the sales are still answered
   const broken = fakeOps(stockTables(leeds()), { rpc: leagueFor({ L: leagueRow('L') }), failWhen: (q) => q.table === 'locations' });
   const b = await build(broken, 'today');
@@ -1443,7 +1443,9 @@ test('v5.11.92: the reasons: not installed, no stock, failed; the snapshot never
   const plain = await build(fakeOps(leeds()), 'today');
   assert.deepEqual([plain.locations[0].stock, plain.locations[0].stock_reason], [null, 'no_stock']);
   // every failed read was named in the log, with the function and the database's words; a missing function was not
-  assert.equal(warned.length, 3, warned.join('\n'));
+  // 5.12.322: the AI forecast read goes through the same rpc, so a failing rpc is named for it too; counted apart
+  const stockWarned = warned.filter((w) => !w.includes('AI forecast left out'));
+  assert.equal(stockWarned.length, 3, stockWarned.join('\n'));
   assert.ok(warned.some((w) => w.includes('stock_report_league') && w.includes('statement timeout')));
   assert.ok(warned.some((w) => w.includes('socket closed')));
   assert.ok(warned.some((w) => w.includes('Could not read venue companies')));
@@ -1462,7 +1464,7 @@ test('v5.11.92: venues of one company share a call, another company gets its own
     P: leagueRow('P', { site: 'Site C', currency: 'USD', stock_value_now: 900, kitchen: true, rag: 'not an object', below_par_count: '2' }),
   }) });
   const snap = await buildOwnerSnapshot({ ops, opsIds: ['L', 'M', 'P'], meta: { L: LEEDS, M: { ...LEEDS, name: 'Morley' }, P: PROVO }, now: NOW, period: 'today' });
-  const calls = ops.log.filter((q) => q.rpc);
+  const calls = ops.log.filter((q) => q.rpc && q.rpc !== 'forecast_days_many');
   assert.equal(calls.length, 2, 'one call per company');
   const sitesByOrg = Object.fromEntries(calls.map((c) => [c.args.p_org, c.args.p_sites]));
   assert.deepEqual(sitesByOrg[ORG], ['L', 'M']);
@@ -1481,7 +1483,7 @@ test('v5.11.92: a company with more than 50 venues is asked in groups of 50 (the
     { rpc: leagueFor(Object.fromEntries(ids.map((id) => [id, leagueRow(id)]))) });
   const plan = Object.fromEntries(ids.map((id) => [id, { range: { from: '2026-10-13', to: '2026-10-19' } }]));
   const out = await stockBlocks({ ops, opsIds: ids, meta: {}, plan, gate: (fn) => fn() });
-  const calls = ops.log.filter((q) => q.rpc);
+  const calls = ops.log.filter((q) => q.rpc && q.rpc !== 'forecast_days_many');
   assert.deepEqual(calls.map((c) => c.args.p_sites.length).sort((a, b) => a - b), [1, 50]);
   assert.deepEqual(calls.flatMap((c) => c.args.p_sites).sort(), ids, 'every venue asked once');
   for (const id of ids) assert.equal(out[id].stock_reason, null, id);
@@ -1523,7 +1525,7 @@ test('v5.11.92: the venue screen\'s Stock card: one stock_report_dashboard call 
   };
   const ops = fakeOps(stockTables(detailTables()), { rpc: dash });
   const { detail: d } = await detailOf(ops);
-  const calls = ops.log.filter((q) => q.rpc);
+  const calls = ops.log.filter((q) => q.rpc && q.rpc !== 'forecast_days_many');
   assert.equal(calls.length, 1);
   assert.deepEqual(calls[0].args, { p_org: ORG, p_sites: ['L'], p_from: d.range.from, p_to: d.range.to, p_opts: { between_counts: false } });
   assert.equal(d.stock_reason, null);
@@ -1665,4 +1667,57 @@ test('5.12.56 head office: its own company line, on the venue days, never in the
   const old = await build(fakeOps({ ...leeds(), wf_venue_settings: [{ location_id: 'L', settings: { headOffice: true } }] }), 'today');
   assert.equal('head_office' in old.rollup, false);
   assert.equal(old.rollup.labour, 6);
+});
+
+// 5.12.322 (20270205a, one forecast): a day with no forecast set takes the AI forecast from
+// forecast_days_many; a saved one always wins; before the SQL runs, the saved figures only, quietly.
+const aiRpc = (days) => (fn, args) => {
+  if (fn !== 'forecast_days_many') return missingFn(fn);
+  return { data: Object.fromEntries(args.p_locs.map((id) => [id, { location_id: id, days: days[id] || [] }])), error: null };
+};
+const AI_DAYS = { L: [
+  { day: '2026-09-29', forecast: 70, source: 'ai', saved: null, ai: 70, samples: 8 },
+  { day: '2026-10-02', forecast: 100, source: 'saved', saved: 100, ai: 555, samples: 8 },
+] };
+
+test('5.12.322: the week fills a day with no forecast set from the AI forecast; a saved day keeps its own', async () => {
+  const ops = fakeOps(leeds(), { rpc: aiRpc(AI_DAYS) });
+  const snap = await build(ops, 'week');
+  const l = snap.locations[0];
+  // Mon 28 Sep to Fri 2 Oct: 40 + AI 70 (29th, none set) + 40 + 50 + 100; never the AI 555 under today's saved 100
+  assert.equal(l.period_totals.forecast, 300);
+  assert.equal(l.period_totals.forecast_ai, true);
+  assert.equal(l.today.forecast, 100);
+  assert.equal('forecast_source' in l.today, false, 'today has its own forecast: no AI mark');
+  assert.equal(snap.rollup.forecast_ai, undefined);
+  assert.equal(snap.rollup.period_totals.forecast_ai, true);
+  const call = ops.log.find((q) => q.rpc === 'forecast_days_many');
+  assert.deepEqual(call.args.p_locs, ['L']);
+});
+
+test('5.12.322: today with no forecast set shows the AI forecast, marked, on the venue and the group', async () => {
+  const t = leeds();
+  t.wf_sales_forecast = t.wf_sales_forecast.filter((f) => f.forecast_date !== '2026-10-02');
+  const snap = await build(fakeOps(t, { rpc: aiRpc(AI_DAYS) }), 'today');
+  const l = snap.locations[0];
+  assert.equal(l.today.forecast, 555);
+  assert.equal(l.today.forecast_source, 'ai');
+  assert.equal(snap.rollup.forecast_ai, true);
+  assert.ok(l.today.forecast_pct > 0);
+});
+
+test('5.12.322: before the SQL runs (function missing) or when it fails, the saved figures only, and the snapshot never fails', async (t) => {
+  const warned = [];
+  const realWarn = console.warn;
+  console.warn = (...a) => warned.push(a.join(' '));
+  t.after(() => { console.warn = realWarn; });
+  const missing = await build(fakeOps(leeds()), 'week');
+  assert.equal(missing.locations[0].period_totals.forecast, 230);
+  assert.equal(missing.locations[0].period_totals.forecast_ai, undefined);
+  assert.equal(warned.filter((w) => w.includes('AI forecast')).length, 0, 'a missing function is not a warning');
+  const bad = await build(fakeOps(leeds(), { rpc: () => ({ data: null, error: { code: '57014', message: 'statement timeout' } }) }), 'week');
+  assert.equal(bad.locations[0].period_totals.forecast, 230);
+  const threw = await build(fakeOps(leeds(), { rpc: () => { throw new Error('socket closed'); } }), 'week');
+  assert.equal(threw.locations[0].period_totals.forecast, 230);
+  assert.equal(warned.filter((w) => w.includes('AI forecast left out')).length, 2);
 });

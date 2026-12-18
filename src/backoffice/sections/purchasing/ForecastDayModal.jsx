@@ -33,12 +33,12 @@ export default function ForecastDayModal({ day, amount = null, suggested = null,
     if (r && r.error) setErr(r.error.message || String(r.error));
   };
   return (
-    <Modal title={`Forecast for ${dayWords(day)}`} sub={suggested != null ? `Suggested ${suggested}` : 'No suggestion yet for this day.'} onClose={onClose} width={520}
+    <Modal title={`Forecast for ${dayWords(day)}`} sub={suggested != null ? `AI forecast ${suggested}` : 'No AI forecast yet for this day: it needs sales on this weekday.'} onClose={onClose} width={520}
       footer={<><Btn onClick={onClose}>Cancel</Btn><span style={{ marginLeft: 'auto' }} /><Btn kind="primary" disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save'}</Btn></>}>
       <Field label="Forecast sales">
         <input inputMode="decimal" value={amt} onChange={(e) => setAmt(e.target.value)} style={{ ...ui.input, width: 160 }} aria-label="Forecast sales" />
       </Field>
-      <Field label="Reason" hint={changed ? 'Needed when the forecast is not the suggestion.' : null}>
+      <Field label="Reason" hint={changed ? 'Needed when the forecast is not the AI forecast.' : null}>
         <select value={why} onChange={(e) => setWhy(e.target.value)} style={{ ...ui.input, width: 240 }} aria-label="Reason">
           <option value="">No reason</option>
           {FORECAST_REASONS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}

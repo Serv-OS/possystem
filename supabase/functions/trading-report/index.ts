@@ -36,6 +36,7 @@ import { tradingDays, timesheetDays, ledgerDays } from '../_shared/tradingSales.
 import { leaveOutDemo } from '../_shared/demoHistory.js';
 import { businessDayOf, businessDayWindow } from '../_shared/businessDay.js';
 import { venueClock } from '../_shared/accountingData.ts';
+import { fillForecast } from '../_shared/oneForecast.js';
 
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type' };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, 'Content-Type': 'application/json' } });
@@ -197,6 +198,15 @@ Deno.serve(async (req) => {
     const fc: Record<string, number> = {};
     const { data: fcRows } = await opsAdmin.from('wf_sales_forecast').select('forecast_date, amount').eq('location_id', ops).gte('forecast_date', from).lte('forecast_date', to);
     for (const r of fcRows ?? []) fc[r.forecast_date] = Number(r.amount) || 0;
+    // 5.12.322 (20270205a, one forecast): a day with no forecast set uses the AI one (the same net sales figure
+    // as the Forecast page, the rota and the Owner app); forecast_saved keeps what was typed. If the read fails,
+    // the saved figures only, as before.
+    const saved: Record<string, number> = { ...fc };
+    let fcAi: Record<string, boolean> = {};
+    try {
+      const { data: many, error: manyErr } = await opsAdmin.rpc('forecast_days_many', { p_locs: [ops], p_from: from, p_to: to });
+      if (!manyErr && many?.[ops]) { const filled = fillForecast(saved, many[ops]); Object.assign(fc, filled.amounts); fcAi = filled.ai; }
+    } catch (e) { console.warn('[trading-report] AI forecast left out:', (e as Error)?.message); }
 
     // theoretical labour (published rota), by shift_date
     const labTheo: Record<string, number> = {};
@@ -237,6 +247,8 @@ Deno.serve(async (req) => {
       return {
         date: d,
         forecast: r2(forecast), actual_sales: r2(actualSales), last_year: r2(lastYear),
+        // 5.12.322: what was typed (null when none), and 'ai' when the AI forecast stands in for the day
+        forecast_saved: saved[d] != null ? r2(saved[d]) : null, forecast_source: fcAi[d] ? 'ai' : saved[d] != null ? 'saved' : null,
         vat: r2(vat), gross_sales: r2(grossSales), refunds: r2(refunds), refund_vat: r2(s?.refund_vat ?? 0),
         refund_count: s?.refund_count ?? 0,
         // 8 Oct 2026: sales with money taken and no VAT recorded, counted 0 and named on screen.

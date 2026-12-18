@@ -435,6 +435,8 @@ export function createStockApi(client) {
     // forecast
     salesHistory: (locationId, days = 84) => read('stock_sales_history', { p_loc: locationId, p_days: days }),
     forecastWeek: (locationId, weekStart) => read('stock_forecast_week', { p_loc: locationId, p_week_start: weekStart }),
+    // 5.12.322 (20270205a): each day's forecast, the saved one else the AI one, both figures and the actual net sales
+    forecastDays: (locationId, from, to) => read('forecast_days', { p_loc: locationId, p_from: from, p_to: to }),
     // v5.12.291: the items the forecast means, and the stock they take, for up to 14 days from a day
     forecastPlan: (locationId, fromDay, days = 7) => read('stock_forecast_plan', { p_loc: locationId, p_from: fromDay || null, p_days: days }),
     // v5.12.297 (20270125a): a par by day worked out from the forecast, as a suggestion (nothing is saved)
