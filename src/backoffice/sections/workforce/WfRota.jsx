@@ -39,6 +39,7 @@ import { activeText, activeWord, activeWordsIn, venueText } from '../../../lib/v
 import { getActiveCurrencyCode } from '../../../lib/currency';
 import { stockApi } from '../../../lib/stock/stockApi';
 import { aiSuggestions, actualByDay } from '../../../../supabase/functions/_shared/oneForecast.js';
+import { historyFromRows } from '../../../../supabase/functions/_shared/salesForecast.js';
 
 const GRP_ORDER = ['mgmt', 'bar', 'floor', 'kitchen', 'door'];
 
@@ -359,7 +360,7 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
   const [openingHours, setOpeningHours] = useState(null);   // locations.opening_hours (rota rules)
   const [venueTz, setVenueTz] = useState(() => zoneOr(null)); // v5.11.101: the venue clock (has an open shift started yet); 5.12.57: never London for a venue elsewhere
   const [fdays, setFdays] = useState(null);         // 5.12.322: forecast_days for the week (null before the SQL runs)
-  const [history, setHistory] = useState({});       // { iso: sales } for the 8 weeks before this week (learned forecast)
+  const [history, setHistory] = useState({});       // { iso: net sales }: the AI forecast's history before 20270205a runs
   const [view, setView] = useState('staff');       // 'staff' | 'section'
   const [secs, setSecs] = useState(sections || []); // sections loaded fresh (Settings may have changed them)
   const [timesheets, setTimesheets] = useState([]); // for actual wage cost
@@ -386,17 +387,18 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
     getLocationConfig(ctx.locationId).then(c => { if (alive) { setOpeningHours(c?.opening_hours || null); setVenueTz(c?.timezone || zoneOr(null)); } }).catch(() => {});
     return () => { alive = false; };
   }, [ctx.locationId]);
-  // Learned forecast: the 8 weeks of sales before the visible week.
+  // The AI forecast before 20270205a runs: worked out here from the same net sales the Forecast page uses
+  // (5.12.322: never again from check totals with VAT, the figure that disagreed with the Forecast page).
+  // Read only when forecast_days did not answer.
   useEffect(() => {
-    if (!wk?.startIso) return undefined;
+    if (!wk?.startIso || fdays) return undefined;
     let alive = true;
-    const end = new Date(wk.startIso + 'T00:00:00'); end.setDate(end.getDate() - 1);
-    const start = new Date(end); start.setDate(start.getDate() - 55);
-    const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    wf.loadSalesHistory(ctx.locationId, iso(start), iso(end)).then(h => { if (alive) setHistory(h || {}); }).catch(() => {});
+    stockApi.salesHistory(ctx.locationId, 84).then(h => { if (alive) setHistory(h?.error ? {} : historyFromRows(h?.data?.rows)); }).catch(() => { if (alive) setHistory({}); });
     return () => { alive = false; };
-  }, [ctx.locationId, wk?.startIso]);
+  }, [ctx.locationId, wk?.startIso, fdays]);
   const suggested = useMemo(() => (fdays ? aiSuggestions(fdays) : suggestForecast(history, (wk?.days || []).map(d => d.iso))), [fdays, history, wk]);
+  // 5.12.322: the forecast of a day is the saved one (a saved 0 is a closed day), else the AI one, as every screen
+  const fcOf = (iso) => (forecast[iso] != null && forecast[iso] !== '' ? Number(forecast[iso]) || 0 : suggested[iso]?.amount || 0);
 
   async function reload(w) {
     setLoading(true);
@@ -1021,7 +1023,7 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
         const w = openWindowsOn(openingHours, d.iso);
         return {
           date: d.iso, day: d.label,
-          forecastSales: Math.round(forecast[d.iso] || suggested[d.iso]?.amount || 0),
+          forecastSales: Math.round(fcOf(d.iso)),   // 5.12.322: a saved 0 is a closed day, never the AI figure
           open: w === null ? 'not set' : (w.length ? w.map(x => `${hhmm(x[0])} to ${hhmm(x[1])}`).join(', ') : 'CLOSED'),
         };
       });
@@ -1103,8 +1105,6 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
   // ── Labour target strip (v5.8.93): the target, the budget it gives this week, and how the
   // plan and the actuals sit against it. It was only ever two grey footer rows before.
   const _sum = (m) => wk.days.reduce((a, d) => a + (Number(m[d.iso]) || 0), 0);
-  // 5.12.322: a day with no forecast set uses the AI one, as every other screen does
-  const fcOf = (iso) => (forecast[iso] != null && forecast[iso] !== '' ? Number(forecast[iso]) || 0 : suggested[iso]?.amount || 0);
   const weekForecast = wk.days.reduce((a, d) => a + fcOf(d.iso), 0);
   const weekAi = wk.days.some((d) => !(forecast[d.iso] != null && forecast[d.iso] !== '') && suggested[d.iso]);
   const weekActualSales = _sum(actual);
@@ -1182,8 +1182,8 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
           <Icon name="clipboard" size={14} /> Copy week
         </button>
         <button className="btn btn-ghost btn-sm" disabled={!Object.keys(suggested).length}
-          onClick={async () => { for (const d of wk.days) { if (!(Number(forecast[d.iso]) > 0) && suggested[d.iso]) await saveForecastCell(d.iso, String(suggested[d.iso].amount)); } }}
-          title="Fill every empty day with the forecast learned from the last 8 weeks of sales. You can type over any day.">
+          onClick={async () => { for (const d of wk.days) { if ((forecast[d.iso] == null || forecast[d.iso] === '') && suggested[d.iso]) await saveForecastCell(d.iso, String(suggested[d.iso].amount)); } }}
+          title="Keep the AI forecast on every day with none set: worked out from this site's sales before tax, the same weekday over the last 12 weeks. You can type over any day.">
           <Icon name="sparkle" size={14} /> AI forecast
         </button>
         <button className="btn btn-ghost btn-sm" disabled={aiBusy || publishing} onClick={buildWithAI} title={activeText('Builds a draft [[rota]] inside your opening hours, from your standard shifts, respecting availability, [[approved leave]], rest and days in a row, to your [[labour]] target')}>

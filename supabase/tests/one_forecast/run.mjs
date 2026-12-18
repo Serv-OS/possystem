@@ -81,6 +81,10 @@ try {
   sql(`alter table wf_sales_forecast add column reason text, add column reason_note text, add column edited_by_name text;
        create table stock_co_site_forecast_source (location_id uuid primary key, borrow_from_location_id uuid, scale numeric);`);
   res('0 stock_forecast_plan_core is the live body', md5('stock_forecast_plan_core') === LIVE_FC);
+  // the stock budgets' forecast, from 20261027a (the live body, md5 checked on live 18 Dec 2026)
+  text('fa.sql', fnText(read('20261027a_OPS_stock_native_3.sql'), 'stock_co__forecast_amount'));
+  const LIVE_FA = 'd053630f74304898193a12be973b0c8a';
+  res('0 stock_co__forecast_amount is the live body', md5('stock_co__forecast_amount') === LIVE_FA);
   text('was.sql', fnText(read('20270201a_OPS_stock_prep_finish.sql'), 'stock_forecast_plan_core').replace('public.stock_forecast_plan_core(', 'public.t_fc_was('));
   for (const t of ['first', 'second']) res(`1 the migration, the ${t} time`, file(UP, ['-1']).stdout.trim().endsWith('t'));
 
@@ -118,12 +122,23 @@ try {
   res('3 a new site borrows another site at its scale, its own days win', target.every((d) => (bjs[d]?.amount ?? null) === (bdb[d] ? Number(bdb[d].amount) : null)), `${JSON.stringify(bjs).slice(0, 300)} | ${JSON.stringify(bdb).slice(0, 300)}`);
   sql('delete from stock_co_site_forecast_source; delete from sales_day_sums');
 
+  // B. The stock budgets' forecast: saved wins, else the AI forecast (the same figure), else the old average
+  const hB = history(11, today);
+  text('hb.sql', `delete from sales_day_sums; delete from wf_sales_forecast where location_id = t_loc();
+    insert into sales_day_sums (location_id, business_day, menu_item_id, order_type, net) select t_loc(), d::date, 'm-x', 'dine-in', n from (values ${Object.entries(hB).map(([d, n]) => `('${d}', ${n})`).join(',')}) v(d, n);`);
+  const dayB = add(today, 2), aiB = JSON.parse(sql(`select forecast__ai(t_loc(), '${dayB}', '${dayB}')`))[dayB];
+  res('B1 a budget day with no forecast set uses the AI forecast', aiB != null && Number(sql(`select stock_co__forecast_amount(t_loc(), '${dayB}')`)) === Number(aiB.amount), `${sql(`select stock_co__forecast_amount(t_loc(), '${dayB}')`)} vs ${aiB?.amount}`);
+  sql(`insert into wf_sales_forecast (location_id, forecast_date, amount) values (t_loc(), '${dayB}', 0)`);
+  res('B2 a saved forecast wins, even a saved 0', Number(sql(`select stock_co__forecast_amount(t_loc(), '${dayB}')`)) === 0);
+  sql(`delete from wf_sales_forecast where location_id = t_loc(); delete from sales_day_sums`);
+  res('B3 no sales and none set: 0, as before', Number(sql(`select stock_co__forecast_amount(t_loc(), '${dayB}')`)) === 0);
+
   // 4..: the stock plan and the days, on SQL cases
   const out = file(path.join(HERE, 'cases.sql'));
   for (const m of `${out.stdout}\n${out.stderr}`.matchAll(/NOTICE:\s+(ok  |FAIL) (.*)/g)) res(m[2], m[1] === 'ok  ');
 
   const NEW = md5('stock_forecast_plan_core');
-  for (const t of ['first', 'second']) res(`R1 the rollback, the ${t} time, is the live code again`, file(DOWN, ['-1']).stdout.trim().endsWith('t') && md5('stock_forecast_plan_core') === LIVE_FC && sql(`select to_regprocedure('public.forecast_days(uuid,date,date)') is null`) === 't');
+  for (const t of ['first', 'second']) res(`R1 the rollback, the ${t} time, is the live code again`, file(DOWN, ['-1']).stdout.trim().endsWith('t') && md5('stock_forecast_plan_core') === LIVE_FC && md5('stock_co__forecast_amount') === LIVE_FA && sql(`select to_regprocedure('public.forecast_days(uuid,date,date)') is null`) === 't');
   res('R2 the migration again after the rollback', file(UP, ['-1']).stdout.trim().endsWith('t') && md5('stock_forecast_plan_core') === NEW);
   sql('create table billing_state (id int)');
   for (const f of [UP, DOWN]) res(`R3 ${path.basename(f)} refuses a database that is not Ops`, /must be run against the OPS DB/.test(run('psql', [...base, '-1', '-f', f], { okFail: true }).stderr));

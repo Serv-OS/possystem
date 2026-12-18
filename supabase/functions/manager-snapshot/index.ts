@@ -212,7 +212,8 @@ Deno.serve(async (req) => {
     let forecast = Number(fc?.amount) || 0, forecastSource: string | null = fc?.amount != null ? 'saved' : null;
     if (full && fc?.amount == null) {
       try {
-        const { data: many } = await sb.rpc('forecast_days_many', { p_locs: [loc], p_from: bizDay, p_to: bizDay });
+        const { data: many, error: aiErr } = await sb.rpc('forecast_days_many', { p_locs: [loc], p_from: bizDay, p_to: bizDay });
+        if (aiErr && aiErr.code !== 'PGRST202') console.warn('[manager snapshot] AI forecast left out:', aiErr.message);
         const ai = Number(many?.[loc]?.days?.[0]?.ai);
         if (Number.isFinite(ai) && ai > 0) { forecast = ai; forecastSource = 'ai'; }
       } catch (e) { console.warn('[manager snapshot] AI forecast left out:', (e as Error)?.message); }

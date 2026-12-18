@@ -251,9 +251,9 @@ export default function Forecast({ orgCtx = null, siteId }) {
       {view === 'sales' && months.length > 0 && (
         <div style={{ marginTop: 24 }}>
           <h2 style={ui.h2}>Forecast by month</h2>
-          <div style={{ ...ui.sub, marginBottom: 10 }}>Click a month to open its first week.</div>
+          <div style={{ ...ui.sub, marginBottom: 10 }}>The forecasts you have set. A day with none set uses the AI forecast. Click a month to open its first week.</div>
           <TableWrap minWidth={520}>
-            <thead><tr><Th>Month</Th><Th right>Days with a forecast</Th><Th right>Forecast</Th></tr></thead>
+            <thead><tr><Th>Month</Th><Th right>Days set</Th><Th right>Forecast</Th></tr></thead>
             <tbody>
               {months.map((m) => {
                 const here = weekStart && days.some((d) => d.slice(0, 7) === m.ym);

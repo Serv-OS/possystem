@@ -253,11 +253,13 @@ export function systemFields({ trading = null, settings = null, forecastHours = 
   // The forecast across the venue's service periods.
   const periods = servicePeriods(shifts);
   const forecast = num(trading?.forecast);
+  // 5.12.322: a day with no forecast set takes the AI one (trading-report says so); the words say which
+  const fcWord = trading?.forecast_source === 'ai' ? 'Day forecast (AI, none set)' : 'Day forecast';
   let parts = null; let partWords; let partSource = null;
   if (forecast === null || forecast <= 0) partWords = trading ? venueText('No sales forecast saved for this day. Set one on the [[rota]] or under Purchasing, Forecast.', venue) : 'The forecast could not be read.';
   else if (!periods.length) {
     parts = { [WHOLE_DAY_KEY]: { name: 'Whole day', amount: r2(forecast) } }; partSource = 'forecast';
-    partWords = `Day forecast ${moneyWords(forecast, money)}. This site has no service periods, so it is one part: set them under Location settings, Service periods, and the forecast splits by them.`;
+    partWords = `${fcWord} ${moneyWords(forecast, money)}. This site has no service periods, so it is one part: set them under Location settings, Service periods, and the forecast splits by them.`;
   } else {
     const byHours = patternFromHours(forecastHours, periods);
     const byPattern = byHours ? null : patternFromChecks(patternChecks, periods);
@@ -265,8 +267,8 @@ export function systemFields({ trading = null, settings = null, forecastHours = 
     const split = splitForecast(forecast, shares, periods);
     if (split) {
       parts = Object.fromEntries(periods.map((p) => [p.key, { name: p.name, amount: split[p.key] }])); partSource = 'forecast';
-      partWords = `Day forecast ${moneyWords(forecast, money)}, split across this site's service periods ${byHours ? 'by the hours saved against it' : 'by its own pattern over the last four same weekdays'}.`;
-    } else partWords = `Day forecast ${moneyWords(forecast, money)}, but no sales pattern yet to split it across the service periods.`;
+      partWords = `${fcWord} ${moneyWords(forecast, money)}, split across this site's service periods ${byHours ? 'by the hours saved against it' : 'by its own pattern over the last four same weekdays'}.`;
+    } else partWords = `${fcWord} ${moneyWords(forecast, money)}, but no sales pattern yet to split it across the service periods.`;
   }
   out.projected_parts = fig(parts, partSource, partWords, { total: forecast, periods });
 

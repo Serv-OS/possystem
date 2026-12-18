@@ -533,6 +533,21 @@ begin
 end
 $function$;
 
+create or replace function public.stock_co__forecast_amount(p_loc uuid, p_day date)
+ RETURNS numeric
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select coalesce(
+           (select f.amount from wf_sales_forecast f where f.location_id = p_loc and f.forecast_date = p_day),
+           (select round(avg(x.net), 2) from (
+               select sum(d.net) as net from sales_day_sums d
+                where d.location_id = p_loc and d.business_day in (p_day - 7, p_day - 14, p_day - 21, p_day - 28)
+                group by d.business_day) x),
+           0);
+$function$;
+
 revoke all on function public.stock_forecast_plan_core(uuid, date, integer) from public, anon, authenticated;
 grant execute on function public.stock_forecast_plan_core(uuid, date, integer) to service_role;
 drop function if exists public.forecast_days_many(uuid[], date, date);
@@ -543,4 +558,5 @@ drop function if exists public.forecast__ai(uuid, date, date);
 notify pgrst, 'reload schema';
 
 select (select md5(p.prosrc) from pg_proc p where p.oid = 'public.stock_forecast_plan_core(uuid,date,integer)'::regprocedure) = 'c8ec363281386fb1dd917a8ee93119e1'
+       and (select md5(p.prosrc) from pg_proc p where p.oid = 'public.stock_co__forecast_amount(uuid,date)'::regprocedure) = 'd053630f74304898193a12be973b0c8a'
        and to_regprocedure('public.forecast_days(uuid,date,date)') is null as one_forecast_rolled_back;

@@ -1235,7 +1235,8 @@ async function phoneForecastRead(loc: string, day: string): Promise<any> {
   // (the same figure as the Forecast page and the rota). If that read fails, the days come back without it.
   let ai: Record<string, number> = {};
   try {
-    const { data: many } = await sb.rpc('forecast_days_many', { p_locs: [loc], p_from: day, p_to: to });
+    const { data: many, error: aiErr } = await sb.rpc('forecast_days_many', { p_locs: [loc], p_from: day, p_to: to });
+    if (aiErr && aiErr.code !== 'PGRST202') console.warn('[manager-approve] AI forecast left out:', aiErr.message);
     for (const d of many?.[loc]?.days ?? []) if (d?.ai != null && Number.isFinite(Number(d.ai))) ai[String(d.day)] = Number(d.ai);
   } catch { ai = {}; }
   const days = [];

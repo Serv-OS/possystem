@@ -1,7 +1,7 @@
 // src/backoffice/sections/reports/DailyTrading.jsx
 //
-// Daily Trading — the holistic P&L. Per day: forecast (operator-set, with a
-// "same weekday last year" suggestion), actual sales, theoretical vs actual
+// Daily Trading — the holistic P&L. Per day: forecast (operator-set, else the AI forecast since 5.12.322,
+// with a "same weekday last year" suggestion), actual sales, theoretical vs actual
 // labour + labour %, COGS (a configurable %), fixed overhead → gross profit and
 // operating profit, forecast vs actual, with period totals. All computed
 // server-side by the trading-report edge fn. Self-fetching.
@@ -63,6 +63,9 @@ const S = {
 // v5.10.2 this formatted the range's instants on the BROWSER's calendar: after 16:00 in
 // California (midnight in London) it asked for a day behind London's, and a 06:30 day
 // start made "Yesterday" ask for yesterday AND today.
+// 5.12.322: the forecast typed for a day, null when none (an older trading-report answer has only forecast)
+const savedOf = (r) => (r.forecast_source === undefined ? (r.forecast || null) : r.forecast_saved ?? null);
+
 export default function DailyTrading({ fromDay, toDay, fmt }) {
   // 5.12.57: no fmt falls back to the venue's own money, never a typed pound.
   const money = fmt || ((n) => venueMoneyText(n));
@@ -210,10 +213,11 @@ export default function DailyTrading({ fromDay, toDay, fmt }) {
               <tr key={r.date}>
                 <td style={{ ...S.td, ...S.tdL }}>{dow(r.date)} {activeUsWords() ? localeDateString(new Date(r.date + 'T00:00:00'), { day: 'numeric', month: 'short' }) : r.date.slice(5)}</td>
                 <td style={S.td}>
-                  {/* 5.12.322: a day with no forecast typed shows the AI one, which the figures use until one is typed */}
-                  <input style={S.fInp} defaultValue={(r.forecast_source === undefined ? r.forecast : r.forecast_saved) || ''} placeholder={r.forecast_source === 'ai' ? String(r.forecast) : '0'}
-                    onKeyDown={e => { if (e.key === 'Enter') setForecast(r.date, e.target.value); }}
-                    onBlur={e => { const was = r.forecast_source === undefined ? r.forecast : (r.forecast_saved ?? 0); const v = e.target.value.trim(); if (v === '' && !was) return; if (Number(v || 0) !== was) setForecast(r.date, e.target.value); }} />
+                  {/* 5.12.322: a day with no forecast typed shows the AI one, which the figures use until one is typed.
+                      A blank box never saves a 0: a 0 is typed, and it then means a closed day. */}
+                  <input style={S.fInp} defaultValue={savedOf(r) ?? ''} placeholder={r.forecast_source === 'ai' ? String(r.forecast) : '0'}
+                    onKeyDown={e => { if (e.key === 'Enter') { const v = e.target.value.trim(); if (v === '' && savedOf(r) == null) return; setForecast(r.date, v); } }}
+                    onBlur={e => { const v = e.target.value.trim(); const was = savedOf(r); if (v === '' ? was != null && was !== 0 : was == null || Number(v) !== was) setForecast(r.date, v); }} />
                   {r.forecast_source === 'ai' && <span style={{ ...S.ly, color: 'var(--grn)' }} title="No forecast is typed for this day, so the AI forecast is used. Click to keep it." onClick={() => setForecast(r.date, r.forecast)}>AI {money(r.forecast)}</span>}
                   {r.last_year > 0 && <span style={S.ly} title="Use same weekday last year" onClick={() => setForecast(r.date, r.last_year)}>LY {money(r.last_year)}</span>}
                 </td>
@@ -255,8 +259,8 @@ export default function DailyTrading({ fromDay, toDay, fmt }) {
         </table>
       </div>
       <div style={S.note}>{dayStart ? <>Each day runs from <b>{dayStart}</b> to {dayStart} the next morning (the venue’s business day, the same as Sales summary and Xero), so sales after midnight count on the night they belong to. </> : null}{tw.uk
-          ? "VAT is shown separately because it’s collected for HMRC, it’s never profit. Net sales (ex-VAT) are the P&L basis: takings before refunds, less refunds, less VAT. Sales are what customers paid for the goods, after discounts and comps: loyalty rewards and promo codes are discounts, and tips and service charge are not sales. A refund comes off on the day it was made, not the day of the sale. Gift cards sold at the POS are money in, not sales: outside net sales and VAT until the card is spent. Type a forecast (net) and press Enter, or tap “LY” for the same weekday last year. Labour shows actual / theoretical (rota): the rota on its shift date, a timesheet on the business day most of the shift falls in. Operating profit = net sales − COGS − waste − labour − overhead. Waste is stock thrown away, valued at cost, from the stock ledger: the same figure as the Wastage log and Stock and GP, refunded food included once. "
-          : activeText(`${tw.Tax} is shown separately because it’s collected for the tax authority, it’s never profit. Net sales (${tw.exTax}) are the P&L basis: takings before refunds, less refunds, less ${tw.tax}. Sales are what customers paid for the goods, after discounts and comps: loyalty rewards and promo codes are discounts, and tips and service charge are not sales. A refund comes off on the day it was made, not the day of the sale. Gift cards sold at the POS are money in, not sales: outside net sales and ${tw.tax} until the card is spent. Type a forecast (net) and press Enter, or tap “LY” for the same weekday last year. [[Labour]] shows actual / theoretical ([[rota]]): the [[rota]] on its shift date, a timesheet on the business day most of the shift falls in. Operating profit = net sales − COGS − waste − [[labour]] − overhead. Waste is stock thrown away, valued at cost, from the stock ledger: the same figure as the [[Wastage]] log and Stock and GP, refunded food included once. `)}COGS basis is currently <b>{basis === 'recipe' ? 'recipe cost (actual ingredient cost from the stock ledger)' : `estimate (${cogs || '0'}% of sales)`}</b>. change it above.</div>
+          ? "VAT is shown separately because it’s collected for HMRC, it’s never profit. Net sales (ex-VAT) are the P&L basis: takings before refunds, less refunds, less VAT. Sales are what customers paid for the goods, after discounts and comps: loyalty rewards and promo codes are discounts, and tips and service charge are not sales. A refund comes off on the day it was made, not the day of the sale. Gift cards sold at the POS are money in, not sales: outside net sales and VAT until the card is spent. A day with no forecast typed uses the AI forecast: tap “AI” to keep it, type your own (net) and press Enter, or tap “LY” for the same weekday last year. Labour shows actual / theoretical (rota): the rota on its shift date, a timesheet on the business day most of the shift falls in. Operating profit = net sales − COGS − waste − labour − overhead. Waste is stock thrown away, valued at cost, from the stock ledger: the same figure as the Wastage log and Stock and GP, refunded food included once. "
+          : activeText(`${tw.Tax} is shown separately because it’s collected for the tax authority, it’s never profit. Net sales (${tw.exTax}) are the P&L basis: takings before refunds, less refunds, less ${tw.tax}. Sales are what customers paid for the goods, after discounts and comps: loyalty rewards and promo codes are discounts, and tips and service charge are not sales. A refund comes off on the day it was made, not the day of the sale. Gift cards sold at the POS are money in, not sales: outside net sales and ${tw.tax} until the card is spent. A day with no forecast typed uses the AI forecast: tap “AI” to keep it, type your own (net) and press Enter, or tap “LY” for the same weekday last year. [[Labour]] shows actual / theoretical ([[rota]]): the [[rota]] on its shift date, a timesheet on the business day most of the shift falls in. Operating profit = net sales − COGS − waste − [[labour]] − overhead. Waste is stock thrown away, valued at cost, from the stock ledger: the same figure as the [[Wastage]] log and Stock and GP, refunded food included once. `)}COGS basis is currently <b>{basis === 'recipe' ? 'recipe cost (actual ingredient cost from the stock ledger)' : `estimate (${cogs || '0'}% of sales)`}</b>. change it above.</div>
     </div>
   );
 }

@@ -31,7 +31,9 @@ test('Scorecard: today\'s logged day wins, else the forecast parts, else the las
   assert.match(sc, /const fp = forecastParts\(snapVenue\?\.today\?\.forecast, sd\?\.hours, sd\?\.shifts\);/);
   assert.match(sc, /if \(fp\.length\) \{ row\.parts = fp; row\.partsFrom = 'forecast'; row\.partsOn = sd\?\.today \|\| null; \}/);
   assert.match(sc, /export function partsWords\(r\)/);
-  assert.match(sc, /Forecast, whole day: no hours saved against it, or no service periods/);
+  assert.match(sc, /\$\{w\}, whole day: no hours saved against it, or no service periods/);
+  // 5.12.322: the AI forecast standing in for today is named
+  assert.match(sc, /const w = r\.partsAi \? 'AI forecast \(none set\)' : 'Forecast';/);
   assert.match(sc, /No forecast for today and no projection logged/);
   assert.match(sc, /siteDays: state\.siteDays, currencyOf: hq\.currencyOf/);
 });

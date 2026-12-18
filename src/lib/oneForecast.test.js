@@ -81,7 +81,7 @@ test('the Order pad, the trading report, the Manager app and the Owner app use t
 test('20270205a: the four functions, who may call them, the stock plan on the AI forecast, and a rollback', () => {
   const up = read('supabase/migrations/20270205a_OPS_one_forecast.sql');
   const down = read('supabase/migrations/20270205a_OPS_one_forecast_ROLLBACK.sql');
-  assert.ok(/^[\x00-\x7f]*$/.test(up) && /^[\x00-\x7f]*$/.test(down), 'ASCII only, for the SQL page');
+  assert.ok([...up, ...down].every((c) => c.charCodeAt(0) < 128), 'ASCII only, for the SQL page');
   for (const fn of ['forecast__ai', 'forecast__days', 'forecast_days', 'forecast_days_many']) {
     assert.match(up, new RegExp(`create or replace function public\\.${fn}\\(`));
     assert.match(down, new RegExp(`drop function if exists public\\.${fn}\\(`));
@@ -93,4 +93,28 @@ test('20270205a: the four functions, who may call them, the stock plan on the AI
   assert.match(up, /'amount', coalesce\(f\.amount, \(v_ai -> to_char\(d\.day, 'YYYY-MM-DD'\) ->> 'amount'\)::numeric, round\(u\.net, 2\), 0\)/);
   assert.match(up, /when v_ai \? to_char\(d\.day, 'YYYY-MM-DD'\) then 'ai'/);
   assert.doesNotMatch(down, /v_ai/);
+});
+
+test('review fixes: the rota never falls back to sales with VAT; a saved 0 is a closed day everywhere on it', () => {
+  const s = read('src/backoffice/sections/workforce/WfRota.jsx');
+  assert.doesNotMatch(s, /wf\.loadSalesHistory\(/, 'the gross history read is gone from the rota');
+  assert.match(s, /stockApi\.salesHistory\(ctx\.locationId, 84\)\.then\(h => \{ if \(alive\) setHistory\(h\?\.error \? \{\} : historyFromRows\(h\?\.data\?\.rows\)\)/);
+  assert.match(s, /forecastSales: Math\.round\(fcOf\(d\.iso\)\)/);
+  assert.match(s, /if \(\(forecast\[d\.iso\] == null \|\| forecast\[d\.iso\] === ''\) && suggested\[d\.iso\]\) await saveForecastCell/);
+  // fcOf is defined beside suggested, before any early return (never used before it is defined)
+  assert.ok(s.indexOf('const fcOf = ') < s.indexOf('if (loading) return'));
+});
+
+test('review fixes: Daily Trading never saves a 0 from a blank box', () => {
+  const s = read('src/backoffice/sections/reports/DailyTrading.jsx');
+  assert.match(s, /const savedOf = \(r\) => \(r\.forecast_source === undefined \? \(r\.forecast \|\| null\) : r\.forecast_saved \?\? null\);/);
+  assert.match(s, /if \(v === '' && savedOf\(r\) == null\) return; setForecast\(r\.date, v\);/);
+});
+
+test('review fixes: the stock budgets use the AI forecast too, and head office names it', () => {
+  const up = read('supabase/migrations/20270205a_OPS_one_forecast.sql');
+  assert.match(up, /create or replace function public\.stock_co__forecast_amount\(p_loc uuid, p_day date\)/);
+  assert.match(up, /\(public\.forecast__ai\(p_loc, p_day, p_day\) -> to_char\(p_day, 'YYYY-MM-DD'\) ->> 'amount'\)::numeric,/);
+  assert.match(read('supabase/migrations/20270205a_OPS_one_forecast_ROLLBACK.sql'), /create or replace function public\.stock_co__forecast_amount\(p_loc uuid, p_day date\)/);
+  assert.match(read('src/lib/hq/systemDay.js'), /trading\?\.forecast_source === 'ai' \? 'Day forecast \(AI, none set\)' : 'Day forecast'/);
 });

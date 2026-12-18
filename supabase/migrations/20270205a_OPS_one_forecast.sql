@@ -22,6 +22,8 @@
 --  4. forecast_days_many (new): the same for many sites, for the server only (Owner, Manager apps).
 --  5. stock_forecast_plan_core: a day with no saved forecast uses the AI one (before: a plain average).
 --     Only the 'amount' and 'source' of a day with no saved forecast change. Built from the live text (md5 checked).
+--  6. stock_co__forecast_amount (stock budgets: the Budgets page, the Order pad bar, the Stock budget report):
+--     a day with no saved forecast uses the AI one (before: the average of the last 4 same weekdays).
 -- Rollback: 20270205a_OPS_one_forecast_ROLLBACK.sql. ASCII only.
 
 do $guard$
@@ -33,6 +35,10 @@ begin
   select md5(p.prosrc) into v_f from pg_proc p where p.oid = to_regprocedure('public.stock_forecast_plan_core(uuid,date,integer)');
   if v_f is null or v_f not in ('c8ec363281386fb1dd917a8ee93119e1', '5dc9cbbb554910aa0bb116ed1f666c4b') then
     raise exception 'The stock forecast is not the version this file was written from. Nothing was changed: tell Claude.';
+  end if;
+  select md5(p.prosrc) into v_f from pg_proc p where p.oid = to_regprocedure('public.stock_co__forecast_amount(uuid,date)');
+  if v_f is null or v_f not in ('d053630f74304898193a12be973b0c8a', 'd5e1447b7914921f3a3774c148b81fe3') then
+    raise exception 'The stock budget forecast is not the version this file was written from. Nothing was changed: tell Claude.';
   end if;
 end
 $guard$;
@@ -707,6 +713,24 @@ begin
 end
 $function$;
 
+-- 6. The stock budgets' forecast: saved, else AI, else the old average.
+create or replace function public.stock_co__forecast_amount(p_loc uuid, p_day date)
+ RETURNS numeric
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select coalesce(
+           (select f.amount from wf_sales_forecast f where f.location_id = p_loc and f.forecast_date = p_day),
+           -- 20270205a: the AI forecast, the figure every screen shows when none is set
+           (public.forecast__ai(p_loc, p_day, p_day) -> to_char(p_day, 'YYYY-MM-DD') ->> 'amount')::numeric,
+           (select round(avg(x.net), 2) from (
+               select sum(d.net) as net from sales_day_sums d
+                where d.location_id = p_loc and d.business_day in (p_day - 7, p_day - 14, p_day - 21, p_day - 28)
+                group by d.business_day) x),
+           0);
+$function$;
+
 revoke all on function public.forecast__ai(uuid, date, date) from public, anon, authenticated;
 grant execute on function public.forecast__ai(uuid, date, date) to service_role;
 revoke all on function public.forecast__days(uuid, date, date) from public, anon, authenticated;
@@ -723,6 +747,7 @@ notify pgrst, 'reload schema';
 select to_regprocedure('public.forecast_days(uuid,date,date)') is not null
        and to_regprocedure('public.forecast_days_many(uuid[],date,date)') is not null
        and (select md5(p.prosrc) from pg_proc p where p.oid = 'public.stock_forecast_plan_core(uuid,date,integer)'::regprocedure) = '5dc9cbbb554910aa0bb116ed1f666c4b'
+       and (select md5(p.prosrc) from pg_proc p where p.oid = 'public.stock_co__forecast_amount(uuid,date)'::regprocedure) = 'd5e1447b7914921f3a3774c148b81fe3'
        and not has_function_privilege('anon', 'public.forecast_days(uuid,date,date)', 'execute')
        and not has_function_privilege('authenticated', 'public.forecast_days_many(uuid[],date,date)', 'execute')
        and not has_function_privilege('authenticated', 'public.forecast__ai(uuid,date,date)', 'execute') as one_forecast_ready;
