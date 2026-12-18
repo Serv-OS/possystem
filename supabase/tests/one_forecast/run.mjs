@@ -62,6 +62,18 @@ function history(seed, today, days = 84) {
   return h;
 }
 const add = (iso, n) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+// The figure the screen formula gives for each day AS OF that day (5.12.322 review): a day from today on reads the
+// 84 days before today, a past day the 84 days before itself, so a past day's figure never moves.
+function asOf(hist, targets, today) {
+  const out = {};
+  for (const t of targets) {
+    const a = t < today ? t : today, lo = add(a, -84);
+    const win = Object.fromEntries(Object.entries(hist).filter(([d]) => d >= lo && d < a));
+    const one = suggestForecast(win, [t])[t];
+    if (one) out[t] = { amount: one.amount, samples: one.samples };
+  }
+  return out;
+}
 
 let ok = false;
 try {
@@ -95,22 +107,32 @@ try {
 
   // 2. The AI forecast is the Forecast page's, to the penny: 300 made up sites, 21 days each (a week back, two on).
   const today = sql(`select stock_co__today(t_loc())`);
-  const target = Array.from({ length: 21 }, (_, i) => add(today, i - 7));
+  const target = Array.from({ length: 21 }, (_, i) => add(today, i - 14));
   let same = 0, firstBad = '';
   for (let seed = 1; seed <= 300; seed++) {
-    const h = history(seed, today);
+    const h = history(seed, today, 140);
     const rows = Object.entries(h).map(([d, n]) => `('${d}', 'm-x', 'dine-in', ${n})`);
     text('h.sql', `delete from sales_day_sums where location_id = t_loc(); delete from stock_co_site_forecast_source;\n`
       + (rows.length ? `insert into sales_day_sums (location_id, business_day, menu_item_id, order_type, net) select t_loc(), d::date, m, o, n from (values ${rows.join(',')}) v(d, m, o, n);` : ''));
     const db = JSON.parse(sql(`select forecast__ai(t_loc(), '${target[0]}', '${target[20]}')`));
     // the page reads stock_sales_history: rows of net per day, rounded to the penny (historyFromRows)
     const hist = Object.fromEntries(Object.entries(h).map(([d, n]) => [d, Math.round(n * 100) / 100]));
-    const js = suggestForecast(hist, target);
-    const want = Object.fromEntries(Object.entries(js).map(([d, v]) => [d, { amount: v.amount, samples: v.samples }]));
+    const want = asOf(hist, target, today);
     if (JSON.stringify(Object.keys(want).sort().map((k) => [k, want[k].amount, want[k].samples])) === JSON.stringify(Object.keys(db).sort().map((k) => [k, Number(db[k].amount), db[k].samples]))) same++;
     else if (!firstBad) firstBad = `seed ${seed}: js ${JSON.stringify(want)} db ${JSON.stringify(db)}`;
   }
-  res('2 the AI forecast is the Forecast page figure on 300 made up sites (closed days, quiet days, refund days)', same === 300, `${same}/300 ${firstBad}`.slice(0, 1500));
+  res('2 the AI forecast is the Forecast page figure on 300 made up sites (closed days, quiet days, refund days), a past day as of that day', same === 300, `${same}/300 ${firstBad}`.slice(0, 1500));
+
+  // P. A past day's AI figure never moves: sales on later days do not change it
+  {
+    const hp = history(21, today, 140);
+    text('hp.sql', `delete from sales_day_sums; insert into sales_day_sums (location_id, business_day, menu_item_id, order_type, net) select t_loc(), d::date, 'm-x', 'dine-in', n from (values ${Object.entries(hp).map(([d, n]) => `('${d}', ${n})`).join(',')}) v(d, n);`);
+    const past = add(today, -10), q = `select forecast__ai(t_loc(), '${past}', '${past}') -> '${past}' ->> 'amount'`;
+    const before = sql(q);
+    sql(`insert into sales_day_sums (location_id, business_day, menu_item_id, order_type, net) values (t_loc(), '${add(today, -3)}', 'm-y', 'dine-in', 99999), (t_loc(), '${past}', 'm-y', 'dine-in', 99999)`);
+    res('P1 a past day\'s AI forecast does not move with sales on that day or after it', before !== '' && sql(q) === before, `${before} then ${sql(q)}`);
+    sql('delete from sales_day_sums');
+  }
 
   // 3. A new site borrows another site's sales at its scale, as the page does
   const other = 'b0000000-0000-4000-8000-000000000001';
@@ -123,7 +145,7 @@ try {
   const bh = {};
   for (const [d, n] of Object.entries(hb)) bh[d] = Math.round(Math.round(n * 100) / 100 * 0.5 * 100) / 100;
   bh[add(today, -1)] = 500;   // its own day wins over the borrowed one
-  const bjs = suggestForecast(bh, target), bdb = JSON.parse(sql(`select forecast__ai(t_loc(), '${target[0]}', '${target[20]}')`));
+  const bjs = asOf(bh, target, today), bdb = JSON.parse(sql(`select forecast__ai(t_loc(), '${target[0]}', '${target[20]}')`));
   res('3 a new site borrows another site at its scale, its own days win', target.every((d) => (bjs[d]?.amount ?? null) === (bdb[d] ? Number(bdb[d].amount) : null)), `${JSON.stringify(bjs).slice(0, 300)} | ${JSON.stringify(bdb).slice(0, 300)}`);
   sql('delete from stock_co_site_forecast_source; delete from sales_day_sums');
 

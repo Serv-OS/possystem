@@ -72,6 +72,7 @@ declare
   v_bor uuid;
   v_scale numeric;
   v_out jsonb;
+  v_lo date;
 begin
   if p_loc is null or p_from is null or p_to is null or p_to < p_from then
     return '{}'::jsonb;
@@ -80,6 +81,10 @@ begin
     raise exception 'Ask for at most 400 days.' using errcode = '22023';
   end if;
   v_today := public.stock_co__today(p_loc);
+  -- 5.12.322 review: each day is worked out AS OF that day, so a past day's AI forecast never moves. A day from
+  -- today on reads the 84 days before today (the Forecast page's figure, word for word); a past day reads the 84
+  -- days before itself, as it would have been worked out that morning.
+  v_lo := least(p_from, v_today) - 84;
   select count(distinct d.business_day) into v_own from sales_day_sums d
    where d.location_id = p_loc and d.business_day >= v_today - 84 and d.business_day < v_today;
   if v_own < 28 then
@@ -89,31 +94,34 @@ begin
     select x.d, x.net::double precision as net
       from (select coalesce(o.d, b.d) as d, round(coalesce(o.net, b.net), 2) as net
               from (select d.business_day as d, sum(d.net) as net from sales_day_sums d
-                     where d.location_id = p_loc and d.business_day >= v_today - 84 and d.business_day < v_today group by 1) o
+                     where d.location_id = p_loc and d.business_day >= v_lo and d.business_day < v_today group by 1) o
               full join (select d.business_day as d, round(sum(d.net) * v_scale, 2) as net from sales_day_sums d
                           where v_bor is not null and d.location_id = v_bor
-                            and d.business_day >= v_today - 84 and d.business_day < v_today group by 1) b on b.d = o.d) x
+                            and d.business_day >= v_lo and d.business_day < v_today group by 1) b on b.d = o.d) x
      where x.net > 0
+  ), t as (
+    select g.x::date as t, least(g.x::date, v_today) as a from generate_series(p_from, p_to, interval '1 day') g(x)
   ), lst as (
-    select max(h.d) as last from h
+    select a.a, max(h.d) as last
+      from (select distinct t.a from t) a join h on h.d >= a.a - 84 and h.d < a.a group by a.a
   ), tr as (
-    select case when s.b > 0 and s.r > 0 then least(1.15::double precision, greatest(0.85::double precision, s.r / s.b)) else 1::double precision end as trend
-      from (select coalesce(sum(h.net order by h.d) filter (where h.d > l.last - 28), 0) as r,
+    select s.a, case when s.b > 0 and s.r > 0 then least(1.15::double precision, greatest(0.85::double precision, s.r / s.b)) else 1::double precision end as trend
+      from (select l.a,
+                   coalesce(sum(h.net order by h.d) filter (where h.d > l.last - 28), 0) as r,
                    coalesce(sum(h.net order by h.d) filter (where h.d > l.last - 56 and h.d <= l.last - 28), 0) as b
-              from lst l left join h on true group by l.last) s
+              from lst l join h on h.d >= l.a - 84 and h.d < l.a group by l.a, l.last) s
   ), w as (
-    select t.t, h.net, (row_number() over (partition by t.t order by h.d desc) - 1)::double precision as i
-      from (select g.x::date as t from generate_series(p_from, p_to, interval '1 day') g(x)) t
-      join h on extract(dow from h.d) = extract(dow from t.t) and h.d < t.t
+    select t.t, t.a, h.net, (row_number() over (partition by t.t order by h.d desc) - 1)::double precision as i
+      from t join h on extract(dow from h.d) = extract(dow from t.t) and h.d < t.t and h.d >= t.a - 84 and h.d < t.a
   ), z as (
-    select w.t, sum(power(0.85::double precision, w.i) * w.net order by w.i) as num,
+    select w.t, w.a, sum(power(0.85::double precision, w.i) * w.net order by w.i) as num,
            sum(power(0.85::double precision, w.i) order by w.i) as den, count(*) as n
-      from w group by w.t
+      from w group by w.t, w.a
   )
   select coalesce(jsonb_object_agg(to_char(z.t, 'YYYY-MM-DD'),
                                    jsonb_build_object('amount', (floor(z.num / z.den * tr.trend / 10 + 0.5) * 10)::numeric, 'samples', z.n)), '{}'::jsonb)
     into v_out
-    from z cross join tr;
+    from z join tr on tr.a = z.a;
   return v_out;
 end
 $function$;

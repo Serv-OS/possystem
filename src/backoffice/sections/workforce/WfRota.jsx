@@ -359,7 +359,7 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
   const [aiReport, setAiReport] = useState(null);   // what the last build did: accepted, filled, rejected reasons, gaps
   const [openingHours, setOpeningHours] = useState(null);   // locations.opening_hours (rota rules)
   const [venueTz, setVenueTz] = useState(() => zoneOr(null)); // v5.11.101: the venue clock (has an open shift started yet); 5.12.57: never London for a venue elsewhere
-  const [fdays, setFdays] = useState(null);         // 5.12.322: forecast_days for the week (null before the SQL runs)
+  const [fdays, setFdays] = useState(undefined);    // 5.12.322: forecast_days for the week; null when it did not answer (before the SQL runs)
   const [history, setHistory] = useState({});       // { iso: net sales }: the AI forecast's history before 20270205a runs
   const [view, setView] = useState('staff');       // 'staff' | 'section'
   const [secs, setSecs] = useState(sections || []); // sections loaded fresh (Settings may have changed them)
@@ -391,7 +391,7 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
   // (5.12.322: never again from check totals with VAT, the figure that disagreed with the Forecast page).
   // Read only when forecast_days did not answer.
   useEffect(() => {
-    if (!wk?.startIso || fdays) return undefined;
+    if (!wk?.startIso || fdays !== null) return undefined;   // only when forecast_days did not answer
     let alive = true;
     stockApi.salesHistory(ctx.locationId, 84).then(h => { if (alive) setHistory(h?.error ? {} : historyFromRows(h?.data?.rows)); }).catch(() => { if (alive) setHistory({}); });
     return () => { alive = false; };

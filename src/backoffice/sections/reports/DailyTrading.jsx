@@ -64,6 +64,8 @@ const S = {
 // California (midnight in London) it asked for a day behind London's, and a 06:30 day
 // start made "Yesterday" ask for yesterday AND today.
 // 5.12.322: the forecast typed for a day, null when none (an older trading-report answer has only forecast)
+// 5.12.322: what a person typed as a forecast, or null when it is blank or not a number ("1,200" and "£500" are read)
+const typedAmount = (v) => { const t = String(v ?? '').replace(/[,\s£$€]/g, ''); if (t === '') return null; const n = Number(t); return Number.isFinite(n) && n >= 0 ? n : null; };
 const savedOf = (r) => (r.forecast_source === undefined ? (r.forecast || null) : r.forecast_saved ?? null);
 
 export default function DailyTrading({ fromDay, toDay, fmt }) {
@@ -214,10 +216,11 @@ export default function DailyTrading({ fromDay, toDay, fmt }) {
                 <td style={{ ...S.td, ...S.tdL }}>{dow(r.date)} {activeUsWords() ? localeDateString(new Date(r.date + 'T00:00:00'), { day: 'numeric', month: 'short' }) : r.date.slice(5)}</td>
                 <td style={S.td}>
                   {/* 5.12.322: a day with no forecast typed shows the AI one, which the figures use until one is typed.
-                      A blank box never saves a 0: a 0 is typed, and it then means a closed day. */}
+                      A blank box or a figure that is not a number never saves: the box goes back to what was set.
+                      A 0 is typed on purpose, and means a closed day. */}
                   <input style={S.fInp} defaultValue={savedOf(r) ?? ''} placeholder={r.forecast_source === 'ai' ? String(r.forecast) : '0'}
-                    onKeyDown={e => { if (e.key === 'Enter') { const v = e.target.value.trim(); if (v === '' && savedOf(r) == null) return; setForecast(r.date, v); } }}
-                    onBlur={e => { const v = e.target.value.trim(); const was = savedOf(r); if (v === '' ? was != null && was !== 0 : was == null || Number(v) !== was) setForecast(r.date, v); }} />
+                    onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+                    onBlur={e => { const n = typedAmount(e.target.value); const was = savedOf(r); if (n == null) { e.target.value = was ?? ''; return; } if (was == null || n !== was) setForecast(r.date, n); }} />
                   {r.forecast_source === 'ai' && <span style={{ ...S.ly, color: 'var(--grn)' }} title="No forecast is typed for this day, so the AI forecast is used. Click to keep it." onClick={() => setForecast(r.date, r.forecast)}>AI {money(r.forecast)}</span>}
                   {r.last_year > 0 && <span style={S.ly} title="Use same weekday last year" onClick={() => setForecast(r.date, r.last_year)}>LY {money(r.last_year)}</span>}
                 </td>

@@ -108,7 +108,12 @@ test('review fixes: the rota never falls back to sales with VAT; a saved 0 is a 
 test('review fixes: Daily Trading never saves a 0 from a blank box', () => {
   const s = read('src/backoffice/sections/reports/DailyTrading.jsx');
   assert.match(s, /const savedOf = \(r\) => \(r\.forecast_source === undefined \? \(r\.forecast \|\| null\) : r\.forecast_saved \?\? null\);/);
-  assert.match(s, /if \(v === '' && savedOf\(r\) == null\) return; setForecast\(r\.date, v\);/);
+  assert.match(s, /onKeyDown=\{e => \{ if \(e\.key === 'Enter'\) e\.currentTarget\.blur\(\); \}\}/);
+  assert.match(s, /if \(n == null\) \{ e\.target\.value = was \?\? ''; return; \} if \(was == null \|\| n !== was\) setForecast\(r\.date, n\);/);
+  // the typed figure, read the way a person types it
+  const m = s.match(/const typedAmount = (\(v\) => \{.*\});/);
+  const typedAmount = eval(m[1]);
+  assert.deepEqual(['', '  ', 'abc', '-5', '1,200', '£500', '$1 200', '0', '12.5'].map(typedAmount), [null, null, null, null, 1200, 500, 1200, 0, 12.5]);
 });
 
 test('review fixes: the stock budgets use the AI forecast too, and head office names it', () => {
