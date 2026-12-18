@@ -17,7 +17,8 @@ enforceTenantFence();
 import { useStore } from './store';
 import { useCardScan } from './lib/useCardScan';
 import { parseCustomerScan } from './lib/customerScan';
-import { giftCodeFromScan } from './lib/scanText';   // 5.12.321: a gift card scanned on the order screen
+import { giftCodeFromScan } from './lib/scanText';
+import GiftBalanceModal from './components/GiftBalanceModal';   // 5.12.321: a gift card scanned on the order screen
 import { resolveSignIn } from './lib/staffAuth';
 import { logSignIn } from './lib/signInAudit';
 import { loadStaffRoster } from './lib/staffRoster';
@@ -1116,6 +1117,7 @@ function ValidatedPOSApp({ pairedDevice, staff, surface, setSurface, toast, shif
       )}
       
       <CardUserSwitch />
+      <GiftBalanceHost />
       <AutoSignout />
       <ShiftBar version={VERSION} onWhatsNew={()=>setShowWhatsNew(true)} theme={theme} onToggleTheme={()=>setTheme(theme==='dark'?'light':'dark')} syncPulse={syncPulse}/>
       <ConfigSyncBanner />
@@ -1197,6 +1199,16 @@ const NAV = [
 // in — which is why a second card used to "stick to one user"); a miss re-fetches once and retries so
 // a just-enrolled card works immediately. Ignores unknown cards + the current user's own card, and
 // never eats typed input (the hook guards inputs). Renders nothing.
+// 5.12.321: the gift card balance check, over any POS screen (opened from the Gift card window or
+// by scanning a gift card with no gift box open).
+function GiftBalanceHost() {
+  const req = useStore(s => s.giftBalanceCheck);
+  const close = useStore(s => s.closeGiftBalance);
+  const location = useStore(s => s.location);
+  if (!req) return null;
+  return <GiftBalanceModal key={req.at} initialCode={req.code} location={location} onClose={close} />;
+}
+
 function CardUserSwitch() {
   const staff = useStore(s => s.staff);
   const login = useStore(s => s.login);
@@ -1221,7 +1233,8 @@ function CardUserSwitch() {
     }
     if (!r.ok) {
       // 5.12.321: a gift card scanned on the order screen: say where it is used.
-      if (giftCodeFromScan(raw)) showToast?.('That is a gift card. To pay with it, press Pay, then Gift card.', 'info');
+      // Its balance opens (read only); the window says how to pay with it.
+      if (giftCodeFromScan(raw)) useStore.getState().openGiftBalance?.(raw);
       return;                                       // genuinely unknown card → ignore quietly
     }
     if (staff && String(r.staff.id) === String(staff.id)) return;   // already this operator

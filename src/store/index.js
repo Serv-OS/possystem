@@ -4509,6 +4509,11 @@ export const useStore = create((set, get) => ({
   giftSaleRequest: 0,          // a timestamp the POS surface watches: open the amount picker
   giftCardsOn: null,           // null until read; true when gift_brand_config.enabled for the company
   requestGiftSale: () => set({ giftSaleRequest: Date.now() }),
+  // 5.12.321: the gift card balance check (components/GiftBalanceModal.jsx, drawn by App.jsx).
+  // null when closed, { code } when open ('' to type or scan, a scanned code to look up at once).
+  giftBalanceCheck: null,
+  openGiftBalance: (code = '') => set({ giftBalanceCheck: { code: String(code || ''), at: Date.now() } }),
+  closeGiftBalance: () => set({ giftBalanceCheck: null }),
   loadGiftCardsOn: async () => {
     try {
       const locId = getActiveLocationSync();

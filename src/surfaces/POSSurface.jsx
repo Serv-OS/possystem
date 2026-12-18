@@ -2659,6 +2659,8 @@ export default function POSSurface() {
         <div className="modal-back"><div className="modal-box" style={{maxWidth:360}} data-testid="gift-amount-modal">
           <div style={{fontSize:16,fontWeight:600,marginBottom:6,color:'var(--t1)'}}>Gift card</div>
           <div style={{fontSize:12,color:'var(--t3)',marginBottom:14}}>{activeTaxText('No VAT at the sale. The card is loaded or printed after payment.')}</div>
+          {/* 5.12.321 (Peter, 18 Dec 2026): check what is left on a card, without selling one. */}
+          <button className="btn btn-ghost" data-testid="gift-check-balance" style={{width:'100%',marginBottom:14}} onClick={()=>{setShowGift(false);setGiftAmount('');useStore.getState().openGiftBalance('');}}>Check a card's balance</button>
           <div style={{display:'grid',gridTemplateColumns:'repeat(4,1fr)',gap:8,marginBottom:12}}>
             {GIFT_CARD_PRESETS_MINOR.map(m=>(
               <button key={m} className="btn btn-ghost" style={{padding:'12px 0',fontSize:15,fontWeight:800,fontFamily:'var(--font-mono)'}} onClick={()=>add(m)}>{fmt(m)}</button>

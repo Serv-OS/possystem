@@ -10,7 +10,10 @@ export const CHANGELOG = [
       'Kiosk, both designs: a gift card scanned into the gift card or promo code box is read the same way. Promo codes still work exactly as typed.',
       'The ID form that opens every few alcohol sales can be filled by scanning the ID too. It fills the name, initial and number and shows the age. Staff still press Save.',
       'The gift card voucher printed from Back Office, and the gift card in the customer account, now show a QR code of the card.',
-      'A gift card or an ID scanned on the order screen, with no box open, now says where to use it instead of doing nothing.',
+      'Gift card balance on the POS: press Gift, then Check a card\u2019s balance, and scan or type the card. It shows what is left, when it must be used by, and if it is voided or used up. Nothing on the card changes.',
+      'Scanning a gift card on any POS screen, with no gift box open, opens its balance straight away.',
+      'The gift card email now has a QR code of the card under the code, so the customer can show it at the counter to be scanned. It shows in every email app, with no picture to load. A card sent again from Back Office has it too.',
+      'An ID scanned on the order screen, with no ID check open, now says to scan it when the ID check opens, instead of doing nothing.',
     ],
   },
   {

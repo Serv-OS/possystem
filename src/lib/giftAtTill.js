@@ -40,7 +40,42 @@ async function postGift(fn, body, { functionsUrl, token, fetchImpl = (typeof fet
   if (!res.ok || j?.error || j?.ok === false) {
     return { ...j, ok: false, status: res.status, error: plainError(j, res.status) };
   }
-  return { ...j, ok: true, status: res.status };
+  return { ...j, ok: true, status: res.status, cardStatus: j?.status };
+}
+
+/**
+ * 5.12.321 (Peter, 18 Dec 2026: "can we add a balance check to the POS"): look a card up, read only.
+ * gift-lookup never moves money. `code` is the 16 characters (any spacing). Returns the card
+ * ({ ok, status, balance, initial_amount, currency, code_last4, expires_at, recent_transactions })
+ * or { ok: false, error }.
+ */
+export async function checkGiftBalanceAtTill({ code, locationId }, transport) {
+  const clean = String(code || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+  if (clean.length !== 16) return { ok: false, status: 0, error: 'A card code is 16 letters and digits' };
+  const r = await postGift('gift-lookup', { code: clean, location_id: locationId || null }, transport);
+  if (!r.ok) return r;
+  // postGift puts the web reply's number in `status`; the card's own status (active, voided...) is
+  // what the balance words need, so it is read from the reply body again.
+  return { ...r, httpStatus: r.status, status: r.cardStatus };
+}
+
+/**
+ * The words for a looked up card, for staff to read out.
+ *   { head: 'Balance', amount, lines: [...] }  every line plain words, money through fmtMinor
+ */
+export function giftBalanceWords(card, fmtMinor = (m) => (Number(m || 0) / 100).toFixed(2), today = new Date().toISOString().slice(0, 10), fmtDate = (ymd) => ymd) {
+  const status = String(card?.status || '');
+  const lines = [];
+  if (card?.code_last4) lines.push(`Card ending ${String(card.code_last4).toUpperCase()}`);
+  const expired = !!card?.expires_at && String(card.expires_at).slice(0, 10) < today;
+  if (status === 'voided') lines.push('This card was voided in Back Office. It cannot be used.');
+  else if (status === 'blank') lines.push('This card has not been loaded yet.');
+  else if (expired || status === 'expired') lines.push('This card has expired. It cannot be used.');
+  else if (status === 'redeemed' || Number(card?.balance) <= 0) lines.push('Nothing left on this card.');
+  if (card?.expires_at && !expired && status === 'active') lines.push(`Use by ${fmtDate(String(card.expires_at).slice(0, 10))}`);
+  if (Number(card?.initial_amount) > 0) lines.push(`Loaded with ${fmtMinor(card.initial_amount)} at first`);
+  const usable = status === 'active' && !expired && Number(card?.balance) > 0;
+  return { amount: fmtMinor(Math.max(0, Number(card?.balance) || 0)), usable, lines };
 }
 
 /** The plain words a function's refusal comes back with (never a raw status code on screen). */

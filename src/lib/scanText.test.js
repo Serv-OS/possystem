@@ -139,7 +139,7 @@ test('the every Nth sale ID form and the order screen hear the scanner too', () 
   assert.doesNotMatch(c21, /autoFocus value=\{firstName\}/, 'First name no longer takes the cursor, so a scan is not typed into it');
   assert.match(c21, /idVerdict\(c, venueToday\(\), legalDrinkingAge\(\)\)/, 'the age is shown');
   const app = read('src/App.jsx');
-  assert.match(app, /That is a gift card\. To pay with it, press Pay, then Gift card\./);
+  assert.match(app, /if \(giftCodeFromScan\(raw\)\) useStore\.getState\(\)\.openGiftBalance\?\.\(raw\)/, 'a gift card scanned on the order screen opens its balance');
   assert.match(app, /That is an ID\. Scan it when the ID check opens\./);
   assert.match(read('src/lib/useCardScan.js'), /timer = setTimeout\(flush, 60\)/, 'a licence is read once, not once per line');
   assert.match(read('src/lib/useScanBurst.js'), /maxKeyGapMs > 0 && now - lastAt > maxKeyGapMs/, 'slow hand typing is not a scan');
