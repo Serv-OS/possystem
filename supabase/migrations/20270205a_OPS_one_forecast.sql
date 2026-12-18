@@ -24,6 +24,8 @@
 --     Only the 'amount' and 'source' of a day with no saved forecast change. Built from the live text (md5 checked).
 --  6. stock_co__forecast_amount (stock budgets: the Budgets page, the Order pad bar, the Stock budget report):
 --     a day with no saved forecast uses the AI one (before: the average of the last 4 same weekdays).
+--  7. stock_co__forecast_sum (new, closed to browsers): that figure summed over a range with one AI read, so the
+--     weekly budget and the budget report stay fast; stock_co__budget_of and stock_rp__budget call it.
 -- Rollback: 20270205a_OPS_one_forecast_ROLLBACK.sql. ASCII only.
 
 do $guard$
@@ -39,6 +41,14 @@ begin
   select md5(p.prosrc) into v_f from pg_proc p where p.oid = to_regprocedure('public.stock_co__forecast_amount(uuid,date)');
   if v_f is null or v_f not in ('d053630f74304898193a12be973b0c8a', 'd5e1447b7914921f3a3774c148b81fe3') then
     raise exception 'The stock budget forecast is not the version this file was written from. Nothing was changed: tell Claude.';
+  end if;
+  select md5(p.prosrc) into v_f from pg_proc p where p.oid = to_regprocedure('public.stock_co__budget_of(uuid,date)');
+  if v_f is null or v_f not in ('16d5b6d91a418d40245263a61eab11e4', '0d0d50f2d96f700383e6b7dca0a1de85') then
+    raise exception 'The stock budget is not the version this file was written from. Nothing was changed: tell Claude.';
+  end if;
+  select md5(p.prosrc) into v_f from pg_proc p where p.oid = to_regprocedure('public.stock_rp__budget(uuid,date,date,boolean)');
+  if v_f is null or v_f not in ('4c993226d42bd2840d34c8a5b7465c9c', 'f922660fee354e01efaea0299caab6cb') then
+    raise exception 'The stock budget report is not the version this file was written from. Nothing was changed: tell Claude.';
   end if;
 end
 $guard$;
@@ -731,6 +741,115 @@ AS $function$
            0);
 $function$;
 
+-- 7. The same summed over a range with one AI read, and the two budget functions on it.
+create or replace function public.stock_co__forecast_sum(p_loc uuid, p_from date, p_to date)
+returns numeric
+language plpgsql
+stable
+security definer
+set search_path = public, pg_temp
+as $fn$
+-- 20270205a: the sum of stock_co__forecast_amount over p_from..p_to, day for day the same figure (saved, else
+-- the AI forecast, else the average of the last 4 same weekdays, else 0), with the AI read once per 400 days.
+declare
+  v_ai jsonb := '{}';
+  v_c date;
+  v_sum numeric;
+begin
+  if p_loc is null or p_from is null or p_to is null or p_to < p_from then return 0; end if;
+  v_c := p_from;
+  while v_c <= p_to loop
+    v_ai := v_ai || coalesce(public.forecast__ai(p_loc, v_c, least(v_c + 400, p_to)), '{}');
+    v_c := v_c + 401;
+  end loop;
+  select coalesce(sum(coalesce(
+           (select f.amount from wf_sales_forecast f where f.location_id = p_loc and f.forecast_date = d.day),
+           (v_ai -> to_char(d.day, 'YYYY-MM-DD') ->> 'amount')::numeric,
+           (select round(avg(x.net), 2) from (
+               select sum(s.net) as net from sales_day_sums s
+                where s.location_id = p_loc and s.business_day in (d.day - 7, d.day - 14, d.day - 21, d.day - 28)
+                group by s.business_day) x),
+           0)), 0)
+    into v_sum
+    from (select p_from + k as day from generate_series(0, p_to - p_from) k) d;
+  return v_sum;
+end
+$fn$;
+
+create or replace function public.stock_co__budget_of(p_site uuid, p_week date)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public, pg_temp
+as $fn$
+declare
+  v_org uuid;
+  v_ws integer;
+  v_today date;
+  v_start date;
+  v_b stock_budgets;
+  v_forecast numeric := 0;
+  v_spent numeric := 0;
+  v_budget numeric;
+begin
+  select l.org_id into v_org from locations l where l.id = p_site;
+  select coalesce(s.week_start, 1) into v_ws from stock_co_settings s where s.org_id = v_org;
+  v_ws := coalesce(v_ws, 1) % 7;
+  v_today := coalesce(p_week, public.stock_co__today(p_site));
+  v_start := v_today - ((extract(dow from v_today)::integer - v_ws + 7) % 7);
+  select * into v_b from stock_budgets b where b.org_id = v_org and b.location_id = p_site;
+  if v_b.id is null then
+    select * into v_b from stock_budgets b where b.org_id = v_org and b.location_id is null;
+  end if;
+  v_forecast := public.stock_co__forecast_sum(p_site, v_start, v_start + 6);   -- 20270205a: the week in one read
+  select coalesce(sum(coalesce(po.subtotal, 0) + coalesce(po.delivery_fee, 0)), 0) into v_spent
+    from purchase_orders po
+   where po.location_id = p_site and po.status in ('SENT', 'PARTIAL', 'RECEIVED')
+     and public.stock_co__vday(p_site, coalesce(po.ordered_at, po.created_at)) between v_start and v_start + 6;
+  v_budget := case when v_b.id is null then null when v_b.rule = 'fixed' then v_b.amount else round(v_forecast * v_b.pct / 100.0, 2) end;
+  return jsonb_build_object('location_id', p_site, 'week_start', v_start, 'budget', v_budget, 'rule', v_b.rule, 'pct', v_b.pct,
+                            'forecast', round(v_forecast, 2), 'spent', round(v_spent, 2),
+                            'left', case when v_budget is null then null else round(v_budget - v_spent, 2) end,
+                            'over', coalesce(v_budget is not null and v_spent > v_budget, false));
+end
+$fn$;
+
+create or replace function public.stock_rp__budget(p_site uuid, p_from date, p_to date, p_forecast boolean)
+returns table(budget numeric, spent numeric, forecast numeric, rule text)
+language plpgsql
+stable
+security definer
+set search_path = public, pg_temp
+as $fn$
+declare
+  v_org uuid;
+  v_b   stock_budgets;
+  v_f   numeric;
+  v_s   numeric;
+begin
+  select l.org_id into v_org from locations l where l.id = p_site;
+  select * into v_b from stock_budgets b where b.org_id = v_org and b.location_id = p_site;
+  if v_b.id is null then
+    select * into v_b from stock_budgets b where b.org_id = v_org and b.location_id is null;
+  end if;
+  select coalesce(sum(coalesce(po.subtotal, 0) + coalesce(po.delivery_fee, 0)), 0) into v_s
+    from purchase_orders po
+   where po.location_id = p_site and po.status in ('SENT', 'PARTIAL', 'RECEIVED')
+     and coalesce(po.ordered_at, po.created_at) >= p_from::timestamp - interval '2 days'
+     and coalesce(po.ordered_at, po.created_at) < p_to::timestamp + interval '3 days'
+     and public.stock_co__vday(p_site, coalesce(po.ordered_at, po.created_at)) between p_from and p_to;
+  if coalesce(p_forecast, false) or v_b.rule = 'pct_of_forecast' then
+    v_f := public.stock_co__forecast_sum(p_site, p_from, p_to);   -- 20270205a: the range in one read
+  end if;
+  return query
+  select case when v_b.id is null then null::numeric
+              when v_b.rule = 'fixed' then round(v_b.amount * (p_to - p_from + 1) / 7.0, 2)
+              else round(coalesce(v_f, 0) * v_b.pct / 100.0, 2) end,
+         round(v_s, 2), round(v_f, 2), v_b.rule;
+end
+$fn$;
+
 revoke all on function public.forecast__ai(uuid, date, date) from public, anon, authenticated;
 grant execute on function public.forecast__ai(uuid, date, date) to service_role;
 revoke all on function public.forecast__days(uuid, date, date) from public, anon, authenticated;
@@ -741,6 +860,7 @@ revoke all on function public.forecast_days_many(uuid[], date, date) from public
 grant execute on function public.forecast_days_many(uuid[], date, date) to service_role;
 revoke all on function public.stock_forecast_plan_core(uuid, date, integer) from public, anon, authenticated;
 grant execute on function public.stock_forecast_plan_core(uuid, date, integer) to service_role;
+revoke all on function public.stock_co__forecast_sum(uuid, date, date) from public, anon, authenticated, service_role;
 
 notify pgrst, 'reload schema';
 
@@ -748,6 +868,8 @@ select to_regprocedure('public.forecast_days(uuid,date,date)') is not null
        and to_regprocedure('public.forecast_days_many(uuid[],date,date)') is not null
        and (select md5(p.prosrc) from pg_proc p where p.oid = 'public.stock_forecast_plan_core(uuid,date,integer)'::regprocedure) = '5dc9cbbb554910aa0bb116ed1f666c4b'
        and (select md5(p.prosrc) from pg_proc p where p.oid = 'public.stock_co__forecast_amount(uuid,date)'::regprocedure) = 'd5e1447b7914921f3a3774c148b81fe3'
+       and (select md5(p.prosrc) from pg_proc p where p.oid = 'public.stock_co__budget_of(uuid,date)'::regprocedure) = '0d0d50f2d96f700383e6b7dca0a1de85'
+       and (select md5(p.prosrc) from pg_proc p where p.oid = 'public.stock_rp__budget(uuid,date,date,boolean)'::regprocedure) = 'f922660fee354e01efaea0299caab6cb'
        and not has_function_privilege('anon', 'public.forecast_days(uuid,date,date)', 'execute')
        and not has_function_privilege('authenticated', 'public.forecast_days_many(uuid[],date,date)', 'execute')
        and not has_function_privilege('authenticated', 'public.forecast__ai(uuid,date,date)', 'execute') as one_forecast_ready;

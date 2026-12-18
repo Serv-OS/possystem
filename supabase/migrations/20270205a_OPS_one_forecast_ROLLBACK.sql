@@ -548,6 +548,81 @@ AS $function$
            0);
 $function$;
 
+create or replace function public.stock_co__budget_of(p_site uuid, p_week date)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public, pg_temp
+as $fn$
+declare
+  v_org uuid;
+  v_ws integer;
+  v_today date;
+  v_start date;
+  v_b stock_budgets;
+  v_forecast numeric := 0;
+  v_spent numeric := 0;
+  v_budget numeric;
+begin
+  select l.org_id into v_org from locations l where l.id = p_site;
+  select coalesce(s.week_start, 1) into v_ws from stock_co_settings s where s.org_id = v_org;
+  v_ws := coalesce(v_ws, 1) % 7;
+  v_today := coalesce(p_week, public.stock_co__today(p_site));
+  v_start := v_today - ((extract(dow from v_today)::integer - v_ws + 7) % 7);
+  select * into v_b from stock_budgets b where b.org_id = v_org and b.location_id = p_site;
+  if v_b.id is null then
+    select * into v_b from stock_budgets b where b.org_id = v_org and b.location_id is null;
+  end if;
+  select coalesce(sum(public.stock_co__forecast_amount(p_site, v_start + k)), 0) into v_forecast from generate_series(0, 6) k;
+  select coalesce(sum(coalesce(po.subtotal, 0) + coalesce(po.delivery_fee, 0)), 0) into v_spent
+    from purchase_orders po
+   where po.location_id = p_site and po.status in ('SENT', 'PARTIAL', 'RECEIVED')
+     and public.stock_co__vday(p_site, coalesce(po.ordered_at, po.created_at)) between v_start and v_start + 6;
+  v_budget := case when v_b.id is null then null when v_b.rule = 'fixed' then v_b.amount else round(v_forecast * v_b.pct / 100.0, 2) end;
+  return jsonb_build_object('location_id', p_site, 'week_start', v_start, 'budget', v_budget, 'rule', v_b.rule, 'pct', v_b.pct,
+                            'forecast', round(v_forecast, 2), 'spent', round(v_spent, 2),
+                            'left', case when v_budget is null then null else round(v_budget - v_spent, 2) end,
+                            'over', coalesce(v_budget is not null and v_spent > v_budget, false));
+end
+$fn$;
+
+create or replace function public.stock_rp__budget(p_site uuid, p_from date, p_to date, p_forecast boolean)
+returns table(budget numeric, spent numeric, forecast numeric, rule text)
+language plpgsql
+stable
+security definer
+set search_path = public, pg_temp
+as $fn$
+declare
+  v_org uuid;
+  v_b   stock_budgets;
+  v_f   numeric;
+  v_s   numeric;
+begin
+  select l.org_id into v_org from locations l where l.id = p_site;
+  select * into v_b from stock_budgets b where b.org_id = v_org and b.location_id = p_site;
+  if v_b.id is null then
+    select * into v_b from stock_budgets b where b.org_id = v_org and b.location_id is null;
+  end if;
+  select coalesce(sum(coalesce(po.subtotal, 0) + coalesce(po.delivery_fee, 0)), 0) into v_s
+    from purchase_orders po
+   where po.location_id = p_site and po.status in ('SENT', 'PARTIAL', 'RECEIVED')
+     and coalesce(po.ordered_at, po.created_at) >= p_from::timestamp - interval '2 days'
+     and coalesce(po.ordered_at, po.created_at) < p_to::timestamp + interval '3 days'
+     and public.stock_co__vday(p_site, coalesce(po.ordered_at, po.created_at)) between p_from and p_to;
+  if coalesce(p_forecast, false) or v_b.rule = 'pct_of_forecast' then
+    select coalesce(sum(public.stock_co__forecast_amount(p_site, p_from + k)), 0) into v_f from generate_series(0, p_to - p_from) k;
+  end if;
+  return query
+  select case when v_b.id is null then null::numeric
+              when v_b.rule = 'fixed' then round(v_b.amount * (p_to - p_from + 1) / 7.0, 2)
+              else round(coalesce(v_f, 0) * v_b.pct / 100.0, 2) end,
+         round(v_s, 2), round(v_f, 2), v_b.rule;
+end
+$fn$;
+drop function if exists public.stock_co__forecast_sum(uuid, date, date);
+
 revoke all on function public.stock_forecast_plan_core(uuid, date, integer) from public, anon, authenticated;
 grant execute on function public.stock_forecast_plan_core(uuid, date, integer) to service_role;
 drop function if exists public.forecast_days_many(uuid[], date, date);
@@ -559,4 +634,6 @@ notify pgrst, 'reload schema';
 
 select (select md5(p.prosrc) from pg_proc p where p.oid = 'public.stock_forecast_plan_core(uuid,date,integer)'::regprocedure) = 'c8ec363281386fb1dd917a8ee93119e1'
        and (select md5(p.prosrc) from pg_proc p where p.oid = 'public.stock_co__forecast_amount(uuid,date)'::regprocedure) = 'd053630f74304898193a12be973b0c8a'
+       and (select md5(p.prosrc) from pg_proc p where p.oid = 'public.stock_co__budget_of(uuid,date)'::regprocedure) = '16d5b6d91a418d40245263a61eab11e4'
+       and (select md5(p.prosrc) from pg_proc p where p.oid = 'public.stock_rp__budget(uuid,date,date,boolean)'::regprocedure) = '4c993226d42bd2840d34c8a5b7465c9c'
        and to_regprocedure('public.forecast_days(uuid,date,date)') is null as one_forecast_rolled_back;

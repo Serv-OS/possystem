@@ -118,3 +118,14 @@ test('review fixes: the stock budgets use the AI forecast too, and head office n
   assert.match(read('supabase/migrations/20270205a_OPS_one_forecast_ROLLBACK.sql'), /create or replace function public\.stock_co__forecast_amount\(p_loc uuid, p_day date\)/);
   assert.match(read('src/lib/hq/systemDay.js'), /trading\?\.forecast_source === 'ai' \? 'Day forecast \(AI, none set\)' : 'Day forecast'/);
 });
+
+test('the budgets read the forecast for a range once, not once per day', () => {
+  const up = read('supabase/migrations/20270205a_OPS_one_forecast.sql');
+  assert.match(up, /create or replace function public\.stock_co__forecast_sum\(p_loc uuid, p_from date, p_to date\)/);
+  assert.match(up, /v_forecast := public\.stock_co__forecast_sum\(p_site, v_start, v_start \+ 6\);/);
+  assert.match(up, /v_f := public\.stock_co__forecast_sum\(p_site, p_from, p_to\);/);
+  assert.match(up, /revoke all on function public\.stock_co__forecast_sum\(uuid, date, date\) from public, anon, authenticated, service_role;/);
+  const down = read('supabase/migrations/20270205a_OPS_one_forecast_ROLLBACK.sql');
+  assert.match(down, /select coalesce\(sum\(public\.stock_co__forecast_amount\(p_site, v_start \+ k\)\), 0\) into v_forecast from generate_series\(0, 6\) k;/);
+  assert.match(down, /drop function if exists public\.stock_co__forecast_sum\(uuid, date, date\);/);
+});

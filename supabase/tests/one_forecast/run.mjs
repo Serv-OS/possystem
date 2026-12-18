@@ -79,12 +79,17 @@ try {
   for (const f of ['20270127a_OPS_stock_forecast_modifiers.sql', '20270130a_OPS_stock_prep_page.sql', '20270201a_OPS_stock_prep_finish.sql']) file(path.join(MIG, f), ['-1']);
   // what the live tables have and the older rigs did not need
   sql(`alter table wf_sales_forecast add column reason text, add column reason_note text, add column edited_by_name text;
-       create table stock_co_site_forecast_source (location_id uuid primary key, borrow_from_location_id uuid, scale numeric);`);
+       create table stock_co_site_forecast_source (location_id uuid primary key, borrow_from_location_id uuid, scale numeric);
+       create table if not exists stock_budgets (id uuid, org_id uuid, location_id uuid, rule text, amount numeric, pct numeric);`);
   res('0 stock_forecast_plan_core is the live body', md5('stock_forecast_plan_core') === LIVE_FC);
   // the stock budgets' forecast, from 20261027a (the live body, md5 checked on live 18 Dec 2026)
   text('fa.sql', fnText(read('20261027a_OPS_stock_native_3.sql'), 'stock_co__forecast_amount'));
   const LIVE_FA = 'd053630f74304898193a12be973b0c8a';
   res('0 stock_co__forecast_amount is the live body', md5('stock_co__forecast_amount') === LIVE_FA);
+  // the two budget functions that sum it (live bodies, md5 checked on live 18 Dec 2026)
+  text('bud.sql', `${fnText(read('20261027a_OPS_stock_native_3.sql'), 'stock_co__budget_of')}\n\n${fnText(read('20261030a_OPS_stock_native_4b.sql'), 'stock_rp__budget')}`);
+  const LIVE_BO = '16d5b6d91a418d40245263a61eab11e4', LIVE_RB = '4c993226d42bd2840d34c8a5b7465c9c';
+  res('0 the budget functions are the live bodies', md5('stock_co__budget_of') === LIVE_BO && md5('stock_rp__budget') === LIVE_RB);
   text('was.sql', fnText(read('20270201a_OPS_stock_prep_finish.sql'), 'stock_forecast_plan_core').replace('public.stock_forecast_plan_core(', 'public.t_fc_was('));
   for (const t of ['first', 'second']) res(`1 the migration, the ${t} time`, file(UP, ['-1']).stdout.trim().endsWith('t'));
 
@@ -132,13 +137,24 @@ try {
   res('B2 a saved forecast wins, even a saved 0', Number(sql(`select stock_co__forecast_amount(t_loc(), '${dayB}')`)) === 0);
   sql(`delete from wf_sales_forecast where location_id = t_loc(); delete from sales_day_sums`);
   res('B3 no sales and none set: 0, as before', Number(sql(`select stock_co__forecast_amount(t_loc(), '${dayB}')`)) === 0);
+  // B4: the one read sum is the day by day sum, over a mix of saved, saved 0, AI and old average days
+  text('hb2.sql', `insert into sales_day_sums (location_id, business_day, menu_item_id, order_type, net) select t_loc(), d::date, 'm-x', 'dine-in', n from (values ${Object.entries(hB).map(([d, n]) => `('${d}', ${n})`).join(',')}) v(d, n);
+    insert into wf_sales_forecast (location_id, forecast_date, amount) values (t_loc(), '${add(today, 1)}', 1234), (t_loc(), '${add(today, 3)}', 0), (t_loc(), '${add(today, -20)}', 77);`);
+  for (const [a, b] of [[-200, 40], [-30, 30], [0, 6], [-500, 10]]) {
+    const from = add(today, a), to = add(today, b);
+    const one = sql(`select stock_co__forecast_sum(t_loc(), '${from}', '${to}')`);
+    const each = sql(`select coalesce(sum(stock_co__forecast_amount(t_loc(), '${from}'::date + k)), 0) from generate_series(0, '${to}'::date - '${from}'::date) k`);
+    res(`B4 the one read sum is the day by day sum (${a} to ${b} days)`, Number(one) === Number(each), `${one} vs ${each}`);
+  }
+  res('B5 an empty or back to front range is 0', Number(sql(`select stock_co__forecast_sum(t_loc(), '${today}', '${add(today, -1)}')`)) === 0);
+  sql(`delete from wf_sales_forecast where location_id = t_loc(); delete from sales_day_sums`);
 
   // 4..: the stock plan and the days, on SQL cases
   const out = file(path.join(HERE, 'cases.sql'));
   for (const m of `${out.stdout}\n${out.stderr}`.matchAll(/NOTICE:\s+(ok  |FAIL) (.*)/g)) res(m[2], m[1] === 'ok  ');
 
   const NEW = md5('stock_forecast_plan_core');
-  for (const t of ['first', 'second']) res(`R1 the rollback, the ${t} time, is the live code again`, file(DOWN, ['-1']).stdout.trim().endsWith('t') && md5('stock_forecast_plan_core') === LIVE_FC && md5('stock_co__forecast_amount') === LIVE_FA && sql(`select to_regprocedure('public.forecast_days(uuid,date,date)') is null`) === 't');
+  for (const t of ['first', 'second']) res(`R1 the rollback, the ${t} time, is the live code again`, file(DOWN, ['-1']).stdout.trim().endsWith('t') && md5('stock_forecast_plan_core') === LIVE_FC && md5('stock_co__forecast_amount') === LIVE_FA && md5('stock_co__budget_of') === LIVE_BO && md5('stock_rp__budget') === LIVE_RB && sql(`select to_regprocedure('public.stock_co__forecast_sum(uuid,date,date)') is null`) === 't' && sql(`select to_regprocedure('public.forecast_days(uuid,date,date)') is null`) === 't');
   res('R2 the migration again after the rollback', file(UP, ['-1']).stdout.trim().endsWith('t') && md5('stock_forecast_plan_core') === NEW);
   sql('create table billing_state (id int)');
   for (const f of [UP, DOWN]) res(`R3 ${path.basename(f)} refuses a database that is not Ops`, /must be run against the OPS DB/.test(run('psql', [...base, '-1', '-f', f], { okFail: true }).stderr));
