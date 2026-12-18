@@ -23,7 +23,9 @@ export function useCardScan(onCard, active = true) {
     const onKey = (e) => {
       const t = e.target;
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;  // don't hijack real typing
-      if (e.key === 'Enter') { if (buf.length >= 4) flush(); else buf = ''; return; }   // observe only — never swallow Enter
+      // 5.12.321: Enter waits 60ms before reading, so text with several lines (the barcode on the back
+      // of a driving licence) is read once, not once per line. Observe only: never swallow Enter.
+      if (e.key === 'Enter') { if (buf.length >= 4) { if (timer) clearTimeout(timer); timer = setTimeout(flush, 60); } else buf = ''; return; }
       if (e.key && e.key.length === 1 && /[0-9A-Za-z:;_-]/.test(e.key)) { buf += e.key; if (timer) clearTimeout(timer); timer = setTimeout(flush, 200); }
     };
     window.addEventListener('keydown', onKey);

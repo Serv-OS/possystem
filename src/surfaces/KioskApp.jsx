@@ -96,6 +96,7 @@ import { kioskComboLines, kioskBasketForCombo, kioskItemCount, kioskWithoutCombo
 import { setActiveMemberSession } from '../lib/memberSession.js';
 import { kioskCounterCollect } from '../lib/counterOrder';
 import { activeText } from '../lib/venueWords';   // 5.12.310: UK and US words
+import { giftCodeFromScan } from '../lib/scanText';   // 5.12.321: scanned gift cards
 // v5.5.871: a kiosk card payment goes to the venue's Adyen terminal through the same "send to
 // terminal" job path the POS/Table-Pay use (lib/payments/terminalJobs.js).
 
@@ -3415,7 +3416,9 @@ function ScreenGiftPromo({ brandColor, total, promoBasket = 0, promoLines = null
   // v5.5.901: gift-lookup (READ-ONLY) replaces the old gift-redeem call. Nothing is debited
   // until submitOrder, so a guest who walks away keeps every penny on their card.
   const redeemManualGiftCard = async () => {
-    const code = manualGCCode.trim();
+    // 5.12.321: a kiosk scanner may send the card's "gift:CODE" or a web link; read the code out of it.
+    const typed = manualGCCode.trim();
+    const code = (!giftCardPayment && giftCodeFromScan(typed)) || typed;
     if (!code) return;
     if (total <= 0) { setGiftError('Nothing left to pay on this order.'); return; }
     setGiftApplying(true);
@@ -3426,7 +3429,7 @@ function ScreenGiftPromo({ brandColor, total, promoBasket = 0, promoLines = null
       const amountDueMinor = Math.round(total * 100);
       // A gift card is already applied → this code can only be a promo.
       if (giftCardPayment) {
-        const ok = await tryPromoCode(code, token);
+        const ok = await tryPromoCode(typed, token);
         if (!ok) setGiftError(activeText('Code not [[recognised]]. One gift card per order — this can be a promo code.'));
         return;
       }
@@ -3434,7 +3437,7 @@ function ScreenGiftPromo({ brandColor, total, promoBasket = 0, promoLines = null
       // anything else). Shorter input can only be a promo — don't waste a round trip.
       const stripped = code.replace(/[\s-]/g, '').toUpperCase();
       if (stripped.length !== 16) {
-        if (await tryPromoCode(code, token)) return;
+        if (await tryPromoCode(typed, token)) return;
         throw new Error(activeText('Code not [[recognised]]'));
       }
       const res = await fetch(`${OPS_URL}/functions/v1/gift-lookup`, {
@@ -3446,7 +3449,7 @@ function ScreenGiftPromo({ brandColor, total, promoBasket = 0, promoLines = null
       if (!res.ok || j.error) {
         // v5.5.887: not a usable gift card — try the SAME code as a promo/offer code before
         // erroring, so one field handles both (mirrors the POS GiftCardEntry fallthrough).
-        if (await tryPromoCode(code, token)) return;
+        if (await tryPromoCode(typed, token)) return;
         throw new Error(j.error === 'Card not found' ? activeText('Code not [[recognised]]') : (j.error || `HTTP ${res.status}`));
       }
       if (j.status !== 'active') throw new Error(`Card is ${j.status}`);

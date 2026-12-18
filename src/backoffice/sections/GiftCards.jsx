@@ -11,6 +11,7 @@ import { CUSTOMER_ROOT, customerUrl } from '../../lib/env';
 import { currencySymbol, getActiveCurrencyCode } from '../../lib/currency';
 import { activeCountry } from '../../lib/regionPack';
 import GiftPromosPanel from './GiftPromosPanel';
+import { qrSvg } from '../../lib/qrSvg';   // 5.12.321: the voucher's QR code
 import { activeText, activeWord } from '../../lib/venueWords.js';   // 5.12.314: UK and US words
 const ASSET_BUCKET = 'receipt-assets';
 
@@ -85,6 +86,8 @@ function fmtMoney(minor, currency) {
 // uses them in the gradient, amount colour, and code styling.
 function openVoucher({ code, amount, currency, recipientName, businessName, expiresAt, note, logoUrl, accentColor, bgColor, fgColor }) {
   const formattedCode = code.replace(/\s/g, '').match(/.{1,4}/g)?.join(' ') || code;
+  // 5.12.321: the voucher carries a QR code of the card, so the POS scanner reads it.
+  const qrCodeOnly = String(code || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
   const amtDisplay = fmtMoney(amount, currency);
   const expiryLine = expiresAt ? `Valid until ${new Date(expiresAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}` : 'No expiry date';
   const recipientLine = recipientName ? `<div style="font-size:16px;color:#666;margin-top:12px;">For: <strong style="color:#333">${recipientName}</strong></div>` : '';
@@ -122,6 +125,7 @@ body { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; background
   <div class="bottom">
     <div class="code-label">Your gift card code</div>
     <div class="code">${formattedCode}</div>
+    ${qrCodeOnly.length === 16 ? `<div style="margin-top:12px;">${qrSvg(qrCodeOnly, 110)}</div>` : ''}
     ${recipientLine}
     ${noteLine}
     <div class="expiry">${expiryLine}</div>

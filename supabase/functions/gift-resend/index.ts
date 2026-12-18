@@ -20,6 +20,7 @@ import {
   cors, json, platformAdmin, authenticateCaller, resolveCompanyForLocation,
 } from '../_shared/gift-card-utils.ts';
 import { requireStaff } from '../_shared/loyalty-utils.ts';
+import { giftEmailQrFor } from '../_shared/giftEmailQr.js';   // 5.12.321: the e-gift card's QR code
 
 const OPS_SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
 const CUSTOMER_DOMAIN = Deno.env.get('CUSTOMER_DOMAIN') ?? 'serv-os.app';
@@ -33,7 +34,7 @@ function formatCode(code: string): string {
 // ── Build the gift card email HTML ────────────────────────────────────────
 function buildGiftCardEmail(opts: {
   senderName: string; recipientName: string; message: string | null;
-  code: string; amountFormatted: string; expiresAt: string | null;
+  qrHtml?: string; code: string; amountFormatted: string; expiresAt: string | null;
   venueName: string; balanceUrl: string;
 }): string {
   const { senderName, recipientName, message, code, amountFormatted, expiresAt, venueName, balanceUrl } = opts;
@@ -66,6 +67,7 @@ function buildGiftCardEmail(opts: {
       <div style="font-size:12px;color:#888;font-weight:600;margin-bottom:8px;">YOUR GIFT CARD CODE</div>
       <div style="font-size:22px;font-weight:800;font-family:monospace;letter-spacing:0.1em;color:#0e0e10;">${code}</div>
       <div style="font-size:12px;color:#888;margin-top:8px;">Present this code when ordering</div>
+      ${opts.qrHtml || ''}
     </div>
     ${expiryLine}
     <div style="text-align:center;margin-top:24px;">
@@ -173,6 +175,7 @@ Deno.serve(async (req) => {
 
   // Build email
   const html = buildGiftCardEmail({
+    qrHtml: await giftEmailQrFor(resendCode),   // 5.12.321: the card as a QR code for the counter scanner
     senderName: purchase.sender_name || 'Someone',
     recipientName: card.recipient_name || purchase.recipient_name || 'there',
     message: purchase.message || card.note || null,

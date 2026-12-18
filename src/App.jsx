@@ -17,6 +17,8 @@ enforceTenantFence();
 import { useStore } from './store';
 import { useCardScan } from './lib/useCardScan';
 import { parseCustomerScan } from './lib/customerScan';
+import { giftCodeFromScan } from './lib/scanText';
+import GiftBalanceModal from './components/GiftBalanceModal';   // 5.12.321: a gift card scanned on the order screen
 import { resolveSignIn } from './lib/staffAuth';
 import { logSignIn } from './lib/signInAudit';
 import { loadStaffRoster } from './lib/staffRoster';
@@ -350,7 +352,7 @@ export default function App() {
   // layer as ?mode=pos but with a portrait, single-column UI. Phase 1A: walk-in
   // only, cash + REST card.
   // Kiosk card problems stay on screen until staff tap OK (components/KioskStaffAlert.jsx).
-  if (deviceMode === 'mpos') return <><SyncBridge onSyncPulse={handleSyncPulse}/><MposDeviceProfileSync pairedDevice={pairedDevice}/><MPOSSurface /><KioskStaffAlert /><DeviceLinkBanner /></>;
+  if (deviceMode === 'mpos') return <><SyncBridge onSyncPulse={handleSyncPulse}/><MposDeviceProfileSync pairedDevice={pairedDevice}/><MPOSSurface /><GiftBalanceHost /><KioskStaffAlert /><DeviceLinkBanner /></>;
 
   // Time Clock — dedicated second-tablet surface for staff to clock in/out + breaks.
   // Pairs to a location like a POS; punches write server-side via workforce-clock.
@@ -1115,6 +1117,7 @@ function ValidatedPOSApp({ pairedDevice, staff, surface, setSurface, toast, shif
       )}
       
       <CardUserSwitch />
+      <GiftBalanceHost />
       <AutoSignout />
       <ShiftBar version={VERSION} onWhatsNew={()=>setShowWhatsNew(true)} theme={theme} onToggleTheme={()=>setTheme(theme==='dark'?'light':'dark')} syncPulse={syncPulse}/>
       <ConfigSyncBanner />
@@ -1196,6 +1199,16 @@ const NAV = [
 // in — which is why a second card used to "stick to one user"); a miss re-fetches once and retries so
 // a just-enrolled card works immediately. Ignores unknown cards + the current user's own card, and
 // never eats typed input (the hook guards inputs). Renders nothing.
+// 5.12.321: the gift card balance check, over any POS screen (opened from the Gift card window or
+// by scanning a gift card with no gift box open).
+function GiftBalanceHost() {
+  const req = useStore(s => s.giftBalanceCheck);
+  const close = useStore(s => s.closeGiftBalance);
+  const location = useStore(s => s.location);
+  if (!req) return null;
+  return <GiftBalanceModal key={req.at} initialCode={req.code} location={location} onClose={close} />;
+}
+
 function CardUserSwitch() {
   const staff = useStore(s => s.staff);
   const login = useStore(s => s.login);
@@ -1210,13 +1223,25 @@ function CardUserSwitch() {
   const onCard = async (cardId, raw) => {
     // 5.12.275: a customer's QR code (member code or wallet pass) puts that customer on the order.
     if (parseCustomerScan(raw)) { scanCustomerCode(raw); return; }
+    // 5.12.321: a driving licence scanned with no ID check open is not a staff card: say where it goes.
+    if (/ANSI\d{6}|DAQ.*DBB/.test(String(raw || ''))) { showToast?.('That is an ID. Scan it when the ID check opens.', 'info'); return; }
     let r = resolveSignIn(rosterRef.current, { cardId });
     if (!r.ok) {                                    // maybe a just-enrolled card → re-fetch once + retry
       const fresh = await loadStaffRoster().catch(() => []);
       if (fresh.length) rosterRef.current = fresh;
       r = resolveSignIn(rosterRef.current, { cardId });
     }
-    if (!r.ok) return;                              // genuinely unknown card → ignore quietly
+    if (!r.ok) {
+      // 5.12.321: a gift card scanned on the order screen: say where it is used.
+      // Its balance opens (read only); the window says how to pay with it. Not while another
+      // window is open (a payment, a split, a gift card box): there it would open behind it and
+      // pop up after the sale, so the old hint shows instead.
+      if (giftCodeFromScan(raw)) {
+        if (typeof document !== 'undefined' && document.querySelector('.modal-back')) showToast?.('That is a gift card. To pay with it, press Gift card on the payment screen.', 'info');
+        else useStore.getState().openGiftBalance?.(raw);
+      }
+      return;                                       // genuinely unknown card → ignore quietly
+    }
     if (staff && String(r.staff.id) === String(staff.id)) return;   // already this operator
     // v5.5.734: don't switch operator mid-transaction. A checkout / card hold holds _signoutBlock;
     // swapping now would null the live cart and orphan the in-flight payment (charged, unrecorded).

@@ -19,6 +19,7 @@ import { Icon, EmojiIcon } from '../../components/ServOSIcons';
 import { activeCountry, activeRegionPack } from '../../lib/regionPack';   // 5.12.57: phone example follows the venue
 import { activeText } from '../../lib/venueWords';   // 5.12.310: UK and US words
 import { localeDateString, localeTimeString } from '../../lib/venueDates';
+import { qrSvgDataUrl } from '../../lib/qrSvg';   // 5.12.321: the gift card as a QR code
 
 const OPS_URL = import.meta.env.VITE_SUPABASE_URL;
 const OPS_ANON = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -1645,6 +1646,13 @@ function GiftCardsTab({ t, giftCards }) {
               }}>
                 {copiedId === gc.id ? 'Copied!' : 'Copy'}
               </div>
+            </div>
+          )}
+          {/* 5.12.321: the card as a QR code, for the venue's scanner at the counter. */}
+          {gc.code && String(gc.code).replace(/[^A-Za-z0-9]/g, '').length === 16 && (
+            <div style={{ textAlign: 'center', marginTop: 12 }}>
+              <img src={qrSvgDataUrl(String(gc.code).replace(/[^A-Za-z0-9]/g, '').toUpperCase(), 160)} alt="Gift card QR code" data-testid="portal-gift-qr" style={{ width: 160, height: 160, borderRadius: 8 }} />
+              <div style={{ fontSize: 12, color: t.textMuted, marginTop: 6 }}>Show this at the counter to pay with your card.</div>
             </div>
           )}
           {/* Fallback: show last 4 if no full code */}

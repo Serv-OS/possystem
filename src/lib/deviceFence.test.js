@@ -151,7 +151,7 @@ test('the banner shows only when the server said the link is lost', () => {
 
 test('the banner is mounted on every till surface', () => {
   const app = read('../App.jsx');
-  assert.ok(app.includes('<MPOSSurface /><KioskStaffAlert /><DeviceLinkBanner /></>'), 'MPOS');
+  assert.ok(app.includes('<MPOSSurface /><GiftBalanceHost /><KioskStaffAlert /><DeviceLinkBanner /></>'), 'MPOS');
   assert.ok(app.includes('<TimeClockSurface /><DeviceLinkBanner /></>'), 'time clock');
   assert.ok(/\{body\}\s*\n\s*\{\/\*[^\n]*\*\/\}\s*\n\s*<DeviceLinkBanner \/>/.test(app), 'POS, bar, tables, KDS (ValidatedPOSApp)');
   assert.ok(read('../surfaces/KioskSurface.jsx').includes('<DeviceLinkBanner /><KioskHoursGate'), 'kiosk');
@@ -632,7 +632,7 @@ test('fix round 2 (MEDIUM): every surface reports its build on the heartbeat, an
   const sb = read('./supabase.js');
   assert.ok(sb.includes("supabase.rpc('device_heartbeat', heartbeatArgs({ version: VERSION, caps: FENCE_CAPS, deviceId: local?.id }))"));
   const app = read('../App.jsx');
-  assert.ok(app.includes("if (deviceMode === 'mpos') return <><SyncBridge onSyncPulse={handleSyncPulse}/><MposDeviceProfileSync pairedDevice={pairedDevice}/><MPOSSurface /><KioskStaffAlert /><DeviceLinkBanner /></>;"));
+  assert.ok(app.includes("if (deviceMode === 'mpos') return <><SyncBridge onSyncPulse={handleSyncPulse}/><MposDeviceProfileSync pairedDevice={pairedDevice}/><MPOSSurface /><GiftBalanceHost /><KioskStaffAlert /><DeviceLinkBanner /></>;"));
   assert.ok(app.includes("if (deviceMode === 'clock') return <><KioskAutoUpdate /><TimeClockSurface /><DeviceLinkBanner /></>;"));
   assert.ok(app.includes('<DeviceLinkBanner />\n      {showKioskStaffAlert && <KioskStaffAlert />}'), 'POS, bar, tables, orders and KDS');
   assert.ok(read('../surfaces/KioskSurface.jsx').includes('return <><DeviceLinkBanner /><KioskHoursGate kiosk={kiosk} onUnpair={unpair}/></>;'), 'kiosk');

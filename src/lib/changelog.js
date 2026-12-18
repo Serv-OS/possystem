@@ -1,5 +1,23 @@
 export const CHANGELOG = [
   {
+    v: '5.12.321',
+    date: '18 Dec 2026',
+    items: [
+      'ID check: scanning the barcode on the back of a driving licence or state ID now works with the hand scanner, even when a box on the POS behind it had the cursor. If the wrong code is scanned, the POS says which one it was (the small barcode, a loyalty code or a gift card) and waits for the right one. After a refusal the next ID can be scanned straight away.',
+      'Gift cards: scanning a card works in every gift card box on the POS: when a gift card is sold, when a check is paid with a gift card, and when a split is paid with one. The card is read whether its barcode holds the code, the code with dashes, or a web link with the code in it, and even if the box had lost the cursor.',
+      'The gift card slip the POS prints now has a QR code of the card, so it can be scanned when it is spent or topped up.',
+      'An e-gift card shows as a QR code on the gift card balance page, so a customer can show it at the counter to be scanned.',
+      'Kiosk, both designs: a gift card scanned into the gift card or promo code box is read the same way. Promo codes still work exactly as typed.',
+      'The ID form that opens every few alcohol sales can be filled by scanning the ID too. It fills the name, initial and number and shows the age. Staff still press Save.',
+      'The gift card voucher printed from Back Office, and the gift card in the customer account, now show a QR code of the card.',
+      'Gift card balance on the POS: press Gift, then Check a card\u2019s balance, and scan or type the card. It shows what is left, when it must be used by, and if it is voided or used up. Nothing on the card changes.',
+      'Scanning a gift card on any POS screen, with no other window open, opens its balance straight away. During a payment it says to press Gift card instead.',
+      'The gift card balance is also in the POS cash menu (Gift card, check balance), so it is there even when online gift sales are off, and on the MPOS home screen.',
+      'The gift card email now has a QR code of the card under the code, so the customer can show it at the counter to be scanned. It shows in every email app, with no picture to load. A card sent again from Back Office has it too.',
+      'An ID scanned on the order screen, with no ID check open, now says to scan it when the ID check opens, instead of doing nothing.',
+    ],
+  },
+  {
     v: '5.12.320',
     date: '17 Dec 2026',
     items: [
