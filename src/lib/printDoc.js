@@ -382,6 +382,10 @@ export function buildGiftCardSlipDoc({ location, card, check }, { cols = 42, ass
   const groups = code.replace(/[^A-Z0-9]/g, '').match(/.{1,4}/g) || [];
   const spaced = groups.map(g => g.split('').join(' ')).join('  -  ');
   b.center().bold(true).doubleHeight().line(spaced || code).normal().left();
+  // 5.12.321 (Peter, 18 Dec 2026): a QR code of the card code, so the POS scanner reads it when
+  // the card is spent or topped up. It holds the 16 characters only, nothing else.
+  const qrCode = code.replace(/[^A-Z0-9]/g, '');
+  if (qrCode.length === 16) b.lf().center().qr(qrCode, 6, 'M').left();
   b.lf();
 
   b.center().bold(true).doubleBoth().line(money((Number(card?.balance_minor) || 0) / 100, currency)).normal().left();

@@ -1,5 +1,16 @@
 export const CHANGELOG = [
   {
+    v: '5.12.321',
+    date: '18 Dec 2026',
+    items: [
+      'ID check: scanning the barcode on the back of a driving licence or state ID now works with the hand scanner, even when a box on the POS behind it had the cursor. If the wrong code is scanned, the POS says which one it was (the small barcode, a loyalty code or a gift card) and waits for the right one. After a refusal the next ID can be scanned straight away.',
+      'Gift cards: scanning a card works in every gift card box on the POS: when a gift card is sold, when a check is paid with a gift card, and when a split is paid with one. The card is read whether its barcode holds the code, the code with dashes, or a web link with the code in it, and even if the box had lost the cursor.',
+      'The gift card slip the POS prints now has a QR code of the card, so it can be scanned when it is spent or topped up.',
+      'An e-gift card shows as a QR code on the gift card balance page, so a customer can show it at the counter to be scanned.',
+      'Kiosk: a gift card scanned into the gift card or promo code box is read the same way.',
+    ],
+  },
+  {
     v: '5.12.320',
     date: '17 Dec 2026',
     items: [

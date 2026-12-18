@@ -9,6 +9,7 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { callGiftPublic, formatAmount, buildGiftTheme, fetchGiftBranding, giftUrl } from './giftHelpers';
 import { Icon } from '../../components/ServOSIcons';
+import QRCode from 'qrcode';
 
 export default function GiftBalanceSurface({ location }) {
   const [giftBranding, setGiftBranding] = useState(null);
@@ -20,6 +21,7 @@ export default function GiftBalanceSurface({ location }) {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState(null); // { balance_minor, code_last4, status, expires_at, currency }
   const [error, setError] = useState('');
+  const [qrSrc, setQrSrc] = useState('');   // 5.12.321: the card as a QR code, for the counter's scanner
   const inputRef = useRef(null);
 
   const handleCheck = async (e) => {
@@ -29,12 +31,18 @@ export default function GiftBalanceSurface({ location }) {
     setLoading(true);
     setError('');
     setResult(null);
+    setQrSrc('');
     try {
       const data = await callGiftPublic('gift-balance-public', {
         code: clean,
         company_id: location.company_id,
       });
       setResult(data);
+      // 5.12.321 (Peter, 18 Dec 2026): an e-gift card has no printed barcode. Once the code is
+      // checked, show it as a QR code the venue's scanner reads at the counter. Made on this phone.
+      if (data?.status === 'active' && /^[A-Z0-9]{16}$/.test(clean)) {
+        QRCode.toDataURL(clean, { width: 360, margin: 2, errorCorrectionLevel: 'M' }).then(setQrSrc).catch(() => setQrSrc(''));
+      }
     } catch (err) {
       setError(err.message || 'Could not check balance');
     } finally {
@@ -189,6 +197,13 @@ export default function GiftBalanceSurface({ location }) {
                   </div>
                 </div>
               </div>
+
+              {qrSrc && (
+                <div style={{ borderTop: `1px solid ${t.border}`, paddingTop: 16, textAlign: 'center' }}>
+                  <img src={qrSrc} alt="Gift card QR code" data-testid="gift-balance-qr" style={{ width: 180, height: 180, background: '#fff', borderRadius: 8 }} />
+                  <div style={{ fontSize: 13, color: t.textMuted, marginTop: 8 }}>Show this at the counter to pay with your card.</div>
+                </div>
+              )}
             </div>
           </div>
         )}

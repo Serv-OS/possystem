@@ -12,6 +12,8 @@ import { findPaxTerminal, dispatchTerminalJob, buildCheckKey, toMinor, getPosDev
 import { money, currencySymbol, venueCurrency } from '../lib/currency';
 import { isTrainingMode } from '../lib/trainingMode';
 import { stageGiftCard } from '../lib/giftCommit';
+import { giftCodeFromScan, giftBoxValue } from '../lib/scanText';   // 5.12.321: scanned gift cards
+import { useScanBurst } from '../lib/useScanBurst';
 import { Icon } from './ServOSIcons';
 // 5.12.123 Combos: split by item moves a Combo as ONE piece (lib/combo.js splitUnits), never a pick on its own.
 import { splitUnits } from '../lib/combo.js';
@@ -341,9 +343,12 @@ function SplitGiftCardTender({ amount, onComplete, onBack }) {
 
   useEffect(() => { codeRef.current?.focus(); }, []);
 
-  const handleLookup = async () => {
-    const cleaned = code.replace(/[\s-]/g, '');
-    if (cleaned.length < 16) { setError('Enter the full 16 character code'); return; }
+  // 5.12.321: the code comes out of whatever the scanner sent (the code, "gift:CODE" or a web link).
+  const handleLookup = async (scanned) => {
+    const read = giftCodeFromScan(typeof scanned === 'string' ? scanned : code);
+    if (!read) { setError('Enter the full 16 character code'); return; }
+    setCode(read);
+    const cleaned = read.replace(/[\s-]/g, '');
     setError(null); setLoading(true); setCardInfo(null);
     try {
       const { data: session } = await supabase.auth.getSession();
@@ -372,6 +377,8 @@ function SplitGiftCardTender({ amount, onComplete, onBack }) {
   // customer's balance was gone with no check to show for it. The real debit now fires
   // when the whole split closes, keyed to `<check>:<portion>` — see CheckoutModal's
   // SplitModal onComplete.
+  useScanBurst((text) => { setCode(giftBoxValue(text)); handleLookup(text); }, { active: !cardInfo && !loading });
+
   const handleApply = () => {
     if (!cardInfo) return;
     setError(null);
@@ -409,9 +416,9 @@ function SplitGiftCardTender({ amount, onComplete, onBack }) {
               ref={codeRef}
               type="text"
               value={code}
-              onChange={e => setCode(e.target.value.toUpperCase())}
+              onChange={e => setCode(giftBoxValue(e.target.value))}
               placeholder="XXXX XXXX XXXX XXXX"
-              maxLength={23}
+              autoComplete="off" spellCheck={false}
               onKeyDown={e => e.key === 'Enter' && handleLookup()}
               style={{ width:'100%', padding:'10px 12px', borderRadius:10, border:'1px solid var(--bdr2)', background:'var(--bg3)', color:'var(--t1)', fontSize:16, fontFamily:'DM Mono,monospace', letterSpacing:'0.12em', textAlign:'center', outline:'none', boxSizing:'border-box' }}
             />
@@ -419,7 +426,7 @@ function SplitGiftCardTender({ amount, onComplete, onBack }) {
           {error && <div style={{ padding:8, background:'var(--red-d)', borderRadius:8, border:'1px solid var(--red-b)', color:'var(--red)', fontSize:12, marginBottom:10 }}>{error}</div>}
           <div style={{ display:'flex', gap:8 }}>
             <button className="btn btn-ghost" style={{ flex:1 }} onClick={onBack}>← Back</button>
-            <button className="btn btn-acc" style={{ flex:2, height:42 }} disabled={loading || code.replace(/[\s-]/g, '').length < 16} onClick={handleLookup}>
+            <button className="btn btn-acc" style={{ flex:2, height:42 }} disabled={loading || !giftCodeFromScan(code)} onClick={() => handleLookup()}>
               {loading ? 'Checking...' : 'Look up card'}
             </button>
           </div>

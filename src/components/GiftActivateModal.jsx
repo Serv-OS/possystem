@@ -14,7 +14,9 @@ import { useStore } from '../store';
 import { ensureAuthToken, getActiveLocationSync } from '../lib/supabase';
 import { printService } from '../lib/printer';
 import { moneyMinor } from '../lib/currency';
-import { formatGiftCodeInput, normaliseGiftCode, giftLinesOf } from '../lib/giftCardLine';
+import { normaliseGiftCode, giftLinesOf } from '../lib/giftCardLine';
+import { giftCodeFromScan, giftBoxValue } from '../lib/scanText';
+import { useScanBurst } from '../lib/useScanBurst';
 import {
   giftFunctionsUrl, issueGiftCardAtTill, loadGiftCardAtTill, giftCardsOnCheck, giftLineSlots,
   giftActivationWords, GIFT_LATER_WARNING,
@@ -84,10 +86,12 @@ export default function GiftActivateModal({ closedCheckId, checkRef = null, item
     if (typeof onChanged === 'function') { try { onChanged(reply); } catch { /* History refresh is best effort */ } }
   };
 
-  const doLoad = async () => {
+  // 5.12.321: the code comes out of whatever the scanner sent (the code, "gift:CODE" or a web link).
+  const doLoad = async (scanned) => {
     if (!current || busy) return;
-    const clean = normaliseGiftCode(code);
-    if (!clean) { setError('A card code is 16 letters and digits'); return; }
+    const clean = giftCodeFromScan(typeof scanned === 'string' ? scanned : code) || normaliseGiftCode(typeof scanned === 'string' ? scanned : code);
+    if (!clean) { setError('That is not a gift card code. A card code is 16 letters and digits.'); return; }
+    setCode(clean);
     setBusy('load'); setError('');
     const t = await transport();
     const r = await loadGiftCardAtTill({ code: clean, amountMinor: current.amountMinor, locationId, closedCheckId, staffId }, t);
@@ -143,6 +147,9 @@ export default function GiftActivateModal({ closedCheckId, checkRef = null, item
       if (!p?.ok) setError(`Slip not printed: ${p?.error || 'no printer set for this device'}`);
     } catch (e) { setError(`Slip not printed: ${e?.message || e}`); }
   };
+
+  // 5.12.321: a scan with no box holding the cursor (staff tapped the screen) still lands here.
+  useScanBurst((text) => { setCode(giftBoxValue(text)); doLoad(text); }, { active: !checking && !done && !later && !!current && !busy });
 
   const next = () => {
     setDone(null); setCode(''); setError('');
@@ -205,11 +212,11 @@ export default function GiftActivateModal({ closedCheckId, checkRef = null, item
               <label style={label}>Card code (scan or type)</label>
               <div style={{ display: 'flex', gap: 8 }}>
                 <input ref={codeRef} className="input" data-testid="gift-code-input" placeholder="XXXX-XXXX-XXXX-XXXX" value={code}
-                  autoComplete="off" spellCheck={false} inputMode="text" maxLength={19}
+                  autoComplete="off" spellCheck={false} inputMode="text"
                   style={{ flex: 1, fontFamily: 'var(--font-mono)', letterSpacing: '.06em' }}
-                  onChange={(e) => setCode(formatGiftCodeInput(e.target.value))}
+                  onChange={(e) => setCode(giftBoxValue(e.target.value))}
                   onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); doLoad(); } }} />
-                <button className="btn btn-acc" disabled={!!busy || !normaliseGiftCode(code)} onClick={doLoad} style={{ minWidth: 96 }}>{busy === 'load' ? 'Loading…' : 'Load card'}</button>
+                <button className="btn btn-acc" disabled={!!busy || !giftCodeFromScan(code)} onClick={() => doLoad()} style={{ minWidth: 96 }}>{busy === 'load' ? 'Loading…' : 'Load card'}</button>
               </div>
               <div style={{ fontSize: 11, color: 'var(--t3)', marginTop: 6 }}>A blank card is loaded with {fmt(current.amountMinor)}. A card with money on it is topped up.</div>
             </div>

@@ -96,6 +96,7 @@ import { kioskComboLines, kioskBasketForCombo, kioskItemCount, kioskWithoutCombo
 import { setActiveMemberSession } from '../lib/memberSession.js';
 import { kioskCounterCollect } from '../lib/counterOrder';
 import { activeText } from '../lib/venueWords';   // 5.12.310: UK and US words
+import { giftCodeFromScan } from '../lib/scanText';   // 5.12.321: scanned gift cards
 // v5.5.871: a kiosk card payment goes to the venue's Adyen terminal through the same "send to
 // terminal" job path the POS/Table-Pay use (lib/payments/terminalJobs.js).
 
@@ -3415,7 +3416,9 @@ function ScreenGiftPromo({ brandColor, total, promoBasket = 0, promoLines = null
   // v5.5.901: gift-lookup (READ-ONLY) replaces the old gift-redeem call. Nothing is debited
   // until submitOrder, so a guest who walks away keeps every penny on their card.
   const redeemManualGiftCard = async () => {
-    const code = manualGCCode.trim();
+    // 5.12.321: a kiosk scanner may send the card's "gift:CODE" or a web link; read the code out of it.
+    const typed = manualGCCode.trim();
+    const code = (!giftCardPayment && giftCodeFromScan(typed)) || typed;
     if (!code) return;
     if (total <= 0) { setGiftError('Nothing left to pay on this order.'); return; }
     setGiftApplying(true);

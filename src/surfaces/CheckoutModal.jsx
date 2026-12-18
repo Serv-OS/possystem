@@ -47,6 +47,8 @@ import { promoBasketLines } from '../../supabase/functions/_shared/promoMath.js'
 import { mintCheckId, checkoutKeyLeg, mintKeyNonce, rotateOnRepeatOverride } from '../lib/walkInCheckId';   // v5.11.81: one check id per counter basket, one card job key per checkout
 import { activeOrderType, activeText, activeUsWords, activeWord, activeWordsIn } from '../lib/venueWords.js';   // 5.12.313: UK and US words
 import { activeTaxText } from '../lib/taxWords.js';   // 5.12.313: UK and US words
+import { giftCodeFromScan, giftBoxValue } from '../lib/scanText';   // 5.12.321: scanned gift cards
+import { useScanBurst } from '../lib/useScanBurst';
 
 // ─── Tip picker ───────────────────────────────────────────────────────────────
 
@@ -382,10 +384,14 @@ function GiftCardEntry({ totalMinor, giftAlreadyApplied, onApplied, onRemove, on
   useEffect(() => { codeRef.current?.focus(); }, []);
 
   // Step 1: decide gift-vs-promo, then look up the gift card OR validate the promo code.
-  const handleSubmit = async () => {
-    const raw = code.trim();
+  // 5.12.321: `scanned` is a scanner's whole text when it arrived with no box holding the cursor.
+  // A gift card is read out of whatever the scanner sent (the code, "gift:CODE" or a web link).
+  const handleSubmit = async (scanned) => {
+    const raw = (typeof scanned === 'string' ? scanned : code).trim();
     if (!raw) return;
-    const giftStripped = raw.replace(/[\s-]/g, '').toUpperCase();
+    const fromScan = giftCodeFromScan(raw);
+    if (fromScan) setCode(fromScan);
+    const giftStripped = (fromScan || raw).replace(/[\s-]/g, '').toUpperCase();
     setError(null);
 
     // Gift shaped (exactly 16 letters or digits once separators are stripped): try gift card first.
@@ -433,6 +439,8 @@ function GiftCardEntry({ totalMinor, giftAlreadyApplied, onApplied, onRemove, on
       setError('Could not check code — try again'); setLoading(false);
     }
   };
+
+  useScanBurst((text) => { setCode(giftBoxValue(text)); handleSubmit(text); }, { active: !cardInfo && !loading });
 
   // Step 2: STAGE the card. Pure — no server call, nothing debited. `stageGiftCard`
   // keeps the partial-balance behaviour (applied = min(balance, due)) and mints the
@@ -502,9 +510,9 @@ function GiftCardEntry({ totalMinor, giftAlreadyApplied, onApplied, onRemove, on
             ref={codeRef}
             type="text"
             value={code}
-            onChange={e => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9\s-]/g, ''))}
+            onChange={e => setCode(giftBoxValue(e.target.value))}
             placeholder="Gift card or promo code"
-            maxLength={19}
+            autoComplete="off" spellCheck={false}
             style={{
               width:'100%', padding:'12px 14px', borderRadius:12,
               border:'2px solid var(--bdr2)', background:'var(--bg2)', color:'var(--t1)',
@@ -514,7 +522,7 @@ function GiftCardEntry({ totalMinor, giftAlreadyApplied, onApplied, onRemove, on
             onKeyDown={e => e.key === 'Enter' && handleSubmit()}
           />
           <button
-            onClick={handleSubmit}
+            onClick={() => handleSubmit()}
             disabled={loading || !code.trim()}
             style={{
               width:'100%', marginTop:12, padding:'14px', borderRadius:12,
