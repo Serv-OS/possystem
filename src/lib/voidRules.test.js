@@ -145,6 +145,9 @@ test('v5.11.77: a tombstone keeps each line\'s kitchen state (sent), so a drink 
 test('closed_checks.source CHECK constraint: an unknown channel books as pos', () => {
   assert.equal(checkSourceFor('kiosk'), 'kiosk');
   assert.equal(checkSourceFor('QR'), 'qr');
+  // Both delivery app sources keep their own source on a tombstone (20270205a allows delivery_app).
+  assert.equal(checkSourceFor('hubrise'), 'hubrise');
+  assert.equal(checkSourceFor('delivery_app'), 'delivery_app');
   assert.equal(checkSourceFor('deliveroo'), 'pos');
   assert.equal(checkSourceFor(null), 'pos');
 });
@@ -208,7 +211,7 @@ test('the store voids a walk in (tableId null) and tells the kitchen on every pa
   assert.ok(queue.includes("payload: { status: 'cancelled' }"), 'the customer tracker sees the cancel before the row goes');
   assert.ok(queue.includes("if (get().walkInOrder?.ref === o.ref) get().clearWalkIn();"), 'the same order open on the till is cleared');
   const itemWalkIn = src.slice(src.indexOf('  voidItem: ('), src.indexOf('  // A void of the whole order.'));
-  assert.ok(itemWalkIn.includes("if (order?._channelRef) { showToast('This is a channel order."), 'a HubRise pay copy refuses a line void too');
+  assert.ok(itemWalkIn.includes("if (order?._channelRef) { showToast('This is a delivery app order."), 'a HubRise pay copy refuses a line void too');
   assert.ok(kitchen.includes('if (isTrainingMode() || !supabase) return;'), 'training mode writes no ticket and prints nothing');
 });
 

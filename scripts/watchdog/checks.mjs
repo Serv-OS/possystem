@@ -174,6 +174,32 @@ export const SIGNALS = Object.freeze({
     title: 'Sales are not reaching Xero',
     fix: 'Back Office, Xero, at that site. A red box means they need to press Reconnect Xero. Then Postings, and Push on each day that was not sent.',
   },
+  // 17 Dec 2026 UrbanPiper (delivery apps, migration 20270205b). An order UrbanPiper sent that ServOS
+  // could not take after UrbanPiper's last try is a customer's food nobody is making: it pages.
+  up_order_failed: {
+    severity: PAGE,
+    say: (f) => `${f.count === 1 ? 'A delivery app order' : `${f.count} delivery app orders`} for ${f.venue} could not be taken. ${f.count === 1 ? 'It is' : 'They are'} not on any POS, and UrbanPiper will not send ${f.count === 1 ? 'it' : 'them'} again.`,
+    title: 'A delivery app order was not taken',
+    fix: 'Phone the site: check the order on the platform tablet (Deliveroo, Uber Eats, Just Eat, DoorDash or Grubhub) and make it from there. Then Ops SQL editor: select error, payload->\'order\'->\'store\' from urbanpiper_events where failed_final order by id desc limit 5; usually a store not connected in ServOS (Back Office, 3rd Party orders, UrbanPiper).',
+  },
+  up_platform_off: {
+    severity: WARN,
+    say: (f) => `${f.count === 1 ? 'A delivery app has' : `${f.count} delivery apps have`} turned ordering off at ${f.venue}, or unlinked it. No orders come from ${f.count === 1 ? 'it' : 'them'} until it is back on.`,
+    title: 'A delivery app turned a site off',
+    fix: 'Back Office, 3rd Party orders, UrbanPiper card shows which app and why. Usually the tablet was not answering, or the platform needs the site to do something in its own portal.',
+  },
+  up_menu_failed: {
+    severity: WARN,
+    say: (f) => `The last menu sent to the delivery apps for ${f.venue} did not go through.`,
+    title: 'A delivery app menu failed',
+    fix: 'Back Office, 3rd Party orders, UrbanPiper card: read the sentence under Menu, fix it, then Send menu.',
+  },
+  up_webhooks_missing: {
+    severity: WARN,
+    say: (f) => `UrbanPiper is not set up to tell ServOS about ${f.venue}: some of its webhooks are missing, so orders or menu results may not arrive.`,
+    title: 'UrbanPiper webhooks are missing',
+    fix: 'Back Office, 3rd Party orders, UrbanPiper card, Register webhooks. If it keeps failing, check the URBANPIPER_WEBHOOK_SECRET secret and the API key.',
+  },
   xero_limit: {
     severity: WARN,
     say: (f) => `${f.detail || 'The places for companies connected to Xero are nearly gone'}.`,
@@ -298,6 +324,10 @@ export function evaluate(measured = {}) {
   if (measured.otpAuditIncomplete) add('otp_audit_incomplete', null, 1, String(measured.otpAuditIncomplete));
   for (const r of measured.boardsDark || []) add('board_dark', r.venue, r.count);
   for (const r of measured.xeroBehind || []) add('xero_behind', r.venue, r.count);
+  for (const r of measured.upOrderFailed || []) add('up_order_failed', r.venue, r.count);
+  for (const r of measured.upPlatformOff || []) add('up_platform_off', r.venue, r.count);
+  for (const r of measured.upMenuFailed || []) add('up_menu_failed', r.venue, r.count);
+  for (const r of measured.upWebhooksMissing || []) add('up_webhooks_missing', r.venue, r.count);
   if (measured.xeroLimit) add('xero_limit', null, 1, String(measured.xeroLimit));
   if (measured.boardWatchError) add('board_watch_broken', null, 1, String(measured.boardWatchError));
   return out;

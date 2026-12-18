@@ -24,6 +24,8 @@ test('stickerHeader: channel and order type words', () => {
   assert.equal(stickerHeader({ channel: 'till', orderType: 'dine-in' }), 'POS · Eat in');
   assert.equal(stickerHeader({ channel: 'hubrise', orderType: 'delivery' }, { channel: 'Deliveroo' }), 'Deliveroo · Delivery');
   assert.equal(stickerHeader({ channel: 'hubrise', orderType: 'delivery' }), 'Delivery app · Delivery');
+  assert.equal(stickerHeader({ channel: 'delivery_app', orderType: 'delivery' }, { channel: 'Deliveroo' }), 'Deliveroo · Delivery');
+  assert.equal(stickerHeader({ channel: 'delivery_app', orderType: 'delivery' }), 'Delivery app · Delivery');
   assert.equal(stickerHeader({ channel: 'kiosk' }), 'Kiosk');
   assert.equal(stickerHeader(null), 'Order');
 });

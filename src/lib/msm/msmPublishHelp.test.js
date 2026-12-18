@@ -40,10 +40,30 @@ test('a health line names its product for [Open product]', () => {
   assert.equal(healthProduct(central, {}), null);
 });
 
-test('the HubRise reminder fires for product, option group and VAT changes, not for a menu name', async () => {
-  const { hubriseReminder } = await import('./msmPublishHelp.js');
-  assert.match(hubriseReminder([{ target: 'modifier_option_site', op: 'update', after: { price: 0.6 } }]), /push the catalogue again/);
-  assert.match(hubriseReminder([{ target: 'product', op: 'update', after: { tax_by_type: {} } }]), /HubRise/);
-  assert.equal(hubriseReminder([{ target: 'menu', op: 'update', after: { use_name_everywhere: true } }]), null);
-  assert.equal(hubriseReminder([]), null);
+test('the delivery app reminder fires for product, option group and VAT changes, not for a menu name', async () => {
+  const { deliveryAppReminder } = await import('./msmPublishHelp.js');
+  const price = [{ target: 'modifier_option_site', op: 'update', after: { price: 0.6 } }];
+  assert.match(deliveryAppReminder(price, false), /keep their own copy of the menu/);
+  assert.match(deliveryAppReminder([{ target: 'product', op: 'update', after: { tax_by_type: {} } }], false), /automatic menu sending on/);
+  assert.equal(deliveryAppReminder([{ target: 'menu', op: 'update', after: { use_name_everywhere: true } }], false), null);
+  assert.equal(deliveryAppReminder([], true), null);
 });
+
+test('the delivery app reminder: right path, no HubRise, only the venue country apps', async () => {
+  const { deliveryAppReminder } = await import('./msmPublishHelp.js');
+  const ch = [{ target: 'product', op: 'create' }];
+  const uk = deliveryAppReminder(ch, false);
+  const us = deliveryAppReminder(ch, true);
+  assert.equal(uk, 'Deliveroo, Uber Eats and Just Eat keep their own copy of the menu. A site with automatic menu sending on gets this change by itself a few minutes after you publish. At any other site, send it after you publish: Back Office, 3rd Party orders, Menu and stock, Send menu.');
+  assert.match(us, /^DoorDash, Uber Eats and Grubhub keep their own copy/);
+  for (const t of [uk, us]) {
+    assert.doesNotMatch(t, /HubRise|Integrations|catalogue|catalog/);
+    assert.match(t, /Back Office, 3rd Party orders, Menu and stock, Send menu\./);
+    assert.doesNotMatch(t, /[\u2013\u2014]/);
+  }
+  assert.doesNotMatch(us, /Deliveroo|Just Eat/);
+  assert.doesNotMatch(uk, /DoorDash|Grubhub/);
+  // The default reads the venue this screen is on (GBP when nothing is set: UK words).
+  assert.equal(deliveryAppReminder(ch), uk);
+});
+

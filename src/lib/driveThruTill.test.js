@@ -141,7 +141,7 @@ test('store/index.js: kitchen label, receipt header words and the channel ticket
   assert.ok(!src.includes('orderType.charAt(0).toUpperCase()+orderType.slice(1)'), 'no inline capitalised label remains');
   const headers = src.match(/=== 'drive-thru' \? 'Drive thru' : 'Order'/g) || [];
   assert.equal(headers.length, 2, 'both receipt header maps (HubRise print and reprint) name Drive thru');
-  has(src, "_svcType === 'drive-thru' || order.source === 'hubrise'", '_isDeliveryish');
+  has(src, "_svcType === 'drive-thru' || isDeliveryAppSource(order.source)", '_isDeliveryish');
 });
 
 // ── The gates that keep other venues unchanged ───────────────────────────────

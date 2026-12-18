@@ -35,7 +35,7 @@
 //   * Health lines say the fix and carry it: [Open product], [Turn the option off there too].
 
 import { publishDrift, overwriteCounts, putBackChanges, keepChanges, bringInOption, driftNamesOf } from '../../../lib/msm/msmDriftView';
-import { tradingWords, optionOffFix, healthProduct, hubriseReminder } from '../../../lib/msm/msmPublishHelp';
+import { tradingWords, optionOffFix, healthProduct, deliveryAppReminder } from '../../../lib/msm/msmPublishHelp';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { applyChanges, previewSet, sitesReached } from '../../../../supabase/functions/_shared/msmDiff.js';
@@ -397,7 +397,7 @@ export default function MsmPublish({ api, menu, live, eff, sites, sets, working,
             </div>
           )}
           {summaryLines.length > 0 && <div style={{ marginTop: 14 }}><SummaryBox title="What this publish does" lines={preview && preview.ok && !preview.total ? ['Nothing changes at any site: this publish only updates the Multi site menu (for example a site\'s own product brought in).', ...summaryLines] : summaryLines} /></div>}
-          {preview?.total > 0 && hubriseReminder(rows) && <div style={{ ...ui.sub, marginTop: 8 }}>{hubriseReminder(rows)}</div>}
+          {preview?.total > 0 && deliveryAppReminder(rows) && <div style={{ ...ui.sub, marginTop: 8 }}>{deliveryAppReminder(rows)}</div>}
           {risks.length > 0 && (
             <div style={{ marginTop: 10 }}>
               <ConfirmTicks risks={risks} ticked={ticked} onChange={setTicked}

@@ -17,6 +17,7 @@
 // from here, and this file must never pull them back in.
 
 import { activeWord } from './venueWords.js';   // 5.12.313: UK and US words
+import { DELIVERY_APP_SOURCES } from '../../supabase/functions/_shared/deliveryApp.js';
 
 /** The reasons staff pick from. Shared by the till modal and the order screens. */
 export const VOID_REASONS = [
@@ -135,9 +136,10 @@ export function voidLogEntry({ type, tableId = null, label, items, reason, manag
 }
 
 // closed_checks.source has a CHECK constraint (pos, kiosk, online, mobile, catering, hubrise,
-// pax_table_pay, pos_send_to_terminal, adyen_pay_at_table, ezcater, qr). Anything else would
-// refuse the whole insert, so an unknown channel books as pos.
-const CHECK_SOURCES = new Set(['pos', 'kiosk', 'online', 'mobile', 'catering', 'hubrise', 'pax_table_pay', 'pos_send_to_terminal', 'adyen_pay_at_table', 'ezcater', 'qr']);
+// delivery_app, pax_table_pay, pos_send_to_terminal, adyen_pay_at_table, ezcater, qr). Anything
+// else would refuse the whole insert, so an unknown channel books as pos. Both delivery app
+// sources (DELIVERY_APP_SOURCES) are allowed; 'delivery_app' needs 20270205a_OPS_delivery_app_source.sql.
+const CHECK_SOURCES = new Set(['pos', 'kiosk', 'online', 'mobile', 'catering', ...DELIVERY_APP_SOURCES, 'pax_table_pay', 'pos_send_to_terminal', 'adyen_pay_at_table', 'ezcater', 'qr']);
 export function checkSourceFor(source) {
   const s = String(source || '').toLowerCase();
   return CHECK_SOURCES.has(s) ? s : 'pos';

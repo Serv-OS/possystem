@@ -1,0 +1,13 @@
+{
+  "_note": "UrbanPiper docs: Setting-up Webhooks POST body and GET answer, Webhook Order Retry request and callback, Store Toggle and Menu Toggle requests. Unchanged.",
+  "create_request": { "active": true, "event_type": "rider_status_update", "retrial_interval_units": "seconds", "url": "http://example.com/", "headers": { "content-type": "application/json", "x_api_token": "4trgfdsfd243tg54342rewfcef" } },
+  "create_response": { "status": "success", "message": "webhooks has been successfully created.", "webhook_id": 36 },
+  "get_response": { "active": true, "event_type": "rider_status_update", "headers": { "content-type": "application/json", "x_api_token": "4trgfdsfd243tg54342rewfcef" }, "retrial_interval_units": "seconds", "url": "http://example.com/", "webhook_id": 36 },
+  "retry_request": { "event_type": 18, "start_time": 1647834023000, "end_time": 1647852023000 },
+  "retry_callback": { "num_webhooks_retry_failed": 2, "reference_id": "45faaa55-f28f-46dd-a817-3468444f55fa", "num_webhooks_retried": 8 },
+  "store_toggle_request": { "location_ref_id": "POS-STORE-1", "platforms": ["ubereats", "talabat"], "action": "enable" },
+  "menu_toggle_request": { "location_ref_id": "105", "item_ref_ids": ["53", "54"], "option_ref_ids": ["55"], "action": "disable", "turn_on_at": 1681200990000 },
+  "status_update_request": { "new_status": "Acknowledged", "message": "Order Accepted from restaurant", "extra": { "prep_time_mins": 15, "rider_name": "Sample Rider", "rider_phone_number": "9999999999" } },
+  "status_already_error": { "status": "error", "message": "Order already in - Completed - state", "err_code": "err_order_already_in_status" },
+  "prep_time_refused": { "status": "error", "message": "The current order state does not allow preparation time adjustment.", "err_code": "err_aggregator_refused" }
+}

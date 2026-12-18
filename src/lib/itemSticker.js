@@ -11,10 +11,11 @@
  */
 
 import { activeTicketLabel, activeWord } from './venueWords.js';   // 5.12.313: UK and US words
+import { isDeliveryAppSource } from '../../supabase/functions/_shared/deliveryApp.js';
 
 export const CHANNEL_WORDS = {
   till: 'POS', table: 'Table', bar: 'Bar tab', kiosk: 'Kiosk', online: 'Online ordering', qr: 'QR ordering',
-  hubrise: 'Delivery app', catering: 'Catering', ezcater: 'ezCater',
+  hubrise: 'Delivery app', delivery_app: 'Delivery app', catering: 'Catering', ezcater: 'ezCater',
 };
 export const ORDER_TYPE_WORDS = { get 'dine-in'() { return activeWord('Eat in'); }, get takeaway() { return activeWord('Take away'); }, get collection() { return activeWord('Collection'); }, delivery: 'Delivery', 'drive-thru': 'Drive thru' };
 
@@ -48,7 +49,7 @@ export function stickerRuns(groups, labelled = null) {
 export function stickerHeader(meta, delivery = null) {
   const ch = clean(meta?.channel).toLowerCase();
   const appName = clean(delivery?.channel);
-  const channel = ch === 'hubrise' && appName ? appName : (CHANNEL_WORDS[ch] || cap(ch));
+  const channel = isDeliveryAppSource(ch) && appName ? appName : (CHANNEL_WORDS[ch] || cap(ch));
   const type = ORDER_TYPE_WORDS[clean(meta?.orderType).toLowerCase()] || '';
   return [channel, type].filter(Boolean).join(' · ') || 'Order';
 }
@@ -65,7 +66,7 @@ export function stickerHeadline(meta, table) {
   if (!t) return 'WALK-IN';
   const selfDescribing = / · /.test(t)
     || /^(takeaway|collection|delivery|counter|drive-thru|walk-in)$/i.test(t)
-    || /^(online|kiosk|qr|table|hubrise|catering)\s/i.test(t);
+    || /^(online|kiosk|qr|table|hubrise|delivery app|catering)\s/i.test(t);
   return selfDescribing ? activeTicketLabel(t) : `TABLE ${t}`;   // the stored label is tested, the venue's words are printed
 }
 

@@ -639,10 +639,10 @@ function SaasVenueRow({ venue, catalog, deviceNote, onSaved, onError }) {
         </div>
         {hubriseOffered && (
           <div>
-            <label style={S.label}>HubRise add-on</label>
+            <label style={S.label}>Delivery apps add-on</label>
             <label style={{ display: 'flex', gap: 7, alignItems: 'center', fontSize: 13, color: 'var(--t1)', cursor: 'pointer', padding: '8px 0' }}>
               <input type="checkbox" checked={hubrise} onChange={e => setHubrise(e.target.checked)} />
-              HubRise
+              Delivery apps
             </label>
             <div style={{ fontSize: 10.5, color: 'var(--t4)' }}>{planPrice(catalog.hubrise_monthly, cur)} per month</div>
           </div>

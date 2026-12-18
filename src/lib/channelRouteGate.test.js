@@ -156,6 +156,10 @@ test('autoRoutable: a delivery app order waiting for Accept is left for staff, e
   assert.equal(autoRoutable({ source: 'hubrise', status: 'received' }), false);
   assert.equal(autoRoutable({ source: 'hubrise', status: null }), false);
   assert.equal(autoRoutable({ source: 'hubrise', status: 'prep' }), true);
+  // The neutral delivery app source (UrbanPiper) waits for Accept exactly like HubRise.
+  assert.equal(autoRoutable({ source: 'delivery_app', status: 'received' }), false);
+  assert.equal(autoRoutable({ source: 'delivery_app', status: null }), false);
+  assert.equal(autoRoutable({ source: 'delivery_app', status: 'prep' }), true);
   for (const source of ['qr', 'kiosk', 'online']) assert.equal(autoRoutable({ source, status: 'received' }), true, source);
   assert.equal(autoRoutable(null), true);
 });
@@ -224,6 +228,7 @@ test('noticeLines: every fallback line is named, except the ones the delivery ap
   // HubRise: a line not in our menu is left to the existing "not in our menu" toast, never doubled.
   assert.deepEqual(noticeLines({ unrouted: [unknown, known], source: 'hubrise', menuItems: [{ id: 'b' }] }), [known]);
   assert.deepEqual(noticeLines({ unrouted: [unknown], source: 'hubrise', menuItems: [{ id: 'b' }] }), []);
+  assert.deepEqual(noticeLines({ unrouted: [unknown, known], source: 'delivery_app', menuItems: [{ id: 'b' }] }), [known], 'delivery_app: the same as HubRise');
   // QR, kiosk, online: every line, known or not.
   for (const source of ['qr', 'kiosk', 'online', 'catering', undefined]) {
     assert.deepEqual(noticeLines({ unrouted: [unknown, known], source, menuItems: [] }), [unknown, known], String(source));

@@ -96,7 +96,7 @@ test('no file that touches the device config key reads the master answer another
   const rt = REALTIME.split('\n').filter((l) => /\bisMaster\b/.test(l)).map((l) => l.trim());
   assert.deepEqual(rt, [
     'const isMaster = isMasterTillHere(locationId);',
-    "if (isMaster && !row.kitchen_routed_at && (src !== 'hubrise' || hubriseAuto)) {",
+    "if (isMaster && !row.kitchen_routed_at && (!isDeliveryAppSource(src) || hubriseAuto)) {",
   ]);
   // The store does not name it at all.
   assert.ok(!/\bisMaster\b/.test(STORE));
@@ -123,7 +123,10 @@ test('the config has one writer: only the two spread writes that keep every othe
   // And it never imports the Supabase client module, so node:test can load the rule.
   assert.ok(!/from '\.\/supabase/.test(dev));
   assert.ok(!/^import /m.test(read('lib/masterTill.js')), 'the rule is pure: no imports');
-  assert.ok(!/^import /m.test(read('lib/channelRouteGate.js')), 'the gate rules are pure: no imports');
+  // The gate's one import is the delivery app rule, itself pure (plain JS, no imports).
+  assert.deepEqual(read('lib/channelRouteGate.js').split('\n').filter((l) => /^import /.test(l)),
+    ["import { isDeliveryAppSource } from '../../supabase/functions/_shared/deliveryApp.js';"], 'the gate rules are pure: one pure import');
+  assert.ok(!/^import /m.test(read('../supabase/functions/_shared/deliveryApp.js')), 'the delivery app rule has no imports');
 });
 
 // ── realtime.js: the live route and the catch up scan ────────────────────────
@@ -132,12 +135,16 @@ test('realtime.js: the live order is offered to the gate by the one rule, and th
   assert.equal(count(REALTIME, 'const isMaster = isMasterTillHere(locationId);'), 1);
   assert.equal(count(REALTIME, 'offerLiveOrder(queueRowToRouteOrder(row));'), 1);
   // The offer sits inside the same condition as before, and the HubRise receipt follows it.
-  assert.match(REALTIME, /if \(isMaster && !row\.kitchen_routed_at && \(src !== 'hubrise' \|\| hubriseAuto\)\) \{\n(?:\s*\/\/[^\n]*\n)*\s*offerLiveOrder\(queueRowToRouteOrder\(row\)\);\n\s*\/\/ Auto-accepted HubRise order[^\n]*\n\s*if \(hubriseAuto && isHubriseAutoReceipt\(locationId\)\) \{/);
+  // A delivery app order (HubRise or the neutral 'delivery_app') waits for Accept unless it arrived accepted.
+  assert.match(REALTIME, /if \(isMaster && !row\.kitchen_routed_at && \(!isDeliveryAppSource\(src\) \|\| hubriseAuto\)\) \{\n(?:\s*\/\/[^\n]*\n)*\s*offerLiveOrder\(queueRowToRouteOrder\(row\)\);\n\s*\/\/ Auto-accepted HubRise order[^\n]*\n(?:\s*\/\/[^\n]*\n)*\s*if \(hubriseAuto && isDeliveryAutoReceipt\(row, locationId\) && !receiptAtKitchenTime\(row\)\) \{/);
+  // UrbanPiper: an order accepted on the platform's tablet routes too, but only while it is new
+  // (round 3: never one first seen at ready, collected or cancelled). The rule is routeOnArrival.
+  assert.ok(REALTIME.includes('const hubriseAuto = routeOnArrival(row);'));
   // The read is the same one the boot backfill made.
   const fetchFn = between(REALTIME, 'const fetchUnroutedChannelOrders = async () => {', 'startChannelAutoRouter({');
   assert.ok(fetchFn.includes(".select('ref, type, source, items, customer, sent_at, status, collection_time, is_asap')"));
   assert.ok(fetchFn.includes(".eq('location_id', locationId)"));
-  assert.ok(fetchFn.includes(".in('source', ['kiosk', 'online', 'qr', 'hubrise'])"));
+  assert.ok(fetchFn.includes(".in('source', ['kiosk', 'online', 'qr', ...DELIVERY_APP_SOURCES])"));
   assert.ok(fetchFn.includes(".is('kitchen_routed_at', null)"));
   assert.ok(fetchFn.includes(".neq('status', 'collected')"));
   assert.ok(fetchFn.includes('.limit(100);'));

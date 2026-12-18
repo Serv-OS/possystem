@@ -82,12 +82,14 @@ test('HubRise: a US venue reads "your delivery apps", never Deliveroo, Uber Eats
   const usLines = src.split('\n').filter((l) => l.includes('usVenue') || l.trim().startsWith('? \''));
   assert.ok(usLines.length >= 2);
   const usCopy = usLines.join('\n');
-  assert.match(usCopy, /receive orders from your delivery apps and HubRise online orders/);
+  // UrbanPiper Stage 4: the header names the US apps UrbanPiper brings (Uber Eats runs in the US
+  // too; HubRise never did, which is why the old words said "your delivery apps").
+  assert.match(usCopy, /Take DoorDash, Uber Eats and Grubhub orders straight into the Orders Hub/);
   assert.match(usCopy, /a per-menu tier for one delivery app/);
-  // The US words name no UK app.
+  // The US words name no UK only app.
   for (const l of usLines) {
     const usWords = l.replace(/: '[^']*'/g, '');   // drop the UK branch of a ternary
-    assert.doesNotMatch(usWords, /Deliveroo|Just Eat|Uber Eats/, l.trim());
+    assert.doesNotMatch(usWords, /Deliveroo|Just Eat/, l.trim());
   }
 });
 
@@ -130,7 +132,8 @@ test('a UK venue reads the Stuart words exactly as before', () => {
   assert.ok(ud.includes("['uber', 'car', 'Stuart courier', \"A Stuart courier is dispatched automatically with a live price + ETA and a tracking link. Connect this venue's Stuart account below.\"],"));
   assert.ok(ud.includes("<h2 style={S.h2}>{form.stuart_connected ? '✓ This venue is connected to Stuart' : 'Connect this venue to Stuart'}</h2>"));
   const hr = read(SCREENS.HubRise);
-  assert.ok(hr.includes("'Connect this venue to HubRise to receive Deliveroo / Uber Eats / Just Eat and HubRise online orders straight into the Orders Hub + kitchen, publish your menu to those channels, and keep stock in sync. Orders flow back their status automatically as you advance them.'"));
+  // UrbanPiper Stage 4: the page header talks about the delivery apps, not HubRise.
+  assert.ok(hr.includes("'Take Deliveroo, Uber Eats and Just Eat orders straight into the Orders Hub and the kitchen, send them your menu, and keep sold out items in step. Each order tells the app how it is going as staff move it on.'"));
   assert.ok(hr.includes("'a per-menu “Deliveroo +0.50” tier'"));
   assert.ok(read(SCREENS.DeliveriesBoard).includes("Couriers dispatched for delivery orders. Status updates live from the courier."));
 });

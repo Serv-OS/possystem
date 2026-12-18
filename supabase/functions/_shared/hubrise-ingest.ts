@@ -9,6 +9,8 @@ import { getOrder, patchOrder, putInventory } from './hubrise.ts';
 import { orderToQueueRow, hrToQueueStatus } from './hubrise-map.ts';
 import { phoneMatchKey, phoneRegionFromCurrency } from './phoneKey.js';
 import { readCustomerByPhone } from './customerPhoneRead.js';
+// an email is matched as itself: % and _ are wildcards in ilike and legal in an address
+import { exactIlike } from './customerMergePlan.js';
 
 const TERMINAL = new Set(['rejected', 'cancelled', 'delivery_failed']);
 
@@ -173,7 +175,7 @@ export async function upsertChannelCustomer(
   }
   if (!existing && email) {
     const { data } = await sb.from('customers').select(COLS)
-      .eq('org_id', orgId).ilike('email', email).is('deleted_at', null).maybeSingle();
+      .eq('org_id', orgId).ilike('email', exactIlike(email)).is('deleted_at', null).maybeSingle();
     existing = data || null;
   }
 

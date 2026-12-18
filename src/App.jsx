@@ -131,7 +131,12 @@ import { money, currencySymbol } from './lib/currency';
 import { ServOSIcon } from './components/ServOSBrand';
 import { Icon } from './components/ServOSIcons';
 import { activeText, activeWord } from './lib/venueWords.js';   // 5.12.313: UK and US words
-import { localeString } from './lib/venueDates.js';   // 5.12.313: the venue's way
+import { isDeliveryAppSource } from '../supabase/functions/_shared/deliveryApp.js';
+import { needsDeliveryDecision, platformAcceptedText, isUrbanpiperOrder, deliveryInfoLines } from './lib/urbanpiperPos.js';
+import AcceptCountdown from './components/AcceptCountdown';
+import DeliveryReasonPicker from './components/DeliveryReasonPicker';
+import DeliveryAlertsBanner from './components/DeliveryAlertsBanner';
+import { localeString, localeTimeString } from './lib/venueDates.js';   // 5.12.313: the venue's way
 
 // v5.5.890: the CHANGELOG array (~1MB of source, 9,300 lines) moved to src/lib/changelog.js
 // and only loads with the lazy What's New modal. Every deploy still adds its entry at the
@@ -1124,6 +1129,8 @@ function ValidatedPOSApp({ pairedDevice, staff, surface, setSurface, toast, shif
       {/* 30 Sep 2026: a card sale booked after its checkout closed (sticky, see the component) */}
       <CardAdoptedBanner />
       <TrainingModeBanner />
+      {/* Round 2 (UrbanPiper): what the delivery apps say is wrong (device_status alerts) */}
+      <DeliveryAlertsBanner />
       {/* 5.12.217 billing warning, part 1: a thin strip in the flow, never over an order button */}
       <BillingNotice locationId={pairedDevice?.locationId || null} compact />
       {/* v5.5.356 ServOS: floating panels — padding + gap so the rail and
@@ -1150,7 +1157,7 @@ function ValidatedPOSApp({ pairedDevice, staff, surface, setSurface, toast, shif
       {/* First till sign-in of the day: "Start your shift?" (venue opt-in). */}
       <ShiftStartPrompt />
       <ChangeDueOverlay />
-      {orderAlert && surface !== 'kds' && <OrderAlert alert={orderAlert} onDismiss={dismissOrderAlert} setSurface={setSurface} />}
+      {orderAlert && surface !== 'kds' && <OrderAlert key={orderAlert.key} alert={orderAlert} onDismiss={dismissOrderAlert} setSurface={setSurface} />}
       {showWhatsNew && <Suspense fallback={null}><WhatsNewModal onClose={()=>setShowWhatsNew(false)} /></Suspense>}
       {/* 5 Oct 2026 (Peter: "a POP UP from the admin"): a message from ServOS, until someone taps
           Got it. ONLY here, inside the till shell with a member of staff signed in: never on the
@@ -1519,12 +1526,15 @@ function OrderAlert({ alert, onDismiss, setSurface }) {
   // v5.5.852: ⏱ Delay on the popup too — staff accept from here in practice, so the
   // accept-with-delay path (v5.5.849, Orders Hub card) must also exist on this card.
   const [delayOpen, setDelayOpen] = useState(false);
+  // Round 2: Reject on an UrbanPiper order asks why first (the platform gets the reason code).
+  const [askReason, setAskReason] = useState(false);
 
   const SOURCE_META = {
     kiosk:  { icon: 'tablet', label: 'Kiosk',    bg: '#0ea5e9' },  // sky-500
     online: { icon: 'globe', label: 'Online',   bg: '#10b981' },  // emerald-500
     qr:     { icon: 'phone', label: 'QR Code',  bg: '#a855f7' },  // purple-500
     hubrise:{ icon: 'scooter', label: 'Delivery', bg: '#e8a020' },  // amber
+    delivery_app: { icon: 'scooter', label: 'Delivery', bg: '#e8a020' },  // the same card as hubrise
   };
   const isCancel = alert.kind === 'cancel';
   const m = isCancel
@@ -1534,15 +1544,28 @@ function OrderAlert({ alert, onDismiss, setSurface }) {
 
   // A channel order that the operator still has to accept/reject (auto-accept off
   // → it arrives 'received'/'new', not yet 'prep').
-  const needsDecision = !isCancel && alert.source === 'hubrise'
-    && !['prep', 'ready', 'collected', 'cancelled'].includes(alert.status);
+  // Stage 4 (UrbanPiper): an order already accepted on the platform's own tablet (Deliveroo, Just Eat)
+  // never asks: it has gone to the kitchen, and the card says where it was accepted.
+  const alertOrder = {
+    source: alert.source, status: alert.status,
+    customer: {
+      channel: alert.channel || order?.customer?.channel || null,
+      platformAccepted: alert.platformAccepted === true || order?.customer?.platformAccepted === true,
+    },
+  };
+  const needsDecision = !isCancel && isDeliveryAppSource(alert.source) && needsDeliveryDecision(alertOrder);
+  const acceptedText = isCancel ? null : platformAcceptedText(alertOrder);
 
   const accept = () => { acceptOrderByRef?.(alert.ref); onDismiss(); };
   const acceptDelay = (mins) => { acceptOrderByRefWithDelay?.(alert.ref, mins); onDismiss(); };
   const reject = () => {
-    if (!confirm(`Reject ${alert.who || 'this'} order ${alert.ref}? The channel will be notified.`)) return;
+    if (order && isUrbanpiperOrder(order)) { setAskReason(true); return; }
+    if (!confirm(`Reject ${alert.who || 'this'} order ${alert.ref}? The delivery app will be told.`)) return;
     rejectOrderByRef?.(alert.ref); onDismiss();
   };
+  const rejectWith = (code) => { setAskReason(false); rejectOrderByRef?.(alert.ref, code); onDismiss(); };
+  // Round 2: the order's own lines (replaces order X, scheduled time, who delivers) and its countdown.
+  const infoLines = !isCancel && order ? deliveryInfoLines(order, { timeOf: (t) => localeTimeString(new Date(t), { hour: '2-digit', minute: '2-digit' }) }).filter((l) => ['replaces', 'scheduled', 'deliveryType'].includes(l.key)) : [];
   const view = () => { setSurface?.('orders'); onDismiss(); };
 
   const items = order?.items || [];
@@ -1579,6 +1602,17 @@ function OrderAlert({ alert, onDismiss, setSurface }) {
         </div>
 
         {/* Body */}
+        {(infoLines.length > 0 || (needsDecision && order?.customer?.acceptBy)) && (
+          <div style={{ padding: '10px 20px', borderBottom: '1px solid var(--bdr)', display: 'flex', flexDirection: 'column', gap: 4 }}>
+            {needsDecision && order?.customer?.acceptBy && <AcceptCountdown acceptBy={order.customer.acceptBy} size={17} />}
+            {infoLines.map((l) => <div key={l.key} style={{ fontSize: 15, fontWeight: 700, color: l.tone === 'warn' ? '#d97706' : 'var(--t2)' }}>{l.text}</div>)}
+          </div>
+        )}
+        {acceptedText && (
+          <div data-platform-accepted style={{ padding: '12px 20px', fontSize: 17, fontWeight: 800, color: '#16a34a', borderBottom: '1px solid var(--bdr)', display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Icon name="check" size={18} />{acceptedText}
+          </div>
+        )}
         {!isCancel && items.length > 0 && (
           <div style={{ padding: '14px 20px', overflowY: 'auto', borderBottom: '1px solid var(--bdr)' }}>
             {items.slice(0, 12).map((it, i) => (
@@ -1592,14 +1626,14 @@ function OrderAlert({ alert, onDismiss, setSurface }) {
         )}
         {isCancel && (
           <div style={{ padding: '16px 20px', fontSize: 13.5, color: 'var(--t2)', borderBottom: '1px solid var(--bdr)' }}>
-            This order was {activeWord('cancelled')} on the channel. If the kitchen has started it, stop and reconcile.
+            This order was {activeWord('cancelled')} on {alert.who || 'the app'}. If the kitchen has started it, stop and check it.
           </div>
         )}
 
         {/* Actions */}
         {needsDecision && delayOpen && (
           <div style={{ padding: '12px 16px 0', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--t2)' }}>Kitchen running behind — accept for:</span>
+            <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--t2)' }}>Kitchen running behind: accept for</span>
             {[10, 15, 20, 30].map(mins => (
               <button key={mins} onClick={() => acceptDelay(mins)}
                 style={{ padding: '8px 14px', borderRadius: 999, cursor: 'pointer', fontFamily: 'inherit',
@@ -1621,6 +1655,7 @@ function OrderAlert({ alert, onDismiss, setSurface }) {
                 <span style={{ display:'inline-flex', alignItems:'center', gap:6 }}><Icon name="clock" size={16} />Delay</span>
               </button>
               <button onClick={accept} style={orderAlertBtn('#16a34a')}>Accept</button>
+              {askReason && <DeliveryReasonPicker who={alert.who} orderRef={alert.ref} onPick={rejectWith} onClose={() => setAskReason(false)} />}
             </>
           ) : (
             <>

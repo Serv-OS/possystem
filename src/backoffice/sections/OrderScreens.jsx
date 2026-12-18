@@ -18,7 +18,7 @@ import { getActiveLocationSync } from '../../lib/supabase';
 import { getLocationConfig } from '../../lib/locationTime';
 import OrderBoard from '../../surfaces/orderScreen/OrderBoard';
 import {
-  CHANNELS, ORDER_TYPES, STEPS, DEFAULT_LABELS, MAX_SECTIONS, MAX_LANDSCAPE_SECTIONS,
+  channelsForVenue, ORDER_TYPES, STEPS, DEFAULT_LABELS, MAX_SECTIONS, MAX_LANDSCAPE_SECTIONS,
   newDisplayTemplate, newSection, normaliseDisplay, validateDisplay,
   evaluateOrder, sampleOrders, sortRows, lastSeenLabel, resolveNumberClashes,
 } from '../../lib/orderScreen/orderScreenStatus';
@@ -634,7 +634,9 @@ function SectionCard({ index, count, sec, labels, namesEnabled, onChange, onMove
   const orderTypes = Array.isArray(sec.orderTypes) ? sec.orderTypes : [];
   const statuses = Array.isArray(sec.statuses) ? sec.statuses : [];
   const nameFormat = sec.nameFormat || 'short';
-  const group = (g) => CHANNELS.filter(c => c.group === g);
+  // 17 Dec 2026: the venue country's apps only (no Deliveroo or Just Eat at a US venue, no DoorDash
+  // or Grubhub at a UK one). A key a section already holds stays saved as it is.
+  const group = (g) => channelsForVenue().filter(c => c.group === g);
   const radioName = `name-${sec.id || index}`;
 
   return (

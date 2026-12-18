@@ -93,6 +93,7 @@ import { makeMixResolver, categoriesOfSite, newMix, addCheckToMix, mixView, mixR
 import { officeReachesVenue } from './stockOfficeReach.js';
 import { withoutDemoRows, isDemoCheck } from './demoHistory.js';
 import { headOfficeOn, headOfficeCost } from './headOffice.js';
+import { isDeliveryAppSource } from './deliveryApp.js';
 
 /** Requests in flight at once, for the whole snapshot. */
 export const MAX_READS = 8;
@@ -746,7 +747,7 @@ const DETAIL_CHECK_COLS = `${SALES_CHECK_COLS}, order_type, refunds, items`;
 const CHANNELS = new Set(['kiosk', 'online', 'qr', 'catering', 'mobile']);
 const channelOf = (c) => {
   const s = String(c?.source || '').toLowerCase();
-  if (s === 'hubrise' || s === 'ezcater') return 'delivery';
+  if (isDeliveryAppSource(s) || s === 'ezcater') return 'delivery';
   return CHANNELS.has(s) ? s : 'pos';
 };
 const text = (v) => (typeof v === 'string' ? v.trim() : v && typeof v === 'object' && typeof v.name === 'string' ? v.name.trim() : '');

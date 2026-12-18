@@ -5,7 +5,9 @@
 //
 // This file MIRRORS supabase/migrations/20260911_OPS_order_status_displays.sql, with the
 // feed as 20260911c_OPS_order_screen_names_follow_the_section.sql replaces it, and the type
-// key and name helpers as 20260917_OPS_drive_thru_order_screens.sql replaces them:
+// key and name helpers as 20260917_OPS_drive_thru_order_screens.sql replaces them, and the
+// delivery app branches as 20270205a_OPS_delivery_app_source.sql widens them (and gives DoorDash and
+// Grubhub their own keys):
 //   channelKeyOf      = _osd_channel_key
 //   orderTypeKey      = _osd_type_key   (20260917 adds drive thru)
 //   formatOrderName   = _osd_name       (20260917 adds drive thru to the placeholder names)
@@ -19,7 +21,10 @@
 
 // ── Constants ────────────────────────────────────────────────────────────────
 
-import { activeText, venueText, activeWord } from '../venueWords.js';
+import { activeText, venueText, activeWord, activeUsWords } from '../venueWords.js';
+// 'hubrise' and 'delivery_app' are both a delivery app order (20270205a_OPS_delivery_app_source.sql
+// makes _osd_channel_key, _osd_number and order_status_feed say the same).
+import { isDeliveryAppSource } from '../../../supabase/functions/_shared/deliveryApp.js';
 
 export const CHANNELS = [
   { key: 'till', label: 'POS', group: 'venue' },
@@ -30,7 +35,10 @@ export const CHANNELS = [
   { key: 'deliveroo', label: 'Deliveroo', group: 'apps' },
   { key: 'ubereats', label: 'Uber Eats', group: 'apps' },
   { key: 'justeat', label: 'Just Eat', group: 'apps' },
-  { key: 'other_app', label: 'Other apps through HubRise', group: 'apps' },
+  // UrbanPiper round 2 (17 Dec 2026): the US apps get their own columns too (_osd_channel_key).
+  { key: 'doordash', label: 'DoorDash', group: 'apps' },
+  { key: 'grubhub', label: 'Grubhub', group: 'apps' },
+  { key: 'other_app', label: 'Other delivery apps', group: 'apps' },
   { key: 'ezcater', label: 'ezCater', group: 'apps' },
 ];
 
@@ -117,6 +125,17 @@ export const MAX_LANDSCAPE_SECTIONS = 3;
 export const ABSENT_CODES = ['PGRST205', '42P01', 'PGRST202', '42883', '42703', 'PGRST204'];
 
 const CHANNEL_KEYS = CHANNELS.map(c => c.key);
+
+// The delivery apps of one country only. Deliveroo and Just Eat are never offered at a US venue,
+// DoorDash and Grubhub never at a UK (or Irish) one. Uber Eats, other apps and ezCater: both.
+export const UK_ONLY_CHANNELS = Object.freeze(['deliveroo', 'justeat']);
+export const US_ONLY_CHANNELS = Object.freeze(['doordash', 'grubhub']);
+
+/** The channels a venue picks from on the order screen settings. us: a US venue (default: this screen's). */
+export function channelsForVenue(us = activeUsWords()) {
+  const hide = us ? UK_ONLY_CHANNELS : US_ONLY_CHANNELS;
+  return CHANNELS.filter(c => !hide.includes(c.key));
+}
 const TYPE_KEYS = ORDER_TYPES.map(t => t.key);
 const COLOUR_RE = /^#[0-9a-f]{6}$/i;
 const INT_RE = /^\s*-?\d{1,4}\s*$/;
@@ -126,7 +145,7 @@ const HOUR = 3600000;
 const COURIER_LABELS = { stuart: 'Stuart', uber_api: 'Uber Direct', hubrise_bridge: 'Courier' };
 const CHANNEL_SCREEN_LABELS = {
   till: 'POS', kiosk: 'Kiosk', online: 'Online', qr: 'Table QR', catering: 'Catering',
-  deliveroo: 'Deliveroo', ubereats: 'Uber Eats', justeat: 'Just Eat', ezcater: 'ezCater',
+  deliveroo: 'Deliveroo', ubereats: 'Uber Eats', justeat: 'Just Eat', doordash: 'DoorDash', grubhub: 'Grubhub', ezcater: 'ezCater',
 };
 
 // ── Small helpers ─────────────────────────────────────────────────────────────
@@ -167,11 +186,13 @@ function pickKeys(list, allowed) {
 
 /** Mirrors _osd_channel_key. */
 export function channelKeyOf(source, customerChannel) {
-  if (source === 'hubrise') {
+  if (isDeliveryAppSource(source)) {
     const c = lettersOnly(customerChannel);
     if (c.includes('deliveroo')) return 'deliveroo';
     if (c.includes('ubereats')) return 'ubereats';
     if (c.includes('justeat')) return 'justeat';
+    if (c.includes('doordash')) return 'doordash';
+    if (c.includes('grubhub')) return 'grubhub';
     return 'other_app';
   }
   if (source === 'ezcater') return 'ezcater';
@@ -213,7 +234,7 @@ export function formatOrderName(name, format) {
 export function orderNumberOf({ ref, source, customer, courierBackend } = {}) {
   const r = ref == null ? '' : String(ref);
   const cust = isObj(customer) ? customer : {};
-  if (source === 'hubrise') {
+  if (isDeliveryAppSource(source)) {
     const v = trimSpaces(textOf(cust.collectionCode));
     if (!v) return rightCp(r, 4);
     if (cpLen(v) > 10) return rightCp(v, 6);
@@ -232,7 +253,7 @@ export function orderNumberOf({ ref, source, customer, courierBackend } = {}) {
   return ref == null ? null : r;
 }
 
-/** Screen label for a row's channel. Other apps show the app name HubRise sent. */
+/** Screen label for a row's channel. Other apps show the app name the order carries. */
 export function channelLabel(row) {
   const ch = row?.channel;
   if (ch === 'other_app') {
@@ -259,7 +280,9 @@ export function newSection(n = 1) {
 }
 
 // 5.12.310: a NEW screen starts in the venue's own words; a saved screen's titles are the venue's, never changed.
-export function newDisplayTemplate() {
+// 17 Dec 2026: the delivery section takes the venue country's apps only (channelsForVenue).
+export function newDisplayTemplate(us = activeUsWords()) {
+  const apps = channelsForVenue(us).filter(c => c.group === 'apps').map(c => c.key);
   return {
     name: 'Order screen',
     is_active: true,
@@ -273,7 +296,7 @@ export function newDisplayTemplate() {
         channels: ['till', 'kiosk', 'online', 'catering'], orderTypes: ['takeaway', 'collection'],
         statuses: ['received', 'preparing', 'ready'], nameFormat: 'short', showChannel: true },
       { id: 's3', title: 'Delivery and app orders', subtitle: 'Find your app name and order code',
-        channels: ['deliveroo', 'ubereats', 'justeat', 'other_app', 'ezcater', 'till', 'online', 'catering'],
+        channels: [...apps, 'till', 'online', 'catering'],
         orderTypes: ['delivery', 'collection'],
         statuses: ['preparing', 'ready'], nameFormat: 'number', showChannel: true },
     ],
@@ -444,6 +467,8 @@ export function evaluateOrder(order, display, nowMs) {
   // judged: the first matching rule wins, even when its time is missing.
   const courierDone = !!courier && (toMs(courier.pickedAt) != null || courier.status === 'dropoff' || courier.status === 'delivered');
   const courierAt = courierDone ? (toMs(courier.pickedAt) ?? toMs(courier.updatedAt)) : null;
+  // HubRise's own "completed" (hubrise_order_links in the feed). A 'delivery_app' order has no such
+  // link in the feed: it counts as collected from its own queue status, like every other order.
   const platformDone = o.source === 'hubrise' && isObj(o.hubrise) && o.hubrise.hrStatus === 'completed';
   const platformAt = platformDone ? toMs(o.hubrise.updatedAt) : null;
   let collectedAt = null;
@@ -459,7 +484,7 @@ export function evaluateOrder(order, display, nowMs) {
   if (collectedAt != null) bucket = 'collected';
   else if (departed || status === 'collected') reason = 'removed';
   else if (status === 'received' || status === 'scheduled') {
-    if ((o.source === 'hubrise' || o.source === 'ezcater') && !showUnacceptedPlatform) reason = 'unaccepted';
+    if ((isDeliveryAppSource(o.source) || o.source === 'ezcater') && !showUnacceptedPlatform) reason = 'unaccepted';
     else bucket = 'received';
   } else if (status === 'prep') bucket = 'preparing';
   else if (status === 'ready') bucket = 'ready';
@@ -605,7 +630,8 @@ export function lastSeenLabel(ts, nowMs) {
 
 // ── Sample orders for the Back Office preview (invented names only) ──────────────
 
-export function sampleOrders(nowMs) {
+// 17 Dec 2026: the delivery app samples are UrbanPiper orders from the venue country's apps.
+export function sampleOrders(nowMs, us = activeUsWords()) {
   const now = Number.isFinite(nowMs) ? nowMs : Date.now();
   const ago = (mins) => now - mins * MIN;
   // firstSeenAt defaults to createdAt, so a sample whose status changed since shows its name.
@@ -619,9 +645,9 @@ export function sampleOrders(nowMs) {
     base({ ref: 'OL-7K2QX', source: 'online', type: 'collection', status: 'ready', customer: { name: 'Jordan Lee' }, createdAt: ago(20), statusChangedAt: ago(2) }),
     base({ ref: 'R1049', source: 'pos', type: 'takeaway', status: 'prep', customer: { name: 'takeaway' }, createdAt: ago(9), statusChangedAt: ago(8) }),
     base({ ref: 'CA-4H8PD', source: 'catering', type: 'collection', status: 'received', customer: { name: 'Robin Hart' }, createdAt: ago(6), statusChangedAt: ago(6) }),
-    base({ ref: 'HR-a1b2c3', source: 'hubrise', type: 'delivery', status: 'prep', customer: { name: 'Jamie P.', channel: 'Deliveroo', collectionCode: 'A7F3' }, createdAt: ago(12), statusChangedAt: ago(10), hubrise: { hrStatus: 'accepted', updatedAt: ago(10) } }),
-    base({ ref: 'HR-d4e5f6', source: 'hubrise', type: 'delivery', status: 'ready', customer: { name: 'Chris Adams', channel: 'Uber Eats', collectionCode: '4821' }, createdAt: ago(18), statusChangedAt: ago(3), hubrise: { hrStatus: 'in_delivery', updatedAt: ago(3) } }),
-    base({ ref: 'HR-g7h8i9', source: 'hubrise', type: 'collection', status: 'prep', customer: { name: 'Nadia Rahman', channel: 'Just Eat', collectionCode: 'JE5520' }, createdAt: ago(7), statusChangedAt: ago(6), hubrise: { hrStatus: 'accepted', updatedAt: ago(6) } }),
+    base({ ref: 'UP-a1b2c3', source: 'delivery_app', type: 'delivery', status: 'prep', customer: { name: 'Jamie P.', provider: 'urbanpiper', channel: us ? 'DoorDash' : 'Deliveroo', collectionCode: 'A7F3' }, createdAt: ago(12), statusChangedAt: ago(10) }),
+    base({ ref: 'UP-d4e5f6', source: 'delivery_app', type: 'delivery', status: 'ready', customer: { name: 'Chris Adams', provider: 'urbanpiper', channel: 'Uber Eats', collectionCode: '4821' }, createdAt: ago(18), statusChangedAt: ago(3) }),
+    base({ ref: 'UP-g7h8i9', source: 'delivery_app', type: 'collection', status: 'prep', customer: { name: 'Nadia Rahman', provider: 'urbanpiper', channel: us ? 'Grubhub' : 'Just Eat', collectionCode: us ? 'GH5520' : 'JE5520' }, createdAt: ago(7), statusChangedAt: ago(6) }),
     base({ ref: 'OL-9QW3M', source: 'online', type: 'delivery', status: 'prep', customer: { name: 'Ellis Grant' }, createdAt: ago(15), statusChangedAt: ago(15), courier: { backend: 'stuart', status: 'pickup', pickedAt: null, updatedAt: ago(2) } }),
     base({ ref: 'R1044', source: 'pos', type: 'dine-in', status: 'ready', customer: { name: 'Casey Brooks' }, createdAt: ago(19), statusChangedAt: ago(5), departedAt: now - 30000, departedFrom: 'ready' }),
     base({ ref: 'EZ-5b1c', source: 'ezcater', type: 'delivery', status: 'prep', customer: { name: 'Riley Stone', ezcater_order_number: '9XK22M' }, createdAt: ago(16), sentAt: ago(10), statusChangedAt: ago(10) }),

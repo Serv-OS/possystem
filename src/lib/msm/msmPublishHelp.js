@@ -7,7 +7,7 @@
 //   optionOffFix     the draft change behind "Turn the option off there too" on a health warning
 //   healthProduct    which product a health line is about, for its [Open product] button
 
-import { activeText } from '../venueWords.js';   // 5.12.314: UK and US words
+import { activeUsWords } from '../venueWords.js';   // 5.12.314: UK and US words
 
 const listOf = (v) => (Array.isArray(v) ? v : []);
 
@@ -67,13 +67,24 @@ export function healthProduct(central, problem) {
 const MENU_FIELDS = new Set(['name', 'menu_name', 'description', 'default_price', 'default_channels', 'price', 'channel_prices', 'active', 'archived',
   'modifier_groups', 'tax_rate_name', 'tax_rate_percent', 'tax_by_type', 'image', 'category_id', 'min', 'max', 'selection_type', 'group_id', 'product_id', 'sub_group_id']);
 
+/** The delivery apps a reminder names: the venue's own country's apps only. */
+export const REMINDER_APPS = Object.freeze({
+  uk: 'Deliveroo, Uber Eats and Just Eat',
+  us: 'DoorDash, Uber Eats and Grubhub',
+});
+
 /**
- * The HubRise reminder (design 1.8): HubRise keeps its own copy of a site's menu, so after a publish
- * that changes products, prices, option groups or VAT, the catalogue is pushed again at each site
- * that uses it. null when the draft changes nothing a delivery app shows.
+ * The delivery app reminder (design 1.8; UrbanPiper, 17 Dec 2026): the delivery apps keep their own
+ * copy of a site's menu, so after a publish that changes products, prices, option groups or VAT the
+ * menu goes to them again. A site with automatic menu sending on (its UrbanPiper card, Menu and
+ * stock) sends it by itself; any other site sends it by hand. Country aware: a US venue never reads
+ * Deliveroo or Just Eat, a UK venue never reads DoorDash or Grubhub.
+ *   us   true for a US venue (default: the venue this screen is on)
+ * null when the draft changes nothing a delivery app shows.
  */
-export function hubriseReminder(changes) {
+export function deliveryAppReminder(changes, us = activeUsWords()) {
   const hit = listOf(changes).some((c) => c && (c.op === 'create' || c.op === 'remove' || Object.keys(c.after || {}).some((k) => MENU_FIELDS.has(k))));
   if (!hit) return null;
-  return activeText('Delivery apps through HubRise keep their own copy of the menu. After this is published, push the [[catalogue]] again at each site that uses HubRise (Back Office, Integrations, HubRise), so Deliveroo, Uber Eats and Just Eat show the same.');
+  const apps = us ? REMINDER_APPS.us : REMINDER_APPS.uk;
+  return `${apps} keep their own copy of the menu. A site with automatic menu sending on gets this change by itself a few minutes after you publish. At any other site, send it after you publish: Back Office, 3rd Party orders, Menu and stock, Send menu.`;
 }

@@ -388,7 +388,7 @@ class PrintService {
   // Resolution order — no guessing at any step:
   //   1. an explicit printerId argument (kitchen-style routing, reprints to a chosen printer)
   //   2. opts.venueScope -> the venue default, and ONLY that. For receipts with no
-  //      originating device (HubRise / online / delivery orders fired from OrdersHub).
+  //      originating device (online and delivery app orders fired from OrdersHub).
   //   3. this device's assignment, hydrated from devices.receipt_printer_id at boot
   //   4. nothing. Caller must surface this to the operator — never fall back.
   //
@@ -405,7 +405,7 @@ class PrintService {
     if (opts.venueScope) {
       const vid = this._venueDefaultPrinterId();
       if (!vid) {
-        console.warn('[Print] Receipt: no venue default receipt printer set. Back office → Production printing → Customer receipts. Order-source receipts (online / delivery / HubRise) will not print until one is chosen.');
+        console.warn('[Print] Receipt: no venue default receipt printer set. Back office → Production printing → Customer receipts. Online and delivery app receipts will not print until one is chosen.');
         return { printer: null, src: 'none' };
       }
       const p = this._printers.find(x => x.id === vid) || null;

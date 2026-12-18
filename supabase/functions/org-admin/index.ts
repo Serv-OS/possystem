@@ -41,6 +41,26 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { requireAal2, bearerToken } from '../_shared/second-step.ts';
 // @ts-ignore plain JS shared with node tests and the screen
 import { nameMatches, isUuid, isMissingWipeFunction, STORAGE_BUCKETS, storagePrefixes, NEEDS_UPDATE_LINE } from '../_shared/orgWipeRules.js';
+// A wiped site stops taking delivery app orders: once the Ops wipe of the site has SUCCEEDED (a refused
+// wipe leaves the site trading, store on), its UrbanPiper store is turned off and, when no other site of
+// the business is left, our webhooks too. The connection is read before the wipe. If UrbanPiper cannot
+// be told, the answer says so in plain words (the wipe itself is done and is not undone).
+import { turnOffSite } from '../_shared/urbanpiper-sync.ts';
+import { connectionFor } from '../_shared/urbanpiper-ingest.ts';
+import { env as upEnv } from '../_shared/urbanpiper-http.ts';
+
+async function deliveryAppsConn(locId: string): Promise<any | null> {
+  try { return await connectionFor(admin, locId); } catch { return null; }
+}
+/** null when there was nothing to turn off or it all went; else one plain sentence. */
+async function deliveryAppsOff(conn: any | null, siteName: string): Promise<string | null> {
+  if (!conn) return null;
+  let problems: string[] = [];
+  try { problems = (await turnOffSite(admin, conn, upEnv)).problems; }
+  catch (e) { problems = [e instanceof Error ? e.message : String(e)]; }
+  if (!problems.length) return null;
+  return `${siteName || 'The site'} was deleted, but UrbanPiper could not be told to stop sending its delivery app orders (${problems.join('; ')}). Turn the store off in UrbanPiper.`;
+}
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -207,9 +227,13 @@ Deno.serve(async (req) => {
 
     const venues: Report[] = [];
     const storage = { files: 0, errors: [] as string[] };
+    const deliveryApps: string[] = [];
     for (const loc of locations) {
+      const upConn = await deliveryAppsConn(loc.id);
       const ops = await rpc(admin, 'admin_wipe_locations', { p_location_ids: [loc.id], p_dry_run: false });
       if (ops.error) return refusal(ops.error, 'ops');
+      const upSentence = await deliveryAppsOff(upConn, loc.name);
+      if (upSentence) { deliveryApps.push(upSentence); console.warn('[org-admin]', upSentence); }
       let plat: any = null;
       if (platform) {
         const pl = await rpc(platform, 'admin_wipe_platform_locations', { p_ops_location_ids: [loc.id], p_dry_run: false });
@@ -236,6 +260,7 @@ Deno.serve(async (req) => {
     console.log('[org-admin] organisation deleted', orgId, name, 'by', user.id, 'locations', locations.length, 'logins', logins.removed, 'files', storage.files);
     return json({
       ok: true, name, locations: locations.length, venues, ops: org_report.data, platform: { configured: !!platform, company_report: company },
+      ...(deliveryApps.length ? { delivery_apps: deliveryApps } : {}),
       logins: logins.removed, login_errors: logins.errors, storage,
     });
   }
@@ -262,8 +287,11 @@ Deno.serve(async (req) => {
     }
 
     if (!nameMatches(body?.name_typed, name)) return json({ error: 'The name typed does not match the location name. Nothing was deleted.', code: 'name_mismatch' }, 409);
+    const upConn = await deliveryAppsConn(locId);
     const ops = await rpc(admin, 'admin_wipe_locations', { p_location_ids: [locId], p_dry_run: false });
     if (ops.error) return refusal(ops.error, 'ops');
+    const upSentence = await deliveryAppsOff(upConn, name);
+    if (upSentence) console.warn('[org-admin]', upSentence);
     let plat: any = { configured: !!platform };
     if (platform) {
       const pl = await rpc(platform, 'admin_wipe_platform_locations', { p_ops_location_ids: [locId], p_dry_run: false });
@@ -272,7 +300,7 @@ Deno.serve(async (req) => {
     }
     const storage = await sweepStorage([locId]);
     console.log('[org-admin] location deleted', locId, name, 'by', user.id, 'files', storage.files);
-    return json({ ok: true, name, locations: 1, ops: ops.data, platform: plat, storage });
+    return json({ ok: true, name, locations: 1, ops: ops.data, platform: plat, storage, ...(upSentence ? { delivery_apps: [upSentence] } : {}) });
   }
 
   // ── The company name, copied to the Platform database ──────────────────────────────────

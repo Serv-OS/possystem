@@ -9,9 +9,12 @@
 //     bar tab, handheld, a reader close) earns as 'pos', and each customer surface as itself.
 //   - the part refund body (partRefundLoyaltyBody): the share of the goods the refund returned and
 //     the lines it returned, under the refund's own id.
-// PURE: no imports, runs under node --test.
+// PURE: one pure import (the delivery app rule), runs under node --test.
 
-const CUSTOMER_SURFACES = new Set(['kiosk', 'online', 'qr', 'catering', 'hubrise']);
+import { DELIVERY_APP_SOURCES } from '../../supabase/functions/_shared/deliveryApp.js';
+
+// A delivery app order (HubRise history or the neutral 'delivery_app') earns as its own source.
+const CUSTOMER_SURFACES = new Set(['kiosk', 'online', 'qr', 'catering', ...DELIVERY_APP_SOURCES]);
 
 /** The label an earn carries: the customer surface the order came from, else 'pos' (every till surface). */
 export function earnChannelFor(orderRecord) {

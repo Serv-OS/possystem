@@ -1,0 +1,169 @@
+{
+  "_note": "BUILD.md worked example, built by hand from the Order Relay attribute table: a UK cafe on Deliveroo, 2 Flat White (3.30, one with Oat milk +0.40) and 1 Bacon roll (4.50) = 11.50. Deliveroo charges the customer 2.49 delivery (Deliveroo money). Names made up.",
+  "customer": {
+    "address": {
+      "city": "",
+      "is_guest_mode": false,
+      "line_1": "",
+      "line_2": null,
+      "landmark": "",
+      "latitude": null,
+      "longitude": null,
+      "sub_locality": "",
+      "pin": "",
+      "tag": null
+    },
+    "email": "",
+    "name": "Alex S",
+    "phone": "020 3000 0000"
+  },
+  "order": {
+    "details": {
+      "biz_id": 1463290724,
+      "biz_name": "Bean Corner",
+      "brand": null,
+      "channel": "deliveroo",
+      "charges": [
+        {
+          "taxes": [],
+          "title": "Delivery Charge",
+          "value": 2.49
+        }
+      ],
+      "coupon": "",
+      "created": 1797508800000,
+      "delivery_datetime": 1797510900000,
+      "expected_pickup_time": 1797509700000,
+      "discount": 0,
+      "total_external_discount": 0,
+      "ext_platforms": [
+        {
+          "id": "gb-4417-9001",
+          "kind": "food_aggregator",
+          "name": "deliveroo",
+          "delivery_type": "partner",
+          "extras": {
+            "deliveroo_order_ref": "4417",
+            "order_uuid": "gb:2f0c0d5e-1111-4222-8333-944455566677",
+            "contact_access_code": "123 456 789",
+            "deliver_asap": true,
+            "send_cutlery": false
+          },
+          "discounts": []
+        }
+      ],
+      "id": 7700001,
+      "instructions": "Please knock",
+      "item_level_total_charges": 0,
+      "item_level_total_taxes": 0,
+      "merchant_ref_id": null,
+      "modified_from": null,
+      "modified_to": null,
+      "order_level_total_charges": 2.49,
+      "order_level_total_taxes": 0,
+      "order_state": "Placed",
+      "state": "Placed",
+      "order_subtotal": 11.5,
+      "order_total": 13.99,
+      "payable_amount": 13.99,
+      "order_type": "delivery",
+      "taxes": [],
+      "prep_time": {
+        "max": 30,
+        "adjustable": false,
+        "estimated": 15,
+        "min": 5
+      },
+      "total_charges": 2.49,
+      "total_taxes": 0
+    },
+    "items": [
+      {
+        "charges": [],
+        "discount": 0,
+        "id": 9001,
+        "merchant_id": "item-flat-white",
+        "title": "Flat White",
+        "instructions": "",
+        "options_to_add": [],
+        "options_to_remove": [],
+        "price": 3.3,
+        "quantity": 1,
+        "taxes": [],
+        "total": 3.3,
+        "total_with_tax": 3.3
+      },
+      {
+        "charges": [],
+        "discount": 0,
+        "id": 9001,
+        "merchant_id": "item-flat-white",
+        "title": "Flat White",
+        "instructions": "",
+        "options_to_add": [
+          {
+            "group": {
+              "default": false,
+              "id": 501,
+              "is_variant": false,
+              "merchant_id": "grp-milk",
+              "sort_order": 0,
+              "title": "Milk"
+            },
+            "id": 601,
+            "merchant_id": "item-oat-milk",
+            "price": 0.4,
+            "quantity": 1,
+            "sort_order": 0,
+            "title": "Oat milk",
+            "total_price": 0.4
+          }
+        ],
+        "options_to_remove": [],
+        "price": 3.3,
+        "quantity": 1,
+        "taxes": [],
+        "total": 3.7,
+        "total_with_tax": 3.7
+      },
+      {
+        "charges": [],
+        "discount": 0,
+        "id": 9002,
+        "merchant_id": "item-bacon-roll",
+        "title": "Bacon roll",
+        "instructions": "",
+        "options_to_add": [],
+        "options_to_remove": [],
+        "price": 4.5,
+        "quantity": 1,
+        "taxes": [],
+        "total": 4.5,
+        "total_with_tax": 4.5
+      }
+    ],
+    "next_state": "Acknowledged",
+    "next_states": [
+      "Acknowledged",
+      "Food Ready",
+      "Dispatched",
+      "Completed",
+      "Cancelled"
+    ],
+    "payment": [
+      {
+        "amount": 13.99,
+        "option": "prepaid",
+        "srvr_trx_id": null
+      }
+    ],
+    "store": {
+      "address": "1 Sample Street",
+      "id": 4001,
+      "latitude": 53.8,
+      "longitude": -1.55,
+      "merchant_ref_id": "loc-0001",
+      "name": "Bean Corner Central"
+    }
+  }
+}

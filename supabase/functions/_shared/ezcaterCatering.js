@@ -26,6 +26,7 @@
 // just before it fires, and detection of a "cancelled for replacement" order.
 
 import { cateringFireMs, venueWallClock, wallTimeToInstantMs, DEFAULT_VENUE_TZ } from './cateringRules.js';
+import { isDeliveryAppSource, deliveryAppName } from './deliveryApp.js';
 
 export const EZ_CHANNEL = 'ezcater';
 
@@ -449,10 +450,10 @@ export function channelCancelAlert(payload) {
   const n = payload.new;
   const o = payload.old || {};
   if (!n || n.status !== 'cancelled' || o.status === 'cancelled') return null;
-  if (n.source === 'hubrise') {
+  if (isDeliveryAppSource(n.source)) {
     return {
-      source: 'hubrise', kind: 'cancel',
-      who: `${n.customer?.channel || 'HubRise'}`,
+      source: n.source, kind: 'cancel',
+      who: `${deliveryAppName(n)}`,
       ref: n.ref || '', total: 0, orderType: n.type || null, status: 'cancelled',
     };
   }

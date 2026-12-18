@@ -32,6 +32,7 @@
 import { resolveActiveMenu } from './menus/resolveActiveMenu.js';
 import { comboPosOnly } from './combo.js';
 import { cateringShown } from './soldAs.js';
+import { isDeliveryAppSource } from '../../supabase/functions/_shared/deliveryApp.js';
 
 // 5.12.123 (Combos, stage 1): the screens that can ring up a Combo with steps. Only the POS walks
 // the steps so far, so every other channel leaves such a Combo out, whatever its "Visible on"
@@ -54,13 +55,13 @@ const CHANNEL_SWITCH = {
   pos: 'pos', till: 'pos', bar: 'pos', 'bar-tab': 'pos', mpos: 'pos', handheld: 'pos',
   kiosk: 'kiosk',
   online: 'online', qr: 'online', catering: 'online',
-  hubrise: 'online', delivery: 'online',
+  hubrise: 'online', delivery_app: 'online', delivery: 'online',
 };
 
 /**
  * Is this row shown on this channel?
  * @param {object} item       a menu row (snake from the database or camel from the store)
- * @param {string} channel    'pos' | 'bar' | 'mpos' | 'kiosk' | 'online' | 'qr' | 'catering' | 'hubrise'
+ * @param {string} channel    'pos' | 'bar' | 'mpos' | 'kiosk' | 'online' | 'qr' | 'catering' | 'hubrise' | 'delivery_app'
  * @param {string} [fulfilment] the order type on an online page ('delivery' reads the Delivery switch)
  * @param {object} [opts]      { comboSteps: true } once the page knows the server values a Combo's picks
  */
@@ -77,7 +78,7 @@ export function channelVisible(item, channel, fulfilment = null, { comboSteps = 
   if (!key) return true;
   if (v[key] === false) return false;
   if (key === 'online') {
-    const delivery = channel === 'hubrise' || channel === 'delivery' || fulfilment === 'delivery';
+    const delivery = isDeliveryAppSource(channel) || channel === 'delivery' || fulfilment === 'delivery';
     if (delivery && v.onlineDelivery === false) return false;
   }
   return true;

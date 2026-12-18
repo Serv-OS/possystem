@@ -1,0 +1,31 @@
+{
+  "_note": "UrbanPiper docs, Add/Update Stores request sample (first store). Store name, city, contacts and address made up; every attribute kept.",
+  "stores": [
+    {
+      "city": "Sample City",
+      "name": "Sample Store",
+      "min_pickup_time": 900,
+      "min_delivery_time": 1800,
+      "contact_phone": "9999999999",
+      "notification_phones": ["+919999999999", "8888888888"],
+      "ref_id": "5916020-QETWW6521",
+      "min_order_value": 200,
+      "hide_from_ui": false,
+      "address": "2nd Cross 5th Main",
+      "notification_emails": ["b1@example.com", "b2@example.com"],
+      "zip_codes": ["560033", "560022"],
+      "geo_longitude": 22.234324,
+      "active": true,
+      "geo_latitude": 19.12312,
+      "ordering_enabled": true,
+      "translations": [ { "language": "fr", "name": "Sample Store" } ],
+      "included_platforms": ["zomato"],
+      "excluded_platforms": ["swiggy", "scootsy"],
+      "platform_data": [ { "name": "zomato", "url": "https://example.com/order", "platform_store_id": "535678588" } ],
+      "timings": [
+        { "day": "monday", "slots": [ { "start_time": "10:00:00", "end_time": "22:30:00" } ] },
+        { "day": "tuesday", "slots": [ { "start_time": "10:00:00", "end_time": "22:30:00" } ] }
+      ]
+    }
+  ]
+}

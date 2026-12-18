@@ -9,14 +9,16 @@
  */
 
 import { supabase, isMock, LOCATION_ID, isBackOfficeMode, isHostStandMode } from './supabase';
-import { applyQueueRealtimeEvent, applyTabRealtimeEvent } from '../sync/QueueSync';
+import { applyQueueRealtimeEvent, applyTabRealtimeEvent, queueFromRow } from '../sync/QueueSync';
 import { applyWaitlistRealtimeEvent } from '../sync/WaitlistSync';
 import { reassertSession } from '../sync/SessionSync';
 import { isSessionClosed } from '../sync/sessionClosure';
 import { decideOnDelete } from './bookings/standSessionSync.js';
 import { playOrderChime } from './orderChime';
 import { receiveKioskAlertRow, kioskAlertsRealtimeStarted, kioskAlertsRealtimeStopped, restoreKioskAlerts } from './kioskStaffAlerts';
-import { isHubriseAutoReceipt } from './hubrise';
+import { isDeliveryAutoReceipt, startDeviceStatusWatch, isUrbanpiperConnected } from './deliveryAppPush';
+import { isDeliveryAppSource, DELIVERY_APP_SOURCES, channelCheckId } from '../../supabase/functions/_shared/deliveryApp.js';
+import { bookOnArrival, routeOnServerAccept, bookOnServerCollected, isReplacedCancel, isPlatformAccepted, routeOnArrival, receiptAtKitchenTime, bookOnCatchUp, CATCH_UP_BOOK_HOURS, BOOKABLE_STATUSES } from './urbanpiperPos.js';
 import { channelCancelAlert } from './ezcaterCatering';
 import { closedCheckRefundFields, closedCheckTaxFields, serverTipFields } from './closedCheckRefundFields';
 import { resolvePushSnapshot, isNewerPush } from './configPushReceive';
@@ -43,6 +45,8 @@ let _rtLocation = null;   // the location the current channel set is subscribed 
 // 17 Oct 2026 (Multi site menu): one idle watcher and one catch up per page.
 let _msmWatch = null;
 let _msmCatchUpStop = null;
+let _upDeviceWatchStop = null;   // UrbanPiper device_status: read on start, then every 10 minutes
+let _upBookTimers = [];          // Round 3: the catch up book of paid UrbanPiper sales
 function msmWatchFor(store) {
   if (!_msmWatch) _msmWatch = createMsmTillWatch({ store, doc: typeof document !== 'undefined' ? document : null });
   return _msmWatch;
@@ -118,6 +122,16 @@ export function startRealtime(store, locationId = LOCATION_ID) {
     stopRealtime();
   }
   _rtLocation = locationId;
+
+  // UrbanPiper Stage 4: every POS learns its site's UrbanPiper settings (connected, receipt, prep
+  // minutes, pause) itself, without the Back Office card being opened on it. Quiet on any failure.
+  try { _upDeviceWatchStop = startDeviceStatusWatch(locationId); } catch { _upDeviceWatchStop = null; }
+  // Round 3 (review 7): a paid UrbanPiper sale must never go unbooked because the master missed its
+  // live events: the catch up book runs soon after start, then every 10 minutes (master only, quiet).
+  _upBookTimers = [
+    setTimeout(() => { bookMissedDeliverySales(store, locationId); }, 15_000),
+    setInterval(() => { bookMissedDeliverySales(store, locationId); }, CATCH_UP_BOOK_GAP_MS),
+  ];
 
   console.info('[Realtime] Connecting to location:', locationId);
 
@@ -690,7 +704,7 @@ export function startRealtime(store, locationId = LOCATION_ID) {
       // banner that stays for 5s and is dismissable. Online orders are
       // written to order_queue ONLY after the card payment succeeds, so the
       // INSERT itself is the moment of truth.
-      if (payload.eventType === 'INSERT' && ['kiosk','online','qr','hubrise'].includes(payload.new?.source)) {
+      if (payload.eventType === 'INSERT' && (['kiosk','online','qr'].includes(payload.new?.source) || isDeliveryAppSource(payload.new?.source))) {
         const row = payload.new;
         const src = row.source;
         const ref = row.ref || '';
@@ -698,7 +712,7 @@ export function startRealtime(store, locationId = LOCATION_ID) {
         const tableLabel = row.customer?.tableLabel || row.customer?.tableId;
         const who = src === 'qr'
           ? (tableLabel ? `Table ${tableLabel}` : (row.customer?.name || 'QR order'))
-          : src === 'hubrise'
+          : isDeliveryAppSource(src)
           ? (row.customer?.channel || 'Delivery order')
           : (row.customer?.name || (src === 'online' ? 'Online customer' : 'Walk-in'));
         // v5.5.561: per-terminal "Order notifications" toggle (device profile).
@@ -712,6 +726,9 @@ export function startRealtime(store, locationId = LOCATION_ID) {
             total: Number(row.total) || 0,
             orderType: row.type || null,
             status: row.status || null,   // lets the popup show Accept/Reject vs View
+            // Stage 4 (UrbanPiper): accepted on the platform's own tablet, so no Accept / Reject.
+            channel: row.customer?.channel || null,
+            platformAccepted: isPlatformAccepted(row),
           });
         }
         // v5.5.139: ONLY the master device fires the realtime auto-route.
@@ -732,17 +749,23 @@ export function startRealtime(store, locationId = LOCATION_ID) {
         // HubRise/channel orders aren't auto-printed on receipt when manual-accept is on —
         // staff Accept them in the Orders Hub (which prints + confirms a prep time back to the
         // channel). When the venue AUTO-accepts, the row arrives already 'prep', so it prints.
-        const hubriseAuto = src === 'hubrise' && row.status === 'prep';
-        if (isMaster && !row.kitchen_routed_at && (src !== 'hubrise' || hubriseAuto)) {
+        // Stage 4: an UrbanPiper order accepted on the platform's tablet arrives 'prep' too; the
+        // flag is read as well so it reaches the kitchen even if a row ever came in still 'received'.
+        // Round 3 (review): a platform accepted row routes only while still new; one first seen at
+        // ready, collected or cancelled (a late relay of a finished order) never reaches the kitchen.
+        const hubriseAuto = routeOnArrival(row);
+        if (isMaster && !row.kitchen_routed_at && (!isDeliveryAppSource(src) || hubriseAuto)) {
           // 12 Oct 2026: offered to the gate, not routed blind. With the venue's menu held it
           // goes in this same tick, as before. Without it nothing is claimed and nothing is
           // dropped: the order waits in order_queue and the catch up scan sends it the moment
           // the menu lands (or after the short wait runs out). The order is the same shape.
           offerLiveOrder(queueRowToRouteOrder(row));
           // Auto-accepted HubRise order → also auto-print the dispatch receipt (if enabled).
-          if (hubriseAuto && isHubriseAutoReceipt(locationId)) {
+          // Round 3: a scheduled order's dispatch receipt prints at its kitchen time (the store's
+          // route prints it then), never on arrival.
+          if (hubriseAuto && isDeliveryAutoReceipt(row, locationId) && !receiptAtKitchenTime(row)) {
             store.getState().printHubriseReceipt?.({
-              ref: row.ref, customer: row.customer || null, items: row.items || [],
+              ref: row.ref, source: row.source, customer: row.customer || null, items: row.items || [],
               total: row.total, collectionTime: row.collection_time || null, isASAP: !!row.is_asap,
               // created_at is what printHubriseReceipt's age gate reads. This is the ONLY
               // automatic caller, so without it the gate silently never fires and a two-week-old
@@ -751,6 +774,24 @@ export function startRealtime(store, locationId = LOCATION_ID) {
             });
           }
         }
+        // Round 2 (review): a paid UrbanPiper order that arrived already accepted (platform tablet
+        // or ServOS auto accept) is revenue now: the master POS books it on arrival. bookChannelSale
+        // is idempotent (one deterministic id), so a later Collected never books it twice.
+        if (bookOnArrival(row) && isMasterTillHere(locationId)) store.getState().bookChannelSale?.(queueFromRow(row));
+      }
+      // Round 2 (review, fault 2): the server moved an UrbanPiper order from new to prep (accepted
+      // later on the platform's tablet, or auto accepted) and nobody has routed it. The INSERT route
+      // above never saw it at prep, and the catch up scan only runs on subscribe, online or visible,
+      // so the master POS sends it to the kitchen now. The claim on kitchen_routed_at keeps it to
+      // one print. HubRise orders are not touched (the rule is UrbanPiper only).
+      if (payload.eventType === 'UPDATE' && routeOnServerAccept(payload) && isMasterTillHere(locationId)) {
+        offerLiveOrder(queueRowToRouteOrder(payload.new));
+        if (bookOnArrival(payload.new)) store.getState().bookChannelSale?.(queueFromRow(payload.new));
+      }
+      // Round 2: the platform says Completed (or its rider took it) and the server moved the row to
+      // collected: book the paid sale if nobody has (idempotent), master POS only.
+      if (bookOnServerCollected(payload) && isMasterTillHere(locationId)) {
+        store.getState().bookChannelSale?.(queueFromRow(payload.new));
       }
       // v5.5.550: a channel-side cancellation (HubRise order.update -> status cancelled,
       // written by hubrise-webhook) must NOT be silent — the kitchen may be mid-prep.
@@ -758,11 +799,23 @@ export function startRealtime(store, locationId = LOCATION_ID) {
       // 18 Sep 2026: the same alert for an ezCater catering order cancelled AFTER it went to the
       // kitchen (the Orders Hub drops a cancelled card, so without this only the activity bell
       // knew). The rule is pure and tested: channelCancelAlert (lib/ezcaterCatering).
-      const cancelAlert = channelCancelAlert(payload);
-      if (cancelAlert) {
-        if (orderNotificationsEnabled()) {
-          playOrderChime();
-          store.getState().showOrderAlert?.(cancelAlert);
+      // Round 2: an edited UrbanPiper order comes back as a new order and the old one is cancelled
+      // with customer.replacedBy. That is not a cancel for the kitchen: no red alert, no chime, one
+      // quiet line instead (the new order has its own alert).
+      const replaced = isReplacedCancel(payload);
+      if (replaced) {
+        const c = payload.new.customer || {};
+        store.getState().showToast?.(c.replacedBy
+          ? `${c.channel || 'Delivery app'} order ${payload.new.ref} was changed on the app. It is replaced by order ${c.replacedBy}.`
+          : `${c.channel || 'Delivery app'} order ${payload.new.ref} was changed on the app. The new order follows.`, 'info', 6000);
+      }
+      if (!replaced) {
+        const cancelAlert = channelCancelAlert(payload);
+        if (cancelAlert) {
+          if (orderNotificationsEnabled()) {
+            playOrderChime();
+            store.getState().showOrderAlert?.(cancelAlert);
+          }
         }
       }
     })
@@ -841,7 +894,7 @@ export function startRealtime(store, locationId = LOCATION_ID) {
       .from('order_queue')
       .select('ref, type, source, items, customer, sent_at, status, collection_time, is_asap')
       .eq('location_id', locationId)
-      .in('source', ['kiosk', 'online', 'qr', 'hubrise'])
+      .in('source', ['kiosk', 'online', 'qr', ...DELIVERY_APP_SOURCES])
       .is('kitchen_routed_at', null)
       .neq('status', 'collected')
       .limit(100); // bounded: a bigger backlog signals a kitchen issue, not a sync job
@@ -959,6 +1012,8 @@ export function mapMenuItemRow(item) {
 }
 
 export function stopRealtime() {
+  if (_upDeviceWatchStop) { try { _upDeviceWatchStop(); } catch { /* already stopped */ } _upDeviceWatchStop = null; }
+  _upBookTimers.forEach((t) => { clearTimeout(t); clearInterval(t); }); _upBookTimers = [];
   if (_msmCatchUpStop) { try { _msmCatchUpStop(); } catch { /* already stopped */ } _msmCatchUpStop = null; }
   if (_msmWatch) _msmWatch.stop();
   if (!supabase) return;
@@ -969,3 +1024,41 @@ export function stopRealtime() {
   // 12 Oct 2026: the gate in front of the channel auto route stops with its channels.
   stopChannelAutoRouter();
 }
+
+// ── Round 3 (review 7): the catch up book ───────────────────────────────────
+// The master POS books every paid UrbanPiper order at prep, ready or collected from the last 24
+// hours that has no closed check yet (bookChannelSale; its id is fixed per order, so it never books
+// twice). Runs soon after realtime starts, then every 10 minutes (startRealtime). Quiet on any failure.
+const CATCH_UP_BOOK_GAP_MS = 10 * 60_000;
+let _lastCatchUpBook = 0;
+const CATCH_UP_BOOK_MIN_GAP_MS = 2 * 60_000;
+export async function bookMissedDeliverySales(store, locationId, { now = Date.now(), master = isMasterTillHere, connected = isUrbanpiperConnected } = {}) {
+  if (!supabase || !locationId || !master(locationId)) return 0;
+  if (!connected(locationId)) return 0;   // Round 4: only a venue connected to UrbanPiper
+  // Round 4: a floor, not the period: the 15 s run and the 10 minute timer both go (585 s apart).
+  if (now - _lastCatchUpBook < CATCH_UP_BOOK_MIN_GAP_MS) return 0;
+  _lastCatchUpBook = now;
+  try {
+    const since = new Date(now - CATCH_UP_BOOK_HOURS * 3_600_000).toISOString();
+    const { data: rows, error } = await supabase.from('order_queue')
+      .select('ref, location_id, type, customer, items, total, status, staff, created_at, sent_at, collection_time, is_asap, source, paid, payment_method, updated_at')
+      .eq('location_id', locationId).eq('source', 'delivery_app').in('status', [...BOOKABLE_STATUSES]).gte('created_at', since).limit(300);
+    if (error || !rows?.length) return 0;
+    const due = rows.filter((r) => bookOnCatchUp(r, now));
+    if (!due.length) return 0;
+    const ids = due.map((r) => channelCheckId(r));
+    const { data: booked } = await supabase.from('closed_checks').select('id').in('id', ids);
+    const have = new Set((booked || []).map((b) => b.id));
+    let n = 0;
+    for (const r of due) {
+      if (have.has(channelCheckId(r))) continue;
+      await store.getState().bookChannelSale?.(queueFromRow(r));
+      n += 1;
+    }
+    return n;
+  } catch (e) {
+    console.warn('[realtime] catch up book:', e?.message || e);
+    return 0;
+  }
+}
+

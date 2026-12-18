@@ -1,0 +1,12 @@
+{
+  "_note": "UrbanPiper docs, Menu Toggle webhook payload, Options Toggle sample, unchanged.",
+  "action": "stock-out",
+  "status": [],
+  "location": { "id": 22920, "ref_id": "37" },
+  "options": [
+    { "id": 154347, "ref_id": "12", "success": false, "reason": "Option is not on the published menu. Publish the menu again." }
+  ],
+  "platform": "swiggy",
+  "reference_id": "03500e380a554db2bf46992a892b8828",
+  "ts_utc": 1619509016877
+}

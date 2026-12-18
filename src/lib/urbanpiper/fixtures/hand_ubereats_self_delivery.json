@@ -1,0 +1,177 @@
+{
+  "_note": "Built by hand from the Order Relay attribute table: UK Uber Eats delivered by the venue (self), with delivery charge, driver tip and service charge (all the venue money), a 4.00 discount of which Uber Eats pays 1.50, an ingredient taken off, an option on a quantity 2 line, and an item UrbanPiper could not map (merchant_id -1). Names made up.",
+  "customer": {
+    "address": {
+      "city": "Sample Town",
+      "is_guest_mode": false,
+      "line_1": "12 Sample Road",
+      "line_2": "Flat 3",
+      "landmark": "Blue door",
+      "latitude": 53.65,
+      "longitude": -1.78,
+      "sub_locality": "Old Town",
+      "pin": "HD1 1AA",
+      "tag": "home"
+    },
+    "email": "sam@example.com",
+    "name": "Sam T",
+    "phone": "07700 900123"
+  },
+  "order": {
+    "details": {
+      "biz_id": 1463290724,
+      "channel": "ubereats",
+      "charges": [
+        {
+          "taxes": [],
+          "title": "Delivery Charge",
+          "value": 1.99
+        },
+        {
+          "taxes": [],
+          "title": "Driver Tip",
+          "value": 1
+        },
+        {
+          "taxes": [],
+          "title": "Service Charge",
+          "value": 0.5
+        }
+      ],
+      "coupon": "SAVE4",
+      "created": 1797508800000,
+      "delivery_datetime": 1797511200000,
+      "expected_pickup_time": null,
+      "discount": 4,
+      "total_external_discount": 1.5,
+      "ext_platforms": [
+        {
+          "id": "ue-77aa21",
+          "kind": "food_aggregator",
+          "name": "ubereats",
+          "delivery_type": "self",
+          "extras": {
+            "deliver_asap": true
+          },
+          "discounts": []
+        }
+      ],
+      "id": 7700003,
+      "instructions": "No cutlery",
+      "merchant_ref_id": null,
+      "modified_from": null,
+      "modified_to": null,
+      "order_state": "Placed",
+      "state": "Placed",
+      "order_subtotal": 20.4,
+      "order_total": 19.89,
+      "payable_amount": 19.89,
+      "order_type": "delivery",
+      "taxes": [],
+      "prep_time": {
+        "max": 60,
+        "adjustable": true,
+        "estimated": 20,
+        "min": 10,
+        "prep_time_acceptable_values": [
+          -10,
+          -5,
+          5,
+          10,
+          15,
+          20
+        ]
+      },
+      "total_charges": 3.49,
+      "total_taxes": 0
+    },
+    "items": [
+      {
+        "charges": [],
+        "discount": 0,
+        "id": 9201,
+        "merchant_id": "item-wrap",
+        "title": "Chicken Wrap",
+        "instructions": "",
+        "options_to_add": [
+          {
+            "group": {
+              "default": false,
+              "id": 711,
+              "is_variant": false,
+              "merchant_id": "grp-extras",
+              "sort_order": 0,
+              "title": "Extras"
+            },
+            "id": 811,
+            "merchant_id": "opt-halloumi",
+            "price": 1.2,
+            "quantity": 2,
+            "sort_order": 0,
+            "title": "Halloumi",
+            "total_price": 2.4
+          }
+        ],
+        "options_to_remove": [
+          {
+            "group": {
+              "default": false,
+              "id": 712,
+              "is_variant": false,
+              "merchant_id": "grp-salad",
+              "sort_order": 1,
+              "title": "Salad"
+            },
+            "id": 812,
+            "merchant_id": "opt-onion",
+            "price": 0,
+            "quantity": null,
+            "sort_order": 0,
+            "title": "Onion",
+            "total_price": 0
+          }
+        ],
+        "price": 7.5,
+        "quantity": 2,
+        "taxes": [],
+        "total": 17.4,
+        "total_with_tax": 17.4
+      },
+      {
+        "charges": [],
+        "discount": 0,
+        "id": 9202,
+        "merchant_id": "-1",
+        "title": "Seasoned Fries",
+        "instructions": "",
+        "options_to_add": [],
+        "options_to_remove": [],
+        "price": 3,
+        "quantity": 1,
+        "taxes": [],
+        "total": 3,
+        "total_with_tax": 3
+      }
+    ],
+    "next_state": "Acknowledged",
+    "next_states": [
+      "Acknowledged",
+      "Food Ready",
+      "Dispatched",
+      "Completed",
+      "Cancelled"
+    ],
+    "payment": [
+      {
+        "amount": 19.89,
+        "option": "prepaid"
+      }
+    ],
+    "store": {
+      "address": "1 Sample Street",
+      "id": 4001,
+      "merchant_ref_id": "loc-0001",
+      "name": "Bean Corner Central"
+    }
+  }
+}

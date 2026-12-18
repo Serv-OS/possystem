@@ -1,0 +1,88 @@
+{
+  "_note": "Built by hand: a US Grubhub pickup that replaces an earlier order (modified_from), paid in cash at the counter, no customer name, an option with no quantity. Names made up.",
+  "customer": {
+    "address": null,
+    "email": "",
+    "name": "",
+    "phone": "8015550199"
+  },
+  "order": {
+    "details": {
+      "biz_id": 1463290725,
+      "channel": "grubhub",
+      "charges": [],
+      "created": 1797512400000,
+      "delivery_datetime": 1797519600000,
+      "expected_pickup_time": 1797519600000,
+      "discount": 0,
+      "total_external_discount": 0,
+      "ext_platforms": [
+        {
+          "id": "gh-5521",
+          "kind": "food_aggregator",
+          "name": "grubhub",
+          "delivery_type": "pickup",
+          "extras": {},
+          "discounts": []
+        }
+      ],
+      "id": 7700051,
+      "instructions": "",
+      "modified_from": 7700050,
+      "modified_to": null,
+      "order_state": "Placed",
+      "state": "Placed",
+      "order_subtotal": 12,
+      "order_total": 12,
+      "payable_amount": 12,
+      "order_type": "pickup",
+      "taxes": [],
+      "total_charges": 0,
+      "total_taxes": 0
+    },
+    "items": [
+      {
+        "charges": [],
+        "id": 9301,
+        "merchant_id": "item-burger",
+        "title": "Burger",
+        "instructions": "",
+        "options_to_add": [
+          {
+            "group": {
+              "default": false,
+              "id": 721,
+              "is_variant": false,
+              "merchant_id": "grp-burger-extras",
+              "sort_order": 0,
+              "title": "Extras"
+            },
+            "id": 821,
+            "merchant_id": "opt-bacon",
+            "price": 2,
+            "quantity": null,
+            "sort_order": 0,
+            "title": "Bacon",
+            "total_price": 2
+          }
+        ],
+        "options_to_remove": [],
+        "price": 10,
+        "quantity": 1,
+        "taxes": [],
+        "total": 12
+      }
+    ],
+    "payment": [
+      {
+        "amount": 12,
+        "option": "cash"
+      }
+    ],
+    "store": {
+      "id": 4101,
+      "merchant_ref_id": "loc-us-0001",
+      "name": "Sample Pizza Main St"
+    }
+  }
+}

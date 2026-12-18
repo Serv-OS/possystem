@@ -10,7 +10,7 @@
 //
 // Because it fires from the DATABASE, every order channel is covered with no client changes:
 // online, kiosk, QR, POS phone orders — anything that writes order_queue. Exclusions:
-//   - source 'hubrise' (3rd-party channels handle their own customer messaging)
+//   - a delivery app order, source 'hubrise' or 'delivery_app' (the platforms message their own customers)
 //   - an ezCater order (customer.channel 'ezcater', filed as catering): nothing at all
 //   - source 'catering' for 'confirmed' only (catering sends its own branded confirmation email)
 //   - 'ready' is skipped for delivery orders (they get courier tracking SMS instead)
@@ -37,6 +37,7 @@ import {
   legacyLedgerBlocks, LEGACY_LEDGER_TABLE,
 } from '../_shared/orderNotifyScope.js';
 import { mayMessageCustomer } from '../_shared/ezcaterCatering.js';
+import { isDeliveryAppSource } from '../_shared/deliveryApp.js';
 import { toE164, regionOf } from '../_shared/regionPack.js';
 import { orderReadyDefaultSms } from '../_shared/message-types.ts';
 
@@ -207,7 +208,7 @@ Deno.serve(async (req) => {
   if (!order) return json({ ok: true, skipped: 'order gone' });
 
   const source = String(order.source || '');
-  if (source === 'hubrise') return json({ ok: true, skipped: '3rd-party channel' });
+  if (isDeliveryAppSource(source)) return json({ ok: true, skipped: '3rd-party channel' });
   // An ezCater order is filed as a catering order (customer.channel 'ezcater'). ezCater owns
   // that customer: we send it nothing, neither the confirmation nor the ready message.
   if (!mayMessageCustomer(order)) return json({ ok: true, skipped: 'ezCater owns this customer' });

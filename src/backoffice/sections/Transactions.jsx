@@ -33,6 +33,8 @@ import { localeDateString, localeTimeString, zoneOr } from '../../lib/venueDates
 import { displayOrder, lineShow, comboUids, isComboParent, COMBO_WORDS } from '../../lib/combo.js';
 import { showPhone } from '../../lib/regionPack';   // 5.12.212: (801) 555-1234 at a US venue
 import { activeOrderType, activeWord } from '../../lib/venueWords.js';   // 5.12.313: UK and US words
+import { isDeliveryAppSource } from '../../../supabase/functions/_shared/deliveryApp.js';
+import { sourceFilterKey } from './reports/_filters';   // every delivery app source is one 'hubrise' pill
 
 // ── Formatting helpers ──────────────────────────────────────────────
 // timeZone: only passed when several sites are listed, so each row reads on its own site's
@@ -71,12 +73,12 @@ function StatusBadge({ status }) {
 }
 
 // ── Source label ─────────────────────────────────────────────────────
-const SOURCE_LABELS = { pos: 'POS', kiosk: 'Kiosk', online: 'Online', qr: 'QR', catering: 'Catering', hubrise: 'Delivery channels' };
+const SOURCE_LABELS = { pos: 'POS', kiosk: 'Kiosk', online: 'Online', qr: 'QR', catering: 'Catering', hubrise: 'Delivery channels', delivery_app: 'Delivery channels' };
 // v5.5.855: the ORDER SOURCE for a delivery-channel sale is the platform that took the
 // order (Deliveroo / Uber Eats / Just Eat) — 'hubrise' is just the pipe. Unmapped
 // sources show their raw value, never a silent 'POS'.
 const sourceLabel = (c) =>
-  c.source === 'hubrise' ? (c.customer?.channel || 'Delivery channel')
+  isDeliveryAppSource(c.source) ? (c.customer?.channel || 'Delivery channel')
     : (SOURCE_LABELS[c.source || 'pos'] || c.source || 'POS');
 
 // ═════════════════════════════════════════════════════════════════════
@@ -170,7 +172,7 @@ export default function Transactions({ checks: parentChecks = [], fmt: parentFmt
     let list = parentChecks;
     if (statusFilter !== 'all') list = list.filter(c => c.status === statusFilter);
     if (methodFilter !== 'all') list = list.filter(c => c.method === methodFilter);
-    if (sourceFilter !== 'all') list = list.filter(c => (c.source || 'pos') === sourceFilter);
+    if (sourceFilter !== 'all') list = list.filter(c => sourceFilterKey(c.source) === sourceFilter);
     if (search.trim()) {
       const q = search.trim().toLowerCase();
       list = list.filter(c =>
@@ -185,7 +187,7 @@ export default function Transactions({ checks: parentChecks = [], fmt: parentFmt
 
   // Unique values for filter dropdowns
   const methods = useMemo(() => [...new Set(parentChecks.map(c => c.method).filter(Boolean))].sort(), [parentChecks]);
-  const sources = useMemo(() => [...new Set(parentChecks.map(c => c.source || 'pos'))].sort(), [parentChecks]);
+  const sources = useMemo(() => [...new Set(parentChecks.map(c => sourceFilterKey(c.source)))].sort(), [parentChecks]);
 
   // ── Summary stats ──
   const stats = useMemo(() => {
