@@ -390,7 +390,8 @@ function GiftCardEntry({ totalMinor, giftAlreadyApplied, onApplied, onRemove, on
     const raw = (typeof scanned === 'string' ? scanned : code).trim();
     if (!raw) return;
     const fromScan = giftCodeFromScan(raw);
-    if (fromScan) setCode(fromScan);
+    // Only a link or "gift:" text is replaced by the code it holds; a promo code stays as written.
+    if (fromScan && /[:/?=&.]/.test(raw)) setCode(fromScan);
     const giftStripped = (fromScan || raw).replace(/[\s-]/g, '').toUpperCase();
     setError(null);
 
@@ -440,7 +441,7 @@ function GiftCardEntry({ totalMinor, giftAlreadyApplied, onApplied, onRemove, on
     }
   };
 
-  useScanBurst((text) => { setCode(giftBoxValue(text)); handleSubmit(text); }, { active: !cardInfo && !loading });
+  useScanBurst((text) => { setCode(giftBoxValue(text, { group: false })); handleSubmit(text); }, { active: !cardInfo && !loading });
 
   // Step 2: STAGE the card. Pure — no server call, nothing debited. `stageGiftCard`
   // keeps the partial-balance behaviour (applied = min(balance, due)) and mints the
@@ -450,7 +451,7 @@ function GiftCardEntry({ totalMinor, giftAlreadyApplied, onApplied, onRemove, on
     setError(null);
     const staged = stageGiftCard({
       cardId: cardInfo.card_id,
-      code: code.replace(/[\s-]/g, ''),
+      code: (giftCodeFromScan(code) || code).replace(/[\s-]/g, ''),
       codeLast4: cardInfo.code_last4,
       balanceMinor: cardInfo.balance,
       amountDueMinor: totalMinor,
@@ -510,7 +511,7 @@ function GiftCardEntry({ totalMinor, giftAlreadyApplied, onApplied, onRemove, on
             ref={codeRef}
             type="text"
             value={code}
-            onChange={e => setCode(giftBoxValue(e.target.value))}
+            onChange={e => setCode(giftBoxValue(e.target.value, { group: false }))}
             placeholder="Gift card or promo code"
             autoComplete="off" spellCheck={false}
             style={{

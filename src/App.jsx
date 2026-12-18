@@ -17,6 +17,7 @@ enforceTenantFence();
 import { useStore } from './store';
 import { useCardScan } from './lib/useCardScan';
 import { parseCustomerScan } from './lib/customerScan';
+import { giftCodeFromScan } from './lib/scanText';   // 5.12.321: a gift card scanned on the order screen
 import { resolveSignIn } from './lib/staffAuth';
 import { logSignIn } from './lib/signInAudit';
 import { loadStaffRoster } from './lib/staffRoster';
@@ -1210,13 +1211,19 @@ function CardUserSwitch() {
   const onCard = async (cardId, raw) => {
     // 5.12.275: a customer's QR code (member code or wallet pass) puts that customer on the order.
     if (parseCustomerScan(raw)) { scanCustomerCode(raw); return; }
+    // 5.12.321: a driving licence scanned with no ID check open is not a staff card: say where it goes.
+    if (/ANSI\d{6}|DAQ.*DBB/.test(String(raw || ''))) { showToast?.('That is an ID. Scan it when the ID check opens.', 'info'); return; }
     let r = resolveSignIn(rosterRef.current, { cardId });
     if (!r.ok) {                                    // maybe a just-enrolled card → re-fetch once + retry
       const fresh = await loadStaffRoster().catch(() => []);
       if (fresh.length) rosterRef.current = fresh;
       r = resolveSignIn(rosterRef.current, { cardId });
     }
-    if (!r.ok) return;                              // genuinely unknown card → ignore quietly
+    if (!r.ok) {
+      // 5.12.321: a gift card scanned on the order screen: say where it is used.
+      if (giftCodeFromScan(raw)) showToast?.('That is a gift card. To pay with it, press Pay, then Gift card.', 'info');
+      return;                                       // genuinely unknown card → ignore quietly
+    }
     if (staff && String(r.staff.id) === String(staff.id)) return;   // already this operator
     // v5.5.734: don't switch operator mid-transaction. A checkout / card hold holds _signoutBlock;
     // swapping now would null the live cart and orphan the in-flight payment (charged, unrecorded).

@@ -3429,7 +3429,7 @@ function ScreenGiftPromo({ brandColor, total, promoBasket = 0, promoLines = null
       const amountDueMinor = Math.round(total * 100);
       // A gift card is already applied → this code can only be a promo.
       if (giftCardPayment) {
-        const ok = await tryPromoCode(code, token);
+        const ok = await tryPromoCode(typed, token);
         if (!ok) setGiftError(activeText('Code not [[recognised]]. One gift card per order — this can be a promo code.'));
         return;
       }
@@ -3437,7 +3437,7 @@ function ScreenGiftPromo({ brandColor, total, promoBasket = 0, promoLines = null
       // anything else). Shorter input can only be a promo — don't waste a round trip.
       const stripped = code.replace(/[\s-]/g, '').toUpperCase();
       if (stripped.length !== 16) {
-        if (await tryPromoCode(code, token)) return;
+        if (await tryPromoCode(typed, token)) return;
         throw new Error(activeText('Code not [[recognised]]'));
       }
       const res = await fetch(`${OPS_URL}/functions/v1/gift-lookup`, {
@@ -3449,7 +3449,7 @@ function ScreenGiftPromo({ brandColor, total, promoBasket = 0, promoLines = null
       if (!res.ok || j.error) {
         // v5.5.887: not a usable gift card — try the SAME code as a promo/offer code before
         // erroring, so one field handles both (mirrors the POS GiftCardEntry fallthrough).
-        if (await tryPromoCode(code, token)) return;
+        if (await tryPromoCode(typed, token)) return;
         throw new Error(j.error === 'Card not found' ? activeText('Code not [[recognised]]') : (j.error || `HTTP ${res.status}`));
       }
       if (j.status !== 'active') throw new Error(`Card is ${j.status}`);

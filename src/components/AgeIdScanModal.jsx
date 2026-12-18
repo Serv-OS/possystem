@@ -63,7 +63,7 @@ export default function AgeIdScanModal({ open, itemName, opsLocationId, onPass, 
     decide(c, 'scanned');
   };
   const listening = open && !saving && (phase === 'scan' || (phase === 'result' && verdict && !verdict.pass));
-  useScanBurst(onScanText, { active: listening, takeInInputs: true, gapMs: 250, minLen: 4 });
+  useScanBurst(onScanText, { active: listening, takeInInputs: true, gapMs: 250, minLen: 4, maxKeyGapMs: 0 });
 
   if (!open) return null;
 

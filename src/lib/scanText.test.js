@@ -6,6 +6,8 @@ import { readFileSync } from 'node:fs';
 import { giftCodeFromScan, giftBoxValue, idScanProblem, scanKeyChar } from './scanText.js';
 import { buildGiftCardSlipDoc } from './printDoc.js';
 import { parseAamva } from './aamva.js';
+import { classifyKioskCode } from './kioskCheckout.js';
+import { qrSvg, qrSvgDataUrl } from './qrSvg.js';
 
 const read = (p) => readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
 const CODE = 'ABCD-EFGH-JKLM-NPQR';
@@ -95,7 +97,7 @@ test('every gift box and the ID check use the shared scanner reader', () => {
   for (const [name, src] of [['activate', activate], ['checkout', checkout], ['split', split]]) {
     assert.match(src, /useScanBurst\(/, `${name}: hears a scan when the box has lost the cursor`);
     assert.match(src, /giftCodeFromScan\(/, `${name}: reads the code out of the scan`);
-    assert.match(src, /giftBoxValue\(e\.target\.value\)/, `${name}: the box keeps the scan whole`);
+    assert.match(src, /giftBoxValue\(e\.target\.value[,)]/, `${name}: the box keeps the scan whole`);
   }
   assert.doesNotMatch(activate, /maxLength=\{19\}/, 'activate: no 19 character cut');
   assert.doesNotMatch(checkout, /placeholder="Gift card or promo code"\s*maxLength/, 'checkout: no 19 character cut');
@@ -105,4 +107,53 @@ test('every gift box and the ID check use the shared scanner reader', () => {
   assert.match(age, /idScanProblem\(text\)/, 'ID check: says which code was scanned');
   assert.doesNotMatch(age, /addEventListener\('keydown'/, 'ID check: no second key reader of its own');
   assert.match(read('src/surfaces/gift/GiftBalanceSurface.jsx'), /QRCode\.toDataURL\(clean/, 'an e-gift card shows as a QR code on the balance page');
+});
+
+test('a promo code with 16 letters and digits is never rewritten (review finding)', () => {
+  // The promo generator makes codes like WELCOMEBACK-7F3K9: 16 letters and digits, matched as written.
+  let v = '';
+  for (const ch of 'welcomeback-7f3k9') v = giftBoxValue(v + ch, { group: false });
+  assert.equal(v, 'WELCOMEBACK-7F3K9', 'the checkout box keeps it as typed');
+  v = '';
+  for (const ch of 'welcomeback7f3k9') v = giftBoxValue(v + ch, { group: false });
+  assert.equal(v, 'WELCOMEBACK7F3K9');
+  // The new design kiosk: the promo leg gets the text as entered, the gift leg the card code.
+  const k = classifyKioskCode(' welcomeback-7f3k9 ');
+  assert.equal(k.code, 'WELCOMEBACK-7F3K9');
+  const link = classifyKioskCode('https://cards.example.com/c/ABCDEFGHJKLMNPQR');
+  assert.equal(link.stripped, 'ABCDEFGHJKLMNPQR');
+  assert.equal(link.giftCandidate, true);
+  // The old kiosk and the POS checkout send the promo leg what was typed.
+  const kiosk = read('src/surfaces/KioskApp.jsx');
+  assert.doesNotMatch(kiosk, /tryPromoCode\(code, token\)/, 'old kiosk: promo uses the typed text');
+  const checkout = read('src/surfaces/CheckoutModal.jsx');
+  assert.match(checkout, /giftBoxValue\(e\.target\.value, \{ group: false \}\)/, 'checkout box never regroups');
+  assert.match(checkout, /if \(fromScan && \/\[:\/\?=&\.\]\/\.test\(raw\)\) setCode\(fromScan\)/, 'only a link is replaced by its code');
+  assert.match(checkout, /onPromoCode\?\.\(raw\.toUpperCase\(\)\)/, 'the promo leg gets the text as written');
+});
+
+test('the every Nth sale ID form and the order screen hear the scanner too', () => {
+  const c21 = read('src/components/Challenge21Modal.jsx');
+  assert.match(c21, /useScanBurst\(fillFromScan/, 'the form hears a scan');
+  assert.match(c21, /onChange=\{e => fromBox\(e\.target\.value, setFirstName\)\}/, 'a scan typed into First name is read');
+  assert.doesNotMatch(c21, /autoFocus value=\{firstName\}/, 'First name no longer takes the cursor, so a scan is not typed into it');
+  assert.match(c21, /idVerdict\(c, venueToday\(\), legalDrinkingAge\(\)\)/, 'the age is shown');
+  const app = read('src/App.jsx');
+  assert.match(app, /That is a gift card\. To pay with it, press Pay, then Gift card\./);
+  assert.match(app, /That is an ID\. Scan it when the ID check opens\./);
+  assert.match(read('src/lib/useCardScan.js'), /timer = setTimeout\(flush, 60\)/, 'a licence is read once, not once per line');
+  assert.match(read('src/lib/useScanBurst.js'), /maxKeyGapMs > 0 && now - lastAt > maxKeyGapMs/, 'slow hand typing is not a scan');
+  assert.match(read('src/components/AgeIdScanModal.jsx'), /maxKeyGapMs: 0/, 'a slow scanner is never cut at the ID check');
+  assert.doesNotMatch(read('src/components/GiftActivateModal.jsx'), /normaliseGiftCode\(/, 'no strip everything fallback');
+});
+
+test('the voucher and the customer portal card carry a QR code', () => {
+  const svg = qrSvg('ABCDEFGHJKLMNPQR', 110);
+  assert.match(svg, /^<svg [^>]*width="110"/);
+  assert.match(svg, /<path d="M/);
+  assert.equal(qrSvg(''), '');
+  assert.match(qrSvgDataUrl('ABCDEFGHJKLMNPQR'), /^data:image\/svg\+xml/);
+  assert.match(read('src/backoffice/sections/GiftCards.jsx'), /qrSvg\(qrCodeOnly, 110\)/);
+  assert.match(read('src/surfaces/customer/CustomerPortal.jsx'), /qrSvgDataUrl\(/);
+  assert.match(read('src/surfaces/kiosk/KioskCodeCard.jsx'), /maxLength=\{400\}/, 'the kiosk box never cuts a scanned link');
 });

@@ -14,7 +14,7 @@ import { useStore } from '../store';
 import { ensureAuthToken, getActiveLocationSync } from '../lib/supabase';
 import { printService } from '../lib/printer';
 import { moneyMinor } from '../lib/currency';
-import { normaliseGiftCode, giftLinesOf } from '../lib/giftCardLine';
+import { giftLinesOf } from '../lib/giftCardLine';
 import { giftCodeFromScan, giftBoxValue } from '../lib/scanText';
 import { useScanBurst } from '../lib/useScanBurst';
 import {
@@ -89,7 +89,7 @@ export default function GiftActivateModal({ closedCheckId, checkRef = null, item
   // 5.12.321: the code comes out of whatever the scanner sent (the code, "gift:CODE" or a web link).
   const doLoad = async (scanned) => {
     if (!current || busy) return;
-    const clean = giftCodeFromScan(typeof scanned === 'string' ? scanned : code) || normaliseGiftCode(typeof scanned === 'string' ? scanned : code);
+    const clean = giftCodeFromScan(typeof scanned === 'string' ? scanned : code);
     if (!clean) { setError('That is not a gift card code. A card code is 16 letters and digits.'); return; }
     setCode(clean);
     setBusy('load'); setError('');

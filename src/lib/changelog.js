@@ -7,7 +7,10 @@ export const CHANGELOG = [
       'Gift cards: scanning a card works in every gift card box on the POS: when a gift card is sold, when a check is paid with a gift card, and when a split is paid with one. The card is read whether its barcode holds the code, the code with dashes, or a web link with the code in it, and even if the box had lost the cursor.',
       'The gift card slip the POS prints now has a QR code of the card, so it can be scanned when it is spent or topped up.',
       'An e-gift card shows as a QR code on the gift card balance page, so a customer can show it at the counter to be scanned.',
-      'Kiosk: a gift card scanned into the gift card or promo code box is read the same way.',
+      'Kiosk, both designs: a gift card scanned into the gift card or promo code box is read the same way. Promo codes still work exactly as typed.',
+      'The ID form that opens every few alcohol sales can be filled by scanning the ID too. It fills the name, initial and number and shows the age. Staff still press Save.',
+      'The gift card voucher printed from Back Office, and the gift card in the customer account, now show a QR code of the card.',
+      'A gift card or an ID scanned on the order screen, with no box open, now says where to use it instead of doing nothing.',
     ],
   },
   {

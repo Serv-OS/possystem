@@ -23,6 +23,7 @@ import { kioskOrderItem } from './kioskLine.js';
 import { kioskRewardTapCheck, kioskRewardMissingItems, kioskLoyaltyCreditMinor } from './kioskLoyaltyReward.js';
 import { eligibleItemNames } from './loyaltyMenuMatch.js';
 import { promoBasketValue } from './promoBasis.js';
+import { giftCodeFromScan } from './scanText.js';   // 5.12.321: scanned gift cards
 
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -224,8 +225,11 @@ export function kioskOtpErrorKey({ action, status, body } = {}) {
 
 /** The code as typed, cleaned: trimmed and upper case, plus the 16 character gift form. */
 export function classifyKioskCode(input) {
+  // 5.12.321: a kiosk scanner may send the card's "gift:CODE" or a web link: the gift code is read
+  // out of it (lib/scanText.js) for the gift check. `code` stays as entered, because a promo code is
+  // matched exactly as written.
   const code = String(input ?? '').trim().toUpperCase();
-  const stripped = code.replace(/[\s-]/g, '');
+  const stripped = (giftCodeFromScan(input) || code).replace(/[\s-]/g, '');
   return { code, stripped, giftCandidate: stripped.length === 16 };
 }
 

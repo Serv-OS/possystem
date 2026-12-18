@@ -57,13 +57,15 @@ export function giftCodeFromScan(raw) {
  * kept exactly as it comes until it is finished (Enter then reads the code out of it). Anything
  * else is upper case, and once it is a whole 16 character code it shows in groups of four.
  * Nothing is ever cut short: a scanner's text must arrive whole.
+ * `group` false for a box that also takes promo codes: a promo code is matched exactly as written,
+ * so it is never regrouped (WELCOMEBACK-7F3K9 has 16 letters and digits too).
  */
-export function giftBoxValue(raw) {
+export function giftBoxValue(raw, { group = true } = {}) {
   const s = String(raw ?? '');
   if (URLISH.test(s)) return s.slice(0, 400);
   const up = s.toUpperCase().replace(/[^A-Z0-9\s-]/g, '').slice(0, 60);
   const clean = up.replace(/[^A-Z0-9]/g, '');
-  return clean.length === 16 ? fmt16(clean) : up;
+  return group && clean.length === 16 ? fmt16(clean) : up;
 }
 
 /**
