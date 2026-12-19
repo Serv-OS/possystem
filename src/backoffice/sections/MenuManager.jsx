@@ -79,7 +79,7 @@ import { DIET_TAGS } from '../../lib/dietary';
 import { isLegacyMirror } from '../../lib/taxCompute';
 import { productsWithoutOwnRate } from '../../lib/venueTaxRates';
 import { planBulkTax, bulkTaxWords, isSharedCopy, taxRefreshed } from '../../lib/bulkTax';
-import { isOptionOnlyItem, moveMainProductOptions, resolveSoldAlone, optionPicture, resolveOptionItem, inNameRule, nameTakenWords, unarchiveNameWords, duplicateNameGroups, duplicateNameWords, shareNameTakenSummary } from '../../lib/menuRules';
+import { isOptionOnlyItem, moveMainProductOptions, resolveSoldAlone, optionPicture, resolveOptionItem, inNameRule, nameTakenWords, unarchiveNameWords, duplicateNameGroups, duplicateNameWords, duplicateNameShortWords, shareNameTakenSummary } from '../../lib/menuRules';
 import { categoryVisibleInMenu, categoriesOnNoMenu } from '../../lib/menuMembership';
 // Price boxes select their whole value on the first click or Tab, so typing
 // replaces the number instead of landing next to the 0.
@@ -543,21 +543,28 @@ const MsmOpenCtx = createContext(null);
 // it, on the Items tab, so the venue renames one. It only reads: it never changes anything.
 const SAME_NAME_SHOWN = 5;
 function SameNameNotice({ groups, onOpen }) {
+  // 19 Dec 2026: closed by default, one line high. Peter: "the entire screen doesnt scroll so
+  // these errors take up a lot of the screen and we cannot work on the menu". Show them opens
+  // the list (it scrolls inside itself, never more than a third of the screen); Hide closes it.
+  const [open, setOpen] = useState(false);
   const [all, setAll] = useState(false);
   const managed = msmManagedState().ids;
   const anyManaged = groups.some((g) => g.items.some((x) => managed.has(x.id)));
   const shown = all ? groups : groups.slice(0, SAME_NAME_SHOWN);
   const btn = { minHeight:48, padding:'0 16px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', fontSize:17, fontWeight:700, background:'var(--bg1)', border:'1px solid color-mix(in srgb, var(--amber, #F5A623) 45%, transparent)', color:'var(--t1)' };
   return (
-    <div role="status" data-testid="same-name-notice" style={{ padding:'10px 16px', background:'color-mix(in srgb, var(--amber, #F5A623) 12%, var(--bg1))', borderBottom:'1px solid color-mix(in srgb, var(--amber, #F5A623) 45%, transparent)', fontSize:17, color:'var(--t1)', flexShrink:0, maxHeight:'40vh', overflowY:'auto' }}>
-      <div style={{ display:'flex', alignItems:'flex-start', gap:8 }}>
-        <Icon name="warn" size={18} style={{ flexShrink:0, marginTop:3, color:'var(--amber, #F5A623)' }} />
-        <div>
-          {duplicateNameWords(groups)}
-          {anyManaged && ' An item your Multi site menu manages is renamed there.'}
+    <div role="status" data-testid="same-name-notice" style={{ padding:'4px 16px', background:'color-mix(in srgb, var(--amber, #F5A623) 12%, var(--bg1))', borderBottom:'1px solid color-mix(in srgb, var(--amber, #F5A623) 45%, transparent)', fontSize:17, color:'var(--t1)', flexShrink:0, maxHeight:'33vh', overflowY:'auto' }}>
+      <div style={{ display:'flex', alignItems:'center', gap:8, position:'sticky', top:-4, zIndex:1, padding:'4px 0', background:'color-mix(in srgb, var(--amber, #F5A623) 12%, var(--bg1))' }}>
+        <Icon name="warn" size={18} style={{ flexShrink:0, color:'var(--amber, #F5A623)' }} />
+        <div style={{ flex:1, minWidth:0 }}>
+          {open ? duplicateNameWords(groups) : duplicateNameShortWords(groups)}
+          {open && anyManaged && ' An item your Multi site menu manages is renamed there.'}
         </div>
+        <button type="button" data-testid="same-name-toggle" aria-expanded={open} onClick={() => setOpen((v) => !v)} style={{ ...btn, flexShrink:0 }}>
+          {open ? 'Hide' : 'Show them'}
+        </button>
       </div>
-      {shown.map((g) => (
+      {open && shown.map((g) => (
         <div key={g.name.toLowerCase()} style={{ display:'flex', alignItems:'center', gap:8, flexWrap:'wrap', marginTop:8, paddingLeft:26 }}>
           <span style={{ fontWeight:700 }}>“{g.name}”</span>
           {g.items.map((x, i) => {
@@ -567,11 +574,25 @@ function SameNameNotice({ groups, onOpen }) {
           })}
         </div>
       ))}
-      {groups.length > SAME_NAME_SHOWN && (
-        <button type="button" onClick={() => setAll((v) => !v)} style={{ ...btn, marginTop:8, marginLeft:26, background:'none', border:'none', color:'var(--acc)', textDecoration:'underline', padding:0 }}>
+      {open && groups.length > SAME_NAME_SHOWN && (
+        <button type="button" onClick={() => setAll((v) => !v)} style={{ ...btn, marginTop:8, marginBottom:4, marginLeft:26, background:'none', border:'none', color:'var(--acc)', textDecoration:'underline', padding:0 }}>
           {all ? 'Show fewer' : `Show all ${groups.length} names`}
         </button>
       )}
+    </div>
+  );
+}
+
+// 19 Dec 2026: a long note in the Items list shows one line, cut off with "…", and opens in place.
+function OneLineNote({ text }) {
+  const [open, setOpen] = useState(false);
+  if (!text) return null;
+  return (
+    <div style={{ padding:'4px 12px', borderBottom:'1px solid var(--bdr)', fontSize:15, color:'var(--t3)', flexShrink:0, display:'flex', alignItems:'center', gap:10 }}>
+      <span style={{ flex:1, minWidth:0, ...(open ? { whiteSpace:'normal' } : { whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }) }}>{text}</span>
+      <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)} style={{ flexShrink:0, minHeight:40, padding:'0 12px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', fontSize:15, fontWeight:700, background:'var(--bg1)', border:'1px solid var(--bdr)', color:'var(--t2)' }}>
+        {open ? 'Less' : 'More'}
+      </button>
     </div>
   );
 }
@@ -2319,7 +2340,7 @@ function ItemsLibrary({ openItem = null } = {}) {
             them. A NEW venue is offered every Shared/Global product at once; an older one
             is offered whatever it never received. Each master is re-sent by its owner. */}
         {Array.isArray(missingShared) && missingShared.length > 0 && (
-          <div style={{ padding:'8px 12px', borderBottom:'1px solid var(--bdr)', background:'color-mix(in srgb, var(--amber, #F5A623) 12%, transparent)', display:'flex', alignItems:'center', gap:10, flexWrap:'wrap', flexShrink:0 }}>
+          <div style={{ padding:'4px 12px', borderBottom:'1px solid var(--bdr)', background:'color-mix(in srgb, var(--amber, #F5A623) 12%, transparent)', display:'flex', alignItems:'center', gap:10, flexWrap:'nowrap', flexShrink:0, minWidth:0 }}>
             <span style={{ fontSize:15, fontWeight:700, color:'var(--amber, #F5A623)' }}>
               {missingShared.length} shared product{missingShared.length===1?'':'s'} from your other venues {missingShared.length===1?'is':'are'} not here yet
             </span>
@@ -2349,14 +2370,10 @@ function ItemsLibrary({ openItem = null } = {}) {
                 Pull them into this venue
               </button>
             )}
-            <span style={{ fontSize:15, color:'var(--t4) ' }}>{missingShared.slice(0,4).map(m=>m.menu_name||m.name).join(', ')}{missingShared.length>4?'…':''}</span>
+            <span style={{ fontSize:15, color:'var(--t4)', flex:1, minWidth:0, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{missingShared.slice(0,4).map(m=>m.menu_name||m.name).join(', ')}{missingShared.length>4?'…':''}</span>
           </div>
         )}
-        {heldShared.length > 0 && (
-          <div style={{ padding:'8px 12px', borderBottom:'1px solid var(--bdr)', fontSize:15, color:'var(--t3)', flexShrink:0 }}>
-            {heldByNameWords(heldShared)}
-          </div>
-        )}
+        {heldShared.length > 0 && <OneLineNote text={heldByNameWords(heldShared)} />}
 
         {/* v5.9.54: bulk SHARING. Peter, 23 Sep 2026: "we need a way to bulk set the
             sharing status's of products". Targets are the top-level products in the

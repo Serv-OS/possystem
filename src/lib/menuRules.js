@@ -548,6 +548,14 @@ export function duplicateNameGroups(items) {
 }
 
 /** The notice's opening words ('' when no name is shared). */
+// 19 Dec 2026: the one line the notice shows while it is closed. Peter: the full notice took
+// half the screen and the menu could not be worked on.
+export function duplicateNameShortWords(groups) {
+  const n = Array.isArray(groups) ? groups.length : 0;
+  if (!n) return '';
+  return `${n === 1 ? '1 name is' : `${n} names are`} used by more than one item here. Rename one of each.`;
+}
+
 export function duplicateNameWords(groups) {
   const n = Array.isArray(groups) ? groups.length : 0;
   if (!n) return '';
