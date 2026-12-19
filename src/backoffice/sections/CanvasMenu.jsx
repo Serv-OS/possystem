@@ -1,4 +1,5 @@
 import { useState, useRef, useCallback, useMemo, useEffect } from 'react';
+import { boPx } from '../../lib/boFit.js';
 import { useStore } from '../../store';
 import { money } from '../../lib/currency';
 import { Icon, EmojiIcon } from '../../components/ServOSIcons';
@@ -67,23 +68,23 @@ export default function CanvasMenu({ catId }) {
     const item = menuItems.find(i => i.id === id);
     if (!item) return;
     const pos = getPos(item);
-    const mx = (e.clientX - canvasRect.left - viewport.x) / viewport.scale;
-    const my = (e.clientY - canvasRect.top  - viewport.y) / viewport.scale;
+    const mx = (boPx(e.clientX - canvasRect.left) - viewport.x) / viewport.scale;
+    const my = (boPx(e.clientY - canvasRect.top) - viewport.y) / viewport.scale;
     setDragging({ id, offX: mx - pos.x, offY: my - pos.y });
     setSelId(id);
   }, [menuItems, viewport]);
 
   const onCanvasMouseMove = useCallback((e) => {
     if (panning && panStart) {
-      const dx = e.clientX - panStart.x;
-      const dy = e.clientY - panStart.y;
+      const dx = boPx(e.clientX - panStart.x);
+      const dy = boPx(e.clientY - panStart.y);
       setViewport(v => ({ ...v, x: panStart.vx + dx, y: panStart.vy + dy }));
       return;
     }
     if (!dragging) return;
     const canvasRect = canvasRef.current.getBoundingClientRect();
-    const mx = (e.clientX - canvasRect.left - viewport.x) / viewport.scale;
-    const my = (e.clientY - canvasRect.top  - viewport.y) / viewport.scale;
+    const mx = (boPx(e.clientX - canvasRect.left) - viewport.x) / viewport.scale;
+    const my = (boPx(e.clientY - canvasRect.top) - viewport.y) / viewport.scale;
     const GRID = 20;
     const rawX = mx - dragging.offX;
     const rawY = my - dragging.offY;
@@ -128,8 +129,8 @@ export default function CanvasMenu({ catId }) {
   const onWheel = useCallback((e) => {
     e.preventDefault();
     const canvasRect = canvasRef.current.getBoundingClientRect();
-    const mx = e.clientX - canvasRect.left;
-    const my = e.clientY - canvasRect.top;
+    const mx = boPx(e.clientX - canvasRect.left);
+    const my = boPx(e.clientY - canvasRect.top);
     const factor = e.deltaY < 0 ? 1.1 : 0.9;
     setViewport(v => {
       const newScale = Math.max(0.3, Math.min(2, v.scale * factor));

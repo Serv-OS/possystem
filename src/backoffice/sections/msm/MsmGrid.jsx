@@ -56,7 +56,7 @@ const SITE_MIN = 112;    // 5.12.192: columns shrink to this so every site fits 
 const HEAD_H = 64;      // 5.12.265: room for "Group price / Standard price" without spilling over the rows
 // 5.12.265: the grid is always most of a screen tall, however many notices sit above it; the page
 // scrolls to it and the grid scrolls inside.
-const GRID_MIN_H = 'max(460px, calc(100vh - 300px))';
+const GRID_MIN_H = 'max(460px, calc(var(--bo-vh, 1vh) * 100 - 300px))';
 
 export default function MsmGrid({ ix, live, eff, sites, staged, ctx, stage, editable, canEdit, working, costs, channel, setChannel, ratesByLoc = {}, profilesByLoc = {}, setNote, onOpenProduct, onAddProduct, onChangePrices, onCsv }) {
   const [search, setSearch] = useState('');

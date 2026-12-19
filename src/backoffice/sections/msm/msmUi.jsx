@@ -4,6 +4,7 @@
 // Office theme tokens in src/styles/globals.css). No data, no rules: those live in src/lib/msm.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { boToPage } from '../../../lib/boFit.js';
 import { createPortal } from 'react-dom';
 import { ui } from './msmStyle';
 import { useSvLook } from '../../kit/svLook';
@@ -156,7 +157,7 @@ export function Modal({ title, sub, onClose, width = 760, children, footer, dirt
     <div style={{ position: 'fixed', inset: 0, zIndex: 70, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
       {guard.dialog}
       <div onClick={guard.request} style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,.45)' }} />
-      <div role="dialog" aria-label={title} style={{ position: 'relative', width: `min(${width}px, 100%)`, maxHeight: 'calc(100vh - 32px)', background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 16, boxShadow: 'var(--sh3, var(--sh))', display: 'flex', flexDirection: 'column' }}>
+      <div role="dialog" aria-label={title} style={{ position: 'relative', width: `min(${width}px, 100%)`, maxHeight: 'calc(var(--bo-vh, 1vh) * 100 - 32px)', background: 'var(--bg1)', border: '1px solid var(--bdr)', borderRadius: 16, boxShadow: 'var(--sh3, var(--sh))', display: 'flex', flexDirection: 'column' }}>
         <div style={{ padding: '18px 22px 12px', borderBottom: '1px solid var(--bdr)', display: 'flex', gap: 12, alignItems: 'flex-start' }}>
           <div style={{ flex: 1 }}>
             <div style={{ fontSize: sv ? 22 : 18, fontWeight: 800, letterSpacing: '-.01em' }}>{title}</div>
@@ -189,9 +190,10 @@ export function Popover({ label, children, align = 'left', disabled, kind = 'gho
   const place = useCallback(() => {
     const el = btnRef.current;
     if (!el || typeof window === 'undefined') return;
-    const r = el.getBoundingClientRect();
-    const vw = window.innerWidth || 1024;
-    const vh = window.innerHeight || 768;
+    // 19 Dec 2026: on the page's own scale while the Back Office is fitted to a smaller screen
+    const r = boToPage(el.getBoundingClientRect());
+    const vw = r.vw || 1024;
+    const vh = r.vh || 768;
     const w = Math.min(sv ? Math.max(width, 320) : width, vw - 16);
     let left = align === 'right' ? r.right - w : r.left;
     left = Math.max(8, Math.min(left, vw - w - 8));

@@ -1,4 +1,5 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
+import { boPx } from '../../lib/boFit.js';
 import { useStore } from '../../store';
 import { supabase, isMock, getLocationId, getActiveLocationSync } from '../../lib/supabase';
 import { saveFloorTableChecked, insertTableTombstone, fetchTableOpenOrders, saveLocationSections } from '../../lib/db';
@@ -277,15 +278,15 @@ export default function FloorPlanBuilder() {
     setSelected(tableId);
     dragStart.current = { id: tableId, x: table.x, y: table.y };
     const z = zoomRef.current || 1;
-    setDragOffset({ x: (e.clientX - rect.left) / z - table.x, y: (e.clientY - rect.top) / z - table.y });
+    setDragOffset({ x: boPx(e.clientX - rect.left) / z - table.x, y: boPx(e.clientY - rect.top) / z - table.y });
   }, [tables]);
 
   const handleMouseMove = useCallback((e) => {
     if (!dragging || !canvasRef.current) return;
     const rect = canvasRef.current.getBoundingClientRect();
     const z = zoomRef.current || 1;
-    const x = Math.max(0, Math.round(((e.clientX - rect.left) / z - dragOffset.x) / 8) * 8);
-    const y = Math.max(28, Math.round(((e.clientY - rect.top) / z - dragOffset.y) / 8) * 8);
+    const x = Math.max(0, Math.round((boPx(e.clientX - rect.left) / z - dragOffset.x) / 8) * 8);
+    const y = Math.max(28, Math.round((boPx(e.clientY - rect.top) / z - dragOffset.y) / 8) * 8);
     updateTableLayout(dragging, { x, y });
   }, [dragging, dragOffset, updateTableLayout]);
 
