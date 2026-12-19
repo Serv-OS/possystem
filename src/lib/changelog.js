@@ -1,5 +1,13 @@
 export const CHANGELOG = [
   {
+    v: '5.12.323',
+    date: '19 Dec 2026',
+    items: [
+      'Menu: the note about names used by more than one item is now one line at the top, with a Show them button. It used to take half the screen. Show them lists the names and their Open buttons; Hide closes it.',
+      'Menu, Items: the shared products notes are one line each. The note about shared products not copied here has a More button to read it all.',
+    ],
+  },
+  {
     v: '5.12.322',
     date: '18 Dec 2026',
     items: [

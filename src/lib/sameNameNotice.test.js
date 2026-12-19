@@ -70,3 +70,17 @@ test('the notice only reads: no save, archive or toast from it', () => {
   // Many sites: an item the Multi site menu manages is renamed there (Back Office shows it read only).
   assert.match(notice, /An item your Multi site menu manages is renamed there\./);
 });
+
+// 19 Dec 2026: Peter: the notices took half the screen and the menu could not be worked on.
+test('the notices start one line high and open on a press', async () => {
+  const { duplicateNameShortWords } = await import('./menuRules.js');
+  assert.equal(duplicateNameShortWords([]), '');
+  assert.equal(duplicateNameShortWords(duplicateNameGroups(menu)), '2 names are used by more than one item here. Rename one of each.');
+  const notice = MM.slice(MM.indexOf('function SameNameNotice('), MM.indexOf('export default function MenuManager('));
+  assert.match(notice, /const \[open, setOpen\] = useState\(false\);/, 'closed by default');
+  assert.match(notice, /\{open \? duplicateNameWords\(groups\) : duplicateNameShortWords\(groups\)\}/);
+  assert.match(notice, /\{open && shown\.map/, 'the Open buttons only show once opened');
+  assert.match(notice, /\{open \? 'Hide' : 'Show them'\}/);
+  assert.match(MM, /\{heldShared\.length > 0 && <OneLineNote text=\{heldByNameWords\(heldShared\)\} \/>\}/, 'the held back note is one line');
+  assert.match(MM, /textOverflow:'ellipsis' \}\}>\{missingShared\.slice\(0,4\)/, 'the not here yet names are one line');
+});
