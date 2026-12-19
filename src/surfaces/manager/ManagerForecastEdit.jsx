@@ -66,11 +66,11 @@ export default function ManagerForecastEdit({ ctx, onClose }) {
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 13, fontWeight: 800 }}>{dayWord(d.day)}</div>
                 <div style={{ fontSize: 11, color: 'var(--t3)', ...mono }}>
-                  {d.amount != null ? `Forecast ${money(d.amount)}` : 'No forecast yet'}{d.reason ? ` · ${reasonWords(d.reason)}` : ''}{d.edited_by_name ? ` · ${d.edited_by_name}` : ''}
+                  {d.amount != null ? `Forecast ${money(d.amount)}` : d.ai != null ? `None set: the AI forecast ${money(d.ai)} is used` : 'No forecast yet'}{d.reason ? ` · ${reasonWords(d.reason)}` : ''}{d.edited_by_name ? ` · ${d.edited_by_name}` : ''}
                 </div>
               </div>
               <input type="number" inputMode="decimal" min="0" step="any" aria-label={`${dayWord(d.day)} forecast`} value={e?.amount ?? d.amount ?? ''}
-                onChange={(ev) => setEdit(d.day, 'amount', ev.target.value)} style={{ ...box, width: 110, textAlign: 'right' }} />
+                onChange={(ev) => setEdit(d.day, 'amount', ev.target.value)} placeholder={d.ai != null ? String(d.ai) : ''} style={{ ...box, width: 110, textAlign: 'right' }} />
             </div>
             {e && (
               <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>

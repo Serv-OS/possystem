@@ -71,6 +71,7 @@ export function venueView(l, period) {
     const t = l?.today || {};
     return {
       period: 'today', net_sales: t.net_sales, forecast: t.forecast, forecast_pct: t.forecast_pct, orders: t.orders,
+      ...(t.forecast_source === 'ai' ? { forecast_ai: true } : {}),   // 5.12.322: the AI forecast stands in
       avg_check: t.avg_check, labour_pct: t.labour_pct, tips: t.tips, top_items: l?.top_items || [],
       vs_pct: l?.wtd?.vs_last_week_pct ?? null,
     };
@@ -78,6 +79,7 @@ export function venueView(l, period) {
   const p = l.period_totals;
   return {
     period, net_sales: p.net_sales, forecast: p.forecast, forecast_pct: p.forecast_pct, orders: p.orders,
+    ...(p.forecast_ai === true ? { forecast_ai: true } : {}),
     avg_check: p.avg_check, labour_pct: p.labour_pct, tips: p.tips, top_items: l.period_top_items || [],
     vs_pct: p.vs_cmp_pct ?? null,
   };
@@ -89,6 +91,7 @@ export function rollupView(r, period) {
   if (period === 'today' || !r?.period_totals) {
     return {
       period: 'today', ...live, net_sales: r?.net_sales, forecast: r?.forecast, forecast_pct: r?.forecast_pct,
+      ...(r?.forecast_ai === true ? { forecast_ai: true } : {}),
       orders: r?.orders, labour_pct: r?.labour_pct,
       // Today's comparison line is the week to date, as it always was.
       before: r?.wtd_net, vs_pct: r?.wtd_vs_last_week_pct ?? null,
@@ -97,6 +100,7 @@ export function rollupView(r, period) {
   const p = r.period_totals;
   return {
     period, ...live, net_sales: p.net_sales, forecast: p.forecast, forecast_pct: p.forecast_pct,
+    ...(p.forecast_ai === true ? { forecast_ai: true } : {}),
     orders: p.orders, labour_pct: p.labour_pct, before: p.cmp_net_sales, vs_pct: p.vs_cmp_pct ?? null,
     // How many venues the percent is for (the ones that traded in the comparison span).
     cmp_locations: p.cmp_locations ?? null,

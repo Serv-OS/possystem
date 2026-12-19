@@ -510,7 +510,7 @@ function GroupCard({ g, shown, basis, multi, mixed, onOpen, bar }) {
       <BasisLine text={words.line} />
       {rv.forecast > 0 && (
         <div style={{ fontSize: 13, fontWeight: 700, color: pctTone(rv.forecast_pct) }}>
-          {rv.forecast_pct}% of forecast{words.groupForecast} <span style={{ color: 'var(--t4)', fontWeight: 600 }}>({money(rv.forecast, cur)})</span>
+          {rv.forecast_pct}% of forecast{words.groupForecast} <span style={{ color: 'var(--t4)', fontWeight: 600 }}>({rv.forecast_ai ? 'AI ' : ''}{money(rv.forecast, cur)})</span>
         </div>
       )}
       {/* 8 Oct 2026: the sales mix of this currency's venues, from the function; nothing from an old one. */}
@@ -585,7 +585,7 @@ function VenueCard({ l, showName, period, basis, showDates, onOpen, bar, stockOn
         </div>
         <div style={{ textAlign: 'right' }}>
           {t.forecast > 0
-            ? <><div style={{ fontSize: 18, fontWeight: 800, color: pctTone(fpct) }}>{fpct}%</div><div style={{ fontSize: 10, color: 'var(--t4)' }}>of {money(t.forecast, l.currency)}{words.forecastSuffix}</div></>
+            ? <><div style={{ fontSize: 18, fontWeight: 800, color: pctTone(fpct) }}>{fpct}%</div><div style={{ fontSize: 10, color: 'var(--t4)' }}>of {t.forecast_ai ? 'AI ' : ''}{money(t.forecast, l.currency)}{words.forecastSuffix}</div></>
             : <div style={{ fontSize: 11, color: 'var(--t4)' }}>no forecast</div>}
         </div>
       </div>

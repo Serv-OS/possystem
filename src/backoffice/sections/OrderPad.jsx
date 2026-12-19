@@ -52,6 +52,7 @@ import { outstandingOnOrder } from '../../lib/stock/onOrder';
 import { coverFromRules, nextDelivery, rulesFromDeliveryDays, daysAfter, normDeliveryDays, packContent, packContentInBase, suggestPacks, oneSiteParExtras, createOrdersToast, DAY_LABEL } from '../../lib/stock/purchasingRules';
 import { basketRules, padSupplierOf, padNext, parForDay, basketFromLines, linesOfBasket, lastOrderTo, scaleOverDays, moneyWords } from '../../lib/stock/purchasingRules';
 import { historyFromRows, suggestForecast, baselineFor } from '../../../supabase/functions/_shared/salesForecast.js';
+import { aiSuggestions } from '../../../supabase/functions/_shared/oneForecast.js';
 import { needByItem } from '../../lib/stock/forecastPlan'; // v5.12.295: the forecast need through the recipes, every company
 import { PAD_WORDS, ONE_SITE_WORDS, HEADERS_MULTI_OF, standingPillWords, submitToast, atWords, oneSiteApprovalWords, oneSiteSaid } from '../../lib/stock/purchasingWords';
 import { Pill, Notice, Modal, Btn, uiSv as ui } from './stock/stockUi';
@@ -83,10 +84,12 @@ const td = { padding: '11px 14px', borderBottom: '1px solid var(--bdr)', vertica
 async function padScale(loc, ctx, tz) {
   const days = daysAfter(ctx?.now?.ymd || buildScheduleCtx(tz).ymd, 7);
   if (!days.length) return 1;
-  const [h, w] = await Promise.all([stockApi.salesHistory(loc, 56), stockApi.forecastWeek(loc, days[0])]);
+  // 5.12.322: the forecast of each day is the one every screen uses (forecast_days: saved, else AI); before that
+  // SQL runs, worked out here as before
+  const [h, w, f] = await Promise.all([stockApi.salesHistory(loc, 84), stockApi.forecastWeek(loc, days[0]), stockApi.forecastDays(loc, days[0], days[days.length - 1])]);
   if (h.error) return 1;
   const history = historyFromRows(h.data?.rows);
-  const suggested = suggestForecast(history, days);
+  const suggested = f.error ? suggestForecast(history, days) : aiSuggestions(f.data);
   const saved = Object.fromEntries((w.error ? [] : (w.data?.days || [])).filter((d) => d && d.amount != null).map((d) => [String(d.day).slice(0, 10), Number(d.amount)]));
   const forecast = Object.fromEntries(days.map((d) => [d, saved[d] ?? suggested[d]?.amount ?? 0]));
   const baseline = Object.fromEntries(days.map((d) => [d, baselineFor(history, d)]));

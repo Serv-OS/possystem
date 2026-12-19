@@ -71,7 +71,7 @@ export const CATEGORIES = [
     id: 'sales', label: 'Sales reports', short: 'Sales', icon: 'trendUp', glyph: 'sales',
     description: 'Net and gross sales, products, performance by channel and time.',
     reports: [
-      { id:'daily_trading', label:'Daily trading (P&L)', desc:'Set a forecast per day (learns from last year), then sales vs theoretical vs actual costs → real operating profit' },
+      { id:'daily_trading', label:'Daily trading (P&L)', desc:'A forecast per day (yours, or the AI forecast when none is set), then sales vs theoretical vs actual costs → real operating profit' },
       { id:'summary',     label:'Business summary', desc:'Period stats with compare chips + net/gross ladder' },
       { id:'sales_mix',   label:'Sales mix',        desc:'Food, drinks and other: each sales group with its share, by day and by service period' },
       { id:'daily_trend', label:'Daily trend',      desc:'Revenue / covers / avg check / tips per day with vs-prev compare' },

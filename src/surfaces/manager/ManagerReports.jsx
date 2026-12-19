@@ -33,7 +33,7 @@ export default function ManagerReports({ ctx }) {
         <div style={L.s.pane}>
           <div style={{ marginTop: 12 }}>
             <Hero label={taxText('Net sales today (ex-VAT)', snap?.currency || m.currency)} value={cur(m.net)}
-              sub={m.forecastPct != null ? `${m.forecastPct}% of ${cur(m.forecast)} forecast` : `${m.orders} orders`} />
+              sub={m.forecastPct != null ? `${m.forecastPct}% of ${cur(m.forecast)} ${m.forecastSource === 'ai' ? 'AI forecast' : 'forecast'}` : `${m.orders} orders`} />
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 10, ...L.s.statGrid }}>
             <Stat label="Orders" value={m.orders} />

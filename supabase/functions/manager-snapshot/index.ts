@@ -207,12 +207,22 @@ Deno.serve(async (req) => {
       if (at == null || dayOf(at) !== bizDay) continue;
       labour += timesheetCost(t);
     }
-    const forecast = Number(fc?.amount) || 0;
+    // 5.12.322 (20270205a, one forecast): no forecast set for the day, so the AI one stands in (forecast_days_many:
+    // the same net sales figure as the Forecast page, the rota and the Owner app). If that read fails: none, as before.
+    let forecast = Number(fc?.amount) || 0, forecastSource: string | null = fc?.amount != null ? 'saved' : null;
+    if (full && fc?.amount == null) {
+      try {
+        const { data: many, error: aiErr } = await sb.rpc('forecast_days_many', { p_locs: [loc], p_from: bizDay, p_to: bizDay });
+        if (aiErr && aiErr.code !== 'PGRST202') console.warn('[manager snapshot] AI forecast left out:', aiErr.message);
+        const ai = Number(many?.[loc]?.days?.[0]?.ai);
+        if (Number.isFinite(ai) && ai > 0) { forecast = ai; forecastSource = 'ai'; }
+      } catch (e) { console.warn('[manager snapshot] AI forecast left out:', (e as Error)?.message); }
+    }
     const money = {
       currency,
       net: r2(net), vat: r2(vat), gross: r2(gross), orders, tips: r2(tips),
       avgCheck: orders ? r2(net / orders) : 0,
-      forecast: r2(forecast), forecastPct: forecast > 0 ? Math.round((net / forecast) * 100) : null,
+      forecast: r2(forecast), forecastPct: forecast > 0 ? Math.round((net / forecast) * 100) : null, forecastSource,
       labour: r2(labour), labourPct: net > 0 ? r2((labour / net) * 100) : null,
       labourTargetPct: vs?.labour_target_pct != null ? Number(vs.labour_target_pct) : null,
       // 8 Oct 2026: refunds made today (already off net and vat) and sales with no VAT recorded, named.
