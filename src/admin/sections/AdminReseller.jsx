@@ -48,6 +48,12 @@ async function callPaymentsAdmin(action, payload = {}) {
   return j;
 }
 
+// 19 Dec 2026, clause 5.1 of the signed FranPOS agreement: Adyen's cost per payment
+// (interchange, scheme fees and Adyen's own fee) comes off before what FranPOS owes.
+// Old invoices made before this carry no Adyen cost, so they show a dash.
+const adyenOf = (l) => (l && (l.adyen_cost_minor != null || l.adyen_cost_estimated_minor != null)
+  ? (Number(l.adyen_cost_minor) || 0) + (Number(l.adyen_cost_estimated_minor) || 0) : null);
+
 const S = {
   h1:    { fontSize: 22, fontWeight: 800, color: 'var(--t1)', margin: 0, marginBottom: 4, letterSpacing: '-.01em' },
   sub:   { fontSize: 15, color: 'var(--t3)', marginBottom: 20, maxWidth: 760, lineHeight: 1.5 },
@@ -112,11 +118,11 @@ export default function AdminReseller() {
   useEffect(() => { const t = setTimeout(() => loadStatement(month), 0); return () => clearTimeout(t); }, [month, loadStatement]);
   useEffect(() => { const t = setTimeout(() => loadInvoices(), 0); return () => clearTimeout(t); }, [loadInvoices]);
 
-  const createInvoice = async () => {
-    if (!confirm(`Create the ${month} invoice to FranPOS from this statement?`)) return;
+  const createInvoice = async (currency) => {
+    if (!confirm(`Create the ${month} ${currency} invoice to FranPOS from this statement?`)) return;
     setBusy(true); setError('');
     try {
-      await callPaymentsAdmin('reseller_invoice_create', { month });
+      await callPaymentsAdmin('reseller_invoice_create', { month, currency });
       await loadInvoices();
     } catch (e) { setError(String(e.message || e)); }
     setBusy(false);
@@ -211,17 +217,20 @@ export default function AdminReseller() {
         </div>
       </div>
       <table>
-        <tr><th>Venue</th><th>Payments</th><th>Volume</th><th>Venue fees</th><th>FranPOS share (${esc(invoiceRateLine(inv))})</th><th>Due to ServOS</th></tr>
+        <tr><th>Venue</th><th>Payments</th><th>Volume</th><th>Venue fees</th><th>Adyen cost</th><th>FranPOS share (${esc(invoiceRateLine(inv))})</th><th>Due to ServOS</th></tr>
         ${lines.map((l) => `<tr>
           <td>${esc(l.name)}</td><td>${esc(l.count)}</td><td>${esc(money(l.volume_minor, inv.currency))}</td>
-          <td>${esc(money(l.gross_commission_minor, inv.currency))}</td><td>${esc(money(l.buy_share_minor, inv.currency))}</td>
+          <td>${esc(money(l.gross_commission_minor, inv.currency))}</td><td>${adyenOf(l) == null ? '-' : esc(money(adyenOf(l), inv.currency))}</td><td>${esc(money(l.buy_share_minor, inv.currency))}</td>
           <td>${esc(money(l.net_due_minor, inv.currency))}</td></tr>`).join('')}
         <tr class="total"><td>Total due</td><td>${esc(inv.payment_count)}</td><td>${esc(money(inv.volume_minor, inv.currency))}</td>
-          <td>${esc(money(inv.gross_commission_minor, inv.currency))}</td><td>${esc(money(inv.buy_share_minor, inv.currency))}</td>
+          <td>${esc(money(inv.gross_commission_minor, inv.currency))}</td><td>${adyenOf(inv.breakdown) == null ? '-' : esc(money(adyenOf(inv.breakdown), inv.currency))}</td><td>${esc(money(inv.buy_share_minor, inv.currency))}</td>
           <td>${esc(money(inv.net_due_minor, inv.currency))}</td></tr>
       </table>
       <div class="foot">
-        Worked out per payment: the venue fee less the FranPOS rate of ${esc(invoiceRateLine(inv))} (${esc(inv.currency)}). This follows the reseller terms between ServOS App Inc and FranPOS.
+        ${adyenOf(inv.breakdown) != null
+          ? `Worked out per payment: the venue fee less Adyen's cost on that payment (interchange, scheme fees and Adyen's fee, from Adyen's report) less the FranPOS rate of ${esc(invoiceRateLine(inv))} (${esc(inv.currency)}). This follows clause 5.1 of the reseller agreement between ServOS App Inc and FranPOS.`
+          : `Worked out per payment: the venue fee less the FranPOS rate of ${esc(invoiceRateLine(inv))} (${esc(inv.currency)}). This follows the reseller terms between ServOS App Inc and FranPOS.`}
+        ${inv.breakdown?.uncosted_count > 0 ? `<br/>${esc(inv.breakdown.uncosted_count)} payment${Number(inv.breakdown.uncosted_count) === 1 ? ' was' : 's were'} not yet in Adyen's report, so ${esc(money(inv.breakdown.adyen_cost_estimated_minor, inv.currency))} of Adyen cost is worked out at the month's known cost per ${inv.currency === 'USD' ? 'dollar' : 'pound'}. FranPOS's report under clause 5.2 is the final figure.` : ''}
         ${inv.unrated_count > 0 ? `<br/>${esc(inv.unrated_count)} payment${Number(inv.unrated_count) === 1 ? '' : 's'} worth ${esc(money(inv.unrated_volume_minor, inv.currency))} had no payment type, so they are left out of this invoice.` : ''}
         ${inv.breakdown?.unsettled_count > 0 ? `<br/>${esc(inv.breakdown.unsettled_count)} payment${Number(inv.breakdown.unsettled_count) === 1 ? '' : 's'} worth ${esc(money(inv.breakdown.unsettled_volume_minor, inv.currency))} were approved but never taken, so no money moved. They are left out.` : ''}
         ${inv.breakdown?.replaces_note ? `<br/><strong>${esc(inv.breakdown.replaces_note)}.</strong>` : ''}
@@ -326,6 +335,15 @@ export default function AdminReseller() {
         const monthOpen = month >= monthNow();
         const live = invoices.find((i) => i.period === month && i.currency === s.currency && i.status !== 'void');
         const drifted = live && Number(live.net_due_minor) !== Number(s.totals.net_due_minor);
+        // 19 Dec 2026. Adyen cost moves after an invoice is made (an estimate
+        // becomes the reported cost, a later refund adds its fees), and an
+        // invoice made before Adyen cost was taken off never had it. Neither
+        // means the payments changed, so only a change in the payments or the
+        // venue fees asks for a new invoice.
+        const madeBeforeAdyenCost = live && adyenOf(live.breakdown) == null;
+        const paymentsChanged = live && (Number(live.payment_count) !== Number(s.totals.count)
+          || Number(live.gross_commission_minor) !== Number(s.totals.gross_commission_minor));
+        const costUnknown = !!s.totals.adyen_cost_unknown;
         // The currency's own rate this month (3p on GBP, 5c on USD) against the
         // rate the invoice stamped for that currency.
         const curRate = config?.rate_by_currency?.[s.currency];
@@ -352,18 +370,27 @@ export default function AdminReseller() {
             {live ? (
               <span style={{ fontSize: 15, color: 'var(--t2)' }}>Invoiced: <b>{live.invoice_number}</b> ({live.status})</span>
             ) : !billable ? null : (
-              <button onClick={createInvoice} disabled={busy || tableMissing || monthOpen}
-                title={monthOpen ? 'The month is still open. Invoice after it ends so nothing is missed.' : undefined}
-                style={{ ...S.btn, ...S.btnPrimary, opacity: monthOpen ? 0.5 : 1 }}>Create invoice</button>
+              <button onClick={() => createInvoice(s.currency)} disabled={busy || tableMissing || monthOpen || costUnknown}
+                title={monthOpen ? 'The month is still open. Invoice after it ends so nothing is missed.' : costUnknown ? 'Adyen has not reported any costs for this month yet.' : undefined}
+                style={{ ...S.btn, ...S.btnPrimary, opacity: monthOpen || costUnknown ? 0.5 : 1 }}>Create invoice</button>
             )}
           </div>
           {monthOpen && !live && (
             <div style={S.note}>This month is still open. The figures below grow until it ends; the invoice unlocks then.</div>
           )}
+          {costUnknown && (
+            <div style={S.note}>
+              Adyen has not reported the cost of any {s.currency} payment this month yet, so what FranPOS owes cannot be worked out. The invoice unlocks once Adyen's settlement report arrives.
+            </div>
+          )}
           {drifted && (
             <div style={S.note}>
               {rateChanged
                 ? <>This statement uses the current FranPOS rate. Invoice {live.invoice_number} kept the rate it was made with. The invoice is correct, so do not make it again just for this.</>
+                : madeBeforeAdyenCost && !paymentsChanged
+                ? <>Invoice {live.invoice_number} was made before Adyen's cost was taken off, so it says {money(live.net_due_minor, s.currency)} and this statement says {money(s.totals.net_due_minor, s.currency)}. FranPOS's own report is the final figure.</>
+                : !paymentsChanged
+                ? <>Adyen's report has filled in costs since {live.invoice_number} was made: invoice says {money(live.net_due_minor, s.currency)}, the statement now says {money(s.totals.net_due_minor, s.currency)}. The payments are the same, so there is no need to make it again. FranPOS's own report is the final figure.</>
                 : <>The month has CHANGED since {live.invoice_number} was created (late webhooks or a backfill): invoice says {money(live.net_due_minor, s.currency)}, the ledger now says {money(s.totals.net_due_minor, s.currency)}. Void it with a reason and regenerate before sending.</>}
             </div>
           )}
@@ -371,6 +398,12 @@ export default function AdminReseller() {
             <div style={S.note}>
               {s.totals.unrated_count} payment{s.totals.unrated_count === 1 ? '' : 's'} worth {money(s.totals.unrated_volume_minor, s.currency)} have
               no venue fee on record, so they are left out. Fill in the missing payment records (webhook backfill), then make the statement again.
+            </div>
+          )}
+          {s.totals.uncosted_count > 0 && (
+            <div style={S.note}>
+              {s.totals.uncosted_count} payment{s.totals.uncosted_count === 1 ? ' is' : 's are'} not in Adyen's report yet, so {money(s.totals.adyen_cost_estimated_minor, s.currency)} of
+              Adyen cost (marked *) is worked out at this month's known cost per {s.currency === 'USD' ? 'dollar' : 'pound'}. FranPOS's own report is the final figure.
             </div>
           )}
           {s.totals.unsettled_count > 0 && (
@@ -391,7 +424,7 @@ export default function AdminReseller() {
               <thead><tr>
                 <th style={{ ...S.th, textAlign: 'left' }}>Venue</th>
                 <th style={S.th}>Payments</th><th style={S.th}>Volume</th>
-                <th style={S.th}>Venue fees</th><th style={S.th}>FranPOS share</th>
+                <th style={S.th}>Venue fees</th><th style={S.th}>Adyen cost</th><th style={S.th}>FranPOS share</th>
                 <th style={S.th}>Due to ServOS</th><th style={S.th}>Refunds</th>
               </tr></thead>
               <tbody>
@@ -403,6 +436,7 @@ export default function AdminReseller() {
                     <td style={S.td}>{l.count}</td>
                     <td style={S.td}>{money(l.volume_minor, s.currency)}</td>
                     <td style={S.td}>{money(l.gross_commission_minor, s.currency)}</td>
+                    <td style={S.td} title={l.uncosted_count ? `${l.uncosted_count} payments not in Adyen's report yet, worked out at the month's cost per ${s.currency === 'USD' ? 'dollar' : 'pound'}` : undefined}>{adyenOf(l) == null ? '·' : money(adyenOf(l), s.currency)}{l.uncosted_count > 0 ? '*' : ''}</td>
                     <td style={S.td}>{money(l.buy_share_minor, s.currency)}</td>
                     <td style={{ ...S.td, fontWeight: 700, color: l.net_due_minor >= 0 ? 'var(--grn)' : 'var(--red)' }}>{money(l.net_due_minor, s.currency)}</td>
                     <td style={{ ...S.td, color: 'var(--t3)' }}>{l.refunds_minor ? money(l.refunds_minor, s.currency) : '·'}</td>
@@ -413,6 +447,7 @@ export default function AdminReseller() {
                   <td style={{ ...S.td, fontWeight: 800 }}>{s.totals.count}</td>
                   <td style={{ ...S.td, fontWeight: 800 }}>{money(s.totals.volume_minor, s.currency)}</td>
                   <td style={{ ...S.td, fontWeight: 800 }}>{money(s.totals.gross_commission_minor, s.currency)}</td>
+                  <td style={{ ...S.td, fontWeight: 800 }}>{adyenOf(s.totals) == null ? '·' : money(adyenOf(s.totals), s.currency)}</td>
                   <td style={{ ...S.td, fontWeight: 800 }}>{money(s.totals.buy_share_minor, s.currency)}</td>
                   <td style={{ ...S.td, fontWeight: 800, color: 'var(--grn)' }}>{money(s.totals.net_due_minor, s.currency)}</td>
                   <td style={S.td} />

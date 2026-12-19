@@ -42,6 +42,8 @@ import { secondStepRefusal } from '../_shared/second-step.ts';
 import { decideCrmPlan, sameSecret, MAX_VENUES, billingPatch, billingEntries } from '../_shared/crmPlanSyncRules.js';
 import { normalizeVenueCode } from '../_shared/boBillingRules.js';
 import { cardFigures, monthRange, buyRateFor, isServosBillingPayment, servosBillingSummary } from '../_shared/crmCardFiguresRules.js';
+// 19 Dec 2026: real cost per card type from Adyen's reports, for CRM quotes.
+import { cardCosts } from '../_shared/crmCardCostsRules.js';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -182,6 +184,7 @@ async function crmPlanSync(req: Request, secret: string): Promise<Response> {
   if (!sameSecret(secret, expected)) return json({ error: 'Unauthorized' }, 401);
   const body = await req.json().catch(() => ({}));
   if (body?.action === 'crm_card_figures') return await crmCardFigures(body);
+  if (body?.action === 'crm_card_costs') return await crmCardCosts();
   if (body?.action !== 'crm_plan_sync' || !Array.isArray(body?.venues)) return json({ error: 'action crm_plan_sync with venues[] required' }, 400);
   const entries = body.venues.slice(0, MAX_VENUES)
     .map((v: any) => ({ ...v, code: normalizeVenueCode(v?.venue_code) }))
@@ -309,6 +312,31 @@ async function crmCardFigures(body: any): Promise<Response> {
   const { data: st } = await platformAdmin.from('platform_settings').select('*').limit(1).maybeSingle();
   const buy = buyRateFor(String(body.month), st || {});
   return json({ ok: true, month: body.month, buy, read: rows.length, venues: cardFigures(rows, buy), servos_billing: servosBillingSummary(rows) });
+}
+
+// What one card payment really costs, per region and card type, from the last
+// 90 days of Adyen's settlement reports (_shared/crmCardCostsRules.js), for the
+// CRM's quotes. Only reported payments are read: a payment with no fee yet says
+// nothing about cost. Same fixed order paging as crmCardFigures.
+async function crmCardCosts(): Promise<Response> {
+  const to = new Date();
+  const from = new Date(to.getTime() - 90 * 24 * 3600 * 1000);
+  const rows: any[] = [];
+  for (let off = 0; ; off += 1000) {
+    const { data, error } = await platformAdmin.from('adyen_payments')
+      .select('currency, rate_category, channel, card, amount_minor, fee_breakdown, success, merchant_reference')
+      .eq('live', true).not('fee_minor', 'is', null)
+      .gte('created_at', from.toISOString()).lt('created_at', to.toISOString())
+      .order('created_at', { ascending: true }).order('psp_reference', { ascending: true })
+      .range(off, off + 999);
+    if (error) return json({ error: `payments read failed: ${error.message}` }, 500);
+    rows.push(...(data ?? []));
+    if (!data || data.length < 1000) break;
+    if (off > 600000) return json({ error: 'too many payments to read' }, 500);
+  }
+  const { data: st } = await platformAdmin.from('platform_settings').select('*').limit(1).maybeSingle();
+  const buy = buyRateFor(to.toISOString().slice(0, 7), st || {});
+  return json({ ok: true, from: from.toISOString(), to: to.toISOString(), read: rows.length, buy, regions: cardCosts(rows, buy) });
 }
 
 Deno.serve(async (req) => {
@@ -1243,8 +1271,8 @@ Deno.serve(async (req) => {
     // before 7 Sep 2026 are null.
     const BASE = 'psp_reference, location_id, live, amount_minor, amount_refunded_minor, success, last_event_code, currency, applied_mods:raw->applied_modifications';
     const LADDER = [
-      `${BASE}, commission_minor, authorised_at, capture_required, captured_at`,
-      `${BASE}, commission_minor`,
+      `${BASE}, commission_minor, fee_minor, authorised_at, capture_required, captured_at`,
+      `${BASE}, commission_minor, fee_minor`,
       BASE,
     ];
     let ladderIdx = 0;
@@ -1332,6 +1360,14 @@ Deno.serve(async (req) => {
       unrated_count: number; unrated_volume_minor: number;
       unsettled_count: number; unsettled_volume_minor: number; refunds_minor: number;
       unflagged_count: number; unflagged_volume_minor: number;
+      // Clause 5.1 of the signed agreement (8 Dec 2026): the residual is the
+      // venue fees LESS actual interchange (interchange, scheme fees and Adyen's
+      // per payment fee, from Adyen's report) less FranPOS's margin. A payment
+      // Adyen has not reported yet is estimated at the month's known cost per
+      // pound in that currency, and counted so the screen can say so.
+      adyen_cost_minor: number; adyen_cost_estimated_minor: number;
+      uncosted_count: number; uncosted_volume_minor: number;
+      costed_volume_minor: number;
     };
     const byCur = new Map<string, Map<string, VLine>>();
     for (const r of rows) {
@@ -1346,6 +1382,8 @@ Deno.serve(async (req) => {
           unrated_count: 0, unrated_volume_minor: 0,
           unsettled_count: 0, unsettled_volume_minor: 0, refunds_minor: 0,
           unflagged_count: 0, unflagged_volume_minor: 0,
+          adyen_cost_minor: 0, adyen_cost_estimated_minor: 0,
+          uncosted_count: 0, uncosted_volume_minor: 0, costed_volume_minor: 0,
         });
       }
       const line = perLoc.get(key)!;
@@ -1388,7 +1426,26 @@ Deno.serve(async (req) => {
       // FranPOS owes across the month.
       line.gross_commission_minor += gross;
       line.buy_share_minor += buy;
-      line.net_due_minor += gross - buy;
+      const adyenCost = r.fee_minor != null ? Number(r.fee_minor) || 0 : null;
+      if (adyenCost === null) { line.uncosted_count++; line.uncosted_volume_minor += amount; }
+      else { line.adyen_cost_minor += adyenCost; line.costed_volume_minor += amount; }
+      line.net_due_minor += gross - buy - (adyenCost ?? 0);
+    }
+
+    // Payments Adyen has not reported yet: the currency's known cost per pound.
+    // With nothing costed in that currency there is no rate to use, so the
+    // statement says the cost is unknown and no invoice can be made from it
+    // (an estimate of 0 would bill FranPOS the whole venue fee).
+    const costUnknown = new Set<string>();
+    for (const [cur, perLoc] of byCur.entries()) {
+      let known = 0, knownVol = 0, uncosted = 0;
+      for (const l of perLoc.values()) { known += l.adyen_cost_minor; knownVol += l.costed_volume_minor; uncosted += l.uncosted_count; }
+      if (knownVol <= 0 && uncosted > 0) costUnknown.add(cur);
+      const perUnit = knownVol > 0 ? known / knownVol : 0;
+      for (const l of perLoc.values()) {
+        l.adyen_cost_estimated_minor = Math.round(perUnit * l.uncosted_volume_minor);
+        l.net_due_minor -= l.adyen_cost_estimated_minor;
+      }
     }
 
     const statements = [...byCur.entries()].map(([currency, perLoc]) => {
@@ -1406,6 +1463,9 @@ Deno.serve(async (req) => {
           unsettled_count: sum((l) => l.unsettled_count), unsettled_volume_minor: sum((l) => l.unsettled_volume_minor),
           refunds_minor: sum((l) => l.refunds_minor),
           unflagged_count: sum((l) => l.unflagged_count), unflagged_volume_minor: sum((l) => l.unflagged_volume_minor),
+          adyen_cost_minor: sum((l) => l.adyen_cost_minor), adyen_cost_estimated_minor: sum((l) => l.adyen_cost_estimated_minor),
+          uncosted_count: sum((l) => l.uncosted_count), uncosted_volume_minor: sum((l) => l.uncosted_volume_minor),
+          adyen_cost_unknown: costUnknown.has(currency),
         },
       };
     }).filter((s) => s.totals.count > 0 || s.totals.refunds_minor > 0 || s.totals.unflagged_count > 0);
@@ -1431,8 +1491,19 @@ Deno.serve(async (req) => {
 
     // ── create: persist one invoice per currency ──
     if (!billable.length) return json({ error: 'Nothing to invoice for that month.' }, 400);
+    // The screen asks for one currency (its card's Create invoice). A currency
+    // with no Adyen cost reported yet is never invoiced, and never holds up
+    // the other currency.
+    const wantCur = body.currency ? String(body.currency).toUpperCase() : null;
+    const targets = wantCur ? billable.filter((s) => s.currency === wantCur) : billable;
+    if (!targets.length) return json({ error: `Nothing to invoice in ${wantCur} for that month.` }, 400);
+    const skipped = targets.filter((s) => s.totals.adyen_cost_unknown).map((s) => s.currency);
+    const ready = targets.filter((s) => !s.totals.adyen_cost_unknown);
+    if (!ready.length) {
+      return json({ error: `Adyen has not reported the cost of any ${skipped.join(' or ')} payment for ${month} yet, so what FranPOS owes cannot be worked out. Wait for Adyen's settlement report, then try again.` }, 409);
+    }
     const created: any[] = [];
-    for (const s of billable) {
+    for (const s of ready) {
       // Revision-aware numbering: after a void-and-regenerate, FranPOS's
       // accounts payable must never receive a SECOND document with the SAME
       // number and different totals. That reads as fraud and freezes payment.
@@ -1472,6 +1543,9 @@ Deno.serve(async (req) => {
           refunds_minor: s.totals.refunds_minor,
           unsettled_count: s.totals.unsettled_count,
           unsettled_volume_minor: s.totals.unsettled_volume_minor,
+          adyen_cost_minor: s.totals.adyen_cost_minor,
+          adyen_cost_estimated_minor: s.totals.adyen_cost_estimated_minor,
+          uncosted_count: s.totals.uncosted_count,
           replaces_note: revision > 1 ? `Replaces a voided earlier invoice for ${month} ${s.currency}` : null,
         },
         created_by: caller.id ?? null,
@@ -1491,7 +1565,7 @@ Deno.serve(async (req) => {
       }
       created.push(inv);
     }
-    return json({ success: true, month, config, invoices: created });
+    return json({ success: true, month, config, invoices: created, skipped_cost_unknown: skipped });
   }
 
   if (action === 'reseller_invoices') {
