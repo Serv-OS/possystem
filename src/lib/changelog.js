@@ -1,5 +1,15 @@
 export const CHANGELOG = [
   {
+    v: '5.12.324',
+    date: '19 Dec 2026',
+    items: [
+      'Menu, Items: more products fit on the screen. A product with sizes shows a button with the number of sizes; press it to see them and to add one.',
+      'The Also sell standalone switch is on the sub item\u2019s own line, not a row of its own.',
+      'The names used by more than one item are now a small amber button beside Import menu. Press it to see the list.',
+      'Sharing quick apply is a button beside + Item, and the item count sits beside it. The shared products notes share one line.',
+    ],
+  },
+  {
     v: '5.12.323',
     date: '19 Dec 2026',
     items: [
