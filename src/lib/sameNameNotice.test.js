@@ -53,7 +53,8 @@ test('the words are plain, say nothing changes on its own, and are empty when no
 
 test('Menu manager shows the notice above its tabs, and Open takes you to the item on the Items tab', () => {
   assert.match(MM, /const sameNames = useMemo\(\(\) => duplicateNameGroups\(menuItems\), \[menuItems\]\);/);
-  assert.match(MM, /\{sameNames\.length > 0 && <SameNameNotice groups=\{sameNames\} onOpen=\{openFromNotice\} \/>\}/);
+  assert.match(MM, /\{sameNames\.length > 0 && <SameNameButton groups=\{sameNames\} open=\{namesOpen\} onToggle=\{\(\) => setNamesOpen\(\(v\) => !v\)\} \/>\}/, 'a small button in the tab row');
+  assert.match(MM, /\{sameNames\.length > 0 && namesOpen && <SameNameNotice groups=\{sameNames\} onOpen=\{openFromNotice\} onClose=\{\(\) => setNamesOpen\(false\)\} \/>\}/, 'the list opens under the tabs');
   assert.match(MM, /const openFromNotice = useCallback\(\(id\) => \{ setTab\('items'\); setOpenItem\(\(o\) => \(\{ id, n: \(o\?\.n \|\| 0\) \+ 1 \}\)\); \}, \[\]\);/);
   assert.match(MM, /\{tab==='items' {8}&& <ItemsLibrary key=\{openItem\?\.n \|\| 0\} openItem=\{openItem\} \/>\}/, 'each Open mounts the tab afresh: no filter hides the item');
   assert.match(MM, /onClick=\{\(\)=>\{ setTab\(id\); setOpenItem\(\(o\) => \(o\?\.id \? \{ id: null, n: o\.n \} : o\)\); \}\}/, 'a tab picked by hand never reopens that item');
@@ -72,15 +73,15 @@ test('the notice only reads: no save, archive or toast from it', () => {
 });
 
 // 19 Dec 2026: Peter: the notices took half the screen and the menu could not be worked on.
-test('the notices start one line high and open on a press', async () => {
+test('the notices take as little room as they can, and the list shows more products', async () => {
   const { duplicateNameShortWords } = await import('./menuRules.js');
   assert.equal(duplicateNameShortWords([]), '');
   assert.equal(duplicateNameShortWords(duplicateNameGroups(menu)), '2 names are used by more than one item here. Rename one of each.');
-  const notice = MM.slice(MM.indexOf('function SameNameNotice('), MM.indexOf('export default function MenuManager('));
-  assert.match(notice, /const \[open, setOpen\] = useState\(false\);/, 'closed by default');
-  assert.match(notice, /\{open \? duplicateNameWords\(groups\) : duplicateNameShortWords\(groups\)\}/);
-  assert.match(notice, /\{open && shown\.map/, 'the Open buttons only show once opened');
-  assert.match(notice, /\{open \? 'Hide' : 'Show them'\}/);
-  assert.match(MM, /\{heldShared\.length > 0 && <OneLineNote text=\{heldByNameWords\(heldShared\)\} \/>\}/, 'the held back note is one line');
+  assert.match(MM, /const \[namesOpen, setNamesOpen\] = useState\(false\);/, 'the list starts closed');
+  assert.match(MM, /<button type="button" onClick=\{onClose\} style=\{\{ \.\.\.btn, flexShrink:0 \}\}>Hide<\/button>/);
+  assert.doesNotMatch(MM, /Stats \+ legend/, 'the count is in the toolbar, not a row of its own');
+  assert.match(MM, /\{!showArchived && \(bulkScopeOpen \|\| bulkScopeRun\) && \(\(\) => \{/, 'Sharing quick apply opens from the toolbar');
+  assert.match(MM, /\{item\.type==='subitem' && item\.soldAlone && \(/, 'the standalone row only once it is sold alone');
+  assert.match(MM, /\{varsOpen && \(/, 'sizes fold under their product');
   assert.match(MM, /textOverflow:'ellipsis' \}\}>\{missingShared\.slice\(0,4\)/, 'the not here yet names are one line');
 });
