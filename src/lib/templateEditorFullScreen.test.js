@@ -11,7 +11,7 @@ import { insertAt, readTemplateFile } from '../staff/templateFile.js';
 const helpers = readFileSync(new URL('../staff/templateFile.js', import.meta.url), 'utf8');
 
 test('the editor fills the screen and the body and preview take the height', () => {
-  assert.match(ed, /width: '100vw', height: '100dvh'/);
+  assert.match(ed, /width: 'calc\(var\(--bo-vw, 1vw\) \* 100\)', height: 'calc\(var\(--bo-vh, 1dvh\) \* 100\)'/, 'the whole window at any Back Office scale');
   assert.doesNotMatch(ed, /maxWidth: 760/, 'the old 760 wide box is gone');
   assert.doesNotMatch(ed, /height: 300/, 'no fixed 300 high body or preview');
   assert.match(ed, /const pane = \{ flex: 1, minHeight: 0/);

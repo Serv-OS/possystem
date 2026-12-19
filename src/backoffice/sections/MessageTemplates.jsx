@@ -313,7 +313,7 @@ export default function MessageTemplates() {
   }
 
   return (
-    <div style={{ display: 'flex', gap: 0, minHeight: 'calc(100vh - 120px)' }}>
+    <div style={{ display: 'flex', gap: 0, minHeight: 'calc(var(--bo-vh, 1vh) * 100 - 120px)' }}>
       {/* ── Left: Message type list ─────────────────────────────── */}
       <div style={{
         width: 280, minWidth: 280, borderRight: '1px solid var(--bdr)',
