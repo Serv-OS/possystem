@@ -93,6 +93,7 @@ import { makeMixResolver, categoriesOfSite, newMix, addCheckToMix, mixView, mixR
 import { officeReachesVenue } from './stockOfficeReach.js';
 import { withoutDemoRows, isDemoCheck } from './demoHistory.js';
 import { headOfficeOn, headOfficeCost } from './headOffice.js';
+import { fillForecast } from './oneForecast.js';
 
 /** Requests in flight at once, for the whole snapshot. */
 export const MAX_READS = 8;
@@ -500,6 +501,21 @@ export async function buildOwnerSnapshot({ ops, opsIds, meta, now = new Date(), 
   // Forecast per venue per day
   const fc = {};
   for (const f of fcRows) { (fc[f.location_id] ??= {})[String(f.forecast_date).slice(0, 10)] = Number(f.amount) || 0; }
+  // 5.12.322 (20270205a, one forecast): a day with no forecast set uses the AI one (forecast_days_many: the
+  // same net sales figure the Forecast page, the rota and the stock plan use). Before that SQL runs, or if
+  // the read fails, the saved figures only, as before. fcAi marks the days that are the AI's.
+  const fcAi = {};
+  try {
+    const aiFrom = (Date.parse(fcTo) - Date.parse(fcFrom)) / 86400000 > 400 ? addDays(fcTo, -400) : fcFrom;
+    const { data: many, error: manyErr } = await gate(() => ops.rpc('forecast_days_many', { p_locs: opsIds, p_from: aiFrom, p_to: fcTo }));
+    // before 20270205a runs the function is missing: the saved figures only, and nothing to warn about
+    if (manyErr && !(manyErr.code === 'PGRST202' || /could not find the function/i.test(manyErr.message || ''))) throw manyErr;
+    for (const id of manyErr ? [] : opsIds) {
+      if (!many?.[id]) continue;
+      const filled = fillForecast(fc[id] || {}, many[id]);
+      fc[id] = filled.amounts; fcAi[id] = filled.ai;
+    }
+  } catch (e) { console.warn('[owner snapshot] AI forecast left out:', e?.message); }
 
   // Actual labour (approved or paid timesheets) on the business day of the shift
   const labourToday = {}, labourPeriod = {};
@@ -548,14 +564,16 @@ export async function buildOwnerSnapshot({ ops, opsIds, meta, now = new Date(), 
     const wkNow = period === 'week' ? null : sumDays(id, d.week.from, d.week.to), wkThen = period === 'week' ? null : cmpSales(id, d.week, d.weekCut);
     const week = period === 'week' ? compare
       : compareOf({ net: wkNow.net, cmpNet: wkThen.net, gross: wkNow.gross, cmpGross: wkThen.gross, firstSaleDay: first, cmpFrom: d.week.cmpFrom });
-    let periodForecast = 0;
-    for (const [k, v] of Object.entries(fc[id] || {})) if (inDays(k, range.from, range.to)) periodForecast += v;
+    let periodForecast = 0, periodAi = false;
+    for (const [k, v] of Object.entries(fc[id] || {})) if (inDays(k, range.from, range.to)) { periodForecast += v; if (fcAi[id]?.[k]) periodAi = true; }
     return {
       ops_location_id: id, name: meta[id].name, currency: meta[id].currency, tz: meta[id].tz,
       today: {
         net_sales: r2(t.net), vat: r2(t.vat), gross_sales: r2(t.gross), orders: t.orders, tips: r2(t.tips),
         avg_check: t.orders ? r2(t.net / t.orders) : 0,
         forecast: r2(forecast), forecast_pct: forecast > 0 ? Math.round(t.net / forecast * 100) : null,
+        // 5.12.322: present ('ai') only when no forecast is set for today and the AI one stands in
+        ...(fcAi[id]?.[d.today] ? { forecast_source: 'ai' } : {}),
         labour: r2(labour), labour_pct: t.net > 0 ? r2(labour / t.net * 100) : null,
         last_week_sales: r2(lwT.net),
         // The same weekday last week up to the same time as now (last_week_sales is the whole day).
@@ -577,9 +595,13 @@ export async function buildOwnerSnapshot({ ops, opsIds, meta, now = new Date(), 
       live: { orders: liveOrders[id] || 0, tables: openTables[id] || 0 },
       top_items: topItems(todayItems[id]),
       range: rangeOut(range, d.cut),
-      period_totals: periodTotals({
-        sales: periodSales, cmpNet: compare.cmp_net_sales, cmpGross: compare.cmp_gross_sales, forecast: periodForecast, labour: labourPeriod[id] ?? 0, reason: compare.reason,
-      }),
+      period_totals: {
+        ...periodTotals({
+          sales: periodSales, cmpNet: compare.cmp_net_sales, cmpGross: compare.cmp_gross_sales, forecast: periodForecast, labour: labourPeriod[id] ?? 0, reason: compare.reason,
+        }),
+        // 5.12.322: present (true) only when a day of the period has no forecast set and the AI one stands in
+        ...(periodAi ? { forecast_ai: true } : {}),
+      },
       period_top_items: topItems(periodItems[id]),
       // 8 Oct 2026, Sales mix (D4a): item sales by sales group for the period, with the
       // comparison span's share and the change in points where that span was read (MIX_CMP_PERIODS).
@@ -678,6 +700,7 @@ function rollupOf(locations) {
     ...(acc.gift_cards_sold || l.today.gift_cards_sold ? { gift_cards_sold: r2((acc.gift_cards_sold || 0) + (l.today.gift_cards_sold || 0)) } : {}),
   }), emptyRollup());
   rollup.forecast_pct = rollup.forecast > 0 ? Math.round(rollup.net_sales / rollup.forecast * 100) : null;
+  if (locations.some((l) => l.today.forecast_source === 'ai')) rollup.forecast_ai = true;   // 5.12.322
   rollup.labour_pct = rollup.net_sales > 0 ? r2(rollup.labour / rollup.net_sales * 100) : null;
   // 5 Oct 2026: this was all venues this week against all venues last week, the one line the
   // 2 Oct like for like fix missed. A venue that was not trading then is left out on both sides.

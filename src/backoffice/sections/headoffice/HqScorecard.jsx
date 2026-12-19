@@ -70,6 +70,7 @@ export function buildRows({ sites, venues, dailyRows, ratings, period, currency 
     if (!loggedToday) {
       const fp = forecastParts(snapVenue?.today?.forecast, sd?.hours, sd?.shifts);
       if (fp.length) { row.parts = fp; row.partsFrom = 'forecast'; row.partsOn = sd?.today || null; }
+      if (fp.length && snapVenue?.today?.forecast_source === 'ai') row.partsAi = true;   // 5.12.322
     }
     const r = ratings?.[s.id];
     if (r && r.count) { row.rating = r.avg; row.reviews = r.count; row.from = { ...row.from, rating: 'reviews' }; }
@@ -364,7 +365,9 @@ export function partsWords(r) {
   if (!r?.parts?.length) return '';
   if (r.partsFrom === 'forecast') {
     const whole = r.parts.length === 1 && r.parts[0].key === WHOLE_DAY_KEY;
-    return whole ? 'Forecast, whole day: no hours saved against it, or no service periods' : 'Forecast, by the hours saved against it';
+    // 5.12.322: the AI forecast stands in when none is set for today
+    const w = r.partsAi ? 'AI forecast (none set)' : 'Forecast';
+    return whole ? `${w}, whole day: no hours saved against it, or no service periods` : `${w}, by the hours saved against it`;
   }
   if (r.partsFrom === 'csv') return `Pasted for ${r.partsOn || 'a day'}`;
   return `Logged for ${r.partsOn || 'a day'}`;

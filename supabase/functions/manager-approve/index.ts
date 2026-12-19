@@ -1231,11 +1231,19 @@ async function phoneForecastRead(loc: string, day: string): Promise<any> {
   let { data, error } = await sb.from('wf_sales_forecast').select('forecast_date, amount, reason, reason_note, edited_by_name')
     .eq('location_id', loc).gte('forecast_date', day).lte('forecast_date', to).order('forecast_date');
   if (error && isMissingTable(error)) ({ data } = await sb.from('wf_sales_forecast').select('forecast_date, amount').eq('location_id', loc).gte('forecast_date', day).lte('forecast_date', to).order('forecast_date'));
+  // 5.12.322 (20270205a, one forecast): the AI figure of each day beside it, the one used when none is set
+  // (the same figure as the Forecast page and the rota). If that read fails, the days come back without it.
+  let ai: Record<string, number> = {};
+  try {
+    const { data: many, error: aiErr } = await sb.rpc('forecast_days_many', { p_locs: [loc], p_from: day, p_to: to });
+    if (aiErr && aiErr.code !== 'PGRST202') console.warn('[manager-approve] AI forecast left out:', aiErr.message);
+    for (const d of many?.[loc]?.days ?? []) if (d?.ai != null && Number.isFinite(Number(d.ai))) ai[String(d.day)] = Number(d.ai);
+  } catch { ai = {}; }
   const days = [];
   for (let i = 0; i < 7; i++) {
     const d = new Date(Date.parse(`${day}T00:00:00Z`) + i * 86400000).toISOString().slice(0, 10);
     const row = (data ?? []).find((r: any) => r.forecast_date === d) || null;
-    days.push({ day: d, amount: row ? Number(row.amount) : null, reason: row?.reason || null, reason_note: row?.reason_note || null, edited_by_name: row?.edited_by_name || null });
+    days.push({ day: d, amount: row ? Number(row.amount) : null, ai: ai[d] ?? null, reason: row?.reason || null, reason_note: row?.reason_note || null, edited_by_name: row?.edited_by_name || null });
   }
   return { days };
 }

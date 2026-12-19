@@ -419,6 +419,8 @@ export function summariseNow(snap, nowMs = Date.now()) {
     money_today: mo ? {
       net_sales: m(mo.net), gross_sales: m(mo.gross), orders: mo.orders, average_check: m(mo.avgCheck), tips: m(mo.tips),
       refunds: m(mo.refunds), forecast: mo.forecast ? m(mo.forecast) : null, pct_of_forecast: mo.forecastPct ?? null,
+      // 5.12.322: 'ai' when no forecast is set and the AI one stands in (say "the AI forecast"), else 'saved'
+      forecast_source: mo.forecastSource ?? null,
       labour: m(mo.labour), labour_pct: mo.labourPct ?? null,
     } : null,
     open_tables: {
