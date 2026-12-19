@@ -542,11 +542,22 @@ const MsmOpenCtx = createContext(null);
 // Miso Mayo" sub items). This notice lists each name with a button to open every item that has
 // it, on the Items tab, so the venue renames one. It only reads: it never changes anything.
 const SAME_NAME_SHOWN = 5;
-function SameNameNotice({ groups, onOpen }) {
-  // 19 Dec 2026: closed by default, one line high. Peter: "the entire screen doesnt scroll so
-  // these errors take up a lot of the screen and we cannot work on the menu". Show them opens
-  // the list (it scrolls inside itself, never more than a third of the screen); Hide closes it.
-  const [open, setOpen] = useState(false);
+// 19 Dec 2026 (second pass): Peter, "its still too cluttered theres only three items of the menu
+// on the screen". The notice is now a small amber button in the tab row (SameNameButton); the
+// list opens below the tabs only when it is pressed, and Hide closes it.
+function SameNameButton({ groups, open, onToggle }) {
+  return (
+    <button type="button" data-testid="same-name-toggle" aria-expanded={open} onClick={onToggle}
+      title={duplicateNameWords(groups)}
+      style={{ margin:'0 4px', padding:'0 14px', height:44, cursor:'pointer', fontFamily:'inherit', fontSize:15, fontWeight:700, borderRadius:8, display:'inline-flex', alignItems:'center', gap:6, flexShrink:0,
+        border:'1px solid color-mix(in srgb, var(--amber, #F5A623) 45%, transparent)', background:'color-mix(in srgb, var(--amber, #F5A623) 12%, var(--bg1))', color:'var(--t1)' }}>
+      <Icon name="warn" size={16} style={{ color:'var(--amber, #F5A623)' }} />
+      {duplicateNameShortWords(groups)}
+    </button>
+  );
+}
+
+function SameNameNotice({ groups, onOpen, onClose }) {
   const [all, setAll] = useState(false);
   const managed = msmManagedState().ids;
   const anyManaged = groups.some((g) => g.items.some((x) => managed.has(x.id)));
@@ -557,14 +568,12 @@ function SameNameNotice({ groups, onOpen }) {
       <div style={{ display:'flex', alignItems:'center', gap:8, position:'sticky', top:-4, zIndex:1, padding:'4px 0', background:'color-mix(in srgb, var(--amber, #F5A623) 12%, var(--bg1))' }}>
         <Icon name="warn" size={18} style={{ flexShrink:0, color:'var(--amber, #F5A623)' }} />
         <div style={{ flex:1, minWidth:0 }}>
-          {open ? duplicateNameWords(groups) : duplicateNameShortWords(groups)}
-          {open && anyManaged && ' An item your Multi site menu manages is renamed there.'}
+          {duplicateNameWords(groups)}
+          {anyManaged && ' An item your Multi site menu manages is renamed there.'}
         </div>
-        <button type="button" data-testid="same-name-toggle" aria-expanded={open} onClick={() => setOpen((v) => !v)} style={{ ...btn, flexShrink:0 }}>
-          {open ? 'Hide' : 'Show them'}
-        </button>
+        <button type="button" onClick={onClose} style={{ ...btn, flexShrink:0 }}>Hide</button>
       </div>
-      {open && shown.map((g) => (
+      {shown.map((g) => (
         <div key={g.name.toLowerCase()} style={{ display:'flex', alignItems:'center', gap:8, flexWrap:'wrap', marginTop:8, paddingLeft:26 }}>
           <span style={{ fontWeight:700 }}>“{g.name}”</span>
           {g.items.map((x, i) => {
@@ -574,7 +583,7 @@ function SameNameNotice({ groups, onOpen }) {
           })}
         </div>
       ))}
-      {open && groups.length > SAME_NAME_SHOWN && (
+      {groups.length > SAME_NAME_SHOWN && (
         <button type="button" onClick={() => setAll((v) => !v)} style={{ ...btn, marginTop:8, marginBottom:4, marginLeft:26, background:'none', border:'none', color:'var(--acc)', textDecoration:'underline', padding:0 }}>
           {all ? 'Show fewer' : `Show all ${groups.length} names`}
         </button>
@@ -606,6 +615,7 @@ export default function MenuManager({ setSection = null, canOpen = null } = {}) 
   // (n counts the Opens, so the same item can be opened again).
   const sameNames = useMemo(() => duplicateNameGroups(menuItems), [menuItems]);
   const [openItem, setOpenItem] = useState(null);
+  const [namesOpen, setNamesOpen] = useState(false);
   const openFromNotice = useCallback((id) => { setTab('items'); setOpenItem((o) => ({ id, n: (o?.n || 0) + 1 })); }, []);
   const defaultMenuId = menus?.[0]?.id;
   // 17 Oct 2026 (Multi site menu, design 1.8): how many of this venue's products head office
@@ -620,7 +630,6 @@ export default function MenuManager({ setSection = null, canOpen = null } = {}) 
           {openMsm && <> <button type="button" onClick={openMsm} style={{ background:'none', border:'none', padding:0, color:'var(--acc)', cursor:'pointer', fontFamily:'inherit', fontSize:17, fontWeight:700, textDecoration:'underline' }}>Open the Multi site menu</button></>}
         </div>
       )}
-      {sameNames.length > 0 && <SameNameNotice groups={sameNames} onOpen={openFromNotice} />}
       <nav style={{ display:'flex', borderBottom:'1px solid var(--bdr)', background:'var(--bg1)', flexShrink:0, alignItems:'center' }}>
         {[['menu','utensils','Menus'],['quick','bolt','Quick Screen'],['items','clipboard','Items'],['modifiers',null,'⊕ Modifier groups'],['instructions','note','Instruction groups']].map(([id,icon,label])=>(
           <button key={id} onClick={()=>{ setTab(id); setOpenItem((o) => (o?.id ? { id: null, n: o.n } : o)); }} style={{ padding:'0 22px', height:56, cursor:'pointer', fontFamily:'inherit', border:'none', borderBottom:`3px solid ${tab===id?'var(--acc)':'transparent'}`, background:'transparent', color:tab===id?'var(--t1)':'var(--t3)', fontSize:17, fontWeight:tab===id?800:600, display:'inline-flex', alignItems:'center', gap:8 }}>{icon && <Icon name={icon} size={18} />}
@@ -628,6 +637,7 @@ export default function MenuManager({ setSection = null, canOpen = null } = {}) 
           </button>
         ))}
         <div style={{ flex:1 }} />
+        {sameNames.length > 0 && <SameNameButton groups={sameNames} open={namesOpen} onToggle={() => setNamesOpen((v) => !v)} />}
         <button
           onClick={()=>setImportOpen(true)}
           title="Drop a menu file, AI builds it"
@@ -635,6 +645,7 @@ export default function MenuManager({ setSection = null, canOpen = null } = {}) 
           ↗ Import menu
         </button>
       </nav>
+      {sameNames.length > 0 && namesOpen && <SameNameNotice groups={sameNames} onOpen={openFromNotice} onClose={() => setNamesOpen(false)} />}
       <MsmOpenCtx.Provider value={openMsm}>
       <div style={{ flex:1, overflow:'hidden' }}>
         {tab==='menu'         && <MenuTab />}
@@ -1985,12 +1996,15 @@ function ItemsLibrary({ openItem = null } = {}) {
   const [bulkProfileId, setBulkProfileId] = useState(''); // v5.7.34 — bulk tax profile apply
   const [bulkScope, setBulkScope] = useState('');           // v5.9.54 — bulk sharing (local/shared/global)
   const [bulkScopeRun, setBulkScopeRun] = useState(null);   // { done, total } while it runs
+  const [bulkScopeOpen, setBulkScopeOpen] = useState(false);  // 19 Dec 2026: the strip opens from the toolbar
+  const [openVars, setOpenVars] = useState(() => new Set());  // 19 Dec 2026: products whose sizes are shown
   const [bulkResend, setBulkResend] = useState(false);       // v5.9.57 — re-send products already at that level
   // v5.9.58: shared products from the organisation's OTHER venues that have no copy here yet.
   const [missingShared, setMissingShared] = useState(null);   // null = not asked yet
   // 15 Dec 2026 (rule 12): shared products this venue has its own item of the same name for. A
   // share never copies them here, so they are not offered for Pull; one plain line says why.
   const [heldShared, setHeldShared] = useState([]);
+  const [heldOpen, setHeldOpen] = useState(false);
   const [pullRun, setPullRun] = useState(null);
   useEffect(() => {
     let alive = true;
@@ -2157,20 +2171,14 @@ function ItemsLibrary({ openItem = null } = {}) {
           <button onClick={()=>{setShowArchived(v=>!v);setSelItemId(null);}} style={{ padding:'7px 12px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', background:showArchived?'var(--red-d)':'var(--bg3)', border:`1px solid ${showArchived?'var(--red-b)':'var(--bdr)'}`, color:showArchived?'var(--red)':'var(--t3)', fontSize:15, fontWeight:showArchived?700:400, flexShrink:0 }}>
             {showArchived ? '← Back to active' : `Archived${archivedCount>0?` (${archivedCount})`:''}${archivedLoading ? '…' : ''}`}
           </button>
+          {!showArchived && (
+            <button type="button" aria-expanded={bulkScopeOpen} onClick={()=>setBulkScopeOpen(v=>!v)} title="Set Local, Shared or Global on every product in view"
+              style={{ padding:'7px 12px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', background:bulkScopeOpen?'var(--acc-d)':'var(--bg3)', border:`1px solid ${bulkScopeOpen?'var(--acc-b)':'var(--bdr)'}`, color:bulkScopeOpen?'var(--acc)':'var(--t3)', fontSize:15, fontWeight:600, flexShrink:0 }}>
+              Sharing quick apply
+            </button>
+          )}
           {!showArchived && <button onClick={addNewItem} style={{ padding:'7px 14px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', background:'var(--acc)', border:'none', color:'#0b0c10', fontSize:15, fontWeight:700, flexShrink:0 }}>+ Item</button>}
-        </div>
-
-        {/* Stats + legend (handoff B5) */}
-        <div style={{ padding:'6px 12px', borderBottom:'1px solid var(--bdr)', fontSize:15, color:'var(--t3)', flexShrink:0, display:'flex', alignItems:'center', gap:12, flexWrap:'wrap' }}>
-          <span>{parents.length} items · {totalVariants} total variants</span>
-          <span style={{ marginLeft:'auto', display:'flex', alignItems:'center', gap:14, fontSize:15, color:'var(--t4)' }}>
-            <span style={{ display:'inline-flex', alignItems:'center', gap:5 }}>
-              <span style={{ width:8, height:8, borderRadius:2, background:'var(--acc)' }}/>POS button {activeWord('colour')}
-            </span>
-            <span style={{ display:'inline-flex', alignItems:'center', gap:5 }}>
-              <span style={{ background:'var(--red-d)', border:'1px solid var(--red-b)', color:'var(--red)', borderRadius:4, fontSize:15, fontWeight:800, padding:'1px 4px' }}>86</span>Out of stock
-            </span>
-          </span>
+          <span data-testid="items-count" style={{ fontSize:15, color:'var(--t4)', flexShrink:0, whiteSpace:'nowrap' }}>{parents.length} items · {totalVariants} sizes</span>
         </div>
 
         {/* v5.5.961: bulk tax fix-up. Peter priced the whole menu BEFORE creating tax
@@ -2371,9 +2379,17 @@ function ItemsLibrary({ openItem = null } = {}) {
               </button>
             )}
             <span style={{ fontSize:15, color:'var(--t4)', flex:1, minWidth:0, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{missingShared.slice(0,4).map(m=>m.menu_name||m.name).join(', ')}{missingShared.length>4?'…':''}</span>
+            {heldShared.length > 0 && (
+              <button type="button" aria-expanded={heldOpen} onClick={()=>setHeldOpen(v=>!v)} style={{ flexShrink:0, minHeight:40, padding:'0 12px', borderRadius:8, cursor:'pointer', fontFamily:'inherit', fontSize:15, fontWeight:700, background:'var(--bg1)', border:'1px solid var(--bdr)', color:'var(--t2)', whiteSpace:'nowrap' }}>
+                {heldOpen ? 'Hide' : `${heldShared.length} not copied (same name)`}
+              </button>
+            )}
           </div>
         )}
-        {heldShared.length > 0 && <OneLineNote text={heldByNameWords(heldShared)} />}
+        {heldShared.length > 0 && Array.isArray(missingShared) && missingShared.length > 0 && heldOpen && (
+          <div style={{ padding:'6px 12px', borderBottom:'1px solid var(--bdr)', fontSize:15, color:'var(--t3)', flexShrink:0 }}>{heldByNameWords(heldShared)}</div>
+        )}
+        {heldShared.length > 0 && !(Array.isArray(missingShared) && missingShared.length > 0) && <OneLineNote text={heldByNameWords(heldShared)} />}
 
         {/* v5.9.54: bulk SHARING. Peter, 23 Sep 2026: "we need a way to bulk set the
             sharing status's of products". Targets are the top-level products in the
@@ -2381,7 +2397,7 @@ function ItemsLibrary({ openItem = null } = {}) {
             It runs ONE product at a time (lib/bulkScope) because promoting copies a
             product to every peer venue and auto-promotes its category first; two at
             once would race on the same category. */}
-        {(() => {
+        {!showArchived && (bulkScopeOpen || bulkScopeRun) && (() => {
           const targets = bulkScope ? bulkScopeTargets(parents, bulkScope, { includeSame: bulkResend }) : [];
           // v5.9.60: say the whole picture. Peter, 24 Sep: Hot drinks had 6 products, the
           // strip said "3" for Global and "5" for Shared, because it only counted what
@@ -2407,7 +2423,7 @@ function ItemsLibrary({ openItem = null } = {}) {
           };
           return (
             <div style={{ padding:'8px 12px', borderBottom:'1px solid var(--bdr)', background:'color-mix(in srgb, var(--acc) 6%, transparent)', display:'flex', alignItems:'center', gap:10, flexWrap:'wrap', flexShrink:0 }}>
-              <span style={{ fontSize:15, fontWeight:700, color:'var(--t2)' }}>Sharing quick apply</span>
+              <span style={{ fontSize:15, fontWeight:700, color:'var(--t2)' }}>Set sharing for every product in view</span>
               <select value={bulkScope} disabled={running} onChange={e=>setBulkScope(e.target.value)} style={{ ...inp, width:'auto', fontSize:15, cursor:'pointer' }}>
                 <option value="">Pick a sharing level</option>
                 <option value="local">Local · this venue only</option>
@@ -2627,6 +2643,11 @@ function ItemsLibrary({ openItem = null } = {}) {
             const gpOf     = (c) => Math.round(((netPrice - c) / netPrice) * 100);
             const gp       = (cost != null && netPrice != null && netPrice > 0) ? gpOf(cost) : null;
             const gpBest   = pack && gp != null ? gpOf(pack.low) : null;
+            // 19 Dec 2026: sizes are folded away until the product's sizes button is pressed (or one
+            // of its sizes is the one open in the editor, or a search found a size).
+            const varsOpen = hasVars && (openVars.has(item.id) || variants.some(v => v.id === selItemId)
+              || (!!search.trim() && variants.some(v => String(v.menuName || v.name || '').toLowerCase().includes(search.trim().toLowerCase()))));
+            const toggleVars = (e) => { e.stopPropagation(); setOpenVars(prev => { const n = new Set(prev); if (n.has(item.id)) n.delete(item.id); else n.add(item.id); return n; }); };
 
             return (
               <div key={item.id}>
@@ -2653,7 +2674,17 @@ function ItemsLibrary({ openItem = null } = {}) {
                         <span style={{ fontSize:15, color:'var(--t4)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{cat.label}</span>
                       </div>
                     ) : item.type === 'subitem' ? (
-                      <div style={{ fontSize:15, color:'var(--t4)', marginTop:2 }}>Modifier option</div>
+                      // 19 Dec 2026: the "Also sell standalone" switch is on this line, not a row of its own.
+                      <div style={{ display:'flex', alignItems:'center', gap:8, marginTop:2, fontSize:15, color:'var(--t4)', whiteSpace:'nowrap', overflow:'hidden', minWidth:0 }}>
+                        <span style={{ overflow:'hidden', textOverflow:'ellipsis', minWidth:0 }}>Modifier option</span>
+                        <button type="button" onClick={e=>{ e.stopPropagation(); updateMenuItem(item.id,{soldAlone:!item.soldAlone,cat:item.soldAlone?'':item.cat}); markBOChange(); }}
+                          data-sw style={{ display:'inline-flex', alignItems:'center', gap:6, background:'none', border:'none', cursor:'pointer', padding:0, fontFamily:'inherit', flexShrink:0, whiteSpace:'nowrap' }}>
+                          <span style={{ width:30, height:17, borderRadius:9, background:'var(--bg5)', border:'1.5px solid var(--bdr2)', position:'relative', flexShrink:0 }}>
+                            <span style={{ width:11, height:11, borderRadius:'50%', background:'#fff', position:'absolute', top:2, left:2, boxShadow:'0 1px 3px #0003' }}/>
+                          </span>
+                          <span style={{ fontSize:15, fontWeight:600, color:'var(--t4)' }}>Also sell standalone</span>
+                        </button>
+                      </div>
                     ) : (
                       <div style={{ fontSize:15, color:'var(--t4)', marginTop:2, fontStyle:'italic' }}>No category</div>
                     )}
@@ -2666,12 +2697,19 @@ function ItemsLibrary({ openItem = null } = {}) {
                       </span>
                     ); })()}
                   </span>
-                  {/* B4: TYPE as a quiet neutral pill */}
+                  {/* B4: TYPE as a quiet neutral pill. A product with sizes shows a button that opens them. */}
                   <span>
+                    {hasVars ? (
+                      <button type="button" data-testid="sizes-toggle" aria-expanded={varsOpen} onClick={toggleVars}
+                        style={{ display:'inline-flex', alignItems:'center', gap:4, background:varsOpen?'var(--acc-d)':'var(--bg3)', border:`1px solid ${varsOpen?'var(--acc-b)':'var(--bdr)'}`, color:varsOpen?'var(--acc)':'var(--t2)', borderRadius:6, padding:'4px 8px', fontSize:15, fontWeight:700, cursor:'pointer', fontFamily:'inherit', whiteSpace:'nowrap' }}>
+                        {variants.length} size{variants.length===1?'':'s'} {varsOpen ? '▴' : '▾'}
+                      </button>
+                    ) : (
                     <span style={{ display:'inline-flex', alignItems:'center', gap:4, background:'var(--bg3)', border:'1px solid var(--bdr)', color:'var(--t3)', borderRadius:6, padding:'2px 8px', fontSize:15, fontWeight:600 }}>
                       {(item.type||'simple')==='modifiable' && <span style={{ fontSize:15 }}>◈</span>}
                       {typeLabel(item.type||'simple')}
                     </span>
+                    )}
                   </span>
                   {/* B1: price is ink, tabular, right-aligned — no category colour */}
                   <span style={{ ...numSt, fontSize:17, fontWeight:700, color:'var(--t1)', textAlign:'right' }}>
@@ -2700,8 +2738,9 @@ function ItemsLibrary({ openItem = null } = {}) {
                   <span style={{ fontSize:15, textAlign:'center', color:allergyN>0?'var(--t3)':'var(--t4)' }}>{allergyN>0?allergyN:''}</span>
                 </div>
 
-                {/* soldAlone toggle for sub-items */}
-                {item.type==='subitem' && (
+                {/* soldAlone toggle for sub-items: its own row only once it is sold alone (it then
+                    needs a category). Before that the switch is on the item's row. */}
+                {item.type==='subitem' && item.soldAlone && (
                   <div onClick={e=>e.stopPropagation()} style={{ padding:'6px 12px 6px 28px', background:item.soldAlone?'#16a34a11':'var(--bg3)', borderBottom:'1px solid var(--bdr)', display:'flex', alignItems:'center', gap:12, flexWrap:'wrap' }}>
                     {/* Sliding toggle */}
                     <button onClick={()=>{ updateMenuItem(item.id,{soldAlone:!item.soldAlone,cat:item.soldAlone?'':item.cat}); markBOChange(); }}
@@ -2727,8 +2766,8 @@ function ItemsLibrary({ openItem = null } = {}) {
                     <SoldAloneNote item={item} style={{ flexBasis:'100%' }} />
                   </div>
                 )}
-                {/* Variant children — always visible */}
-                {hasVars && (
+                {/* Variant children: shown once the product's sizes button is pressed */}
+                {varsOpen && (
                   <div style={{ background:'var(--bg3)' }}>
                     {variants.map(v => {
                       const vp   = v.pricing||{base:v.price||0};
