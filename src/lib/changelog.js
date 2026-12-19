@@ -1,5 +1,13 @@
 export const CHANGELOG = [
   {
+    v: '5.12.326',
+    date: '19 Dec 2026',
+    items: [
+      'Admin, FranPOS: what FranPOS owes us now takes off Adyen\u2019s cost on each payment (interchange, scheme fees and Adyen\u2019s own fee), as clause 5.1 of the signed agreement says. A new Adyen cost column shows it on the statement and on the printed invoice. Payments not yet in Adyen\u2019s report are worked out at the month\u2019s cost per pound and marked with a star.',
+      'The CRM can now read what each card type really costs, from the last 90 days of Adyen\u2019s reports, so card quotes use real costs.',
+    ],
+  },
+  {
     v: '5.12.325',
     date: '19 Dec 2026',
     items: [
