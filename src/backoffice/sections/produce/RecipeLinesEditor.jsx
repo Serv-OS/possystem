@@ -14,6 +14,7 @@
 // saves: the tab sends the lines through stockApi.saveRecipe.
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { boToPage } from '../../../lib/boFit.js';
 import { createPortal } from 'react-dom';
 import { RECIPE_ORDER_TYPES, ORDER_TYPE_LABELS, lineAppliesToOrderType } from '../../../lib/stock/costing';
 import { lineUnitOptions, newEditorLine, pctWords } from '../../../lib/stock/recipeRules';
@@ -219,7 +220,7 @@ export function SearchPick({ label = '', placeholder = 'Search', search, onPick,
   const open = typing && (busy || shown.length > 0 || allowClear || (!tooShort && !!q.trim()));
   useLayoutEffect(() => {
     if (!open) return undefined;
-    const measure = () => { const el = boxRef.current; if (el) setPlace(pickListPlace(el.getBoundingClientRect(), window.innerWidth, window.innerHeight)); };
+    const measure = () => { const el = boxRef.current; if (el) { const r = boToPage(el.getBoundingClientRect()); setPlace(pickListPlace(r, r.vw, r.vh)); } };
     measure();
     window.addEventListener('resize', measure);
     window.addEventListener('scroll', measure, true);

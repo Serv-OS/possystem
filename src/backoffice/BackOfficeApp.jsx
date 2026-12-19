@@ -1,4 +1,5 @@
-import { useState, useEffect, useMemo, useRef, useCallback, lazy, Suspense } from 'react';
+import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, lazy, Suspense } from 'react';
+import { applyBoFit, clearBoFit } from '../lib/boFit.js';
 import { useStore, loadVenueMenu, whenMenuLoadIdle, whenMenuWritesIdle, beginMenuRead, applyVenueMenuRead, saveUnsavedMenuRows, failedCreateIds, MENU_WAIT_MS, instructionGroupsBase, setInstructionGroupsBase } from '../store';
 import { withTimeout } from '../lib/withTimeout';
 import { pushedByName } from '../lib/pushedBy';
@@ -451,6 +452,16 @@ export default function BackOfficeApp() {
   // DEFAULT to light; today POS + BO share one store `theme`, so changing the
   // default would alter behaviour — left bound to the existing toggle for now.
   useEffect(() => { document.documentElement.setAttribute('data-skin','servos'); return () => document.documentElement.removeAttribute('data-skin'); }, []);
+  // 19 Dec 2026: the Back Office fits the screen it is on (lib/boFit.js): full size on 1600 by 1000
+  // and up, smaller in step with a smaller window, never under 72%. Follows the window as it is
+  // resized; put back to full size when the Back Office is left.
+  useLayoutEffect(() => {
+    let frame = 0;
+    const fit = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(() => applyBoFit()); };
+    applyBoFit();
+    window.addEventListener('resize', fit);
+    return () => { cancelAnimationFrame(frame); window.removeEventListener('resize', fit); clearBoFit(); };
+  }, []);
   const [authUser, setAuthUser] = useState(null);
   const [authChecked, setAuthChecked] = useState(isMock);
   // v5.5.343: password-reset link landing. 5.12.284: starts from the address the page opened with,
@@ -1030,7 +1041,7 @@ export default function BackOfficeApp() {
 
   return (
     <div style={{
-      display:'flex', height:'100vh', background:'transparent', color:'var(--t1)',
+      display:'flex', height:'calc(var(--bo-vh, 1vh) * 100)', background:'transparent', color:'var(--t1)',
       fontFamily:'inherit', overflow:'hidden',
     }}>
       <SaveHealthBanner />

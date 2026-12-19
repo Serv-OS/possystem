@@ -230,7 +230,7 @@ export default function MenuVisualizer() {
                 onDragOver={e=>{if(dragCat)onCatDragOver(e,cat.id);else if(dragItem)onItemDragOver(e,cat.id,null);}}
                 onDrop={e=>dragCat?onCatDrop(e,cat.id):onItemDrop(e,cat.id,null)}
                 onDragEnd={()=>setDragCat(null)}
-                style={{ width:220, flexShrink:0, display:'flex', flexDirection:'column', maxHeight:'calc(100vh - 160px)',
+                style={{ width:220, flexShrink:0, display:'flex', flexDirection:'column', maxHeight:'calc(var(--bo-vh, 1vh) * 100 - 160px)',
                   opacity:isDraggingCat?.4:1, transition:'opacity .15s',
                   background: isDragOver?`${color}10`:'var(--bg2)',
                   border:`2px solid ${isDragOver?color:overCatId===cat.id&&dragCat?color+'44':'var(--bdr)'}`,

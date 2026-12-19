@@ -300,7 +300,7 @@ function Review({ proposal, choices, setChoices, bucket, setBucket, siteName, si
       </div>
       <div style={{ marginBottom: 12 }}><Segmented value={bucket} onChange={pickBucket} options={tabs} /></div>
       <div style={{ ...ui.card, padding: 0, overflow: 'hidden' }}>
-        <div style={{ maxHeight: 'calc(100vh - 420px)', minHeight: 260, overflowY: 'auto' }}>
+        <div style={{ maxHeight: 'calc(var(--bo-vh, 1vh) * 100 - 420px)', minHeight: 260, overflowY: 'auto' }}>
           {bucket === 'family' && (
             <>
               <Header>{W.family.header}</Header>

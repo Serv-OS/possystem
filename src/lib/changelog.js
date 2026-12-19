@@ -1,5 +1,14 @@
 export const CHANGELOG = [
   {
+    v: '5.12.325',
+    date: '19 Dec 2026',
+    items: [
+      'Back Office fits the screen it is on. On a window of 1600 by 1000 or bigger nothing changes. On a smaller screen, such as a laptop, everything (text, buttons and gaps) is drawn smaller in step with the window, so more fits, and it never goes below 72%. It follows the window as it is resized.',
+      'Lists that drop down under a box, the floor plan, and signatures in Operations documents line up with the pointer at every size.',
+      'Only the Back Office changes. The POS, kiosk, kitchen screens and customer pages are the same as before.',
+    ],
+  },
+  {
     v: '5.12.324',
     date: '19 Dec 2026',
     items: [

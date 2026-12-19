@@ -17,6 +17,7 @@
 // Before migration 20260928c runs both say "not set up yet".
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { boPx } from '../../lib/boFit.js';
 import { useStore } from '../../store';
 import { Icon } from '../../components/ServOSIcons';
 import OpsDocViewer from '../../components/OpsDocViewer';
@@ -449,7 +450,7 @@ function SignaturePad({ onChange }) {
     return () => window.removeEventListener('resize', onResize);
   }, [paper]);
 
-  const at = (e) => { const r = ref.current.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  const at = (e) => { const r = ref.current.getBoundingClientRect(); return { x: boPx(e.clientX - r.left), y: boPx(e.clientY - r.top) }; };
   const down = (e) => {
     e.preventDefault();
     try { ref.current.setPointerCapture(e.pointerId); } catch { /* older WebView */ }

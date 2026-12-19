@@ -943,7 +943,7 @@ function TemplateEditor({ tpl, onClose, onSave }) {
   return (
     <div className="modal-back" style={{ padding: 0 }}>
       <div role="dialog" aria-modal="true" aria-label={tpl.id && !tpl.builtin ? 'Edit template' : 'New template'}
-        style={{ width: '100vw', height: '100dvh', background: 'var(--bg)', color: 'var(--t1)', display: 'flex', flexDirection: 'column' }}>
+        style={{ width: 'calc(var(--bo-vw, 1vw) * 100)', height: 'calc(var(--bo-vh, 1dvh) * 100)', background: 'var(--bg)', color: 'var(--t1)', display: 'flex', flexDirection: 'column' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '14px 24px', borderBottom: '1px solid var(--bdr)', flexWrap: 'wrap' }}>
           <div style={{ fontSize: 20, fontWeight: 700, flex: 1, minWidth: 180 }}>{tpl.id && !tpl.builtin ? 'Edit template' : 'New template'}</div>
           <input ref={fileRef} type="file" accept=".docx,.txt,.md,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" onChange={onFile} style={{ display: 'none' }} />

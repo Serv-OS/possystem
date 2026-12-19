@@ -10,7 +10,7 @@ const read = (p) => readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8')
 const grid = read('backoffice/sections/msm/MsmGrid.jsx');
 
 test('the grid is most of a screen tall whatever sits above it, and scrolls inside', () => {
-  assert.match(grid, /const GRID_MIN_H = 'max\(460px, calc\(100vh - 300px\)\)';/);
+  assert.match(grid, /const GRID_MIN_H = 'max\(460px, calc\(var\(--bo-vh, 1vh\) \* 100 - 300px\)\)';/, 'the window height on the page scale (lib/boFit.js)');
   assert.match(grid, /overflow: 'auto', flex: '1 1 0px', minHeight: GRID_MIN_H,/);
   assert.doesNotMatch(grid, /minHeight: 320/);
   // The page itself scrolls, so notices above the grid can never squeeze it off the screen.
