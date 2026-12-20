@@ -534,7 +534,7 @@ export function contactLine(row) {
 // ── the Changes tab ─────────────────────────────────────────────────────────────────────────────
 
 /** The change log field names in plain words (stock_change_log.field of a supplier). */
-export const SUPPLIER_FIELD_WORDS = Object.freeze({
+export const SUPPLIER_FIELD_WORDS = Object.freeze({ order_reminder_email: 'Email order reminders',
   name: 'Name', contact_name: 'Contact', phone: 'Phone', email: 'Order email', payment_terms_days: 'Payment terms (days)',
   notes: 'Comments', accepts_price_changes: 'Accept price changes', min_order_value: 'Minimum order', max_order_value: 'Maximum order',
   delivery_fee: 'Delivery fee', delivery_time: 'Delivery time', order_method: 'How orders reach them', account_number: 'Account number/name', cc_emails: 'CC emails',
