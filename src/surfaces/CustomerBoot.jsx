@@ -11,7 +11,7 @@
 // builds the actual menu / cart UIs.
 
 import { useEffect, useState } from 'react';
-import { platformSupabase } from '../lib/supabase';
+import { platformSupabase, supabase as opsSupabase } from '../lib/supabase';
 import { setActiveCurrency } from '../lib/currency';
 import { lookupLocationBySlug } from '../lib/customerUrl';
 import { CUSTOMER_ROOT } from '../lib/env';
@@ -27,6 +27,8 @@ import CustomerPortal from './customer/CustomerPortal';
 import ReviewSurface from './ReviewSurface';
 import WifiSurface from './WifiSurface';
 import CateringSurface from './catering/CateringSurface';
+import FoodHallSurface from './foodhall/FoodHallSurface';   // 5.12.327 food hall
+import { readFoodHall, FOOD_HALL_MODES } from '../lib/foodHall/foodHallPublic';
 import WaitlistJoinSurface from './waitlist/WaitlistJoinSurface';
 import BookingWidget from './online/BookingWidget';
 import { counterCollect } from '../lib/counterOrder';
@@ -57,13 +59,17 @@ export default function CustomerBoot({ slug, mode, tableId }) {
         // v5.5.326: resolve this venue's currency so online/QR/gift/portal money
         // displays + card charges use the right symbol/code (not the GBP default).
         setActiveCurrency(loc.currency || 'GBP');
-        setState({ loading: false, location: loc, error: null });
+        // 5.12.327: is this site a food hall? Asked only for the ordering links; a hall that is
+        // switched off (or a database without the food hall file) reads as not a hall.
+        const hall = FOOD_HALL_MODES.includes(mode) ? await readFoodHall(opsSupabase, loc.ops_location_id) : null;
+        if (cancelled) return;
+        setState({ loading: false, location: loc, error: null, hall });
       } catch (e) {
         if (!cancelled) setState({ loading: false, location: null, error: e?.message || 'load_failed' });
       }
     })();
     return () => { cancelled = true; };
-  }, [slug]);
+  }, [slug, mode]);
 
   if (state.loading) return <CustomerShell><Spinner label="Loading…"/></CustomerShell>;
 
@@ -81,6 +87,8 @@ export default function CustomerBoot({ slug, mode, tableId }) {
   }
 
   const loc = state.location;
+  // 5.12.327 FOOD HALL: the hall site's ordering link opens the hall (every venue, one basket).
+  if (state.hall && FOOD_HALL_MODES.includes(mode)) return <FoodHallSurface hallLocation={loc} hall={state.hall}/>;
 
   // v5.5.196: Gift card surfaces skip opening-hours and enabled-surface
   // gates — gift cards are purchasable 24/7 as long as the location exists.

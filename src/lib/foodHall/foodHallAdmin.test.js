@@ -25,3 +25,28 @@ describe('food hall admin card', () => {
     expect(bad.state).toBe('error');
   });
 });
+
+import { readFoodHall } from './foodHallPublic.js';
+import { hallBasketSummary, venuesInBasket } from './hallBasket.js';
+
+describe('food hall: customer page reads', () => {
+  it('fails closed to not a hall', async () => {
+    expect(await readFoodHall(null, 'x')).toBe(null);
+    expect(await readFoodHall({ rpc: async () => ({ data: null, error: { message: 'Could not find the function' } }) }, 'x')).toBe(null);
+    expect(await readFoodHall({ rpc: async () => ({ data: { hall: false }, error: null }) }, 'x')).toBe(null);
+    expect(await readFoodHall({ rpc: async () => { throw new Error('offline'); } }, 'x')).toBe(null);
+    expect(await readFoodHall({ rpc: async () => ({ data: { hall: true, venues: [] }, error: null }) }, 'x')).toBe(null);
+    expect(await readFoodHall({ rpc: async () => ({ data: { hall: true, hall_location_id: 'h', venues: [{ location_id: 'a', name: 'Pizza' }] }, error: null }) }, 'h'))
+      .toEqual({ hallLocationId: 'h', venues: [{ location_id: 'a', name: 'Pizza' }] });
+  });
+  it('counts the basket across venues, combo picks not counted twice', () => {
+    const venues = [{ opsId: 'a' }, { opsId: 'b' }, { opsId: 'c' }];
+    const parts = {
+      a: { cart: [{ price: 10, qty: 1, mods: [{ price: 2 }] }] },
+      b: { cart: [{ price: 9, qty: 1, comboId: 'k', comboRole: 'parent' }, { price: 0, qty: 1, comboId: 'k', comboRole: 'pick' }] },
+    };
+    const s = hallBasketSummary(venues, parts);
+    expect(s).toMatchObject({ count: 2, goodsMinor: 2100, venueCount: 2 });
+    expect(venuesInBasket(venues, parts).map((v) => v.opsId)).toEqual(['a', 'b']);
+  });
+});
