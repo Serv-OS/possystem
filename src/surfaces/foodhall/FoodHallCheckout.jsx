@@ -51,6 +51,7 @@ export default function FoodHallCheckout({ hallLocation, venues, parts, how, tab
   const [giftCard, setGiftCard] = useState(null);   // { card_id, code, code_last4, balance }
   const [giftBusy, setGiftBusy] = useState(false);
   const [giftErr, setGiftErr] = useState('');
+  const [sending, setSending] = useState(false);   // the card form has sent the payment: no going back
   const idsRef = useRef(null);
   if (!idsRef.current) idsRef.current = { hallRef: newHallRef(), checkKey: wideId() };
   const { hallRef } = idsRef.current;
@@ -216,7 +217,8 @@ export default function FoodHallCheckout({ hallLocation, venues, parts, how, tab
       return;
     }
     settle();
-    const placedList = (d.orders || []).map((o) => ({ opsId: o.location_id, name: nameOf(o.location_id), ref: o.ref, amountMinor: Number(o.total_minor ?? o.amount_minor) || 0 }));
+    // Each kitchen's tracking key: its own token (5.12.330 SQL), else the last 4 phone digits.
+    const placedList = (d.orders || []).map((o) => ({ opsId: o.location_id, name: nameOf(o.location_id), ref: o.ref, amountMinor: Number(o.total_minor ?? o.amount_minor) || 0, token: o.track_token || null }));
     setStep('done');
     onPlaced?.({
       hallRef, placed: placedList, refused: refusedList, paidGift: Number(d.gift_minor) || 0,
@@ -225,7 +227,7 @@ export default function FoodHallCheckout({ hallLocation, venues, parts, how, tab
     });
   };
 
-  const busy = step === 'checking' || step === 'placing';
+  const busy = step === 'checking' || step === 'placing' || (step === 'pay' && sending);
   const locked = step !== 'details';
   const venueById = Object.fromEntries((venues || []).map((v) => [v.opsId, v]));
 
@@ -363,9 +365,10 @@ export default function FoodHallCheckout({ hallLocation, venues, parts, how, tab
             merchantName={venueDisplayName(hallLocation)}
             customerEmail={email.trim() || undefined}
             onSuccess={onPaid}
-            onError={(e) => setError(e?.message || 'Payment failed')}
+            onSubmitting={() => setSending(true)}
+            onError={(e) => { setSending(false); setError(e?.message || 'Payment failed'); }}
           />
-          <button type="button" className="fh-ghost" style={{ marginTop: 10, width: '100%' }} onClick={() => setStep('details')}>Change my order</button>
+          {!sending && <button type="button" className="fh-ghost" style={{ marginTop: 10, width: '100%' }} onClick={() => setStep('details')}>Change my order</button>}
         </div>
       )}
       {step === 'checking' && <div className="fh-note" style={{ fontWeight: 700 }}>Checking the kitchens…</div>}

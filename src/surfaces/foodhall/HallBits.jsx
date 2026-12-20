@@ -44,33 +44,44 @@ export function TableSheet({ value, onSave, onClose }) {
 // received -> prep -> ready -> collected. A table order is "on its way" when ready, "with you" when done.
 const STAGE = { received: 0, prep: 1, ready: 2, collected: 3, completed: 3, done: 3 };
 
+// Each kitchen's own tracking token (it keeps working after the POS clears the order); an order
+// placed before that has only the last 4 phone digits, which stop answering once it is cleared.
+// So after 6 answers in a row with nothing, the page stops asking and keeps the last state.
+const MISSES_BEFORE_STOP = 6;
+
 function useTrackRow(opsId, ref, key) {
   const [row, setRow] = useState(null);
+  const [gone, setGone] = useState(false);
   useEffect(() => {
     if (!opsId || !ref || !key) return undefined;
     let alive = true;
     let timer = null;
+    let misses = 0;
     const once = async () => {
       const { data } = await publicRead('order_track_row', { p_location_id: String(opsId), p_ref: String(ref), p_key: String(key) });
       if (!alive) return;
-      if (data) setRow(data);
+      if (data) { setRow(data); misses = 0; } else misses += 1;
       const done = data && STAGE[String(data.status || '')] === 3;
+      if (misses >= MISSES_BEFORE_STOP) { setGone(true); return; }
       if (!done) timer = setTimeout(once, 8000);
     };
     once();
     return () => { alive = false; if (timer) clearTimeout(timer); };
   }, [opsId, ref, key]);
-  return row;
+  return { row, gone };
 }
 
 function KitchenProgress({ p, v, track }) {
-  const row = useTrackRow(p.opsId, p.ref, track.key);
-  const status = String(row?.status || 'prep');
+  const { row, gone } = useTrackRow(p.opsId, p.ref, p.token || track.key);
+  // No answer any more: the kitchen has finished with it (cleared from its screen).
+  const status = gone && row && STAGE[String(row.status || '')] >= 2 ? 'collected' : String(row?.status || 'prep');
+  const lost = gone && !(row && STAGE[String(row.status || '')] >= 2);   // no answer and never ready: do not guess
   const cancelled = /cancel|void|refund/.test(status);
   const stage = STAGE[status] ?? 1;
   const table = !!track.table;
   const labels = ['Received', 'Cooking', table ? 'On its way' : 'Ready', table ? 'With you' : 'Collected'];
-  const headline = cancelled ? 'Cancelled by the kitchen. Please ask a member of staff.'
+  const headline = lost ? 'Please ask a member of staff for an update.'
+    : cancelled ? 'Cancelled by the kitchen. Please ask a member of staff.'
     : stage >= 3 ? (table ? 'Brought to your table' : 'Collected')
       : stage === 2 ? (table ? `Ready, coming to table ${track.table}` : 'Ready: collect it from the counter')
         : 'Being made';

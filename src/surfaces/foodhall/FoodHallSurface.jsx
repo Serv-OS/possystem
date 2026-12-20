@@ -66,7 +66,8 @@ export default function FoodHallSurface({ hallLocation, hall, tableId = null }) 
   const [table, setTable] = useState(() => hallTableNumber(tableId));
   const [tableSheet, setTableSheet] = useState(false);
   const [clearKey, setClearKey] = useState(0);
-  const [searched, setSearched] = useState(false);   // once someone searches, every kitchen's menu is read
+  const [searched, setSearched] = useState(false);
+  const [covered, setCovered] = useState({});      // opsId -> a pop-up of that kitchen is open   // once someone searches, every kitchen's menu is read
   const binds = useRef({});
   const page = useRef(null);   // the hall's own scroll frame (customer pages do not scroll the window)
   const toTop = useCallback(() => { if (page.current) page.current.scrollTop = 0; }, []);
@@ -113,12 +114,13 @@ export default function FoodHallSurface({ hallLocation, hall, tableId = null }) 
 
   const report = useCallback((opsId, part) => setParts((p) => ({ ...p, [opsId]: part })), []);
   const reportRows = useCallback((opsId, list) => setRows((r) => ({ ...r, [opsId]: list })), []);
+  const cover = useCallback((opsId, on) => setCovered((c) => (!!c[opsId] === !!on ? c : { ...c, [opsId]: !!on })), []);
   const bind = useCallback((opsId, fn) => {
     binds.current[opsId] = fn;
     return () => { if (binds.current[opsId] === fn) delete binds.current[opsId]; };
   }, []);
   const goOrder = useCallback(() => { setView('order'); toTop(); }, [toTop]);
-  const hallProp = useMemo(() => ({ report, rows: reportRows, bind, onCheckout: goOrder, clearKey, top: KTOP }), [report, reportRows, bind, goOrder, clearKey]);
+  const hallProp = useMemo(() => ({ report, rows: reportRows, bind, cover, onCheckout: goOrder, clearKey, top: KTOP }), [report, reportRows, bind, cover, goOrder, clearKey]);
   const summary = useMemo(() => hallBasketSummary(venues, parts), [venues, parts]);
   const cuisines = useMemo(() => hallCuisines(showClosed ? venues : venues.filter((v) => !v.closedInfo)), [venues, showClosed]);
   const tiles = useMemo(() => hallTiles(venues, { chip, query, showClosed }), [venues, chip, query, showClosed]);
@@ -165,6 +167,7 @@ export default function FoodHallSurface({ hallLocation, hall, tableId = null }) 
   if (venues.length === 0) return <Plain title="Nothing to order yet" body="Please order at a counter." />;
 
   const hallName = venueDisplayName(hallLocation);
+  const popUp = !!covered[active];   // the kitchen on screen has a pop-up open: the hall bars step aside
   const readyWords = (v) => (v.closedInfo
     ? (v.closedInfo.reopenAt ? `Opens ${opensWords(v.closedInfo.reopenAt, v.row?.timezone || 'Europe/London', v.row?.currency, 'short').replace(',', '')}` : 'Closed today')
     : `Ready in about ${busy[v.opsId] ?? leadMinutesFor(v.row)} min`);
@@ -259,7 +262,7 @@ export default function FoodHallSurface({ hallLocation, hall, tableId = null }) 
         </>
       )}
 
-      {view === 'kitchen' && (
+      {view === 'kitchen' && !popUp && (
         <div className="fh-ktop">
           <button type="button" className="fh-back" onClick={goHome} aria-label="Back to all kitchens">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>All
@@ -284,7 +287,7 @@ export default function FoodHallSurface({ hallLocation, hall, tableId = null }) 
       {/* Each kitchen's own menu, mounted once opened (hidden when not on screen) so its basket stays. */}
       {venues.filter(mounted).map((v) => (
         <div key={v.opsId} style={{ display: view === 'kitchen' && v.opsId === active ? 'block' : 'none' }}>
-          <OnlineSurface location={v.row} counter hall={hallProp} closedInfo={v.closedInfo} />
+          <OnlineSurface location={v.row} counter hall={hallProp} hallShown={view === 'kitchen' && v.opsId === active} closedInfo={v.closedInfo} />
         </div>
       ))}
 
@@ -297,7 +300,7 @@ export default function FoodHallSurface({ hallLocation, hall, tableId = null }) 
 
       {view === 'track' && track && <HallTracker track={track} venues={venues} onMore={orderMore} money={money} />}
 
-      {(view === 'home' || view === 'kitchen') && summary.count > 0 && (
+      {(view === 'home' || (view === 'kitchen' && !popUp)) && summary.count > 0 && (
         <div className="fh-bbar">
           <button type="button" onClick={goOrder}>
             <span className="count">{summary.count}</span>

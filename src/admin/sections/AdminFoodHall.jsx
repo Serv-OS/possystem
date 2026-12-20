@@ -125,7 +125,7 @@ export default function AdminFoodHall({ org }) {
             )}
           </div>
           {error && <div style={st.err}>{error}</div>}
-          {db.venueIds.length > 0 && <HallScreenSettings key={JSON.stringify([db.venueIds, db.tableService, db.counterCollect, db.showClosed, db.venueText])} orgId={orgId} db={db} nameOf={nameOf} onSaved={setDb} />}
+          {db.venueIds.length > 0 && <HallScreenSettings key={db.venueIds.join(',')} orgId={orgId} db={db} nameOf={nameOf} onSaved={setDb} />}
           {db.enabled && <GiftMoves orgId={orgId} nameOf={nameOf} />}
         </>
       )}

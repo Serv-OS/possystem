@@ -91,7 +91,7 @@ import { opensWords, localeString } from '../../lib/venueDates';
 // Shows a persistent closed banner, swaps the "Open now" pill, and gates checkout:
 // canOrderAhead → checkout forced to a scheduled slot (no ASAP); otherwise the
 // cart stays browsable but pay is disabled with the reason.
-export default function OnlineSurface({ location, mode = 'online', tableId = null, tableLabel = null, closedInfo = null, counter = false, hall = null }) {
+export default function OnlineSurface({ location, mode = 'online', tableId = null, tableLabel = null, closedInfo = null, counter = false, hall = null, hallShown = true }) {
   // v5.5.145: same surface drives both /?surface=online (collection/delivery)
   // and /?surface=qr&t=T5 (table-side). Mode flips a few small pieces:
   // welcome screen, sticky header chip, hero pills, checkout component,
@@ -223,8 +223,12 @@ export default function OnlineSurface({ location, mode = 'online', tableId = nul
     })();
     return () => { alive = false; };
   }, [opsLocationId]);
-  useEffect(() => { applyMenuLang(menuLang, menuLangOffer); }, [menuLang, menuLangOffer]);
-  useEffect(() => () => applyMenuLang('en', null), []);
+  // The menu text store is one for the page: in a food hall only the kitchen on screen sets it
+  // (the others are mounted out of sight for the hall search and must not overwrite it).
+  const langOwner = !hall || hallShown;
+  const langOwnerRef = useRef(langOwner);
+  useEffect(() => { langOwnerRef.current = langOwner; if (langOwner) applyMenuLang(menuLang, menuLangOffer); }, [langOwner, menuLang, menuLangOffer]);
+  useEffect(() => () => { if (langOwnerRef.current) applyMenuLang('en', null); }, []);
   const allOrderTypes = useMemo(() => {
     const arr = [{ id: 'collection', label: venueWord('Collection', location), icon: 'takeaway', desc: 'Pick up at the venue' }];
     if (location.online_delivery_enabled) arr.push({ id: 'delivery', label: 'Delivery', icon: 'bike', desc: 'Brought to your door' });
@@ -921,11 +925,20 @@ export default function OnlineSurface({ location, mode = 'online', tableId = nul
     if (!hallBind || !hallVenueId) return undefined;
     return hallBind(hallVenueId, (op, ...args) => hallEdit.current?.[op]?.(...args));
   }, [hallBind, hallVenueId]);
+  // A pop-up of this kitchen is open (a dish, allergies, rewards): the hall hides its own bars so
+  // they never sit over the pop-up's buttons.
+  const hallCover = hall?.cover;
+  const popUp = !!(openItem || showCart || showCheckout || showLoyalty || showAllergyPicker || sheet);
+  useEffect(() => {
+    if (!hallCover || !hallVenueId) return undefined;
+    hallCover(hallVenueId, popUp);
+    return () => hallCover(hallVenueId, false);
+  }, [hallCover, hallVenueId, popUp]);
   // The dishes this kitchen shows (the same rows its own menu and search show), for the hall search.
   const hallRowsReport = hall?.rows;
   const hallRowsSent = useRef('');
   useEffect(() => {
-    if (!hallRowsReport || !hallVenueId) return;
+    if (!hallRowsReport || !hallVenueId || loading) return;   // not before the menu has loaded
     const seen = new Set();
     const out = [];
     for (const c of topCategories) {
