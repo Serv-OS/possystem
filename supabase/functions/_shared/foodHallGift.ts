@@ -108,10 +108,16 @@ async function allRows(q: () => any): Promise<any[]> {
     const { data, error } = await q().range(from, from + 999);
     if (error) throw new Error(error.message);
     out.push(...(data ?? []));
-    if (!data || data.length < 1000) break;
+    if (!data || data.length < 1000) return out;
   }
-  return out;
+  throw new Error('more than 50,000 rows: stopped rather than work from part of them');
 }
+// A calendar date (YYYY-MM-DD) plus n days, by the calendar (never by 24 hour steps).
+const addDays = (d: string, n: number) => {
+  const t = new Date(`${d}T12:00:00Z`);
+  t.setUTCDate(t.getUTCDate() + n);
+  return t.toISOString().slice(0, 10);
+};
 
 export async function runGiftTransfers(opsAdmin: Db, platformAdmin: Db, now = Date.now()): Promise<{ made: number; sent: number; errors: string[] }> {
   const errors: string[] = [];
@@ -139,12 +145,11 @@ export async function runGiftTransfers(opsAdmin: Db, platformAdmin: Db, now = Da
         .eq('org_id', h.org_id).order('business_date', { ascending: false }).limit(1);
       if (llErr) throw new Error(llErr.message);
       const lastDone = lastLock?.[0]?.business_date ? String(lastLock[0].business_date) : null;
+      // Oldest first, from the night after the last locked one (5 nights back the first time),
+      // at most 31 a run; a backlog is worked through over several runs, never skipped.
       const nights = new Set<string>();
-      for (let n = 1; n <= 31; n += 1) {
-        const d = localDate(now - n * 86_400_000, tz);
-        if (lastDone ? d <= lastDone : n > 5) break;
-        if (d < doneBy && d < today) nights.add(d);
-      }
+      let d = lastDone ? addDays(lastDone, 1) : addDays(today, -5);
+      for (let n = 0; n < 31 && d < doneBy && d < today; n += 1, d = addDays(d, 1)) nights.add(d);
       const nightSince = nights.size ? new Date(Date.parse(`${[...nights].sort()[0]}T00:00:00Z`) - 2 * 86_400_000).toISOString() : since;
       const toOps = new Map<string, string>();
       for (const id of all) toOps.set(id, id);   // a counter with no Platform row is still found by its Ops id
@@ -167,7 +172,7 @@ export async function runGiftTransfers(opsAdmin: Db, platformAdmin: Db, now = Da
         const cardIds = [...cardSet];
         const byNight = new Map<string, any[]>();
         const notes: Record<string, string[]> = {};
-        const waiting = new Set<string>();   // nights with a hall basket not yet placed or given back
+        const waiting = new Map<string, { key: string; at: string }>();   // nights with a hall basket not yet placed or given back
         const placeOf = (loc: string | null | undefined, opsOf: Map<string, string>) => {
           if (!loc) return 'hall';
           const o = opsOf.get(String(loc)) || String(loc);
@@ -230,7 +235,8 @@ export async function runGiftTransfers(opsAdmin: Db, platformAdmin: Db, now = Da
                 // give-back rows for refused counters are already left out of those shares.
                 const p = t.type === 'redeem' ? placedOf.get(key) : null;
                 if (t.type === 'redeem' && !p && !givenBack.has(`refund:${key}:fhreturn`)) {
-                  waiting.add(localDate(Date.parse(t.created_at), tz));   // not settled yet: do not lock its night
+                  const wn = localDate(Date.parse(t.created_at), tz);   // not settled yet: do not lock its night
+                  if (!waiting.has(wn)) waiting.set(wn, { key, at: t.created_at });
                 }
                 for (const e of (Array.isArray(p?.placed) ? p.placed : [])) {
                   if (Number(e.gift_minor) > 0) items.push({ kind: 'use', amount_minor: Number(e.gift_minor), venue: String(e.location_id), at: t.created_at });
@@ -256,15 +262,20 @@ export async function runGiftTransfers(opsAdmin: Db, platformAdmin: Db, now = Da
         }
         // Nights in order; stop at the first one still waiting (the next run tries again).
         for (const night of [...todo].sort()) {
-          if (waiting.has(night)) break;
+          const w = waiting.get(night);
+          if (w) {
+            const hours = Math.round((now - Date.parse(w.at)) / 3_600_000);
+            errors.push(`gift night ${night} waits: hall basket ${w.key.slice(0, 60)} is neither placed nor given back (${hours} hours)${hours > 24 ? ', check by hand' : ''}`);
+            break;
+          }
           const owed = giftOwed({ spends: byNight.get(night) || [], venueIds: dests });
           const { data: n, error } = await opsAdmin.rpc('food_hall_gift_record_night', {
             p_org: h.org_id, p_date: night, p_currency: hallCurrency,
             p_rows: owed.map((o: any) => ({ venue: o.venue, source: o.source, amount_minor: o.amount_minor })),
             p_note: notes[night]?.length ? notes[night].join('; ').slice(0, 1000) : null,
           });
-          if (error) errors.push(`gift night ${night}: ${error.message}`);
-          else if (Number(n) > 0) made += Number(n);
+          if (error) { errors.push(`gift night ${night}: ${error.message}`); break; }   // never lock a later night over a failed one
+          if (Number(n) > 0) made += Number(n);
         }
       }
       // Gift given back on a night that no later move to that counter has taken off within 3 days
@@ -342,7 +353,8 @@ export async function runGiftTransfers(opsAdmin: Db, platformAdmin: Db, now = Da
             continue;
           }
           await opsAdmin.from('food_hall_gift_transfers').update({
-            status: 'sent', adyen_transfer_id: j?.id || null, source_balance_account: srcBa, dest_balance_account: destBa,
+            status: 'sent', adyen_transfer_id: j?.id || null,
+            source_balance_account: send < 0 ? destBa : srcBa, dest_balance_account: send < 0 ? srcBa : destBa,   // as the money actually moved
             last_error: null, updated_at: new Date().toISOString(),
           }).eq('id', r.id);
           sent += 1;
