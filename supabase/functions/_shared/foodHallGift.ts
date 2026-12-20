@@ -12,7 +12,7 @@
 //                    account holders and the Transfers API role on the key: until then rows fail
 //                    with Adyen's answer and are tried again (10 times).
 import { adyenConfig, adyenAccountForLocation, platformLocationIdFor, balancePlatformBase } from './adyen.ts';
-import { giftOwed, splitCardSpends } from './foodHallSplits.js';
+import { giftOwed, walkCard } from './foodHallSplits.js';
 
 type Db = any;
 
@@ -116,7 +116,7 @@ async function allRows(q: () => any): Promise<any[]> {
 export async function runGiftTransfers(opsAdmin: Db, platformAdmin: Db, now = Date.now()): Promise<{ made: number; sent: number; errors: string[] }> {
   const errors: string[] = [];
   let made = 0, sent = 0;
-  const since = new Date(now - 5 * 86_400_000).toISOString();
+  const since = new Date(now - 7 * 86_400_000).toISOString();
   const { data: halls } = await opsAdmin.from('food_hall_company').select('org_id, hall_location_id, gift_balance_account_id').eq('enabled', true);
   for (const h of halls ?? []) {
     try {
@@ -130,117 +130,117 @@ export async function runGiftTransfers(opsAdmin: Db, platformAdmin: Db, now = Da
       const hallCurrency = String(hallLoc.currency || 'GBP').toUpperCase();
       const tz = String(hallLoc.timezone || 'Europe/London');
       const today = localDate(now, tz);
-      const nights = new Set([1, 2, 3].map((n) => localDate(now - n * 86_400_000, tz)).filter((d) => d < today));   // finished nights, the hall's clock
+      // Finished nights (two hours past the hall's midnight, so late writes are in), last 5.
+      const doneBy = localDate(now - 2 * 3_600_000, tz);
+      const nights = new Set([1, 2, 3, 4, 5].map((n) => localDate(now - n * 86_400_000, tz)).filter((d) => d < doneBy && d < today));
       const toOps = new Map<string, string>();
       for (const l of locs ?? []) { toOps.set(String(l.id), String(l.ops_location_id)); toOps.set(String(l.ops_location_id), String(l.ops_location_id)); }
       const anyIds = [...toOps.keys()];
-      // Worked out again each run for the last 3 nights; the unique row per night, counter and
-      // source means a night is only ever moved once (a crash half way is finished next run).
+      // A night is worked out ONCE and then locked (food_hall_gift_record_night writes its moves
+      // and the lock in one step), so a later run can never pay it a second time.
+      const { data: frozen, error: fzErr } = await opsAdmin.from('food_hall_gift_nights').select('business_date')
+        .eq('org_id', h.org_id).in('business_date', [...nights]);
+      if (fzErr) throw new Error(fzErr.message);
+      const todo = new Set([...nights].filter((n) => !(frozen ?? []).some((f: any) => String(f.business_date) === n)));
       const hallOps = String(h.hall_location_id);
       const dests = [...venueIds, hallOps];   // the hall's own POS can take gift cards too
-      type Spend = { at: string; venue: string; amount_minor: number; card: string };
-      const allSpends: Spend[] = [];
-      // 1. The hall basket: each counter's share of a gift spent at the hall.
-      const hp = await allRows(() => opsAdmin.from('food_hall_payments').select('placed, gift_key, created_at')
-        .eq('hall_location_id', h.hall_location_id).gt('placed_gift_minor', 0).gte('created_at', since).order('created_at'));
-      for (const p of hp) {
-        const card = String(p.gift_key || '').split(':')[2] || '';
-        for (const e of (Array.isArray(p.placed) ? p.placed : [])) {
-          if (Number(e.gift_minor) > 0) allSpends.push({ at: p.created_at, venue: String(e.location_id), amount_minor: Number(e.gift_minor), card });
-        }
-      }
-      // 2. Gift cards spent (or put back) at a counter's own POS or the hall's own POS, and a
-      //    counter's refund of its part of a hall basket (booked at the counter). The basket's own
-      //    rows at the hall (its spend and the gift put back for a counter that said no) are 1. above.
-      const tx = await allRows(() => platformAdmin.from('gift_card_transactions').select('id, card_id, type, amount_minor, location_id, created_at, idempotency_key')
-        .in('location_id', anyIds).in('type', ['redeem', 'refund']).gte('created_at', since).order('created_at').order('id'));
-      for (const t of tx) {
-        const venue = toOps.get(String(t.location_id)) || '';
-        if (!dests.includes(venue)) continue;
-        if (venue === hallOps && String(t.idempotency_key || '').includes('giftcommit:fh-')) continue;
-        const amt = Math.abs(Number(t.amount_minor)) * (t.type === 'refund' ? -1 : 1);
-        allSpends.push({ at: t.created_at, venue, amount_minor: amt, card: String(t.card_id) });
-      }
-      allSpends.sort((x, y) => Date.parse(x.at) - Date.parse(y.at));
-      // Where each card's money is: where it was sold, whether its sale went into the hall gift
-      // account, where later loads were made, and what it spent before this window. A failed read
-      // stops the hall for this run (worked out again next run): a wrong row could not be undone.
-      const cardIds = [...new Set(allSpends.map((x) => x.card).filter(Boolean))];
-      const soldAt = new Map<string, string | null>();
-      const saleOf = new Map<string, { net: number; face: number }>();
-      const loadAt = new Map<string, string>();
-      const priorOf = new Map<string, number>();
-      for (let i = 0; i < cardIds.length; i += 100) {
-        const ids = cardIds.slice(i, i + 100);
-        const { data: cards, error: cErr } = await platformAdmin.from('gift_cards').select('id, issued_at_location_id, initial_amount_minor').in('id', ids);
-        if (cErr) throw new Error(cErr.message);
-        const faceOf = new Map<string, number>();
-        for (const c of cards ?? []) {
-          soldAt.set(String(c.id), c.issued_at_location_id ? (toOps.get(String(c.issued_at_location_id)) || String(c.issued_at_location_id)) : null);
-          faceOf.set(String(c.id), Number(c.initial_amount_minor) || 0);   // the card's own value (server written)
-        }
-        const { data: buys, error: pErr } = await platformAdmin.from('gift_card_purchases').select('id, gift_card_id')
-          .in('gift_card_id', ids).eq('status', 'fulfilled');
-        if (pErr) throw new Error(pErr.message);
-        const byPurchase = new Map((buys ?? []).map((b: any) => [String(b.id), b]));
-        if (byPurchase.size) {
-          const { data: sales, error: sErr } = await opsAdmin.from('food_hall_gift_sales').select('purchase_id, net_minor')
-            .in('purchase_id', [...byPurchase.keys()]).eq('org_id', h.org_id);
-          if (sErr) throw new Error(sErr.message);
-          for (const sl of sales ?? []) {
-            const b: any = byPurchase.get(String(sl.purchase_id));
-            const face = b ? faceOf.get(String(b.gift_card_id)) || 0 : 0;
-            if (b && face > 0) saleOf.set(String(b.gift_card_id), { net: Number(sl.net_minor), face });
+      if (todo.size) {
+        // Cards used at the hall or a counter in the window.
+        const cardSet = new Set<string>();
+        const recent = await allRows(() => platformAdmin.from('gift_card_transactions').select('id, card_id')
+          .in('location_id', anyIds).in('type', ['redeem', 'refund']).gte('created_at', since).order('created_at').order('id'));
+        for (const t of recent) cardSet.add(String(t.card_id));
+        const cardIds = [...cardSet];
+        const byNight = new Map<string, any[]>();
+        const notes: Record<string, string[]> = {};
+        const placeOf = (loc: string | null | undefined, opsOf: Map<string, string>) => {
+          if (!loc) return 'hall';
+          const o = opsOf.get(String(loc)) || String(loc);
+          return o === hallOps ? 'hall' : `venue:${o}`;
+        };
+        for (let i = 0; i < cardIds.length; i += 100) {
+          const ids = cardIds.slice(i, i + 100);
+          // Each card's whole life (a night's answer never depends on where this run's window starts).
+          const life = await allRows(() => platformAdmin.from('gift_card_transactions')
+            .select('id, card_id, type, amount_minor, location_id, created_at, idempotency_key')
+            .in('card_id', ids).in('type', ['load', 'redeem', 'refund']).order('created_at').order('id'));
+          const { data: cards, error: cErr } = await platformAdmin.from('gift_cards').select('id, issued_at_location_id, initial_amount_minor').in('id', ids);
+          if (cErr) throw new Error(cErr.message);
+          // Ops ids for every place these cards were used or loaded (company sites outside the hall too).
+          const opsOf = new Map(toOps);
+          const unknown = [...new Set([...life.map((t: any) => t.location_id), ...(cards ?? []).map((c: any) => c.issued_at_location_id)]
+            .filter((x) => x && !opsOf.has(String(x))).map(String))];
+          for (let k = 0; k < unknown.length; k += 100) {
+            const part = unknown.slice(k, k + 100);
+            for (const col of ['id', 'ops_location_id']) {
+              const { data: more, error: lErr } = await platformAdmin.from('locations').select('id, ops_location_id').in(col, part);
+              if (lErr) throw new Error(lErr.message);
+              for (const l of more ?? []) { opsOf.set(String(l.id), String(l.ops_location_id)); opsOf.set(String(l.ops_location_id), String(l.ops_location_id)); }
+            }
+          }
+          // Which cards were sold online at the hall (their first value is in the hall gift account).
+          const saleOf = new Map<string, number>();
+          const { data: buys, error: pErr } = await platformAdmin.from('gift_card_purchases').select('id, gift_card_id').in('gift_card_id', ids).eq('status', 'fulfilled');
+          if (pErr) throw new Error(pErr.message);
+          const byPurchase = new Map((buys ?? []).map((b: any) => [String(b.id), String(b.gift_card_id)]));
+          if (byPurchase.size) {
+            const { data: sales, error: sErr } = await opsAdmin.from('food_hall_gift_sales').select('purchase_id, net_minor')
+              .in('purchase_id', [...byPurchase.keys()]).eq('org_id', h.org_id);
+            if (sErr) throw new Error(sErr.message);
+            for (const sl of sales ?? []) { const c = byPurchase.get(String(sl.purchase_id)); if (c) saleOf.set(c, Number(sl.net_minor)); }
+          }
+          // Hall baskets: each counter's share stands in for the hall's own spend and give-back rows.
+          const fhKeys = [...new Set(life.filter((t: any) => t.type === 'redeem' && String(t.idempotency_key || '').startsWith('giftcommit:fh-')).map((t: any) => String(t.idempotency_key)))];
+          const placedOf = new Map<string, any>();
+          for (let k = 0; k < fhKeys.length; k += 100) {
+            const { data: hp, error: hErr } = await opsAdmin.from('food_hall_payments').select('placed, gift_key, created_at').in('gift_key', fhKeys.slice(k, k + 100));
+            if (hErr) throw new Error(hErr.message);
+            for (const p of hp ?? []) placedOf.set(String(p.gift_key), p);
+          }
+          for (const c of cards ?? []) {
+            const card = String(c.id);
+            const face = Number(c.initial_amount_minor) || 0;
+            const items: any[] = [];
+            for (const t of life) {
+              if (String(t.card_id) !== card) continue;
+              const key = String(t.idempotency_key || '');
+              const where = opsOf.get(String(t.location_id)) || String(t.location_id || '');
+              if (t.type === 'load') { items.push({ kind: 'load', amount_minor: Math.abs(Number(t.amount_minor)), source: placeOf(t.location_id, opsOf) }); continue; }
+              if (key.includes('giftcommit:fh-') && where === hallOps) {
+                // The basket spend becomes one use per counter that took its order; the hall's own
+                // give-back rows for refused counters are already left out of those shares.
+                const p = t.type === 'redeem' ? placedOf.get(key) : null;
+                for (const e of (Array.isArray(p?.placed) ? p.placed : [])) {
+                  if (Number(e.gift_minor) > 0) items.push({ kind: 'use', amount_minor: Number(e.gift_minor), venue: String(e.location_id), at: t.created_at });
+                }
+                continue;
+              }
+              const amt = Math.abs(Number(t.amount_minor)) * (t.type === 'refund' ? -1 : 1);
+              items.push({ kind: 'use', amount_minor: amt, venue: where, at: t.created_at });
+            }
+            const sale = saleOf.get(card);
+            const first = sale != null ? { size: face, source: 'hall_gift', net: sale } : { size: face, source: placeOf(c.issued_at_location_id, opsOf) };
+            for (const { item, parts } of walkCard(items, first)) {
+              if (!dests.includes(item.venue)) continue;
+              const night = localDate(Date.parse(item.at), tz);
+              if (!todo.has(night)) continue;
+              for (const pt of parts) {
+                if (pt.source == null) { (notes[night] ||= []).push(`card ${card.slice(0, 8)}: ${pt.amount_minor} not explained by its history`); continue; }
+                if (!byNight.has(night)) byNight.set(night, []);
+                byNight.get(night)!.push({ venue: item.venue, amount_minor: pt.amount_minor, source: pt.source, hall_self: item.venue === hallOps });
+              }
+            }
           }
         }
-        const saleIds = ids.filter((id) => saleOf.has(id));
-        if (saleIds.length) {
-          const before = await allRows(() => platformAdmin.from('gift_card_transactions').select('card_id, type, amount_minor, location_id')
-            .in('card_id', saleIds).in('type', ['redeem', 'refund', 'load']).lt('created_at', since).order('created_at').order('id'));
-          const recent = await allRows(() => platformAdmin.from('gift_card_transactions').select('card_id, location_id')
-            .in('card_id', saleIds).eq('type', 'load').order('created_at').order('id'));
-          for (const t of before) {
-            if (t.type === 'load') continue;
-            priorOf.set(String(t.card_id), (priorOf.get(String(t.card_id)) || 0) - Number(t.amount_minor));   // redeem is below 0
-          }
-          for (const t of recent) {
-            const at = toOps.get(String(t.location_id)) || '';
-            loadAt.set(String(t.card_id), venueIds.includes(at) ? `venue:${at}` : 'hall');
-          }
-        }
-      }
-      // Each spend with its source, by night (only finished nights are kept).
-      const byNight = new Map<string, any[]>();
-      const put = (at: string, x: any) => {
-        const night = localDate(Date.parse(at), tz);
-        if (!nights.has(night)) return;
-        if (!byNight.has(night)) byNight.set(night, []);
-        byNight.get(night)!.push({ ...x, hall_self: x.venue === hallOps });
-      };
-      const perCard = new Map<string, Spend[]>();
-      for (const x of allSpends) {
-        if (saleOf.has(x.card)) { if (!perCard.has(x.card)) perCard.set(x.card, []); perCard.get(x.card)!.push(x); }
-        else {
-          const sold = soldAt.get(x.card) ?? null;
-          put(x.at, { venue: x.venue, amount_minor: x.amount_minor, sold_at: sold === hallOps ? null : sold });   // sold at the hall: 'hall'
-        }
-      }
-      for (const [card, rows] of perCard) {
-        const sale = saleOf.get(card)!;
-        let prior = priorOf.get(card) || 0;
-        for (const r of rows) {
-          for (const part of splitCardSpends([r], { face: sale.face, net: sale.net, prior, loadSource: loadAt.get(card) || 'hall' })) put(r.at, part);
-          prior += r.amount_minor;
-        }
-      }
-      for (const [night, spends] of byNight) {
-        const owed = giftOwed({ spends, venueIds: dests });
-        for (const o of owed) {
-          const { error } = await opsAdmin.from('food_hall_gift_transfers').insert({
-            org_id: h.org_id, business_date: night, venue_location_id: o.venue, source: o.source,
-            amount_minor: o.amount_minor, currency: hallCurrency, status: o.amount_minor > 0 ? 'to_send' : 'carried',
+        for (const night of todo) {
+          const owed = giftOwed({ spends: byNight.get(night) || [], venueIds: dests });
+          const { data: n, error } = await opsAdmin.rpc('food_hall_gift_record_night', {
+            p_org: h.org_id, p_date: night, p_currency: hallCurrency,
+            p_rows: owed.map((o: any) => ({ venue: o.venue, source: o.source, amount_minor: o.amount_minor })),
+            p_note: notes[night]?.length ? notes[night].join('; ').slice(0, 1000) : null,
           });
-          if (!error) made += 1; else if (error.code !== '23505') errors.push(`gift night ${night}: ${error.message}`);
+          if (error) errors.push(`gift night ${night}: ${error.message}`);
+          else if (Number(n) > 0) made += Number(n);
         }
       }
       // Send what is waiting. A move's amount (less gift given back earlier) is fixed ONCE, before
@@ -263,8 +263,8 @@ export async function runGiftTransfers(opsAdmin: Db, platformAdmin: Db, now = Da
           .update({ status: 'sending', attempts: Number(r.attempts || 0) + 1, updated_at: new Date().toISOString() })
           .eq('id', r.id).eq('status', r.status).eq('attempts', Number(r.attempts || 0)).select('id');
         if (!claimed?.length) continue;
-        const fail = (msg: string) => opsAdmin.from('food_hall_gift_transfers')
-          .update({ status: 'failed', last_error: msg.slice(0, 300), next_try_at: new Date(Date.now() + waitMs).toISOString(), updated_at: new Date().toISOString() }).eq('id', r.id);
+        const fail = (msg: string, extra: Record<string, unknown> = {}) => opsAdmin.from('food_hall_gift_transfers')
+          .update({ ...extra, status: 'failed', last_error: msg.slice(0, 300), next_try_at: new Date(Date.now() + waitMs).toISOString(), updated_at: new Date().toISOString() }).eq('id', r.id);
         try {
           // 1. Fix the amount once (one database step: gift given back earlier comes off it).
           const { data: planned, error: planErr } = await opsAdmin.rpc('food_hall_gift_plan', { p_id: r.id });
@@ -305,8 +305,9 @@ export async function runGiftTransfers(opsAdmin: Db, platformAdmin: Db, now = Da
           // A 2xx can still say no (for example not enough money in the account).
           const refused = res.ok && ['refused', 'failed', 'error', 'returned'].includes(String(j?.status || '').toLowerCase());
           if (!res.ok || refused) {
-            if (refused || clearNo(res.status)) await opsAdmin.from('food_hall_gift_transfers').update({ send_key: null, first_sent_at: null }).eq('id', r.id);
-            await fail(String(j?.reason || j?.detail || j?.title || j?.message || `Adyen ${res.status}`));
+            // A clear no: nothing was sent, so the next try gets a new key (in the same write).
+            await fail(String(j?.reason || j?.detail || j?.title || j?.message || `Adyen ${res.status}`),
+              refused || clearNo(res.status) ? { send_key: null, first_sent_at: null } : {});
             continue;
           }
           await opsAdmin.from('food_hall_gift_transfers').update({

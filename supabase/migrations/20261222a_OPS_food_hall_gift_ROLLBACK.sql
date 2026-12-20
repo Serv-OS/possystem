@@ -3,6 +3,8 @@
 -- version of place_food_hall_order (card only).
 drop function if exists public.food_hall_gift_status(uuid);
 drop function if exists public.food_hall_gift_plan(uuid);
+drop function if exists public.food_hall_gift_record_night(uuid, date, text, jsonb, text);
+drop table if exists public.food_hall_gift_nights;
 drop table if exists public.food_hall_gift_transfers;
 drop table if exists public.food_hall_gift_sales;
 drop index if exists public.food_hall_payments_gift_proof;

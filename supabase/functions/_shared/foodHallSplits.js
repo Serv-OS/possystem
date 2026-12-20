@@ -96,7 +96,7 @@ export function giftOwed({ spends, venueIds } = {}) {
     const venue = String(s?.venue || '');
     let amt = Math.round(Number(s?.amount_minor));
     if (!venues.has(venue) || !Number.isFinite(amt) || amt === 0) continue;
-    if (s?.source) {   // already split by splitCardSpends
+    if (s?.source) {   // already split by walkCard
       const src = String(s.source);
       if (src === `venue:${venue}` || (src === 'hall' && s.hall_self)) continue;
       const key = `${venue}|${src}`;
@@ -128,29 +128,53 @@ export function giftOwed({ spends, venueIds } = {}) {
 }
 
 /**
- * PART 3 (second review): one gift card's spends in time order, split by where the money is.
- * Only the card's first `face` of spending came from its hall sale, so only that part is drawn from
- * the hall gift account, scaled to what the sale put there (net), counted on the card's running
- * total so pennies never add up past net. Anything spent beyond face is money loaded later, sourced
- * from `loadSource`. prior = what the card spent (less given back) before these rows.
- * rows: [{ venue, amount_minor }] (refund = negative). Answers [{ venue, amount_minor, source }].
+ * PART 3 (third review): one gift card's whole life, in time order, split by where its money is.
+ * The card's money sits in layers: its first value (where it was sold; a card sold online at the
+ * hall sits in the hall gift account, scaled to what the sale put there) and then each top-up
+ * where it was made. Spending uses the oldest money first; a refund puts back the newest money
+ * first. Only money before a spend counts (a later top-up never changes an earlier night).
+ * items: [{ kind: 'load', amount_minor, source } | { kind: 'use', amount_minor (spend > 0,
+ *          refund < 0), ...anything }] in time order.
+ * first: { size, source, net? } (net only for the hall gift account layer).
+ * Answers, for each 'use' item in order: { item, parts: [{ source, amount_minor }] }; a part with
+ * source null is money the card's history cannot explain (shown for a person, never moved).
  */
-export function splitCardSpends(rows, { face, net, prior = 0, loadSource = 'hall' } = {}) {
-  const F = Math.max(0, Math.round(Number(face) || 0));
-  const N = Math.max(0, Math.min(F, Math.round(Number(net) || 0)));
-  const moved = (c) => (F > 0 ? Math.floor((Math.min(Math.max(c, 0), F) * N) / F) : 0);
-  const within = (c) => Math.min(Math.max(c, 0), F);
-  let c = Math.round(Number(prior) || 0);
+export function walkCard(items, first) {
+  const layers = [];
+  const add = (size, source, net) => {
+    const z = Math.max(0, Math.round(Number(size) || 0));
+    if (z > 0) layers.push({ size: z, used: 0, source, net: net == null ? null : Math.max(0, Math.min(z, Math.round(Number(net) || 0))) });
+  };
+  const moved = (L, used) => (L.net == null ? used : Math.floor((used * L.net) / L.size));
+  add(first?.size, first?.source || null, first?.net);
   const out = [];
-  for (const r of rows || []) {
-    const a = Math.round(Number(r?.amount_minor) || 0);
-    if (!a) continue;
-    const next = c + a;
-    const fromGift = moved(next) - moved(c);
-    const beyond = a - (within(next) - within(c));
-    if (fromGift) out.push({ venue: r.venue, amount_minor: fromGift, source: 'hall_gift' });
-    if (beyond) out.push({ venue: r.venue, amount_minor: beyond, source: loadSource });
-    c = next;
+  for (const it of items || []) {
+    if (it?.kind === 'load') { add(Math.abs(Number(it.amount_minor) || 0), it.source || null, null); continue; }
+    const a = Math.round(Number(it?.amount_minor) || 0);
+    const parts = new Map();
+    const put = (src, amt) => { if (amt) parts.set(src, (parts.get(src) || 0) + amt); };
+    if (a > 0) {
+      let left = a;
+      for (const L of layers) {
+        if (!left) break;
+        const take = Math.min(left, L.size - L.used);
+        if (take <= 0) continue;
+        put(L.source, moved(L, L.used + take) - moved(L, L.used));
+        L.used += take; left -= take;
+      }
+      if (left) put(null, left);
+    } else if (a < 0) {
+      let left = -a;
+      for (let k = layers.length - 1; k >= 0 && left; k -= 1) {
+        const L = layers[k];
+        const give = Math.min(left, L.used);
+        if (give <= 0) continue;
+        put(L.source, -(moved(L, L.used) - moved(L, L.used - give)));
+        L.used -= give; left -= give;
+      }
+      if (left) put(null, -left);
+    }
+    out.push({ item: it, parts: [...parts].map(([source, amount_minor]) => ({ source, amount_minor })) });
   }
   return out;
 }

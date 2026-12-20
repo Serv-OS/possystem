@@ -38,7 +38,7 @@ test('refund comes back in the same ratio, from that counter only, never more th
   assert.equal(buildHallRefundSplits({ reference: 'rf1', amountMinor: 1300, share }), null);
 });
 
-import { giftOwed, splitCardSpends } from '../../../supabase/functions/_shared/foodHallSplits.js';
+import { giftOwed, walkCard } from '../../../supabase/functions/_shared/foodHallSplits.js';
 
 test('gift money owed: gift account share, other counter, hall, never from itself', () => {
   const sale = { net_minor: 4850, face_minor: 5000 };   // £50 card, £1.50 fee
@@ -63,16 +63,22 @@ test('gift money owed: gift account share, other counter, hall, never from itsel
   assert.ok(moved <= Math.floor((7 * 714 * 4850) / 5000));
 });
 
-test('a topped up hall card: only its first face value is drawn from the gift account, pennies never past net', () => {
-  // £50 card sold at the hall (£48.50 reached the gift account), then £100 loaded at pizza.
-  const out = splitCardSpends([{ venue: 't', amount_minor: 15000 }], { face: 5000, net: 4850, loadSource: 'venue:p' });
-  assert.deepEqual(out, [{ venue: 't', amount_minor: 4850, source: 'hall_gift' }, { venue: 't', amount_minor: 10000, source: 'venue:p' }]);
-  // Many small spends and refunds never draw more than net in all.
-  const rows = [];
-  for (let i = 0; i < 30; i += 1) rows.push({ venue: 't', amount_minor: 333 }, { venue: 't', amount_minor: -111 });
-  const drawn = splitCardSpends(rows, { face: 5000, net: 4850 }).filter((x) => x.source === 'hall_gift').reduce((a, x) => a + x.amount_minor, 0);
-  assert.ok(drawn <= 4850 && drawn === Math.floor((Math.min(30 * 222, 5000) * 4850) / 5000));
-  // A refund after going past face takes back the loaded part first.
-  const back = splitCardSpends([{ venue: 't', amount_minor: -1000 }], { face: 5000, net: 4850, prior: 5500, loadSource: 'hall' });
-  assert.deepEqual(back, [{ venue: 't', amount_minor: -485, source: 'hall_gift' }, { venue: 't', amount_minor: -500, source: 'hall' }]);
+test('a hall card walked through its life: first value from the gift account, top-ups from where they were made', () => {
+  const use = (amount_minor, tag) => ({ kind: 'use', amount_minor, tag });
+  // £50 card sold online at the hall (£48.50 reached the gift account), £20 loaded at B, then £70 spent.
+  const r = walkCard([{ kind: 'load', amount_minor: 2000, source: 'venue:B' }, use(7000)], { size: 5000, source: 'hall_gift', net: 4850 });
+  assert.deepEqual(r[0].parts, [{ source: 'hall_gift', amount_minor: 4850 }, { source: 'venue:B', amount_minor: 2000 }]);
+  // A top-up AFTER a spend never changes that spend.
+  const r2 = walkCard([use(6000), { kind: 'load', amount_minor: 2000, source: 'venue:C' }], { size: 5000, source: 'hall_gift', net: 4850 });
+  assert.deepEqual(r2[0].parts, [{ source: 'hall_gift', amount_minor: 4850 }, { source: null, amount_minor: 1000 }]);
+  // Two top-ups at different places are used oldest first; a refund puts back the newest first.
+  const r3 = walkCard([{ kind: 'load', amount_minor: 1000, source: 'venue:B' }, { kind: 'load', amount_minor: 1000, source: 'venue:C' },
+    use(6500), use(-1000)], { size: 5000, source: 'venue:A' });
+  assert.deepEqual(r3[0].parts, [{ source: 'venue:A', amount_minor: 5000 }, { source: 'venue:B', amount_minor: 1000 }, { source: 'venue:C', amount_minor: 500 }]);
+  assert.deepEqual(r3[1].parts, [{ source: 'venue:C', amount_minor: -500 }, { source: 'venue:B', amount_minor: -500 }]);
+  // Many small spends and refunds never draw more than net from the gift account.
+  const many = [];
+  for (let i = 0; i < 20; i += 1) many.push(use(333), use(-111));
+  const drawn = walkCard(many, { size: 5000, source: 'hall_gift', net: 4850 }).flatMap((x) => x.parts).reduce((a, x) => a + x.amount_minor, 0);
+  assert.equal(drawn, Math.floor((20 * 222 * 4850) / 5000));
 });

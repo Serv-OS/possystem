@@ -155,6 +155,11 @@ function GiftMoves({ orgId, nameOf }) {
         {g.account ? 'Gift cards sold at the hall are kept in the hall gift account until they are spent.' : 'The hall gift account is being set up (within half an hour of switching on).'}
         {' '}Each night, gift card money spent at a counter moves to that counter.
       </div>
+      {(g.toCheck || []).map((n) => (
+        <div key={`chk-${n.business_date}`} style={{ ...st.sub, color: 'var(--red, #c0392b)' }}>
+          Check by hand, {n.business_date}: some gift card money could not be matched to where it came from, so it was not moved. {n.note}
+        </div>
+      ))}
       {g.transfers.length === 0 ? <div style={st.sub}>Nothing moved yet.</div> : g.transfers.map((t) => (
         <div key={t.id} style={st.row}>
           <span style={{ width: 86, color: 'var(--t3)', fontVariantNumeric: 'tabular-nums' }}>{t.business_date}</span>

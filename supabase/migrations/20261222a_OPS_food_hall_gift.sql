@@ -53,6 +53,44 @@ alter table public.food_hall_gift_transfers add constraint food_hall_gift_transf
 alter table public.food_hall_gift_transfers drop constraint if exists food_hall_gift_transfers_amount_minor_check;
 alter table public.food_hall_gift_transfers add constraint food_hall_gift_transfers_amount_minor_check check (amount_minor <> 0);
 
+-- A night's moves are worked out once, then locked: the lock and the moves are written in one
+-- step, so a later run (which may see a card's history differently) never adds to that night.
+create table if not exists public.food_hall_gift_nights (
+  org_id        uuid not null,
+  business_date date not null,
+  rows_made     integer not null default 0,
+  note          text,                         -- money a card's history could not explain, for a person
+  made_at       timestamptz not null default now(),
+  primary key (org_id, business_date)
+);
+alter table public.food_hall_gift_nights enable row level security;   -- server only (no policies)
+revoke all on public.food_hall_gift_nights from anon, authenticated;
+
+create or replace function public.food_hall_gift_record_night(p_org uuid, p_date date, p_currency text, p_rows jsonb, p_note text default null)
+returns integer language plpgsql security definer set search_path = 'public' as $fn$
+declare
+  r   jsonb;
+  v_a bigint;
+  v_n integer := 0;
+begin
+  insert into public.food_hall_gift_nights (org_id, business_date, note) values (p_org, p_date, p_note)
+    on conflict (org_id, business_date) do nothing;
+  if not found then return -1; end if;   -- already worked out
+  for r in select value from jsonb_array_elements(coalesce(p_rows, '[]'::jsonb)) loop
+    v_a := coalesce((r->>'amount_minor')::bigint, 0);
+    continue when v_a = 0;
+    insert into public.food_hall_gift_transfers (org_id, business_date, venue_location_id, source, amount_minor, currency, status)
+    values (p_org, p_date, (r->>'venue')::uuid, r->>'source', v_a, upper(coalesce(p_currency, 'GBP')), case when v_a > 0 then 'to_send' else 'carried' end)
+    on conflict (org_id, business_date, venue_location_id, source) do nothing;
+    if found then v_n := v_n + 1; end if;
+  end loop;
+  update public.food_hall_gift_nights set rows_made = v_n where org_id = p_org and business_date = p_date;
+  return v_n;
+end
+$fn$;
+revoke all on function public.food_hall_gift_record_night(uuid, date, text, jsonb, text) from public, anon, authenticated;
+grant execute on function public.food_hall_gift_record_night(uuid, date, text, jsonb, text) to service_role;
+
 -- A move's amount, fixed ONCE before its first send, in one step: gift given back on earlier
 -- nights (same counter, same source) is taken off it, and those rows are used up together.
 create or replace function public.food_hall_gift_plan(p_id uuid)
@@ -122,7 +160,10 @@ begin
     'gift_balance_account_id', (select c.gift_balance_account_id from public.food_hall_company c where c.org_id = p_org),
     'transfers', coalesce((select jsonb_agg(to_jsonb(t) - 'org_id' order by t.business_date desc, t.venue_location_id)
                              from (select * from public.food_hall_gift_transfers g where g.org_id = p_org
-                                    and g.business_date > current_date - 60 order by g.business_date desc limit 300) t), '[]'::jsonb));
+                                    and g.business_date > current_date - 60 order by g.business_date desc limit 300) t), '[]'::jsonb),
+    'to_check', coalesce((select jsonb_agg(jsonb_build_object('business_date', n.business_date, 'note', n.note) order by n.business_date desc)
+                            from public.food_hall_gift_nights n where n.org_id = p_org and n.note is not null
+                             and n.business_date > current_date - 60), '[]'::jsonb));
 end
 $fn$;
 revoke all on function public.food_hall_gift_status(uuid) from public, anon;
