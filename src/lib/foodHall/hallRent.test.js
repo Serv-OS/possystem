@@ -86,3 +86,50 @@ test('quick ranges: weeks start Monday, last month is whole', () => {
   assert.deepEqual(r.last_month, ['2026-11-01', '2026-11-30']);
   assert.deepEqual(Object.fromEntries(rentRanges('2027-01-04').map((x) => [x.id, [x.from, x.to]])).last_month, ['2026-12-01', '2026-12-31']);
 });
+
+test('review 20 Dec: a refund counts on the day it was made, with its own VAT taken back', () => {
+  // UK. Sale day: £12 inc £2 VAT, later refunded. The day sums take the refund off the SALE day
+  // (net 0, tax 0, refundsItems 12, refundsTax 2); the refund day carries refundsMade.
+  const saleDay = { locationId: 'a', day: '2026-11-30', currency: 'GBP', stats: { net: 0, tax: 0, refundsItems: 12, refundsTax: 2, count: 1 }, refundsMade: {} };
+  const refundDay = { locationId: 'a', day: '2026-12-02', currency: 'GBP', stats: { net: 0, tax: 0, refundsItems: 0, refundsTax: 0, count: 0 }, refundsMade: { amount: 12, tip: 0, service: 0, tax: 2 } };
+  assert.equal(dayNetPence(saleDay), 1000, 'November keeps its £10 sale');
+  assert.equal(dayNetPence(refundDay), -1000, 'December carries the refund');
+  // A refund made on another POS saved no VAT on the check: the made-day figure still takes off only goods ex VAT.
+  const k = [{ location_id: 'a', name: 'A', rent_percent: 10 }];
+  assert.equal(buildRentReport({ kitchens: k, rows: [saleDay] }).lines[0].rentPence, 100);
+  // US: tax added on top; a refund of $10.80 with $0.80 tax takes $10 off.
+  const us = { locationId: 'u', currency: 'USD', stats: { net: 50, tax: 4, refundsItems: 0, refundsTax: 0 }, refundsMade: { amount: 10.8, tax: 0.8 } };
+  assert.equal(dayNetPence(us), 4000);
+});
+
+test('review 20 Dec: a site with no currency on its day rows uses its own currency setting', () => {
+  const rows = [{ locationId: 'u', currency: null, stats: { net: 100, tax: 8, count: 3 }, refundsMade: {} }];
+  const r = buildRentReport({ kitchens: [{ location_id: 'u', rent_percent: 10 }], rows, currencyOf: { u: 'usd' } });
+  assert.equal(r.lines[0].currency, 'USD');
+  assert.equal(r.lines[0].netPence, 10000, 'US tax is not taken off');
+  assert.deepEqual(r.totals.map((t) => [t.currency, t.netPence]), [['USD', 10000]]);
+});
+
+test('review 20 Dec: a kitchen this login may not read says so, and is left out of the totals', () => {
+  const rows = [{ locationId: 'a', currency: 'GBP', stats: { net: 12, tax: 2, count: 1 }, refundsMade: {} }];
+  const r = buildRentReport({ kitchens: [{ location_id: 'a', rent_percent: 10 }, { location_id: 'b', name: 'B', rent_percent: 20, readable: false }], rows, currencyOf: { b: 'GBP' } });
+  assert.equal(r.blocked, 1);
+  assert.equal(r.lines[1].blocked, true);
+  assert.deepEqual(r.totals.map((t) => t.netPence), [1000]);
+  assert.match(rentReportCsv(r, { from: '2026-12-01', to: '2026-12-07' }), /\nB,2026-12-01,2026-12-07,GBP,No access,,20,,\n/);
+});
+
+test('Peter 20 Dec: the report shows only at the sites ticked on the admin portal (wiring)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const sql = readFileSync(new URL('../../../supabase/migrations/20261224a_OPS_food_hall_rent_basic.sql', import.meta.url), 'utf8');
+  assert.match(sql, /where c\.enabled and p_location = any\(c\.rent_report_sites\)/, 'hall on, and this site ticked');
+  assert.match(sql, /p_location::text not in \(select public\.user_accessible_locations\(\)\)/, 'and this login can open the site');
+  assert.match(sql, /'readable', v\.location_id::text in \(select public\.user_accessible_locations\(\)\)/);
+  assert.match(sql, /rent_report_sites uuid\[\] not null default '\{\}'/, 'no site ticked to start');
+  assert.ok([...sql].every((ch) => ch.charCodeAt(0) < 128), 'ASCII only');
+  const bo = readFileSync(new URL('../../backoffice/BackOfficeApp.jsx', import.meta.url), 'utf8');
+  assert.match(bo, /supabase\.rpc\('food_hall_rent_rules', \{ p_location: foodHallLocId \}\)/, 'Back Office asks about its own site');
+  const admin = readFileSync(new URL('../../admin/sections/AdminFoodHall.jsx', import.meta.url), 'utf8');
+  assert.match(admin, /Show the rent report at/);
+  assert.match(admin, /api\.saveReportSites\(orgId, d\.reportSites\)/);
+});

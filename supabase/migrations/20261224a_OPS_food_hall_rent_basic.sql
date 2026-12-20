@@ -6,6 +6,9 @@
 -- percentage". So: one rent % per kitchen, set by ServOS staff on the admin portal Food hall card,
 -- and a Back Office report (Reports > Food hall rent): each kitchen's net sales x its % = rent.
 -- Report only: no money moves.
+-- Peter, 20 Dec 2026: "there needs to be a way to set up to say show this report on this location
+-- and not the others ... set in the admin portal". So the report shows ONLY at the sites ServOS
+-- staff tick on the admin card (rent_report_sites); none are ticked to start.
 --
 -- Built from the LIVE text of food_hall_admin_status and food_hall_admin_settings (20261223a,
 -- read 20 Dec 2026). Safe to run twice. Undo: 20261224a_OPS_food_hall_rent_basic_ROLLBACK.sql.
@@ -18,6 +21,9 @@ do $$ begin
       check (rent_percent is null or (rent_percent >= 0 and rent_percent <= 100));
   end if;
 end $$;
+
+-- 1b. The sites whose Back Office shows the report (none to start).
+alter table public.food_hall_company add column if not exists rent_report_sites uuid[] not null default '{}';
 
 -- 2. The admin card reads it.
 create or replace function public.food_hall_admin_status(p_org uuid)
@@ -34,6 +40,7 @@ begin
     'venues', coalesce((select jsonb_agg(v.location_id order by v.sort, v.added_at) from public.food_hall_venues v where v.org_id = p_org), '[]'::jsonb),
     'venue_text', coalesce((select jsonb_agg(jsonb_build_object('location_id', v.location_id, 'tagline', v.tagline, 'cuisine', v.cuisine, 'rent_percent', v.rent_percent) order by v.sort, v.added_at)
                               from public.food_hall_venues v where v.org_id = p_org), '[]'::jsonb),
+    'rent_report_sites', coalesce((select to_jsonb(c.rent_report_sites) from public.food_hall_company c where c.org_id = p_org), '[]'::jsonb),
     'sites', coalesce((select jsonb_agg(jsonb_build_object('id', l.id, 'name', l.name) order by l.name)
                          from public.locations l where l.org_id = p_org), '[]'::jsonb));
 end
@@ -78,34 +85,72 @@ $fn$;
 revoke all on function public.food_hall_admin_settings(uuid, boolean, boolean, boolean, jsonb) from public, anon;
 grant execute on function public.food_hall_admin_settings(uuid, boolean, boolean, boolean, jsonb) to authenticated;
 
--- 4. The Back Office report reads the rules of the halls the signed in person can see:
---    [{ org_id, hall_location_id, enabled, kitchens: [{ location_id, name, rent_percent }] }].
---    Signed out (or a public session): an empty list, never an error.
-create or replace function public.food_hall_rent_rules()
-returns jsonb language plpgsql stable security definer set search_path = '' as $fn$
+-- 3b. The admin card saves which sites show the report. Only this company's own sites.
+create or replace function public.food_hall_admin_rent_sites(p_org uuid, p_sites jsonb)
+returns jsonb language plpgsql security definer set search_path = '' as $fn$
+declare
+  v_sites uuid[];
 begin
-  if auth.uid() is null or public.is_anon_session() then
-    return '[]'::jsonb;
+  perform public.food_hall__require_servos();
+  if p_org is null or not exists (select 1 from public.organisations o where o.id = p_org) then
+    raise exception 'No such company.' using errcode = '22023';
   end if;
-  return coalesce((
-    select jsonb_agg(jsonb_build_object(
-             'org_id', c.org_id,
-             'hall_location_id', c.hall_location_id,
-             'enabled', c.enabled,
-             'kitchens', coalesce((
-               select jsonb_agg(jsonb_build_object('location_id', v.location_id, 'name', l.name, 'rent_percent', v.rent_percent)
-                                order by v.sort, v.added_at)
-                 from public.food_hall_venues v
-                 left join public.locations l on l.id = v.location_id
-                where v.org_id = c.org_id), '[]'::jsonb))
-           order by c.org_id)
-      from public.food_hall_company c
-     where c.org_id::text in (select public.user_accessible_orgs())
-  ), '[]'::jsonb);
+  if jsonb_typeof(coalesce(p_sites, '[]'::jsonb)) <> 'array' then
+    raise exception 'Sites must be a list.' using errcode = '22023';
+  end if;
+  select coalesce(array_agg(distinct l.id), '{}') into v_sites
+    from jsonb_array_elements_text(coalesce(p_sites, '[]'::jsonb)) x(id)
+    join public.locations l on l.id::text = x.id and l.org_id = p_org;
+  if v_sites is null or cardinality(v_sites) <> (select count(distinct x.id) from jsonb_array_elements_text(coalesce(p_sites, '[]'::jsonb)) x(id)) then
+    raise exception 'A site picked is not one of this company''s sites.' using errcode = '22023';
+  end if;
+  insert into public.food_hall_company as c (org_id, rent_report_sites, updated_at)
+  values (p_org, v_sites, now())
+  on conflict (org_id) do update set rent_report_sites = excluded.rent_report_sites, updated_at = now();
+  return public.food_hall_admin_status(p_org);
 end
 $fn$;
-revoke all on function public.food_hall_rent_rules() from public, anon;
-grant execute on function public.food_hall_rent_rules() to authenticated;
+revoke all on function public.food_hall_admin_rent_sites(uuid, jsonb) from public, anon;
+grant execute on function public.food_hall_admin_rent_sites(uuid, jsonb) to authenticated;
+
+-- 4. The Back Office report, for ONE site (the one the Back Office is on). It answers only when
+--    the food hall is switched on, ServOS ticked this site on the admin card, and the signed in
+--    person can open this site. Otherwise null (no menu item). Each kitchen says whether this
+--    person can read its sales, so the screen never shows "no sales" for "not allowed".
+drop function if exists public.food_hall_rent_rules();
+create or replace function public.food_hall_rent_rules(p_location uuid)
+returns jsonb language plpgsql stable security definer set search_path = '' as $fn$
+declare
+  v_org uuid;
+begin
+  if auth.uid() is null or public.is_anon_session() or p_location is null then
+    return null;
+  end if;
+  if p_location::text not in (select public.user_accessible_locations()) then
+    return null;
+  end if;
+  select c.org_id into v_org
+    from public.food_hall_company c
+    join public.locations l on l.id = p_location and l.org_id = c.org_id
+   where c.enabled and p_location = any(c.rent_report_sites)
+   limit 1;
+  if v_org is null then
+    return null;
+  end if;
+  return jsonb_build_object(
+    'org_id', v_org,
+    'kitchens', coalesce((
+      select jsonb_agg(jsonb_build_object(
+               'location_id', v.location_id, 'name', l.name, 'rent_percent', v.rent_percent,
+               'readable', v.location_id::text in (select public.user_accessible_locations()))
+             order by v.sort, v.added_at)
+        from public.food_hall_venues v
+        left join public.locations l on l.id = v.location_id
+       where v.org_id = v_org), '[]'::jsonb));
+end
+$fn$;
+revoke all on function public.food_hall_rent_rules(uuid) from public, anon;
+grant execute on function public.food_hall_rent_rules(uuid) to authenticated;
 
 -- Checks: every row should say true.
 select 'rent column' as check_name,
@@ -115,4 +160,8 @@ select 'admin card reads rent', (select prosrc like '%rent_percent%' from pg_pro
 union all
 select 'admin card saves rent', (select prosrc like '%rent_percent%' from pg_proc where oid = 'public.food_hall_admin_settings(uuid,boolean,boolean,boolean,jsonb)'::regprocedure)
 union all
-select 'report rules', to_regprocedure('public.food_hall_rent_rules()') is not null;
+select 'report sites column', exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'food_hall_company' and column_name = 'rent_report_sites')
+union all
+select 'admin card saves report sites', to_regprocedure('public.food_hall_admin_rent_sites(uuid,jsonb)') is not null
+union all
+select 'report rules per site', to_regprocedure('public.food_hall_rent_rules(uuid)') is not null;

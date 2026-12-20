@@ -3,8 +3,8 @@ export const CHANGELOG = [
     v: '5.12.331',
     date: '20 Dec 2026',
     items: [
-      'Food halls: a basic rent report. Back Office, Reports, Food hall rent shows each kitchen\u2019s net sales for the dates picked (after VAT or sales tax, discounts and refunds), its rent %, the rent and what the kitchen keeps, with totals and a CSV download. It is a report only: no money is moved. It shows only for a food hall company.',
-      'Company Admin, Food hall: set each kitchen\u2019s rent % (0 to 100, or empty for no rent).',
+      'Food halls: a basic rent report. Back Office, Reports, Food hall rent shows each kitchen\u2019s net sales for the dates picked (after VAT or sales tax, discounts and refunds), its rent %, the rent and what the kitchen keeps, with totals and a CSV download. Refunds count on the day they were made. It is a report only: no money is moved.',
+      'Company Admin, Food hall: set each kitchen\u2019s rent % (0 to 100, or empty for no rent), and tick the sites whose Back Office shows the report. No site shows it until ticked, and only logins that can open that site and its Reports see it.',
     ],
   },
   {

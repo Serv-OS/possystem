@@ -171,8 +171,8 @@ const MOCK_STOCK_SCOPE = Object.freeze({ ready: true, failed: false, orgId: null
 
 // Demo mode (no database): the Multi site menu opens on made up sites (src/lib/msm/msmDemo.js).
 // Demo mode: a made up food hall with two kitchens, so Reports > Food hall rent can be looked at.
-const MOCK_FOOD_HALL = Object.freeze({ isHall: true, hall: { org_id: 'org-demo', hall_location_id: 'hall', enabled: true, kitchens: [
-  { location_id: 'k1', name: 'Wood fired pizza', rent_percent: 15 }, { location_id: 'k2', name: 'Taco counter', rent_percent: null }] } });
+const MOCK_FOOD_HALL = Object.freeze({ isHall: true, hall: { org_id: 'org-demo', kitchens: [
+  { location_id: 'k1', name: 'Wood fired pizza', rent_percent: 15, readable: true }, { location_id: 'k2', name: 'Taco counter', rent_percent: null, readable: true }] } });
 const MOCK_MSM_ACCESS = Object.freeze({ installed: true, enabled: true, role: 'editor', orgId: 'org-demo', orgName: 'Demo company', canOpen: true, canEdit: true, companies: [], reason: null });
 
 const NAV = [
@@ -554,25 +554,27 @@ export default function BackOfficeApp() {
     return () => { live = false; };
   }, [stockUserId, stockLocationId, stockScopeTry]);
   const stockAccess = useMemo(() => stockAccessOf(stockScope), [stockScope]);
-  // FOOD HALL RENT (20 Dec 2026, basic report): read once after the profile with
-  // food_hall_rent_rules. Null (entry hidden) until it answers, on any failure, and before the SQL.
+  // FOOD HALL RENT (20 Dec 2026, basic report): asks food_hall_rent_rules about THIS site. The
+  // database answers only when the hall is on, ServOS ticked this site on the admin card (Peter:
+  // "show this report on this location and not the others") and this login can open the site.
+  // Null (entry hidden) until it answers, on any failure, and before the SQL.
   const [foodHall, setFoodHall] = useState(isMock ? MOCK_FOOD_HALL : null);
-  const foodHallOrgId = orgCtx && !orgCtx.loadFailed ? orgCtx.orgId || null : null;
+  const foodHallLocId = orgCtx && !orgCtx.loadFailed ? orgCtx.locationId || null : null;
   const foodHallUserId = orgCtx && !orgCtx.loadFailed ? orgCtx.userId || null : null;
   useEffect(() => {
     if (isMock) return undefined;
     setFoodHall(null);
-    if (!foodHallUserId || !supabase) return undefined;
+    if (!foodHallUserId || !foodHallLocId || !supabase) return undefined;
     let live = true;
-    Promise.resolve(supabase.rpc('food_hall_rent_rules'))
+    Promise.resolve(supabase.rpc('food_hall_rent_rules', { p_location: foodHallLocId }))
       .then(({ data, error }) => {
-        if (!live || error || !Array.isArray(data)) return;
-        const hall = data.find((h) => h && String(h.org_id) === String(foodHallOrgId)) || null;
+        if (!live || error) return;
+        const hall = data && typeof data === 'object' && Array.isArray(data.kitchens) ? data : null;
         setFoodHall(hall ? { isHall: true, hall } : { isHall: false, hall: null });
       })
       .catch((e) => { console.warn('[BackOfficeApp] food hall rules not read:', e?.message); });
     return () => { live = false; };
-  }, [foodHallOrgId, foodHallUserId]);
+  }, [foodHallLocId, foodHallUserId]);
   const access = useMemo(
     () => (isMock ? { ...EVERYTHING, multiSiteMenu: msmAccess, stock: stockAccess, foodHall } : (orgCtx && !orgCtx.loadFailed ? { role: orgCtx.role, sections: orgCtx.boSections, multiSiteMenu: msmAccess, stock: stockAccess, foodHall } : null)),
     [orgCtx, msmAccess, stockAccess, foodHall],

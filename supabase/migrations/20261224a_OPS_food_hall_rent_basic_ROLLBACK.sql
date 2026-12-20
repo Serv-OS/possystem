@@ -3,6 +3,8 @@
 -- rent column (the rent % typed in is lost). Safe to run twice.
 
 drop function if exists public.food_hall_rent_rules();
+drop function if exists public.food_hall_rent_rules(uuid);
+drop function if exists public.food_hall_admin_rent_sites(uuid, jsonb);
 
 create or replace function public.food_hall_admin_status(p_org uuid)
 returns jsonb language plpgsql stable security definer set search_path = '' as $fn$
@@ -58,3 +60,4 @@ grant execute on function public.food_hall_admin_settings(uuid, boolean, boolean
 
 alter table public.food_hall_venues drop constraint if exists food_hall_venues_rent_percent_range;
 alter table public.food_hall_venues drop column if exists rent_percent;
+alter table public.food_hall_company drop column if exists rent_report_sites;

@@ -34,9 +34,12 @@ export function foodHallStatusFrom(res) {
     showClosed: d.show_closed !== false,
     venueText: Object.fromEntries((Array.isArray(d.venue_text) ? d.venue_text : []).filter((v) => v && v.location_id)
       .map((v) => [v.location_id, { tagline: v.tagline || '', cuisine: v.cuisine || '', rent: rentText(v.rent_percent) }])),
-    // 20 Dec 2026, basic rent report: false until Peter runs 20261224a (the old function sends no
-    // rent_percent key, and would quietly ignore a rent typed in).
-    rentReady: Array.isArray(d.venue_text) && d.venue_text.every((v) => v && Object.prototype.hasOwnProperty.call(v, 'rent_percent')),
+    // 20 Dec 2026, basic rent report: false until 20261224a has run (the old function sends no
+    // rent_report_sites, and would quietly ignore a rent typed in).
+    rentReady: Array.isArray(d.rent_report_sites),
+    // The sites whose Back Office shows the rent report (Peter: "show this report on this location
+    // and not the others"). None to start.
+    reportSites: Array.isArray(d.rent_report_sites) ? d.rent_report_sites.filter(Boolean).map(String) : [],
   };
 }
 
@@ -81,6 +84,9 @@ export function createFoodHallAdmin(client) {
         // Sent only when the screen has the rent box (a row without the key keeps its rent).
         ...(t && Object.prototype.hasOwnProperty.call(t, 'rent') ? { rent_percent: String(t.rent ?? '').trim() } : {}),
       })),
+    }),
+    saveReportSites: (orgId, siteIds) => call('food_hall_admin_rent_sites', {
+      p_org: orgId, p_sites: [...new Set((siteIds || []).filter(Boolean).map(String))],
     }),
     save: (orgId, { on, hallId, venueIds }) => call('food_hall_admin_set', {
       p_org: orgId, p_on: !!on, p_hall: hallId || null, p_venues: venueIds || [],

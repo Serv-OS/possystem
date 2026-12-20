@@ -19,8 +19,8 @@ import { venueToday, activeTimezone } from '../../lib/venueDates';
 import { isYmd } from '../../../supabase/functions/_shared/businessDay.js';
 
 const MOCK_REPORT_ROWS = [
-  { locationId: 'k1', currency: 'GBP', stats: { net: 4820.4, tax: 803.4, count: 312 } },
-  { locationId: 'k2', currency: 'GBP', stats: { net: 3150, tax: 525, count: 228 } },
+  { locationId: 'k1', currency: 'GBP', stats: { net: 4820.4, tax: 803.4, count: 312 }, refundsMade: {} },
+  { locationId: 'k2', currency: 'GBP', stats: { net: 3150, tax: 525, count: 228 }, refundsMade: {} },
 ];
 
 const box = { borderRadius: 12, background: 'var(--bg1)', border: '1px solid var(--bdr)', overflow: 'hidden' };
@@ -37,37 +37,45 @@ export default function FoodHallRent({ hall }) {
   const [rangeId, setRangeId] = useState('last_month');
   const [from, setFrom] = useState(() => ranges.find((r) => r.id === 'last_month')?.from || today);
   const [to, setTo] = useState(() => ranges.find((r) => r.id === 'last_month')?.to || today);
-  const [state, setState] = useState({ loading: false, rows: null, error: '' });
+  // forKey: the kitchens and dates the rows are FOR. The table and the CSV show rows only while
+  // they match what is picked, so a download never carries the last range's numbers.
+  const [state, setState] = useState({ loading: false, rows: null, error: '', forKey: '', currencyOf: {} });
 
   const kitchens = Array.isArray(hall?.kitchens) ? hall.kitchens : [];
   const rentReady = kitchens.length > 0 && kitchens.every((k) => Object.prototype.hasOwnProperty.call(k, 'rent_percent'));
-  const kitchenKey = kitchens.map((k) => k.location_id).join(',');
+  const kitchenKey = kitchens.map((k) => `${k.location_id}:${k.readable === false ? 0 : 1}`).join(',');
+  const wantKey = `${kitchenKey}|${from}|${to}`;
 
   const pick = (r) => { setRangeId(r.id); setFrom(r.from); setTo(r.to); };
 
   useEffect(() => {
     let live = true;
-    if (!kitchens.length || !isYmd(from) || !isYmd(to) || to < from) { setState({ loading: false, rows: null, error: to < from ? 'The end date is before the start date.' : '' }); return undefined; }
-    if (isMock) { setState({ loading: false, rows: MOCK_REPORT_ROWS, error: '' }); return undefined; }
-    setState((s) => ({ ...s, loading: true, error: '' }));
+    const blank = { rows: null, forKey: '', currencyOf: {} };
+    if (!kitchens.length || !isYmd(from) || !isYmd(to) || to < from) { setState({ ...blank, loading: false, error: to < from ? 'The end date is before the start date.' : '' }); return undefined; }
+    if (isMock) { setState({ loading: false, rows: MOCK_REPORT_ROWS, error: '', forKey: wantKey, currencyOf: {} }); return undefined; }
+    setState({ ...blank, loading: true, error: '' });
     (async () => {
       const ids = kitchens.map((k) => String(k.location_id));
       const clocks = await fetchSiteClocks(ids);
-      const sites = kitchens.map((k) => ({ id: String(k.location_id), name: k.name, timezone: clocks[k.location_id]?.timezone, businessDayStart: clocks[k.location_id]?.businessDayStart }));
-      const res = await fetchReportDaySums({ client: supabase, sites, fromDay: from, toDay: to });
+      const currencyOf = Object.fromEntries(ids.map((id) => [id, clocks[id]?.currency || null]));
+      // Only the kitchens this login may read (the database says which): the others show as such.
+      const sites = kitchens.filter((k) => k.readable !== false)
+        .map((k) => ({ id: String(k.location_id), name: k.name, timezone: clocks[k.location_id]?.timezone, businessDayStart: clocks[k.location_id]?.businessDayStart }));
+      const res = sites.length ? await fetchReportDaySums({ client: supabase, sites, fromDay: from, toDay: to }) : { available: true, rows: [] };
       if (!live) return;
       if (!res.available) {
-        setState({ loading: false, rows: null, error: res.reason === 'not_installed' ? 'The sales could not be read: this needs a ServOS database update.' : `The sales could not be read. ${res.message || ''}`.trim() });
+        setState({ ...blank, loading: false, error: res.reason === 'not_installed' ? 'The sales could not be read: this needs a ServOS database update.' : `The sales could not be read. ${res.message || ''}`.trim() });
         return;
       }
-      setState({ loading: false, rows: res.rows, error: '' });
-    })().catch((e) => { if (live) setState({ loading: false, rows: null, error: `The sales could not be read. ${e?.message || ''}`.trim() }); });
+      setState({ loading: false, rows: res.rows, error: '', forKey: wantKey, currencyOf });
+    })().catch((e) => { if (live) setState({ ...blank, loading: false, error: `The sales could not be read. ${e?.message || ''}`.trim() }); });
     return () => { live = false; };
     // kitchenKey stands for the kitchen list
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kitchenKey, from, to]);
 
-  const report = useMemo(() => (state.rows ? buildRentReport({ kitchens, rows: state.rows }) : null), [state.rows, kitchenKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const report = useMemo(() => (state.rows && state.forKey === wantKey && !state.loading
+    ? buildRentReport({ kitchens, rows: state.rows, currencyOf: state.currencyOf }) : null), [state, wantKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const download = () => {
     if (!report) return;
@@ -113,6 +121,11 @@ export default function FoodHallRent({ hall }) {
           {report.unset === 1 ? '1 kitchen has' : `${report.unset} kitchens have`} no rent set, so no rent shows for {report.unset === 1 ? 'it' : 'them'}. ServOS sets rent on the admin portal.
         </div>
       )}
+      {report?.blocked > 0 && (
+        <div style={{ padding: '12px 14px', borderRadius: 10, marginBottom: 14, background: 'var(--bg2)', border: '1px solid var(--bdr2)', fontSize: 16 }}>
+          Your login cannot open {report.blocked === 1 ? '1 kitchen' : `${report.blocked} kitchens`}, so {report.blocked === 1 ? 'its' : 'their'} sales are not shown or added in. Ask the owner to give this login those sites.
+        </div>
+      )}
       {state.error && (
         <div role="alert" style={{ padding: '12px 14px', borderRadius: 10, marginBottom: 14, background: '#fef2f2', border: '1px solid #fca5a5', color: '#991b1b', fontSize: 16 }}>{state.error}</div>
       )}
@@ -126,11 +139,11 @@ export default function FoodHallRent({ hall }) {
         {!state.loading && report && report.lines.map((l) => (
           <div key={l.id} style={{ display: 'grid', gridTemplateColumns: cols, padding: '12px 16px', fontSize: 16, borderBottom: '1px solid var(--bdr)', alignItems: 'center', fontVariantNumeric: 'tabular-nums', minWidth: 720 }}>
             <span style={{ fontWeight: 700 }}>{l.name}</span>
-            <span style={{ textAlign: 'right' }}>{l.checks}</span>
-            <span style={{ textAlign: 'right' }}>{l.currency ? moneyMinor(l.netPence, l.currency) : 'No sales'}</span>
+            <span style={{ textAlign: 'right' }}>{l.blocked ? '' : l.checks}</span>
+            <span style={{ textAlign: 'right', color: l.blocked || !l.days ? 'var(--t4)' : 'var(--t1)' }}>{l.blocked ? 'No access' : (l.days && l.currency ? moneyMinor(l.netPence, l.currency) : 'No sales')}</span>
             <span style={{ textAlign: 'right', color: l.percent === null ? 'var(--t4)' : 'var(--t1)' }}>{l.percent === null ? 'Not set' : `${l.percent}%`}</span>
-            <span style={{ textAlign: 'right', fontWeight: 700 }}>{l.currency ? moneyMinor(l.rentPence, l.currency) : ''}</span>
-            <span style={{ textAlign: 'right' }}>{l.currency ? moneyMinor(l.keepsPence, l.currency) : ''}</span>
+            <span style={{ textAlign: 'right', fontWeight: 700 }}>{!l.blocked && l.days && l.currency ? moneyMinor(l.rentPence, l.currency) : ''}</span>
+            <span style={{ textAlign: 'right' }}>{!l.blocked && l.days && l.currency ? moneyMinor(l.keepsPence, l.currency) : ''}</span>
           </div>
         ))}
         {!state.loading && report && report.totals.map((t) => (

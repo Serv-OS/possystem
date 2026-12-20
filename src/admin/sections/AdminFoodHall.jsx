@@ -142,6 +142,7 @@ function HallScreenSettings({ orgId, db, nameOf, onSaved }) {
       tagline: db.venueText?.[id]?.tagline || '', cuisine: db.venueText?.[id]?.cuisine || '',
       ...(db.rentReady ? { rent: db.venueText?.[id]?.rent || '' } : {}),
     }])),
+    ...(db.rentReady ? { reportSites: [...(db.reportSites || [])].sort() } : {}),
   });
   const [d, setD] = useState(start);
   const [working, setWorking] = useState(false);
@@ -156,11 +157,22 @@ function HallScreenSettings({ orgId, db, nameOf, onSaved }) {
     const bad = Object.values(d.venueText).map((t) => rentProblem(t?.rent)).find(Boolean);
     if (bad) { setMsg(bad); return; }
     setWorking(true); setMsg('');
-    const r = await api.saveSettings(orgId, d);
+    let r = await api.saveSettings(orgId, d);
+    // The sites that show the rent report save on their own call; only sent when changed.
+    if (r.state === 'ready' && d.reportSites && JSON.stringify(d.reportSites) !== JSON.stringify(start().reportSites)) {
+      const r2 = await api.saveReportSites(orgId, d.reportSites);
+      if (r2.state !== 'ready') {
+        onSaved(r); setWorking(false);
+        setMsg(`Saved, but the report sites were not: ${r2.words || 'could not save them'}.`);
+        return;
+      }
+      r = r2;
+    }
     setWorking(false);
     if (r.state === 'ready') { onSaved(r); setMsg('Saved.'); }
     else setMsg(r.words || 'Could not save. Nothing was changed.');
   };
+  const flipSite = (id) => setD((x) => ({ ...x, reportSites: (x.reportSites.includes(id) ? x.reportSites.filter((s) => s !== id) : [...x.reportSites, id]).sort() }));
   return (
     <div style={{ marginTop: 18 }}>
       <div style={st.label}>What customers see</div>
@@ -195,6 +207,14 @@ function HallScreenSettings({ orgId, db, nameOf, onSaved }) {
             </div>
           ))}
           <div style={{ ...st.sub, marginTop: 8 }}>Net sales are after VAT or sales tax, discounts and refunds. Tips and service charge are left out. The report only shows the rent: no money is moved. Leave a box empty for no rent.</div>
+          <div style={st.label}>Show the rent report at</div>
+          {(db.sites || []).map((site) => (
+            <label key={site.id} style={{ ...st.row, cursor: 'pointer' }}>
+              <input type="checkbox" checked={d.reportSites.includes(String(site.id))} disabled={working} onChange={() => flipSite(String(site.id))} />
+              <span>{site.name || 'Site'}</span>
+            </label>
+          ))}
+          <div style={{ ...st.sub, marginTop: 8 }}>Only the sites ticked here get Reports, Food hall rent in their Back Office, and only for logins that can open that site and its Reports. Nothing shows while the food hall is switched off.</div>
         </>
       ) : (
         <div style={st.sub}>Rent needs a ServOS database update first (20261224a).</div>
