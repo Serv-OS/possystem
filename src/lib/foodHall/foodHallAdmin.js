@@ -36,7 +36,7 @@ export function foodHallStatusFrom(res) {
       .map((v) => [v.location_id, { tagline: v.tagline || '', cuisine: v.cuisine || '', rent: rentText(v.rent_percent) }])),
     // 20 Dec 2026, basic rent report: false until Peter runs 20261224a (the old function sends no
     // rent_percent key, and would quietly ignore a rent typed in).
-    rentReady: (Array.isArray(d.venue_text) ? d.venue_text : []).every((v) => v && Object.prototype.hasOwnProperty.call(v, 'rent_percent')),
+    rentReady: Array.isArray(d.venue_text) && d.venue_text.every((v) => v && Object.prototype.hasOwnProperty.call(v, 'rent_percent')),
   };
 }
 

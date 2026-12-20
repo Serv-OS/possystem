@@ -17,7 +17,7 @@ test('admin card reads the database answer, and says when the database file has 
   assert.equal(foodHallStatusFrom({ error: { code: 'PGRST202', message: 'Could not find the function' } }).state, 'missing');
   assert.deepEqual(foodHallStatusFrom({ error: { message: 'Only ServOS staff can change this.' } }), { state: 'error', words: 'Only ServOS staff can change this.' });
   const s = foodHallStatusFrom({ data: { enabled: true, hall_location_id: 'h', venues: ['a', null], sites: [{ id: 'h', name: 'Hall' }, null] } });
-  assert.deepEqual(s, { state: 'ready', enabled: true, hallId: 'h', venueIds: ['a'], sites: [{ id: 'h', name: 'Hall' }], tableService: true, counterCollect: true, showClosed: true, venueText: {} });
+  assert.deepEqual(s, { state: 'ready', enabled: true, hallId: 'h', venueIds: ['a'], sites: [{ id: 'h', name: 'Hall' }], tableService: true, counterCollect: true, showClosed: true, venueText: {}, rentReady: false });
 });
 
 test('admin card sends what the database function takes', async () => {
@@ -48,13 +48,20 @@ test('5.12.330: admin settings read and save', async () => {
   const st = foodHallStatusFrom({ data: { enabled: true, venues: ['a'], table_service: false, counter_collect: true, show_closed: false,
     venue_text: [{ location_id: 'a', tagline: 'Wood fired', cuisine: 'Pizza' }, { tagline: 'x' }] } });
   assert.equal(st.tableService, false); assert.equal(st.showClosed, false);
-  assert.deepEqual(st.venueText, { a: { tagline: 'Wood fired', cuisine: 'Pizza' } });
+  assert.deepEqual(st.venueText, { a: { tagline: 'Wood fired', cuisine: 'Pizza', rent: '' } });
+  assert.equal(st.rentReady, false, 'the database has not sent rent_percent yet');
   let sent = null;
   const api = createFoodHallAdmin({ rpc: async (n, args) => { sent = [n, args]; return { data: {}, error: null }; } });
   await api.saveSettings('o', { tableService: true, counterCollect: false, showClosed: true, venueText: { a: { tagline: '  Hi ', cuisine: 'x'.repeat(50) } } });
   assert.equal(sent[0], 'food_hall_admin_settings');
   assert.deepEqual(sent[1].p_venue_text, [{ location_id: 'a', tagline: 'Hi', cuisine: 'x'.repeat(30) }]);
   assert.equal(sent[1].p_collect, false);
+  // 20 Dec 2026: rent is sent only when the screen has the rent box (else the stored rent is kept)
+  await api.saveSettings('o', { tableService: true, counterCollect: true, showClosed: true, venueText: { a: { tagline: 'Hi', cuisine: '', rent: ' 12.5 ' }, b: { tagline: '', cuisine: '', rent: '' } } });
+  assert.deepEqual(sent[1].p_venue_text, [{ location_id: 'a', tagline: 'Hi', cuisine: '', rent_percent: '12.5' }, { location_id: 'b', tagline: '', cuisine: '', rent_percent: '' }]);
+  const withRent = foodHallStatusFrom({ data: { venues: ['a'], venue_text: [{ location_id: 'a', tagline: null, cuisine: null, rent_percent: 15.5 }] } });
+  assert.equal(withRent.rentReady, true);
+  assert.equal(withRent.venueText.a.rent, '15.5');
 });
 
 test('customer page counts the basket across venues, combo picks not counted twice', () => {
