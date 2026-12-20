@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    v: '5.12.328',
+    date: '19 Dec 2026',
+    items: [
+      'Food halls, part 2: each venue now gets its own money. The card is held, each venue takes its order, then the card is charged only for the orders taken, and each venue\u2019s share less its own card fee goes straight to its own card account. If one venue cannot take its part, the others still get theirs and the customer is not charged for that part. If no venue can, nothing is charged. A venue refunds only its own part of a hall order, up to what it was paid.',
+    ],
+  },
+  {
     v: '5.12.327',
     date: '19 Dec 2026',
     items: [
