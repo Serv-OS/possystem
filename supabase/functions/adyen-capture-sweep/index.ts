@@ -351,6 +351,29 @@ Deno.serve(async (req) => {
         } catch (e) { errors.push({ id: `food_hall:${h.hall_ref}`, error: String((e as Error)?.message || e) }); }
       }
     }
+    // A held hall card no order ever used (the customer's phone gave up before the orders went
+    // in): after 30 minutes let it go. hall_release marks the proof used first, so it can never
+    // race an order onto it.
+    const { data: hallSites } = await opsAdmin.from('food_hall_company').select('hall_location_id').eq('enabled', true);
+    const hallIds = (hallSites ?? []).map((h: any) => String(h.hall_location_id)).filter(Boolean);
+    if (hallIds.length) {
+      const { data: orphans } = await opsAdmin.from('payment_proofs').select('payment_ref, location_id, meta')
+        .eq('processor', 'adyen').eq('kind', 'preauth').is('used_by_ref', null).in('location_id', hallIds)
+        .lt('verified_at', new Date(now - 30 * 60_000).toISOString()).gt('verified_at', new Date(now - 7 * 86_400_000).toISOString()).limit(50);
+      for (const o of orphans ?? []) {
+        const hallRef = String((o as any).meta?.order_ref || '');
+        if (!hallRef) continue;
+        try {
+          const r = await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/adyen-checkout`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${SERVICE_ROLE}`, apikey: SERVICE_ROLE },
+            body: JSON.stringify({ action: 'hall_release', location_id: o.location_id, psp_reference: o.payment_ref, hall_ref: hallRef }),
+          });
+          const j = await r.json().catch(() => ({}));
+          if (j?.ok) hallSettled += 1; else errors.push({ id: `food_hall_release:${hallRef}`, error: String(j?.reason || r.status) });
+        } catch (e) { errors.push({ id: `food_hall_release:${hallRef}`, error: String((e as Error)?.message || e) }); }
+      }
+    }
   } catch (e) { errors.push({ id: 'food_hall', error: String((e as Error)?.message || e) }); }
 
   return json({ ok: true, ...counts, food_hall_settled: hallSettled, errors: errors.slice(0, 20) });

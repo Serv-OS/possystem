@@ -504,12 +504,12 @@ async function settleHallPayment(venue: Venue, psp: string, hallRef: string): Pr
     .eq('id', row.id).eq('status', row.status).eq('attempts', Number(row.attempts || 0)).select('id');
   if (!claimed?.length) return { ok: true, status: 'busy' };
   const finish = (patch: Record<string, unknown>) => opsAdmin.from('food_hall_payments')
-    .update({ ...patch, updated_at: new Date().toISOString() }).eq('id', row.id);
+    .update({ ...patch, updated_at: new Date().toISOString() }).eq('id', row.id).eq('status', 'settling');
   try {
     if (goal === 'cancel') {
       const res = await adyenFetch('POST', checkoutUrl(cfg, `/payments/${encodeURIComponent(psp)}/cancels`),
         { merchantAccount, reference: `hall-cancel:${hallRef}`.slice(0, 80) },
-        { cfg, idempotencyKey: `hallcan:${psp}:${attempts}`.slice(0, 64) });
+        { cfg, idempotencyKey: `hallcan:${psp}`.slice(0, 64) });
       if (!res.ok) {
         await finish({ status: back, last_error: String(res.data?.message || `cancel refused (${res.status})`).slice(0, 300) });
         return { ok: false, reason: 'adyen' };
@@ -517,7 +517,13 @@ async function settleHallPayment(venue: Venue, psp: string, hallRef: string): Pr
       await finish({ status: 'cancel_sent', last_error: null });
       return { ok: true, status: 'cancel_sent' };
     }
-    const { data: ledger } = await platformAdmin.from('adyen_payments').select('rate_category, currency').eq('psp_reference', psp).maybeSingle();
+    const { data: ledger } = await platformAdmin.from('adyen_payments').select('rate_category, currency, captured_at, raw').eq('psp_reference', psp).maybeSingle();
+    // The ledger already shows a capture (an earlier attempt landed, its answer was lost):
+    // never capture twice. The fixed Idempotency-Key below is the second guard.
+    if (ledger?.captured_at || Number((ledger?.raw as any)?.captured_minor) > 0) {
+      await finish({ status: 'capture_sent', last_error: null });
+      return { ok: true, status: 'capture_sent' };
+    }
     const category = String(ledger?.rate_category || 'card_not_present');
     const settings = await hallPlatformSettings();
     const venues = [];
@@ -542,7 +548,7 @@ async function settleHallPayment(venue: Venue, psp: string, hallRef: string): Pr
     const currency = String(row.currency || ledger?.currency || defaultCurrency(cfg)).toUpperCase();
     const res = await adyenFetch('POST', checkoutUrl(cfg, `/payments/${encodeURIComponent(psp)}/captures`),
       { merchantAccount, amount: { value: plan.captureMinor, currency }, reference: `hall:${hallRef}`.slice(0, 80), splits: plan.splits },
-      { cfg, idempotencyKey: `hallcap:${psp}:${attempts}`.slice(0, 64) });
+      { cfg, idempotencyKey: `hallcap:${psp}`.slice(0, 64) });
     const saved = { shares: plan.shares, fallback: plan.fallback, splits: plan.splits, rate_category: category };
     if (!res.ok && !/already/i.test(String(res.data?.message || ''))) {
       console.error('[adyen-checkout] hall capture refused:', res.status, JSON.stringify(res.data ?? {}).slice(0, 400));
@@ -900,7 +906,47 @@ Deno.serve(async (req) => {
       return json(await settleHallPayment(venue, String(body.psp_reference || '').trim(), String(body.hall_ref || '').trim()));
     }
 
+    // Food halls part 2: let a held hall card go when NO order can be placed on it any more
+    // (the proof step failed, or the customer's phone gave up before the orders went in).
+    // The hall proof is marked used FIRST, in one update, so place_food_hall_order can never
+    // place orders on a card that is being released; if the orders already went in, the
+    // payment is settled instead (captured for them), never released.
+    //   hall_release { location_id: <hall>, psp_reference, hall_ref } -> { ok, status }
+    if (action === 'hall_release') {
+      const psp = String(body.psp_reference || '').trim();
+      const hallRef = String(body.hall_ref || '').trim();
+      if (!psp || !hallRef) return json({ ok: false, reason: 'bad_request' }, 400);
+      const { data: hallRow } = await opsAdmin.from('food_hall_payments').select('id').eq('psp_reference', psp).maybeSingle();
+      if (hallRow) return json(await settleHallPayment(venue, psp, hallRef));
+      const { data: open, error: oErr } = await opsAdmin.from('payment_proofs')
+        .update({ used_by_ref: `released:${hallRef}`.slice(0, 120), used_at: new Date().toISOString() })
+        .eq('processor', 'adyen').eq('payment_ref', psp).eq('kind', 'preauth').is('used_by_ref', null).select('id');
+      if (oErr) return json({ ok: false, reason: 'db' });
+      if (!open?.length) {
+        const { data: anyProof } = await opsAdmin.from('payment_proofs').select('used_by_ref')
+          .eq('processor', 'adyen').eq('payment_ref', psp).eq('kind', 'preauth').maybeSingle();
+        // Used by an order (its row is being written): settle later, never release.
+        if (anyProof && !String(anyProof.used_by_ref || '').startsWith('released:')) return json({ ok: false, reason: 'in_use' });
+      }
+      const res = await adyenFetch('POST', checkoutUrl(cfg, `/payments/${encodeURIComponent(psp)}/cancels`),
+        { merchantAccount, reference: `hall-release:${hallRef}`.slice(0, 80) },
+        { cfg, idempotencyKey: `hallrel:${psp}`.slice(0, 64) });
+      return json(res.ok ? { ok: true, status: 'released' } : { ok: false, reason: 'adyen' });
+    }
+
     if (action === 'tab_capture' || action === 'tab_cancel') {
+      // A food hall payment is captured or released ONLY by hall_settle / hall_release, from
+      // the database's numbers: never by a caller who knows its reference.
+      {
+        const pspIn = String(body.psp_reference || '').trim();
+        if (pspIn) {
+          const { data: hallRow, error: hallErr } = await opsAdmin.from('food_hall_payments').select('id').eq('psp_reference', pspIn).maybeSingle();
+          if (hallRow || (hallErr && !/food_hall_payments/.test(hallErr.message || ''))) return json({ ok: false, error: 'not allowed' }, 403);
+          const { data: hallProof } = await opsAdmin.from('payment_proofs').select('id')
+            .eq('processor', 'adyen').eq('payment_ref', pspIn).eq('kind', 'preauth').like('used_by_ref', '%FH-%').limit(1);
+          if (hallProof?.length) return json({ ok: false, error: 'not allowed' }, 403);
+        }
+      }
       const psp = String(body.psp_reference || '').trim();
       if (!psp) return json({ error: 'psp_reference required' }, 400);
       const currency = String(body.currency || defaultCurrency(cfg)).toUpperCase();

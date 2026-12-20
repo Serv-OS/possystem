@@ -48,13 +48,18 @@ const platformAdmin = createClient(Deno.env.get('PLATFORM_SUPABASE_URL') ?? '', 
 // only its own part: at most what it was paid less what it already refunded
 // (food_hall_refund_claim, claimed BEFORE Adyen and given back if Adyen refuses), taken back
 // from its own balance account in the same ratio it was paid out (buildHallRefundSplits).
+// Throws on a database error (fail closed); a missing table (SQL not run yet) is not a hall payment.
 async function hallPaymentFor(psp: string): Promise<any | null> {
   const { data, error } = await opsAdmin.from('food_hall_payments').select('*').eq('psp_reference', psp).maybeSingle();
-  if (error) return null;   // table not there yet (SQL not run): not a hall payment
+  if (error) {
+    if (/food_hall_payments/.test(error.message || '') && /does not exist|not find|schema cache/i.test(error.message || '')) return null;
+    throw new Error(`food hall lookup failed: ${error.message}`);
+  }
   return data ?? null;
 }
 async function hallShareFor(psp: string, opsLocationId: string): Promise<any | null> {
-  const row = await hallPaymentFor(psp);
+  let row: any = null;
+  try { row = await hallPaymentFor(psp); } catch { return null; }   // in the fence an error means no
   const placed = Array.isArray(row?.placed) ? row.placed : [];
   return placed.some((p: any) => String(p.location_id) === String(opsLocationId)) ? row : null;
 }
@@ -367,7 +372,14 @@ Deno.serve(async (req) => {
   // A row still naming the OTHER environment's merchant account (flipped
   // before set_environment rewrote it) must not reach the live host.
   if (maa) maa.merchant_account = effectiveMerchantAccount(cfg, maa.merchant_account) || null;
-  if (!maa?.merchant_account) return json({ error: 'venue has no Adyen account' }, 409);
+  // Food halls part 2: a hall payment is captured or released only by adyen-checkout
+  // hall_settle / hall_release, and refunded only per counter below.
+  let hallPayEarly: any = null;
+  try { hallPayEarly = psp ? await hallPaymentFor(psp) : null; }
+  catch { return json({ ok: false, error: 'Could not check this payment. Please try again.' }, 503); }
+  if (hallPayEarly && action !== 'refund') return json({ ok: false, error: 'Food hall payments are settled automatically.' }, 409);
+  // A counter with no card account of its own was paid into the hall's account: it can still refund its part.
+  if (!maa?.merchant_account && !hallPayEarly) return json({ error: 'venue has no Adyen account' }, 409);
 
   // ── VENUE BINDING + PSP RESOLUTION ────────────────────────────────────────
   //
@@ -489,8 +501,10 @@ Deno.serve(async (req) => {
   } else if (action === 'refund') {
     if (!Number.isFinite(amountMinor)) return json({ error: 'amount_minor required for refund' }, 400);
     path = `/payments/${encodeURIComponent(effectivePsp)}/refunds`;
-    payload = { merchantAccount: maa.merchant_account, amount: { value: amountMinor, currency }, reference };
-    const hallPay = await hallPaymentFor(effectivePsp);
+    payload = { merchantAccount: maa?.merchant_account, amount: { value: amountMinor, currency }, reference };
+    let hallPay: any = null;
+    try { hallPay = effectivePsp === psp ? hallPayEarly : await hallPaymentFor(effectivePsp); }
+    catch { return json({ ok: false, error: 'Could not check this payment. Please try again.' }, 503); }
     if (hallPay) {
       const share = (hallPay.splits?.shares || []).find((x: any) => x && String(x.location_id) === String(opsLocationId));
       if (!share) return json({ ok: false, error: 'Refund this at the counter that made the order.' }, 200);

@@ -113,7 +113,10 @@ export default function FoodHallCheckout({ hallLocation, venues, parts, onClose,
   const placeAll = async (paymentIntent) => {
     const payId = paymentIntent?.id || null;
     const proof = await requestPaymentProof({ opsLocationId: hallOpsId, processor: 'adyen', kind: 'preauth', paymentRef: payId });
-    if (!proof?.proofId) { setStep('stuck'); return; }
+    const release = () => supabase.functions.invoke('adyen-checkout', {
+      body: { action: 'hall_release', location_id: hallLocation?.id, psp_reference: payId, hall_ref: hallRef },
+    }).catch(() => null);   // lets the hold go if no order can use it; settles it if orders went in
+    if (!proof?.proofId) { release(); setStep('stuck'); return; }
     const now = new Date();
     const customer = { name: name.trim(), phone: phoneRule.send, email: email.trim() };
     const orders = shares.map((s, i) => {
@@ -140,7 +143,7 @@ export default function FoodHallCheckout({ hallLocation, venues, parts, onClose,
     const settle = () => supabase.functions.invoke('adyen-checkout', {
       body: { action: 'hall_settle', location_id: hallLocation?.id, psp_reference: payId, hall_ref: hallRef },
     }).catch(() => null);   // the sweep settles it if this is lost
-    if (res?.error || !d) { setStep('stuck'); return; }
+    if (res?.error || !d) { release(); setStep('stuck'); return; }
     const refusedList = (d.refused || []).map((r) => ({ name: nameOf(r.location_id), amountMinor: Number(r.amount_minor) || 0, message: r.message || '' }));
     if (!d.ok && d.reason === 'refused') {
       settle();   // releases the hold: nothing is charged
@@ -150,7 +153,7 @@ export default function FoodHallCheckout({ hallLocation, venues, parts, onClose,
     }
     if (!d.ok) {
       // A plain no before any counter was tried (the card could not be confirmed): let the hold go.
-      supabase.functions.invoke('adyen-checkout', { body: { action: 'tab_cancel', location_id: hallLocation?.id, psp_reference: payId, reference: `hall-cancel:${hallRef}` } }).catch(() => null);
+      release();
       idsRef.current = { hallRef: newHallRef(), checkKey: wideId() };
       setStep('details');
       setError(d.message || 'We could not confirm your card. You have not been charged. Please try again.');
