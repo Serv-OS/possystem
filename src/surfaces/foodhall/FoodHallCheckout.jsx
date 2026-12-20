@@ -1,8 +1,10 @@
 // src/surfaces/foodhall/FoodHallCheckout.jsx
 //
-// FOOD HALL release 1 (19 Dec 2026): the hall's one checkout. Name and phone once, one card
-// payment at the HALL site for every venue, then place_food_hall_order turns it into one order
-// per venue (all or nothing). Each venue's share is priced by lib/foodHall/hallOrder.js with the
+// FOOD HALL (19 Dec 2026): the hall's one checkout. Name and phone once, one card payment at
+// the HALL site for every venue. Part 2: the card is only HELD; place_food_hall_order places
+// each venue's order on its own (a venue that says no is left out, Peter's rule), then
+// adyen-checkout hall_settle charges the card for exactly the orders placed, split to each
+// venue's own account, or releases the hold when no venue took the order. Each venue's share is priced by lib/foodHall/hallOrder.js with the
 // same functions online ordering uses. No gift card, promo, reward, tip or delivery in release 1.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -43,9 +45,10 @@ export default function FoodHallCheckout({ hallLocation, venues, parts, onClose,
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
-  const [step, setStep] = useState('details');   // details | pay | placing | done | stuck
+  const [step, setStep] = useState('details');   // details | pay | placing | done | refused | stuck
   const [error, setError] = useState('');
   const [placed, setPlaced] = useState(null);
+  const [refused, setRefused] = useState([]);
   const idsRef = useRef(null);
   if (!idsRef.current) idsRef.current = { hallRef: newHallRef(), checkKey: wideId() };
   const { hallRef } = idsRef.current;
@@ -109,8 +112,11 @@ export default function FoodHallCheckout({ hallLocation, venues, parts, onClose,
 
   const placeAll = async (paymentIntent) => {
     const payId = paymentIntent?.id || null;
-    const proof = await requestPaymentProof({ opsLocationId: hallOpsId, processor: 'adyen', kind: 'card', paymentRef: payId });
-    if (!proof?.proofId) { setStep('stuck'); return; }
+    const proof = await requestPaymentProof({ opsLocationId: hallOpsId, processor: 'adyen', kind: 'preauth', paymentRef: payId });
+    const release = () => supabase.functions.invoke('adyen-checkout', {
+      body: { action: 'hall_release', location_id: hallLocation?.id, psp_reference: payId, hall_ref: hallRef },
+    }).catch(() => null);   // lets the hold go if no order can use it; settles it if orders went in
+    if (!proof?.proofId) { release(); setStep('stuck'); return; }
     const now = new Date();
     const customer = { name: name.trim(), phone: phoneRule.send, email: email.trim() };
     const orders = shares.map((s, i) => {
@@ -133,12 +139,29 @@ export default function FoodHallCheckout({ hallLocation, venues, parts, onClose,
       await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
     }
     const d = res?.data;
-    if (res?.error || !d?.ok) {
-      setStep('stuck');
-      setError(d?.message || '');
+    const nameOf = (id) => shares.find((s) => s.venue.opsId === id)?.venue?.name || 'A counter';
+    const settle = () => supabase.functions.invoke('adyen-checkout', {
+      body: { action: 'hall_settle', location_id: hallLocation?.id, psp_reference: payId, hall_ref: hallRef },
+    }).catch(() => null);   // the sweep settles it if this is lost
+    if (res?.error || !d) { release(); setStep('stuck'); return; }
+    const refusedList = (d.refused || []).map((r) => ({ name: nameOf(r.location_id), amountMinor: Number(r.amount_minor) || 0, message: r.message || '' }));
+    if (!d.ok && d.reason === 'refused') {
+      settle();   // releases the hold: nothing is charged
+      setRefused(refusedList);
+      setStep('refused');
       return;
     }
-    setPlaced(shares.map((s, i) => ({ name: s.venue.name, ref: `${hallRef}-${i + 1}` })));
+    if (!d.ok) {
+      // A plain no before any counter was tried (the card could not be confirmed): let the hold go.
+      release();
+      idsRef.current = { hallRef: newHallRef(), checkKey: wideId() };
+      setStep('details');
+      setError(d.message || 'We could not confirm your card. You have not been charged. Please try again.');
+      return;
+    }
+    settle();
+    setPlaced((d.orders || []).map((o) => ({ name: nameOf(o.location_id), ref: o.ref, amountMinor: Number(o.amount_minor) || 0 })));
+    setRefused(refusedList);
     setStep('done');
     onPlaced?.();
   };
@@ -150,13 +173,39 @@ export default function FoodHallCheckout({ hallLocation, venues, parts, onClose,
           <>
             <div style={st.h}>Thank you, your order is in</div>
             <div style={{ marginBottom: 12 }}>Order {hallRef}. Each counter makes its own part. Collect from each counter when it is ready.</div>
-            {(placed || []).map((p) => <div key={p.ref} style={st.block}><b>{p.name}</b><br/>Order {p.ref}</div>)}
+            {(placed || []).map((p) => (
+              <div key={p.ref} style={st.block}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800 }}><span>{p.name}</span><span>{money(p.amountMinor / 100)}</span></div>
+                <div>Order {p.ref}</div>
+              </div>
+            ))}
+            {refused.length > 0 && (
+              <>
+                <div style={{ fontWeight: 800, margin: '12px 0 6px' }}>Not charged</div>
+                {refused.map((r) => (
+                  <div key={r.name} style={{ ...st.block, background: '#fff6f6' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800 }}><span>{r.name}</span><span>{money(r.amountMinor / 100)}</span></div>
+                    <div style={{ fontSize: 15 }}>{r.name} could not take this part of your order, so you have not been charged for it.{r.message ? ` (${r.message})` : ''}</div>
+                  </div>
+                ))}
+              </>
+            )}
+            <div style={{ fontWeight: 800, fontSize: 19, margin: '12px 0' }}>You paid {money((placed || []).reduce((a, p) => a + p.amountMinor, 0) / 100)}</div>
             <button type="button" style={st.btn} onClick={onClose}>Done</button>
+          </>
+        ) : step === 'refused' ? (
+          <>
+            <div style={st.h}>The counters could not take your order</div>
+            <div style={{ marginBottom: 12 }}>You have not been charged. Your bank may show a hold for a short time; it drops off by itself.</div>
+            {refused.map((r) => (
+              <div key={r.name} style={st.block}><b>{r.name}</b><div style={{ fontSize: 15 }}>{r.message || 'Could not take the order.'}</div></div>
+            ))}
+            <button type="button" style={st.btn} onClick={onClose}>Back to the menus</button>
           </>
         ) : step === 'stuck' ? (
           <>
-            <div style={st.h}>Your payment went through</div>
-            <div style={{ marginBottom: 12 }}>We could not send the order to the counters. <b>Please do not pay again.</b> Show this screen to a member of staff: order {hallRef}. They will sort it out or refund you.</div>
+            <div style={st.h}>Your card was approved</div>
+            <div style={{ marginBottom: 12 }}>We could not reach the counters to send your order. <b>Please do not pay again.</b> Show this screen to a member of staff: order {hallRef}. If your order was not sent, you are not charged: the hold on your card drops off by itself.</div>
             <button type="button" style={st.btn} onClick={() => { onPlaced?.(); onClose(); }}>Close</button>
           </>
         ) : (
@@ -189,6 +238,7 @@ export default function FoodHallCheckout({ hallLocation, venues, parts, onClose,
                 amountMinor={totalMinor}
                 currency={venueCurrency()}
                 reference={hallRef}
+                captureMethod="manual"
                 merchantName={venueDisplayName(hallLocation)}
                 customerEmail={email.trim() || undefined}
                 onSuccess={onPaid}

@@ -27,6 +27,7 @@ import { applyTipToClosedCheck, isOvercaptureRefusal } from '../_shared/tip_capt
 import { secondStepRefusal } from '../_shared/second-step.ts';
 import { refundCheck, refundRowsFor, refundReference, isManagerRole } from '../_shared/bookingHost.js';
 import { recomputeRefunded } from '../_shared/bookingRefund.ts';
+import { buildHallRefundSplits } from '../_shared/foodHallSplits.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -41,6 +42,27 @@ const json = (b: unknown, s = 200) =>
 const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
 const opsAdmin = createClient(Deno.env.get('SUPABASE_URL') ?? '', SERVICE_ROLE, { auth: { autoRefreshToken: false, persistSession: false } });
 const platformAdmin = createClient(Deno.env.get('PLATFORM_SUPABASE_URL') ?? '', Deno.env.get('PLATFORM_SUPABASE_SERVICE_ROLE_KEY') ?? '', { auth: { autoRefreshToken: false, persistSession: false } });
+
+// ── FOOD HALLS PART 2 (19 Dec 2026) ─────────────────────────────────────────
+// One hall card payment pays several counters (food_hall_payments, Ops). A counter refunds
+// only its own part: at most what it was paid less what it already refunded
+// (food_hall_refund_claim, claimed BEFORE Adyen and given back if Adyen refuses), taken back
+// from its own balance account in the same ratio it was paid out (buildHallRefundSplits).
+// Throws on a database error (fail closed); a missing table (SQL not run yet) is not a hall payment.
+async function hallPaymentFor(psp: string): Promise<any | null> {
+  const { data, error } = await opsAdmin.from('food_hall_payments').select('*').eq('psp_reference', psp).maybeSingle();
+  if (error) {
+    if (/food_hall_payments/.test(error.message || '') && /does not exist|not find|schema cache/i.test(error.message || '')) return null;
+    throw new Error(`food hall lookup failed: ${error.message}`);
+  }
+  return data ?? null;
+}
+async function hallShareFor(psp: string, opsLocationId: string): Promise<any | null> {
+  let row: any = null;
+  try { row = await hallPaymentFor(psp); } catch { return null; }   // in the fence an error means no
+  const placed = Array.isArray(row?.placed) ? row.placed : [];
+  return placed.some((p: any) => String(p.location_id) === String(opsLocationId)) ? row : null;
+}
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
@@ -350,7 +372,14 @@ Deno.serve(async (req) => {
   // A row still naming the OTHER environment's merchant account (flipped
   // before set_environment rewrote it) must not reach the live host.
   if (maa) maa.merchant_account = effectiveMerchantAccount(cfg, maa.merchant_account) || null;
-  if (!maa?.merchant_account) return json({ error: 'venue has no Adyen account' }, 409);
+  // Food halls part 2: a hall payment is captured or released only by adyen-checkout
+  // hall_settle / hall_release, and refunded only per counter below.
+  let hallPayEarly: any = null;
+  try { hallPayEarly = psp ? await hallPaymentFor(psp) : null; }
+  catch { return json({ ok: false, error: 'Could not check this payment. Please try again.' }, 503); }
+  if (hallPayEarly && action !== 'refund') return json({ ok: false, error: 'Food hall payments are settled automatically.' }, 409);
+  // A counter with no card account of its own was paid into the hall's account: it can still refund its part.
+  if (!maa?.merchant_account && !hallPayEarly) return json({ error: 'venue has no Adyen account' }, 409);
 
   // ── VENUE BINDING + PSP RESOLUTION ────────────────────────────────────────
   //
@@ -385,7 +414,11 @@ Deno.serve(async (req) => {
     const { data: ledger } = await platformAdmin.from('adyen_payments')
       .select('location_id').eq('psp_reference', psp).maybeSingle();
     if (ledger) {
-      if (ledger.location_id !== ploc.id) return json({ error: 'payment belongs to a different venue' }, 403);
+      // Food halls part 2: a hall payment was taken at the HALL site; a counter that sold part
+      // of it may refund its own part (checked again, with the amount, below).
+      if (ledger.location_id !== ploc.id && !(action === 'refund' && await hallShareFor(psp, opsLocationId))) {
+        return json({ error: 'payment belongs to a different venue' }, 403);
+      }
     } else {
       const { data: job, error: jobErr } = await opsAdmin.from('terminal_jobs')
         .select('payment_session_id, transaction_id, location_id, processor, status')
@@ -460,6 +493,7 @@ Deno.serve(async (req) => {
   const base = checkoutBase(cfg);
 
   let path: string; let payload: any;
+  let hallRefundClaimed: { psp: string; amount: number } | null = null;
   if (action === 'capture') {
     if (!Number.isFinite(amountMinor)) return json({ error: 'amount_minor required for capture' }, 400);
     path = `/payments/${encodeURIComponent(effectivePsp)}/captures`;
@@ -467,7 +501,30 @@ Deno.serve(async (req) => {
   } else if (action === 'refund') {
     if (!Number.isFinite(amountMinor)) return json({ error: 'amount_minor required for refund' }, 400);
     path = `/payments/${encodeURIComponent(effectivePsp)}/refunds`;
-    payload = { merchantAccount: maa.merchant_account, amount: { value: amountMinor, currency }, reference };
+    payload = { merchantAccount: maa?.merchant_account, amount: { value: amountMinor, currency }, reference };
+    let hallPay: any = null;
+    try { hallPay = effectivePsp === psp ? hallPayEarly : await hallPaymentFor(effectivePsp); }
+    catch { return json({ ok: false, error: 'Could not check this payment. Please try again.' }, 503); }
+    if (hallPay) {
+      const share = (hallPay.splits?.shares || []).find((x: any) => x && String(x.location_id) === String(opsLocationId));
+      if (!share) return json({ ok: false, error: 'Refund this at the counter that made the order.' }, 200);
+      const hallPlat = await platformAdmin.from('locations').select('id').eq('ops_location_id', hallPay.hall_location_id).maybeSingle();
+      const hallTarget = hallPlat.data?.id ? await adyenEnvForLocation(platformAdmin, hallPlat.data.id) : null;
+      if (!hallTarget || hallTarget.env !== cfg.env || hallTarget.region !== cfg.region) {
+        return json({ ok: false, error: 'This food hall payment is on a different card account. Ask ServOS to refund it.' }, 200);
+      }
+      const { data: hallMaa } = await platformAdmin.from('merchant_adyen_accounts').select('merchant_account').eq('location_id', hallPlat.data.id).maybeSingle();
+      const hallMerchant = effectiveMerchantAccount(cfg, hallMaa?.merchant_account) || null;
+      const splits = buildHallRefundSplits({ reference: `rf${String(reference).replace(/[^A-Za-z0-9]/g, '').slice(-20)}`, amountMinor, share });
+      if (!hallMerchant || !splits) return json({ ok: false, error: 'This refund is more than this counter was paid.' }, 200);
+      const { data: claim, error: claimErr } = await opsAdmin.rpc('food_hall_refund_claim', { p_psp: effectivePsp, p_location_id: opsLocationId, p_amount_minor: amountMinor });
+      if (claimErr || !claim?.ok) {
+        const left = Number(claim?.left_minor ?? 0);
+        return json({ ok: false, error: claim?.reason === 'too_much' ? `This counter can refund at most ${(left / 100).toFixed(2)} more on this order.` : 'This food hall payment cannot be refunded yet. Try again in a few minutes.' }, 200);
+      }
+      payload = { merchantAccount: hallMerchant, amount: { value: amountMinor, currency }, reference, splits };
+      hallRefundClaimed = { psp: effectivePsp, amount: amountMinor };
+    }
   } else if (action === 'cancel') {
     path = `/payments/${encodeURIComponent(effectivePsp)}/cancels`;
     payload = { merchantAccount: maa.merchant_account, reference };
@@ -479,6 +536,10 @@ Deno.serve(async (req) => {
 
   const res = await adyenFetch('POST', `${base}${path}`, payload, { cfg, idempotencyKey });
   if (!res.ok) {
+    if (hallRefundClaimed) {
+      await opsAdmin.rpc('food_hall_refund_unclaim', { p_psp: hallRefundClaimed.psp, p_location_id: opsLocationId, p_amount_minor: hallRefundClaimed.amount })
+        .then(({ error }) => { if (error) console.error('adyen-modify: food hall refund unclaim failed -', error.message); });
+    }
     // Graceful-fallback contract (mirrors stripe-increment-authorization): the
     // caller decides what a refusal means — never a thrown 5xx for a scheme
     // that simply doesn't support the modification.

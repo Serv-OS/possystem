@@ -1095,6 +1095,32 @@ async function applyMoneyEvent(item: any, live: boolean | null = null, region: A
     // returned for replays), so the capture kick can never double-fire.
     await applyTipOnReceiptEvent(item, code, rowKey, okEvent, job?.id ?? existing?.matched_terminal_job ?? null, cfg);
 
+    // ── Food halls part 2 (19 Dec 2026): a hall card payment's capture or cancel settles its
+    // food_hall_payments row (written by place_food_hall_order, sent by adyen-checkout
+    // hall_settle). Status guarded, so a replay or a stray event changes nothing.
+    if (code === 'CAPTURE' || code === 'CAPTURE_FAILED' || code === 'CANCELLATION') {
+      const next = code === 'CANCELLATION' ? (okEvent ? 'cancelled' : null) : (code === 'CAPTURE' && okEvent ? 'captured' : 'failed');
+      if (next) {
+        try {
+          const { error: fhErr } = await admin.from('food_hall_payments')
+            .update({ status: next, last_error: next === 'failed' ? String(item?.reason || 'capture failed').slice(0, 300) : null, updated_at: new Date().toISOString() })
+            .eq('psp_reference', rowKey).in('status', ['to_capture', 'to_cancel', 'capture_sent', 'cancel_sent', 'settling']);
+          if (fhErr && !/food_hall_payments/.test(fhErr.message || '')) console.error('[adyen-webhook] food hall row:', fhErr.message);
+          // The ledger's fee for a hall payment is what the venues' own rate cards took through
+          // the splits (hall_settle saved them), not the hall site's rate on the whole payment.
+          if (next === 'captured') {
+            const { data: fh } = await admin.from('food_hall_payments').select('splits').eq('psp_reference', rowKey).maybeSingle();
+            const shares = Array.isArray((fh as any)?.splits?.shares) ? (fh as any).splits.shares : null;
+            if (shares) {
+              const fee = shares.reduce((a: number, x: any) => a + (Number(x?.fee_minor) || 0), 0);
+              const { error: cErr } = await platformAdmin.from('adyen_payments').update({ commission_minor: fee }).eq('psp_reference', rowKey);
+              if (cErr) console.error('[adyen-webhook] food hall fee stamp:', cErr.message);
+            }
+          }
+        } catch (e) { console.error('[adyen-webhook] food hall row:', (e as Error)?.message); }
+      }
+    }
+
     // ── Chargeback family → dispute queue (model: ryft-webhook Dispute.*) ────
     if (CHARGEBACK_EVENTS.has(code)) {
       const ad = item?.additionalData ?? {};

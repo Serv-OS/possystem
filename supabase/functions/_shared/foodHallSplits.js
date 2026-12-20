@@ -1,0 +1,75 @@
+// Food halls part 2 (19 Dec 2026): how ONE hall card payment is shared out.
+//
+// The card is held (authorised) at the hall site. After the counters take their orders,
+// adyen-checkout hall_settle captures it for exactly the orders placed, with one split per
+// counter: the counter's share less its own card fee goes to the counter's Adyen balance
+// account, the fee goes to ServOS (Commission, the liable account). No fee split is sent, so
+// Adyen's own fees fall on the liable account, as every ServOS split profile does today
+// (splitLogicFor: paymentFee deductFromLiableAccount). Pure: no Deno, no network, so the same
+// file is tested under node (src/lib/foodHall/hallSplits.test.js).
+
+// The fee for one payment at one counter: its rate card tier on the amount, rounded half up.
+// KEEP IN SYNC with commissionForAmount in _shared/adyen.ts.
+export function hallCommission(amountMinor, tier) {
+  if (!tier || (tier.percent == null && tier.fixed_pence == null)) return 0;
+  const amt = Number(amountMinor);
+  if (!Number.isFinite(amt) || amt <= 0) return 0;
+  const pct = Number(tier.percent ?? 0);
+  const fixed = Math.round(Number(tier.fixed_pence ?? 0));
+  const fee = Math.floor((amt * pct) / 100 + 0.5) + fixed;
+  return Math.max(0, Math.min(amt, Number.isFinite(fee) ? fee : 0));
+}
+
+const ref = (s) => String(s).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 60);
+
+/**
+ * venues: [{ location_id, name?, amount_minor, balance_account_id, tier }]
+ * Answers { ok, captureMinor, splits, shares, fallback } or { ok:false, reason }.
+ * A counter with no balance account of its own (not set up for cards) is paid into the hall's
+ * balance account instead and listed in `fallback`, so nobody's money lands with ServOS.
+ */
+export function buildHallSplits({ hallRef, venues, hallBalanceAccountId = null } = {}) {
+  const list = Array.isArray(venues) ? venues : [];
+  if (!hallRef || !list.length) return { ok: false, reason: 'nothing' };
+  const splits = [];
+  const shares = [];
+  const fallback = [];
+  let total = 0;
+  list.forEach((v, i) => {
+    const amount = Math.round(Number(v.amount_minor));
+    if (!Number.isFinite(amount) || amount <= 0) return;
+    let account = v.balance_account_id ? String(v.balance_account_id) : null;
+    if (!account) { account = hallBalanceAccountId ? String(hallBalanceAccountId) : null; fallback.push(v.location_id); }
+    if (!account) { shares.push(null); return; }
+    const fee = hallCommission(amount, v.tier);
+    const net = amount - fee;
+    total += amount;
+    if (net > 0) {
+      splits.push({ type: 'BalanceAccount', account, amount: { value: net }, reference: ref(`${hallRef}-${i + 1}-sale`),
+        description: String(`Food hall ${hallRef} ${v.name || ''}`).trim().slice(0, 80) });
+    }
+    if (fee > 0) splits.push({ type: 'Commission', amount: { value: fee }, reference: ref(`${hallRef}-${i + 1}-fee`) });
+    shares.push({ location_id: v.location_id, amount_minor: amount, fee_minor: fee, net_minor: net, account });
+  });
+  if (shares.some((s) => s === null)) return { ok: false, reason: 'no_account' };
+  if (!total) return { ok: false, reason: 'nothing' };
+  const sum = splits.reduce((a, s) => a + s.amount.value, 0);
+  if (sum !== total) return { ok: false, reason: 'sum' };
+  return { ok: true, captureMinor: total, splits, shares, fallback };
+}
+
+/**
+ * A refund of part of one counter's share, taken back in the same ratio it was paid out
+ * (today's split rule: refund deductAccordingToSplitRatio): mostly from the counter, the fee
+ * part from ServOS. share: one entry of buildHallSplits' shares.
+ */
+export function buildHallRefundSplits({ reference, amountMinor, share } = {}) {
+  const amt = Math.round(Number(amountMinor));
+  if (!share || !share.account || !Number.isFinite(amt) || amt <= 0 || amt > share.amount_minor) return null;
+  const fromFee = share.amount_minor > 0 ? Math.floor((amt * share.fee_minor) / share.amount_minor + 0.5) : 0;
+  const fromVenue = amt - fromFee;
+  const out = [];
+  if (fromVenue > 0) out.push({ type: 'BalanceAccount', account: share.account, amount: { value: fromVenue }, reference: ref(`${reference}-sale`) });
+  if (fromFee > 0) out.push({ type: 'Commission', amount: { value: fromFee }, reference: ref(`${reference}-fee`) });
+  return out;
+}
