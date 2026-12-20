@@ -9538,6 +9538,7 @@ export const useStore = create((set, get) => ({
       const { tableLabel, serverName, printTableLabel, printServerName, isTable: ticketIsTable, flagNote } = kioskTicketLabels({
         source: order.source, ref: order.ref, srcLabel, qrTableLabel: order.tableLabel,
         kioskTable, orderType: typeKey, customerName: order.customer?.name, idCheck,
+        hallTable: order.customer?.food_hall_table === true,
       });
 
       // v5.5.850: operator signal for unknown channel refs — the item still prints (per-item

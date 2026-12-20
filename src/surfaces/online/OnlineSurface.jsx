@@ -732,9 +732,11 @@ export default function OnlineSurface({ location, mode = 'online', tableId = nul
   const browseOnly = !!(closedInfo && !closedInfo.canOrderAhead);
   // Measured so the sticky category header can sit just below the banner.
   const [noticeH, setNoticeH] = useState(0);
+  // 5.12.330 FOOD HALL: the hall's own bar (back to all kitchens) sits above this menu's sticky bars.
+  const hallTop = Math.max(0, Number(hall?.top) || 0);
   const closedNotice = closedInfo ? (
     <div ref={el => { if (el && el.offsetHeight !== noticeH) setNoticeH(el.offsetHeight); }} style={{
-      position: 'sticky', top: 0, zIndex: 40, background: '#1a1310', color: '#fff',
+      position: 'sticky', top: hallTop, zIndex: 40, background: '#1a1310', color: '#fff',
       padding: '9px 14px', textAlign: 'center', fontSize: 13, fontWeight: 700, lineHeight: 1.45,
       borderBottom: '2px solid var(--brand)',
     }}>
@@ -898,6 +900,51 @@ export default function OnlineSurface({ location, mode = 'online', tableId = nul
     setOpenItem(null);
   };
   const updateQty = (uid, qty) => setCart(c => c.map(l => l.uid === uid ? { ...l, qty: Math.max(1, qty) } : l));
+
+  // 5.12.330 FOOD HALL: the hall's order screen changes this kitchen's basket (take a line out,
+  // change how many) and the hall search opens one of its dishes. The page calls in through one
+  // function it is given; the newest basket functions are kept in a ref so it never calls a stale one.
+  const hallEdit = useRef(null);
+  useEffect(() => {
+    hallEdit.current = {
+      remove: removeFromCart,
+      setQty: updateQty,
+      open: (id) => {
+        const it = (items || []).find((i) => i.id === id);
+        if (it && !isItemEightySixed(it, eightySixIds)) setOpenItem(it);
+      },
+    };
+  });
+  const hallBind = hall?.bind;
+  useEffect(() => {
+    if (!hallBind || !hallVenueId) return undefined;
+    return hallBind(hallVenueId, (op, ...args) => hallEdit.current?.[op]?.(...args));
+  }, [hallBind, hallVenueId]);
+  // The dishes this kitchen shows (the same rows its own menu and search show), for the hall search.
+  const hallRowsReport = hall?.rows;
+  const hallRowsSent = useRef('');
+  useEffect(() => {
+    if (!hallRowsReport || !hallVenueId) return;
+    const seen = new Set();
+    const out = [];
+    for (const c of topCategories) {
+      for (const r of itemsForCat(c.id)) {
+        if (seen.has(r.id)) continue;
+        seen.add(r.id);
+        const kids = childrenByParent[r.id] || [];
+        const prices = kids.length ? kids.map((k) => Number(priceFor(k)) || 0).filter((n) => n > 0) : [];
+        out.push({
+          id: r.id, name: tItemName(r) || r.name || '', description: tItemDescription(r) || '',
+          price: prices.length ? Math.min(...prices) : (Number(priceFor(r)) || 0), from: prices.length > 1,
+          soldOut: isItemEightySixed(r, eightySixIds),
+        });
+      }
+    }
+    const sig = JSON.stringify(out);
+    if (sig === hallRowsSent.current) return;
+    hallRowsSent.current = sig;
+    hallRowsReport(hallVenueId, out);
+  });
 
   const muted    = theme.isLight ? '#6b6b70' : '#a0a0a8';
   const cardBg   = theme.isLight ? '#fafafa' : '#16161a';
@@ -1232,7 +1279,7 @@ export default function OnlineSurface({ location, mode = 'online', tableId = nul
 
       {/* Sticky header — order-type pill + allergy filter + loyalty + categories */}
       <div style={{
-        position: 'sticky', top: noticeH, zIndex: 8,
+        position: 'sticky', top: hallTop + noticeH, zIndex: 8,
         background: headerBg, backdropFilter: 'saturate(180%) blur(12px)',
         WebkitBackdropFilter: 'saturate(180%) blur(12px)',
         borderBottom: `1px solid ${cardBdr}`,
@@ -1415,7 +1462,7 @@ export default function OnlineSurface({ location, mode = 'online', tableId = nul
             }));
             const results = searchMenuRows(rows, query, { name: tItemName, description: tItemDescription, section: (r) => sectionsOf.get(r.id) || [] });
             return (
-              <section id="search-results" aria-live="polite" style={{ marginBottom: 36, scrollMarginTop: 80 + noticeH }}>
+              <section id="search-results" aria-live="polite" style={{ marginBottom: 36, scrollMarginTop: 80 + hallTop + noticeH }}>
                 {heading('Results', searchCountWords(results.length, query))}
                 {results.length
                   ? <div style={grid}>{results.map(cardFor)}</div>
@@ -1427,7 +1474,7 @@ export default function OnlineSurface({ location, mode = 'online', tableId = nul
             const catItems = itemsForCat(cat.id);
             if (!catItems.length) return null;
             return (
-              <section key={cat.id} id={`cat-${cat.id}`} style={{ marginBottom: 36, scrollMarginTop: 80 + noticeH }}>
+              <section key={cat.id} id={`cat-${cat.id}`} style={{ marginBottom: 36, scrollMarginTop: 80 + hallTop + noticeH }}>
                 {heading(<>{tCategoryLabel(cat) || cat.name}</>, `${catItems.length} item${catItems.length === 1 ? '' : 's'}`)}
                 <div style={grid}>{catItems.map(cardFor)}</div>
               </section>
@@ -1436,8 +1483,8 @@ export default function OnlineSurface({ location, mode = 'online', tableId = nul
         })()}
       </div>
 
-      {/* Floating cart CTA */}
-      {cart.length > 0 && (
+      {/* Floating cart CTA. In a food hall the hall shows one bar for every kitchen (5.12.330). */}
+      {cart.length > 0 && !hall && (
         <div style={{
           position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 20,
           padding: '14px 16px calc(14px + env(safe-area-inset-bottom)) 16px',

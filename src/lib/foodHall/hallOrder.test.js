@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { hallVenueMoney, buildHallVenueOrder, newHallRef, hallGiftShares } from './hallOrder.js';
+import { hallVenueMoney, buildHallVenueOrder, newHallRef, hallGiftShares, hallTableNumber } from './hallOrder.js';
 import { toStoreRate } from '../venueTaxRates.js';
 import { buildScheduleCtx } from '../scheduleCtx.js';
 
@@ -65,4 +65,23 @@ test('a venue order paid part gift, part card: two tenders, gift record for refu
   assert.deepEqual(all.check.tenders.map((t) => t.method), ['gift_card']);
   assert.equal(all.check.payment_intents, null);
   assert.equal(all.order.payment_method, 'gift_card');
+});
+
+test('5.12.330: to the table carries the table to each kitchen; collect stays counter collect', () => {
+  const cart = [{ uid: 'a', itemId: 'p1', name: 'Margherita', price: 12, qty: 1, taxRateId: 'std' }];
+  const m = hallVenueMoney({ cart, taxCtx: { taxRates: [std] }, scheduleCtx: sched });
+  const base = { venue: 'pizza', money: m, cart, ref: 'FH-ABCDE-1', checkId: 'chk-1', customer: { name: 'Sam' }, payId: 'PSP1', now: new Date('2026-12-19T12:00:00Z'), hallRef: 'FH-ABCDE' };
+  const t = buildHallVenueOrder({ ...base, table: ' Table 12 ' });
+  assert.equal(t.order.customer.counter_collect, false);
+  assert.equal(t.order.customer.tableLabel, '12');
+  assert.equal(t.order.customer.food_hall_table, true);
+  assert.equal(t.check.table_label, 'Table 12');
+  const c = buildHallVenueOrder({ ...base, table: '' });
+  assert.equal(c.order.customer.counter_collect, true);
+  assert.equal(c.order.customer.tableLabel, undefined);
+  assert.equal(c.order.customer.food_hall_table, undefined);
+  assert.equal(c.check.table_label, 'Online FH-ABCDE-1');
+  assert.equal(hallTableNumber('table   4B'), '4B');
+  assert.equal(hallTableNumber(null), '');
+  assert.equal(hallTableNumber('x'.repeat(40)).length, 12);
 });

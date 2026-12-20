@@ -1,43 +1,103 @@
 // src/surfaces/foodhall/FoodHallSurface.jsx
 //
-// FOOD HALL release 1 (19 Dec 2026). The hall site's QR code opens this page: a tab per venue,
-// each venue's own online menu (OnlineSurface, counter collect), ONE basket across the venues and
-// ONE card payment. The server turns it into one order per venue (place_food_hall_order), so each
-// kitchen gets only its own items. Release 1: the payment lands in the hall site's card account.
+// FOOD HALL. The hall site's QR code opens this page. ONE basket across the hall's kitchens and
+// ONE payment; the server turns it into one order per kitchen (place_food_hall_order), so each
+// kitchen gets only its own items, and a kitchen that says no is left out (Peter's rule).
+//
+// 5.12.330, the screens Peter approved (mockup, 19 Dec 2026), researched against the best halls:
+//   Home      the hall bar (its name and logo, how many kitchens are open), "To my table" or
+//             "I'll collect" (each switched on or off for the hall in the admin portal), search
+//             across every kitchen and its dishes, chips (All, Open now, each food type), and a
+//             tile per kitchen in its own brand: logo, picture, Open or Closed, ready time, how
+//             many of its things are in the basket.
+//   Kitchen   the kitchen's own online menu (its opening hours, 86, menus, options, allergens,
+//             branding, translations, sold as all work as on its own ordering link) under a bar
+//             with "All" back to the tiles and a strip of every kitchen's logo to hop between.
+//   Order     one page grouped by kitchen, lines can be changed, table or collect, one payment.
+//   Tracking  each kitchen's progress on one page, kept if the page is reloaded.
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { platformSupabase } from '../../lib/supabase';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { platformSupabase, supabase } from '../../lib/supabase';
 import { lookupLocationBySlug } from '../../lib/customerUrl';
 import { venueDisplayName } from '../../lib/venueDisplayName';
 import { money } from '../../lib/currency';
 import { venueOpenInfo } from '../../lib/foodHall/hallOpen';
+import { hallBasketSummary } from '../../lib/foodHall/hallBasket';
+import { hallTiles, hallCuisines, hallSearch, hallCountWords, inkOn } from '../../lib/foodHall/hallHome';
+import { hallTableNumber } from '../../lib/foodHall/hallOrder';
+import { sheetThemeFrom } from '../online/sheetTheme';
+import { opensWords } from '../../lib/venueDates';
+import { leadMinutesFor } from '../../lib/online/orderTiming';
+import { prepMinutes, prepRuleFromLocation, liveOrderCount } from '../../lib/prepTime';
 import OnlineSurface from '../online/OnlineSurface';
 import FoodHallCheckout from './FoodHallCheckout';
-import { hallBasketSummary } from '../../lib/foodHall/hallBasket';
+import { KitchenLogo, TableSheet, HallTracker } from './HallBits';
+import { HALL, HALL_CSS, loadHallFonts } from './hallStyle';
 
-export default function FoodHallSurface({ hallLocation, hall }) {
-  const [venues, setVenues] = useState(null);   // [{ opsId, name, row }] in the hall's order
+const KTOP = 64;   // the kitchen bar's height; the kitchen's own sticky bars sit under it
+const TRACK_KEEP_MS = 12 * 60 * 60 * 1000;
+const trackKey = (hallId) => `fh-track:${hallId}`;
+
+function readTrack(hallId) {
+  try {
+    const t = JSON.parse(localStorage.getItem(trackKey(hallId)) || 'null');
+    return t && Date.now() - (t.at || 0) < TRACK_KEEP_MS ? t : null;
+  } catch { return null; }
+}
+
+export default function FoodHallSurface({ hallLocation, hall, tableId = null }) {
+  const hallOpsId = hallLocation?.ops_location_id || hallLocation?.id;
+  const ways = useMemo(() => ({ table: hall?.tableService !== false, collect: hall?.counterCollect !== false || hall?.tableService === false }), [hall]);
+  const showClosed = hall?.showClosed !== false;
+
+  const [base, setBase] = useState(null);          // [{ opsId, name, row, tagline, cuisine, logo, hero, brand }]
   const [loadError, setLoadError] = useState('');
+  const [busy, setBusy] = useState({});            // opsId -> live prep minutes
+  const [tick, setTick] = useState(0);             // re-reads open or closed every minute
+  const [track, setTrack] = useState(() => readTrack(hallOpsId));   // an order just paid, kept 12 hours
+  const [view, setView] = useState(() => (track ? 'track' : 'home'));   // home | kitchen | order | track
   const [active, setActive] = useState(null);
-  const [opened, setOpened] = useState({});     // venues visited (kept mounted so baskets stay)
-  const [parts, setParts] = useState({});       // opsId -> what OnlineSurface reported
-  const [checkout, setCheckout] = useState(false);
+  const [opened, setOpened] = useState({});        // kitchens mounted (kept, so baskets stay)
+  const [parts, setParts] = useState({});          // opsId -> what the kitchen's menu reported
+  const [rows, setRows] = useState({});            // opsId -> its dishes, for the hall search
+  const [query, setQuery] = useState('');
+  const [chip, setChip] = useState('all');
+  const [how, setHow] = useState(() => (ways.table && (tableId || !ways.collect) ? 'table' : (ways.collect ? 'collect' : 'table')));
+  const [table, setTable] = useState(() => hallTableNumber(tableId));
+  const [tableSheet, setTableSheet] = useState(false);
   const [clearKey, setClearKey] = useState(0);
+  const [searched, setSearched] = useState(false);   // once someone searches, every kitchen's menu is read
+  const binds = useRef({});
+
+  useEffect(() => { loadHallFonts(); }, []);
+  useEffect(() => {
+    const t = setInterval(() => setTick((n) => n + 1), 60_000);
+    return () => clearInterval(t);
+  }, []);
 
   useEffect(() => {
     let live = true;
     (async () => {
       try {
-        const ids = (hall?.venues || []).map((v) => v.location_id);
+        const list = hall?.venues || [];
+        const ids = list.map((v) => v.location_id);
         const { data, error } = await platformSupabase.from('locations').select('online_slug, ops_location_id').in('ops_location_id', ids);
         if (error) throw error;
         const slugOf = Object.fromEntries((data || []).map((r) => [r.ops_location_id, r.online_slug]));
-        const rows = await Promise.all(ids.map((id) => (slugOf[id] ? lookupLocationBySlug(slugOf[id], platformSupabase) : null)));
+        const got = await Promise.all(ids.map((id) => (slugOf[id] ? lookupLocationBySlug(slugOf[id], platformSupabase) : null)));
         if (!live) return;
-        const list = (hall?.venues || []).map((v, i) => ({ opsId: v.location_id, name: rows[i] ? venueDisplayName(rows[i]) : v.name, row: rows[i], closedInfo: rows[i] ? venueOpenInfo(rows[i]) : null }))
-          .filter((v) => v.row);
-        setVenues(list);
-        if (list[0]) { setActive(list[0].opsId); setOpened({ [list[0].opsId]: true }); }
+        const out = list.map((v, i) => {
+          const row = got[i];
+          if (!row) return null;
+          const th = sheetThemeFrom(row.online_branding || {}, venueDisplayName(row));
+          return { opsId: v.location_id, name: venueDisplayName(row) || v.name, row, tagline: v.tagline || '', cuisine: v.cuisine || '', logo: th.logo, hero: th.hero, brand: th.accent };
+        }).filter(Boolean);
+        setBase(out);
+        // Ready times use each kitchen's own prep rule and how busy it is now (as its checkout does).
+        Promise.all(out.map(async (v) => {
+          const load = await liveOrderCount(supabase, v.opsId).then((n) => n?.load ?? 0).catch(() => 0);
+          return [v.opsId, prepMinutes(leadMinutesFor(v.row), load, prepRuleFromLocation(v.row)).minutes];
+        })).then((pairs) => { if (live) setBusy(Object.fromEntries(pairs)); }).catch(() => {});
       } catch (e) {
         if (live) setLoadError(e?.message || 'load_failed');
       }
@@ -45,62 +105,211 @@ export default function FoodHallSurface({ hallLocation, hall }) {
     return () => { live = false; };
   }, [hall]);
 
-  const report = useCallback((opsId, part) => setParts((p) => ({ ...p, [opsId]: part })), []);
-  const onCheckout = useCallback(() => setCheckout(true), []);
-  const hallProp = useMemo(() => ({ report, onCheckout, clearKey }), [report, onCheckout, clearKey]);
-  const summary = useMemo(() => hallBasketSummary(venues || [], parts), [venues, parts]);
-  const pick = (id) => { setActive(id); setOpened((o) => ({ ...o, [id]: true })); window.scrollTo?.(0, 0); };
+  // Open or closed now, from each kitchen's own opening hours (read again every minute).
+  const venues = useMemo(() => (base || []).map((v) => ({ ...v, closedInfo: venueOpenInfo(v.row) })),
+    [base, tick]);   // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (loadError) return <Plain title="Couldn't load the food hall" body="Please refresh the page or order at a counter."/>;
-  if (!venues) return <Plain title="Loading…"/>;
-  if (venues.length === 0) return <Plain title="Nothing to order yet" body="Please order at a counter."/>;
+  const report = useCallback((opsId, part) => setParts((p) => ({ ...p, [opsId]: part })), []);
+  const reportRows = useCallback((opsId, list) => setRows((r) => ({ ...r, [opsId]: list })), []);
+  const bind = useCallback((opsId, fn) => {
+    binds.current[opsId] = fn;
+    return () => { if (binds.current[opsId] === fn) delete binds.current[opsId]; };
+  }, []);
+  const goOrder = useCallback(() => { setView('order'); window.scrollTo?.(0, 0); }, []);
+  const hallProp = useMemo(() => ({ report, rows: reportRows, bind, onCheckout: goOrder, clearKey, top: KTOP }), [report, reportRows, bind, goOrder, clearKey]);
+  const summary = useMemo(() => hallBasketSummary(venues, parts), [venues, parts]);
+  const cuisines = useMemo(() => hallCuisines(showClosed ? venues : venues.filter((v) => !v.closedInfo)), [venues, showClosed]);
+  const tiles = useMemo(() => hallTiles(venues, { chip, query, showClosed }), [venues, chip, query, showClosed]);
+  const found = useMemo(() => hallSearch(venues, rows, query, { showClosed }), [venues, rows, query, showClosed]);
+  const strip = useMemo(() => venues.filter((v) => showClosed || !v.closedInfo || summary.byVenue[v.opsId]?.count), [venues, showClosed, summary]);
+
+  // Searching dishes needs every kitchen's menu: once someone searches, the menus not opened yet
+  // are mounted too (hidden) so each can tell the hall its dishes.
+  const searchable = useMemo(() => venues.filter((v) => showClosed || !v.closedInfo), [venues, showClosed]);
+  const mounted = (v) => !!opened[v.opsId] || (searched && searchable.some((x) => x.opsId === v.opsId));
+
+  const openKitchen = (id, dishId = null) => {
+    setActive(id);
+    setOpened((o) => ({ ...o, [id]: true }));
+    setView('kitchen');
+    window.scrollTo?.(0, 0);
+    if (dishId) setTimeout(() => binds.current[id]?.('open', dishId), 60);
+  };
+  const goHome = () => { setView('home'); window.scrollTo?.(0, 0); };
+  const edit = (opsId, op, ...args) => binds.current[opsId]?.(op, ...args);
+
+  const onPlaced = (t) => {
+    setClearKey((k) => k + 1);
+    if (!t) return;
+    const kept = { ...t, at: Date.now() };
+    try { localStorage.setItem(trackKey(hallOpsId), JSON.stringify(kept)); } catch { /* private mode: shown, not kept */ }
+    setTrack(kept);
+    setView('track');
+    window.scrollTo?.(0, 0);
+  };
+  const orderMore = () => {
+    try { localStorage.removeItem(trackKey(hallOpsId)); } catch { /* nothing kept */ }
+    setTrack(null);
+    goHome();
+  };
+
+  const hallTheme = useMemo(() => sheetThemeFrom(hallLocation?.online_branding || {}, venueDisplayName(hallLocation)), [hallLocation]);
+  const acc = hallLocation?.online_branding?.brand_color || hallLocation?.online_branding?.accent_color ? hallTheme.accent : HALL.brass;
+  // The accent as text on white: the colour itself, or ink when it is too pale to read.
+  const cssVars = { '--fh-acc': acc, '--fh-acc-ink': inkOn(acc), '--fh-acc-text': inkOn(acc) === '#fff' ? acc : HALL.ink };
+
+  if (loadError) return <Plain title="We could not load the food hall" body="Please refresh the page, or order at a counter." />;
+  if (!base) return <Plain title="Loading the kitchens…" />;
+  if (venues.length === 0) return <Plain title="Nothing to order yet" body="Please order at a counter." />;
+
+  const hallName = venueDisplayName(hallLocation);
+  const readyWords = (v) => (v.closedInfo
+    ? (v.closedInfo.reopenAt ? `Opens ${opensWords(v.closedInfo.reopenAt, v.row?.timezone || 'Europe/London', v.row?.currency, 'short').replace(',', '')}` : 'Closed today')
+    : `Ready in about ${busy[v.opsId] ?? leadMinutesFor(v.row)} min`);
 
   return (
-    <div style={{ minHeight: '100vh', background: '#f6f6f4' }}>
-      <div style={{ position: 'sticky', top: 0, zIndex: 50, background: '#111', color: '#fff', padding: '10px 12px 0' }}>
-        <div style={{ fontSize: 18, fontWeight: 800, padding: '2px 4px 8px' }}>{venueDisplayName(hallLocation)}</div>
-        <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 10 }} role="tablist">
-          {venues.map((v) => {
-            const n = summary.byVenue[v.opsId]?.count || 0;
-            const on = v.opsId === active;
-            return (
-              <button key={v.opsId} type="button" role="tab" aria-selected={on} onClick={() => pick(v.opsId)}
-                style={{ flex: '0 0 auto', minHeight: 44, padding: '0 16px', borderRadius: 22, border: on ? '2px solid #fff' : '1px solid #555', background: on ? '#fff' : 'transparent', color: on ? '#111' : '#fff', fontSize: 15, fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer' }}>
-                {v.name}{v.closedInfo ? ' (closed)' : (n > 0 ? ` (${n})` : '')}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+    <div className="fh" style={cssVars}>
+      <style>{HALL_CSS}</style>
 
-      {venues.filter((v) => opened[v.opsId]).map((v) => (
-        <div key={v.opsId} style={{ display: v.opsId === active ? 'block' : 'none' }}>
-          <OnlineSurface location={v.row} counter hall={hallProp} closedInfo={v.closedInfo}/>
+      {view === 'home' && (
+        <>
+          <header className="fh-bar">
+            <div className="fh-row">
+              <span className="fh-mark">{hallTheme.logo ? <img src={hallTheme.logo} alt="" /> : hallName.slice(0, 2).toUpperCase()}</span>
+              <div style={{ minWidth: 0 }}>
+                <h1 className="fh-name" style={{ margin: 0 }}>{hallName}</h1>
+                <div className="fh-sub">{hallCountWords(showClosed ? venues : venues.filter((v) => !v.closedInfo))}</div>
+              </div>
+            </div>
+            <div className={`fh-howto${ways.table && ways.collect ? '' : ' one'}`} role="group" aria-label="How you get your food">
+              {ways.table && <button type="button" aria-pressed={how === 'table'} onClick={() => { setHow('table'); if (!table) setTableSheet(true); }}>To my table</button>}
+              {ways.collect && <button type="button" aria-pressed={how === 'collect'} onClick={() => setHow('collect')}>I'll collect</button>}
+            </div>
+            <div className="fh-tline">
+              {how === 'table'
+                ? <><span>{table ? <>Food comes to <b>table {table}</b></> : 'Add your table number'}</span><button type="button" onClick={() => setTableSheet(true)}>{table ? 'Change' : 'Add'}</button></>
+                : <span>Collect from each counter. We text you when it is ready.</span>}
+            </div>
+          </header>
+
+          <div className="fh-search">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={HALL.ink3} strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+            <input type="search" value={query} onChange={(e) => { setQuery(e.target.value); if (e.target.value.trim()) setSearched(true); }} placeholder="Search every kitchen" aria-label="Search every kitchen and dish" enterKeyHint="search" />
+            {query && <button type="button" onClick={() => setQuery('')}>Clear</button>}
+          </div>
+
+          {query.trim() ? (
+            <div style={{ padding: '0 16px 130px', display: 'flex', flexDirection: 'column', gap: 8, maxWidth: 700 }}>
+              <div className="fh-sect" style={{ padding: '16px 0 2px' }}><h2>Results</h2><span>{found.kitchens.length + found.dishes.length === 0 ? 'Nothing found' : ''}</span></div>
+              {found.kitchens.map((v) => (
+                <button key={v.opsId} type="button" className="fh-res" onClick={() => openKitchen(v.opsId)}>
+                  <KitchenLogo v={v} size={38} />
+                  <span><b>{v.name}</b><small>{v.closedInfo ? readyWords(v) : (v.tagline || v.cuisine || 'Kitchen')}</small></span>
+                </button>
+              ))}
+              {found.dishes.map(({ venue: v, row: r }) => (
+                <button key={`${v.opsId}:${r.id}`} type="button" className="fh-res" onClick={() => openKitchen(v.opsId, r.id)} style={r.soldOut || v.closedInfo ? { opacity: 0.6 } : undefined}>
+                  <KitchenLogo v={v} size={38} />
+                  <span style={{ minWidth: 0 }}><b>{r.name}</b><small>{v.name}{r.soldOut ? ', sold out' : v.closedInfo ? `, ${readyWords(v).toLowerCase()}` : ''}</small></span>
+                  <span className="pr">{r.from ? 'from ' : ''}{money(r.price)}</span>
+                </button>
+              ))}
+              {searchable.some((v) => !rows[v.opsId]) && <div className="fh-note">Still looking through the menus…</div>}
+            </div>
+          ) : (
+            <>
+              {(cuisines.length > 0 || venues.some((v) => v.closedInfo)) && (
+                <div className="fh-chips" role="group" aria-label="Filter the kitchens">
+                  <button type="button" className="fh-chip" aria-pressed={chip === 'all'} onClick={() => setChip('all')}>All</button>
+                  {showClosed && venues.some((v) => v.closedInfo) && <button type="button" className="fh-chip" aria-pressed={chip === 'open'} onClick={() => setChip('open')}>Open now</button>}
+                  {cuisines.map((c) => <button key={c} type="button" className="fh-chip" aria-pressed={chip === c} onClick={() => setChip(c)}>{c}</button>)}
+                </div>
+              )}
+              <div className="fh-sect"><h2>Choose a kitchen</h2><span>{summary.count > 0 ? 'Mix and match, pay once' : 'Order from as many as you like'}</span></div>
+              <div className="fh-grid">
+                {tiles.map((v) => {
+                  const n = summary.byVenue[v.opsId]?.count || 0;
+                  return (
+                    <button key={v.opsId} type="button" className={`fh-tile${v.closedInfo ? ' closed' : ''}`} onClick={() => openKitchen(v.opsId)}
+                      aria-label={`${v.name}, ${v.closedInfo ? 'closed' : 'open'}${n ? `, ${n} in your order` : ''}`}>
+                      <div className="fh-cover" style={{ background: v.hero ? `center/cover no-repeat url("${encodeURI(v.hero)}"), ${v.brand}` : v.brand }}>
+                        {!v.hero && <span className="fh-pat" />}
+                        {n > 0 && <span className="fh-incart">{n}</span>}
+                        <span className={`fh-status ${v.closedInfo ? 'shut' : 'open'}`}>{v.closedInfo ? 'Closed' : 'Open'}</span>
+                        <KitchenLogo v={v} size={48} />
+                      </div>
+                      <div className="fh-tbody">
+                        <span className="fh-tname">{v.name}</span>
+                        {v.tagline && <span className="fh-tdesc">{v.tagline}</span>}
+                        <span className="fh-tmeta">{v.cuisine ? `${v.cuisine} \u00b7 ` : ''}{readyWords(v)}</span>
+                      </div>
+                    </button>
+                  );
+                })}
+                {tiles.length === 0 && <div className="fh-note" style={{ gridColumn: '1/-1' }}>No kitchens match. <button type="button" style={{ color: HALL.ink, fontWeight: 700, textDecoration: 'underline' }} onClick={() => { setChip('all'); setQuery(''); }}>Show them all</button></div>}
+              </div>
+            </>
+          )}
+        </>
+      )}
+
+      {view === 'kitchen' && (
+        <div className="fh-ktop">
+          <button type="button" className="fh-back" onClick={goHome} aria-label="Back to all kitchens">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>All
+          </button>
+          <div className="fh-strip" role="tablist" aria-label="Kitchens">
+            {strip.map((v) => {
+              const n = summary.byVenue[v.opsId]?.count || 0;
+              const on = v.opsId === active;
+              return (
+                <button key={v.opsId} type="button" role="tab" aria-selected={on} aria-current={on ? 'true' : undefined}
+                  className={v.closedInfo ? 'shut' : ''} title={v.name} aria-label={`${v.name}${v.closedInfo ? ', closed' : ''}${n ? `, ${n} in your order` : ''}`}
+                  onClick={() => openKitchen(v.opsId)}>
+                  <KitchenLogo v={v} size={42} />
+                  {n > 0 && <span className="n">{n}</span>}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Each kitchen's own menu, mounted once opened (hidden when not on screen) so its basket stays. */}
+      {venues.filter(mounted).map((v) => (
+        <div key={v.opsId} style={{ display: view === 'kitchen' && v.opsId === active ? 'block' : 'none' }}>
+          <OnlineSurface location={v.row} counter hall={hallProp} closedInfo={v.closedInfo} />
         </div>
       ))}
 
-      {summary.count > 0 && !checkout && (
-        <div style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 60, padding: 12, background: 'rgba(255,255,255,.96)', borderTop: '1px solid #ddd' }}>
-          <button type="button" onClick={onCheckout}
-            style={{ width: '100%', minHeight: 52, borderRadius: 12, border: 'none', background: '#111', color: '#fff', fontSize: 17, fontWeight: 800, fontFamily: 'inherit', cursor: 'pointer' }}>
-            Pay for everything: {summary.count} {summary.count === 1 ? 'item' : 'items'} from {summary.venueCount} {summary.venueCount === 1 ? 'counter' : 'counters'}, {money(summary.goodsMinor / 100)}
+      {view === 'order' && (
+        <FoodHallCheckout hallLocation={hallLocation} venues={venues} parts={parts}
+          how={how} table={table} ways={ways} onHow={setHow} onTable={() => setTableSheet(true)}
+          onClose={() => (active ? setView('kitchen') : goHome())} onAddMore={goHome} onEdit={edit}
+          onPlaced={onPlaced} />
+      )}
+
+      {view === 'track' && track && <HallTracker track={track} venues={venues} onMore={orderMore} money={money} />}
+
+      {(view === 'home' || view === 'kitchen') && summary.count > 0 && (
+        <div className="fh-bbar">
+          <button type="button" onClick={goOrder}>
+            <span className="count">{summary.count}</span>
+            <span className="lbl">View order<small>{summary.venueCount === 1 ? '1 kitchen' : `${summary.venueCount} kitchens`}, pay once</small></span>
+            <span className="tot">{money(summary.goodsMinor / 100)}</span>
           </button>
         </div>
       )}
 
-      {checkout && (
-        <FoodHallCheckout hallLocation={hallLocation} venues={venues} parts={parts}
-          onClose={() => setCheckout(false)}
-          onPlaced={() => { setClearKey((k) => k + 1); }}/>
-      )}
+      {tableSheet && <TableSheet value={table} onClose={() => setTableSheet(false)} onSave={(t) => { setTable(t); setHow('table'); setTableSheet(false); }} />}
     </div>
   );
 }
 
 function Plain({ title, body }) {
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, textAlign: 'center', fontFamily: 'inherit' }}>
-      <div><div style={{ fontSize: 20, fontWeight: 800 }}>{title}</div>{body && <div style={{ fontSize: 16, marginTop: 8, color: '#555' }}>{body}</div>}</div>
+    <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, textAlign: 'center', fontFamily: HALL.body, background: HALL.ground, color: HALL.ink }}>
+      <div><div style={{ fontSize: 21, fontWeight: 800 }}>{title}</div>{body && <div style={{ fontSize: 16.5, marginTop: 8, color: HALL.ink2 }}>{body}</div>}</div>
     </div>
   );
 }
