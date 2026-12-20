@@ -27,7 +27,7 @@
 //     overwritten. If the balance cannot be moved the claim row is removed so a retry can finish.
 
 import {
-  cors, json, platformAdmin, authenticateCaller, resolveCompanyForLocation,
+  cors, json, platformAdmin, opsAdmin, authenticateCaller, resolveCompanyForLocation,
 } from '../_shared/gift-card-utils.ts';
 import { callerStaffOrDevice, recordAuthority, deviceHintOf } from '../_shared/loyalty-utils.ts';
 import { decideGiftReverseAuthority } from '../_shared/gift-authority.ts';
@@ -86,11 +86,33 @@ Deno.serve(async (req) => {
   }
 
   // v5.11.81: a part refund names its amount and its own refund id.
-  const partMinor = Number.isFinite(Number((body as any).amount_minor)) ? Math.max(0, Math.round(Number((body as any).amount_minor))) : null;
-  const refundId = typeof (body as any).refund_id === 'string' ? String((body as any).refund_id).trim().slice(0, 80) : '';
-  const part = partMinor != null && refundId !== '';
+  let partMinor: number | null = Number.isFinite(Number((body as any).amount_minor)) ? Math.max(0, Math.round(Number((body as any).amount_minor))) : null;
+  let refundId = typeof (body as any).refund_id === 'string' ? String((body as any).refund_id).trim().slice(0, 80) : '';
   const fullKey = `refund:${original_idempotency_key}`;
   const partPrefix = `${fullKey}:`;
+
+  // Food halls part 3 (19 Dec 2026): a gift card spent over a hall basket is shared by its
+  // counters. A counter puts back only ITS part (from food_hall_payments.placed), always as a
+  // part refund keyed to that counter, so one counter's full refund never gives back the others'.
+  let hallCap: number | null = null;
+  let hallPrefix = '';
+  if (String(original_idempotency_key).startsWith('giftcommit:fh-')) {
+    const locIn = String(body.location_id || '');
+    if (!/^[0-9a-f-]{36}$/i.test(locIn)) return json({ error: 'location_id required' }, 400);
+    const { data: locRow } = await platformAdmin.from('locations').select('ops_location_id').or(`id.eq.${locIn},ops_location_id.eq.${locIn}`).limit(1);
+    const venueOps = String(locRow?.[0]?.ops_location_id || locIn);
+    const { data: hallPay, error: hpErr } = await opsAdmin.from('food_hall_payments').select('placed')
+      .eq('gift_key', original_idempotency_key).maybeSingle();
+    if (hpErr) return json({ error: 'Could not read the food hall order; nothing was changed. Try again.', code: 'gift_reverse_retry' }, 409);
+    const mine = (Array.isArray(hallPay?.placed) ? hallPay.placed : []).find((e: any) => String(e.location_id) === venueOps);
+    const share = Math.max(0, Math.round(Number(mine?.gift_minor) || 0));
+    if (!share) return json({ error: 'This counter had no part of that gift card payment.', code: 'gift_reverse_not_yours' }, 403);
+    hallPrefix = `${partPrefix}fhv-${venueOps}-`;
+    hallCap = share;
+    refundId = `fhv-${venueOps}-${refundId || 'full'}`.slice(0, 120);
+    if (partMinor == null) partMinor = share;
+  }
+  const part = partMinor != null && refundId !== '';
   const refundKey = part ? `${partPrefix}${refundId}` : fullKey;
   // What part refunds of this spend already put back (a literal prefix test: `_` is a LIKE wildcard).
   // v5.11.81 round 1: read twice before refusing. A full reversal (a card payment that died after
@@ -159,7 +181,16 @@ Deno.serve(async (req) => {
 
   // Restore the debited amount (originalTx.amount_minor is negative), less what part refunds put
   // back; a part refund restores its own amount, never more than is left.
-  const restoreAmount = part ? Math.min(partMinor as number, Math.max(0, spent - putBack)) : Math.max(0, spent - putBack);
+  let restoreAmount = part ? Math.min(partMinor as number, Math.max(0, spent - putBack)) : Math.max(0, spent - putBack);
+  if (hallCap != null) {
+    // This counter's own part, less what it already put back.
+    const { data: mineBack, error: mbErr } = await platformAdmin.from('gift_card_transactions').select('amount_minor, idempotency_key')
+      .eq('card_id', card_id).eq('type', 'refund').like('idempotency_key', `${hallPrefix}%`);
+    if (mbErr) return json({ error: 'Could not read the card ledger; nothing was changed. Try again.', code: 'gift_reverse_retry' }, 409);
+    const venueBack = (mineBack || []).filter((r: any) => String(r.idempotency_key).startsWith(hallPrefix))
+      .reduce((n: number, r: any) => n + Math.max(0, Number(r.amount_minor) || 0), 0);
+    restoreAmount = Math.min(restoreAmount, Math.max(0, hallCap - venueBack));
+  }
   if (!(restoreAmount > 0)) {
     return json({ card_id, restored: 0, balance: card.balance_minor, status: 'nothing_left' });
   }
@@ -210,7 +241,14 @@ Deno.serve(async (req) => {
   {
     const after = await partRestored();   // the part rows (this part's own claim included)
     const total = after === null ? null : (part ? after : after + restoreAmount);
-    if (total === null || total > spent) {
+    let venueOver = false;
+    if (hallCap != null) {
+      const { data: again, error: aErr } = await platformAdmin.from('gift_card_transactions').select('amount_minor, idempotency_key')
+        .eq('card_id', card_id).eq('type', 'refund').like('idempotency_key', `${hallPrefix}%`);
+      venueOver = !!aErr || (again || []).filter((r: any) => String(r.idempotency_key).startsWith(hallPrefix))
+        .reduce((n: number, r: any) => n + Math.max(0, Number(r.amount_minor) || 0), 0) > hallCap;
+    }
+    if (total === null || total > spent || venueOver) {
       await platformAdmin.from('gift_card_transactions').delete().eq('id', claim.id);
       return json({ error: 'The card was busy; nothing was changed. Try again.', code: 'gift_reverse_retry' }, 409);
     }

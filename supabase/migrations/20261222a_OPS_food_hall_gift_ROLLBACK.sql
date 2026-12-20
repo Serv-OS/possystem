@@ -3,6 +3,7 @@
 -- version of place_food_hall_order (card only).
 drop function if exists public.food_hall_gift_status(uuid);
 drop table if exists public.food_hall_gift_transfers;
+drop table if exists public.food_hall_gift_sales;
 drop index if exists public.food_hall_payments_gift_proof;
 alter table public.food_hall_payments drop column if exists has_card, drop column if exists gift_proof_id,
   drop column if exists gift_key, drop column if exists gift_minor, drop column if exists placed_gift_minor,

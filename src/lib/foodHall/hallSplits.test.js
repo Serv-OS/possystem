@@ -40,19 +40,25 @@ test('refund comes back in the same ratio, from that counter only, never more th
 
 import { giftOwed } from '../../../supabase/functions/_shared/foodHallSplits.js';
 
-test('gift money owed: from the hall, from another counter, never from itself', () => {
+test('gift money owed: gift account share, other counter, hall, never from itself', () => {
+  const sale = { net_minor: 4850, face_minor: 5000 };   // £50 card, £1.50 fee
   const r = giftOwed({ venueIds: ['p', 't'], spends: [
-    { venue: 'p', amount_minor: 400, sold_at: 'hall' },
-    { venue: 'p', amount_minor: 100, sold_at: null },
-    { venue: 't', amount_minor: 300, sold_at: 'p' },
-    { venue: 't', amount_minor: 250, sold_at: 't' },
-    { venue: 'p', amount_minor: -50, sold_at: 'hall' },
-    { venue: 'x', amount_minor: 999, sold_at: 'hall' },
+    { venue: 'p', amount_minor: 1000, sold_at: 'hall', sale },          // 970 from the gift account
+    { venue: 'p', amount_minor: 100, sold_at: null, sale: null },       // imported: the hall pays 100
+    { venue: 't', amount_minor: 300, sold_at: 'p', sale: null },        // sold at pizza: pizza pays
+    { venue: 't', amount_minor: 250, sold_at: 't', sale: null },        // its own card: nothing
+    { venue: 'p', amount_minor: -500, sold_at: 'hall', sale },          // given back: -485
+    { venue: 'x', amount_minor: 999, sold_at: 'hall', sale: null },     // not in the hall
   ] });
   assert.deepEqual(r, [
-    { venue: 'p', source: 'hall_gift', amount_minor: 450 },
+    { venue: 'p', source: 'hall', amount_minor: 100 },
+    { venue: 'p', source: 'hall_gift', amount_minor: 485 },
     { venue: 't', source: 'venue:p', amount_minor: 300 },
   ]);
-  assert.deepEqual(giftOwed({ venueIds: ['p'], spends: [{ venue: 'p', amount_minor: -200, sold_at: 'hall' }] }),
-    [{ venue: 'p', source: 'hall_gift', amount_minor: -200 }]);
+  assert.deepEqual(giftOwed({ venueIds: ['p'], spends: [{ venue: 'p', amount_minor: -200, sold_at: 'hall', sale: null }] }),
+    [{ venue: 'p', source: 'hall', amount_minor: -200 }]);
+  // Spent in pieces, never more than reached the gift account.
+  const pieces = Array.from({ length: 7 }, () => ({ venue: 'p', amount_minor: 714, sold_at: 'hall', sale }));
+  const moved = giftOwed({ venueIds: ['p'], spends: pieces })[0].amount_minor;
+  assert.ok(moved <= Math.floor((7 * 714 * 4850) / 5000));
 });

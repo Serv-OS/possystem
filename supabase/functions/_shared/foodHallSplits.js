@@ -76,11 +76,17 @@ export function buildHallRefundSplits({ reference, amountMinor, share } = {}) {
 
 /**
  * PART 3: gift money owed to each counter for one night, by where the card's money is kept.
- * spends: [{ venue, amount_minor, sold_at }] (venue and sold_at as Ops location ids; a refund is a
- * negative amount). A card sold at a counter of this hall keeps its money in that counter's account
- * ('venue:<id>'); anything else (sold at the hall, imported, given away by the company) is the
- * hall's ('hall_gift'). A counter spending its own card's money moves nothing.
- * Answers [{ venue, source, amount_minor }], sorted. Below 0 = more given back than spent that
+ * spends: [{ venue, amount_minor, sold_at, sale }] (venue and sold_at as Ops location ids; a
+ * refund is a negative amount; sale = { net_minor, face_minor } when the card was bought with its
+ * money paid into the hall gift account, else null). Where the money is:
+ *   sale on record            'hall_gift': the hall gift account. It got the price paid less the
+ *                             card fee, so a spend moves that share of itself (net / face, rounded
+ *                             down), never more than went in.
+ *   sold at a counter here    'venue:<id>': that counter's account, full value. A counter spending
+ *                             its own card's money moves nothing.
+ *   anything else             'hall': the hall's own account (sold at the hall before its gift
+ *                             account, at the hall POS, imported, or given by the company).
+ * Answers [{ venue, source, amount_minor }] sorted. Below 0 = more given back than spent that
  * night: carried and taken off the next move from the same source.
  */
 export function giftOwed({ spends, venueIds } = {}) {
@@ -88,11 +94,20 @@ export function giftOwed({ spends, venueIds } = {}) {
   const sums = new Map();
   for (const s of Array.isArray(spends) ? spends : []) {
     const venue = String(s?.venue || '');
-    const amt = Math.round(Number(s?.amount_minor));
+    let amt = Math.round(Number(s?.amount_minor));
     if (!venues.has(venue) || !Number.isFinite(amt) || amt === 0) continue;
     const sold = s?.sold_at ? String(s.sold_at) : null;
-    if (sold === venue) continue;
-    const source = sold && venues.has(sold) ? `venue:${sold}` : 'hall_gift';
+    const net = Number(s?.sale?.net_minor);
+    const face = Number(s?.sale?.face_minor);
+    let source;
+    if (s?.sale && face > 0 && net >= 0) {
+      source = 'hall_gift';
+      amt = Math.sign(amt) * Math.floor((Math.abs(amt) * Math.min(net, face)) / face);
+      if (amt === 0) continue;
+    } else if (sold && venues.has(sold)) {
+      if (sold === venue) continue;
+      source = `venue:${sold}`;
+    } else source = 'hall';
     const key = `${venue}|${source}`;
     sums.set(key, (sums.get(key) || 0) + amt);
   }

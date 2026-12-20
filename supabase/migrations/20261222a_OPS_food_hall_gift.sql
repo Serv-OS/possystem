@@ -30,9 +30,11 @@ create table if not exists public.food_hall_gift_transfers (
   source_balance_account text,
   dest_balance_account   text,
   amount_minor           bigint not null check (amount_minor <> 0),   -- below 0: gift given back on a later night, taken off the next move
-  sent_minor             bigint,
+  sent_minor             bigint,                 -- fixed once, before the first send
+  send_key               text,
+  first_sent_at          timestamptz,
   currency               text not null,
-  status                 text not null default 'to_send' check (status in ('to_send','sending','sent','failed','carried','netted')),
+  status                 text not null default 'to_send' check (status in ('to_send','sending','sent','failed','carried','netted','check')),
   adyen_transfer_id      text,
   attempts               integer not null default 0,
   last_error             text,
@@ -48,6 +50,24 @@ grant all on table public.food_hall_gift_transfers to service_role;
 drop policy if exists food_hall_gift_transfers_read on public.food_hall_gift_transfers;
 create policy food_hall_gift_transfers_read on public.food_hall_gift_transfers as permissive for select to authenticated
   using ((select public.is_super_admin()));
+
+-- Each gift card sale paid into a hall's gift account, written by adyen-checkout BEFORE Adyen is
+-- asked (a sale with no row here was not split, so its money is in the hall's main account).
+-- net_minor is what reached the gift account (paid less ServOS's card fee); a card from this sale
+-- moves net/face of each spend to the counter, so the gift account never pays out more than it got.
+create table if not exists public.food_hall_gift_sales (
+  purchase_id             text primary key,
+  org_id                  uuid not null,
+  hall_location_id        uuid not null,
+  gift_balance_account_id text not null,
+  charged_minor           bigint not null,
+  fee_minor               bigint not null,
+  net_minor               bigint not null,
+  created_at              timestamptz not null default now()
+);
+alter table public.food_hall_gift_sales enable row level security;
+revoke all on table public.food_hall_gift_sales from public, anon, authenticated;
+grant all on table public.food_hall_gift_sales to service_role;
 
 -- The admin card: gift account and the last 60 nights of moves.
 create or replace function public.food_hall_gift_status(p_org uuid)
@@ -86,6 +106,7 @@ declare
   v_vref    text;
   v_amt     bigint;
   v_child   uuid;
+  v_children uuid[];
   v_res     jsonb;
   v_out     jsonb := '[]'::jsonb;
   v_refused jsonb := '[]'::jsonb;
@@ -183,19 +204,32 @@ begin
     v_vref := v_ref || '-' || (i + 1)::text;
     v_res := null;
     begin
-      insert into public.payment_proofs (processor, payment_ref, kind, location_id, amount_minor, currency, verified_at, verified_by, meta)
-      values ('food_hall', coalesce(v_card.payment_ref, v_gift.payment_ref) || ':' || v_loc::text, 'card', v_loc::text, v_amt,
-              coalesce(v_card.currency, v_gift.currency), now(), 'food_hall',
-              jsonb_build_object('order_ref', v_vref, 'hall_ref', v_ref, 'hall_location_id', v_hall,
-                                 'hall_proof_id', coalesce(v_card.id, v_gift.id), 'gift_minor', v_gifts[i + 1]))
-      returning id into v_child;
+      -- The venue's own proofs: its card part as 'card' and its gift part as 'gift', so its
+      -- check keeps both tenders (and a POS refund knows which part went on which).
+      v_children := '{}'::uuid[];
+      if v_amt - v_gifts[i + 1] > 0 then
+        insert into public.payment_proofs (processor, payment_ref, kind, location_id, amount_minor, currency, verified_at, verified_by, meta)
+        values ('food_hall', v_card.payment_ref || ':' || v_loc::text, 'card', v_loc::text, v_amt - v_gifts[i + 1],
+                v_card.currency, now(), 'food_hall',
+                jsonb_build_object('order_ref', v_vref, 'hall_ref', v_ref, 'hall_location_id', v_hall, 'hall_proof_id', v_card.id))
+        returning id into v_child;
+        v_children := v_children || v_child;
+      end if;
+      if v_gifts[i + 1] > 0 then
+        insert into public.payment_proofs (processor, payment_ref, kind, location_id, amount_minor, currency, verified_at, verified_by, meta)
+        values ('food_hall', v_gift.payment_ref || ':' || v_loc::text, 'gift', v_loc::text, v_gifts[i + 1],
+                coalesce(v_gift.currency, v_card.currency), now(), 'food_hall',
+                jsonb_build_object('order_ref', v_vref, 'hall_ref', v_ref, 'hall_location_id', v_hall, 'hall_proof_id', v_gift.id))
+        returning id into v_child;
+        v_children := v_children || v_child;
+      end if;
       v_res := public.place_public_order(
                  v_loc,
                  (v_o -> 'order') || jsonb_build_object('ref', v_vref,
                    'customer', coalesce(v_o -> 'order' -> 'customer', '{}'::jsonb)
                                || jsonb_build_object('food_hall_ref', v_ref, 'food_hall_location_id', v_hall)),
                  case when jsonb_typeof(v_o -> 'check') = 'object' then v_o -> 'check' end,
-                 array[v_child]);
+                 v_children);
       if not coalesce((v_res ->> 'ok')::boolean, false) or not coalesce((v_res ->> 'paid')::boolean, false) then
         raise exception 'food hall venue refused' using errcode = 'FH001';
       end if;
@@ -221,7 +255,7 @@ begin
                                          authorised_minor, placed_minor, placed, refused, status,
                                          has_card, gift_proof_id, gift_key, gift_minor, placed_gift_minor, gift_return_minor)
   values (p_hall_location_id, v_ref, coalesce(v_card.id, v_gift.id),
-          coalesce(v_card.payment_ref, 'gift:' || v_ref), coalesce(v_card.currency, v_gift.currency),
+          coalesce(v_card.payment_ref, 'gift:' || v_hall || ':' || v_ref), coalesce(v_card.currency, v_gift.currency),
           v_card_amt, v_placed, v_out, v_refused,
           case when v_card.id is null then (case when v_gift_amt - v_placed_gift > 0 then 'to_capture' else 'captured' end)
                when v_placed > 0 then 'to_capture' else 'to_cancel' end,
@@ -242,4 +276,5 @@ grant execute on function public.place_food_hall_order(uuid, text, jsonb, uuid[]
 -- Check after running: every row should say true.
 select 'gift account column' as what, exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'food_hall_company' and column_name = 'gift_balance_account_id') as ok
 union all select 'gift transfers table', to_regclass('public.food_hall_gift_transfers') is not null
+union all select 'gift sales table', to_regclass('public.food_hall_gift_sales') is not null
 union all select 'gift in hall orders', position('v_gift_amt' in pg_get_functiondef('public.place_food_hall_order(uuid,text,jsonb,uuid[])'::regprocedure)) > 0;

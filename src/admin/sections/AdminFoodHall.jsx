@@ -132,7 +132,7 @@ export default function AdminFoodHall({ org }) {
   );
 }
 
-const MOVE_WORDS = { to_send: 'Waiting', sending: 'Sending', sent: 'Sent', failed: 'Failed, will retry', carried: 'Given back, taken off the next move', netted: 'Taken off' };
+const MOVE_WORDS = { to_send: 'Waiting', sending: 'Sending', sent: 'Sent', failed: 'Failed, will retry', carried: 'Given back, taken off the next move', netted: 'Taken off', check: 'Check with Adyen' };
 const MOVE_COLOR = { sent: 'var(--grn, #2e7d32)', failed: 'var(--red)', carried: 'var(--t3)', netted: 'var(--t3)' };
 
 // Part 3: gift money moved each night from where the gift card money is kept to the counter it
@@ -146,7 +146,7 @@ function GiftMoves({ orgId, nameOf }) {
   }, [orgId]);
   if (!g) return null;
   if (!g.ok) return g.missing ? null : <div style={st.err}>Gift money moved: {g.error}</div>;
-  const from = (src) => (src === 'hall_gift' ? 'Hall gift account' : (nameOf[String(src).slice(6)] || 'A counter'));
+  const from = (src) => (src === 'hall_gift' ? 'Hall gift account' : src === 'hall' ? 'Hall account' : (nameOf[String(src).slice(6)] || 'A counter'));
   const fmt = (m, c) => { try { return new Intl.NumberFormat('en-GB', { style: 'currency', currency: c || 'GBP' }).format(m / 100); } catch { return (m / 100).toFixed(2); } };
   return (
     <div style={{ marginTop: 18 }}>

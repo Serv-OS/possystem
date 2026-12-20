@@ -203,7 +203,7 @@ export default function FoodHallCheckout({ hallLocation, venues, parts, onClose,
     const d = res?.data;
     const nameOf = (id) => shares.find((s) => s.venue.opsId === id)?.venue?.name || 'A counter';
     const settle = () => supabase.functions.invoke('adyen-checkout', {
-      body: { action: 'hall_settle', location_id: hallLocation?.id, psp_reference: payId || `gift:${hallRef}`, hall_ref: hallRef },
+      body: { action: 'hall_settle', location_id: hallLocation?.id, psp_reference: payId || `gift:${hallOpsId}:${hallRef}`, hall_ref: hallRef },
     }).catch(() => null);   // the sweep settles it if this is lost
     if (res?.error || !d) { release(); setStep('stuck'); return; }
     const refusedList = (d.refused || []).map((r) => ({ name: nameOf(r.location_id), amountMinor: Number(r.total_minor ?? r.amount_minor) || 0, giftMinor: Number(r.gift_minor) || 0, message: r.message || '' }));

@@ -493,12 +493,13 @@ async function isHallSite(platformLocationId: string | null): Promise<boolean> {
   return !!data?.length;
 }
 // Part 3: the hall's gift account (null when this is not a hall site or it has none yet).
-async function hallGiftAccountFor(platformLocationId: string | null): Promise<string | null> {
+async function hallGiftAccountFor(platformLocationId: string | null): Promise<{ ba: string; org: string; hall: string } | null> {
   if (!platformLocationId) return null;
   const { data: loc } = await platformAdmin.from('locations').select('ops_location_id').eq('id', platformLocationId).maybeSingle();
   const ids = [platformLocationId, loc?.ops_location_id].filter(Boolean) as string[];
-  const { data } = await opsAdmin.from('food_hall_company').select('gift_balance_account_id').in('hall_location_id', ids).limit(1);
-  return (data?.[0]?.gift_balance_account_id as string) || null;
+  const { data } = await opsAdmin.from('food_hall_company').select('gift_balance_account_id, org_id, hall_location_id').in('hall_location_id', ids).limit(1);
+  const r = data?.[0];
+  return r?.gift_balance_account_id ? { ba: String(r.gift_balance_account_id), org: String(r.org_id), hall: String(r.hall_location_id) } : null;
 }
 const hallKeyHash = (s: string) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return h.toString(36); };
 async function hallPlatformSettings(): Promise<Record<string, unknown>> {
@@ -910,12 +911,20 @@ Deno.serve(async (req) => {
       // card fee to ServOS as today. Not a hall, or no gift account yet: the store's own split.
       if (reference.startsWith('gift:') && !body.capture_method) {
         try {
-          const giftBa = await hallGiftAccountFor(platformLocationId);
-          if (giftBa) {
+          const gift = await hallGiftAccountFor(platformLocationId);
+          if (gift) {
+            const giftBa = gift.ba;
             const { row: hallRow } = await adyenAccountForLocation<Record<string, unknown>>(platformAdmin, platformLocationId, ['rate_card', 'markup_percent', 'markup_fixed_pence']);
             const tiers = resolveAdyenRateCard((hallRow ?? {}) as any, (await hallPlatformSettings()) as any) as Record<string, any>;
             const fee = hallCommission(amount, tiers.card_not_present);
             const tag = reference.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 50);
+            // Written first: only a sale on record is split into the gift account (else the
+            // nightly moves would not know the money is there).
+            const { error: saleErr } = await opsAdmin.from('food_hall_gift_sales').upsert({
+              purchase_id: reference.slice(5), org_id: gift.org, hall_location_id: gift.hall, gift_balance_account_id: giftBa,
+              charged_minor: amount, fee_minor: fee, net_minor: amount - fee,
+            }, { onConflict: 'purchase_id' });
+            if (saleErr) throw new Error(saleErr.message);
             payment.splits = [
               { type: 'BalanceAccount', account: giftBa, amount: { value: amount - fee }, reference: `${tag}-gift`, description: 'Food hall gift card' },
               ...(fee > 0 ? [{ type: 'Commission', amount: { value: fee }, reference: `${tag}-fee` }] : []),
@@ -974,17 +983,18 @@ Deno.serve(async (req) => {
     if (action === 'hall_release') {
       const hallRef = String(body.hall_ref || '').trim();
       const giftKey = String(body.gift_key || '').trim();
-      // Part 3: paid by gift card alone, the hall row is keyed 'gift:<hall ref>'.
-      const psp = String(body.psp_reference || '').trim() || (giftKey ? `gift:${hallRef}` : '');
-      if (!psp || !hallRef) return json({ ok: false, reason: 'bad_request' }, 400);
       try { if (!(await isHallSite(platformLocationId))) return json({ ok: false, reason: 'not_a_hall' }, 403); }
       catch { return json({ ok: false, reason: 'db' }, 503); }
+      const { data: locRow } = await platformAdmin.from('locations').select('ops_location_id').eq('id', platformLocationId).maybeSingle();
+      const hallOpsId = String(locRow?.ops_location_id || platformLocationId);
+      // Part 3: paid by gift card alone, the hall row is keyed 'gift:<hall ops id>:<hall ref>'.
+      const psp = String(body.psp_reference || '').trim() || (giftKey ? `gift:${hallOpsId}:${hallRef}` : '');
+      if (!psp || !hallRef) return json({ ok: false, reason: 'bad_request' }, 400);
       const { data: hallRow } = await opsAdmin.from('food_hall_payments').select('id').eq('psp_reference', psp).eq('hall_ref', hallRef).maybeSingle();
       if (hallRow) return json(await settleHallPayment(venue, psp, hallRef));
       // No order went in: the gift card spend goes back on the card first.
       if (giftKey) {
-        const { data: locRow } = await platformAdmin.from('locations').select('ops_location_id').eq('id', platformLocationId).maybeSingle();
-        const g = await releaseHallGift(opsAdmin, platformAdmin, String(locRow?.ops_location_id || platformLocationId), hallRef, giftKey);
+        const g = await releaseHallGift(opsAdmin, platformAdmin, hallOpsId, hallRef, giftKey, [hallOpsId, String(platformLocationId)]);
         if (!g.ok) return json({ ok: false, reason: g.reason || 'gift' });
       }
       if (psp.startsWith('gift:')) return json({ ok: true, status: 'released' });

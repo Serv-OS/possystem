@@ -35,7 +35,9 @@ export async function returnHallGift(platformAdmin: Db, giftKey: string, amountM
     balance_after_minor: Number(card?.balance_minor || 0) + amt, location_id: spend.location_id,
     order_id: spend.order_id, channel: spend.channel, idempotency_key: refundKey, note: reason,
   }).select('id').single();
-  if (cErr || !claim) return cErr?.code === '23505' ? { ok: true } : { ok: false, error: cErr?.message || 'claim failed' };
+  // Someone else is putting it back right now: not done yet; the next run finds their row (done)
+  // or, if they gave up, claims it again.
+  if (cErr || !claim) return { ok: false, error: cErr?.code === '23505' ? 'busy, try again' : (cErr?.message || 'claim failed') };
   for (let attempt = 0; attempt < 5; attempt++) {
     const { data: cur } = await platformAdmin.from('gift_cards').select('balance_minor, status').eq('id', spend.card_id).maybeSingle();
     if (!cur || cur.status === 'voided') break;
@@ -152,11 +154,37 @@ export async function runGiftTransfers(opsAdmin: Db, platformAdmin: Db, now = Da
       }
       for (const [night, spends] of byNight) {
         if (!spends.length) continue;
+        // Where each card's money is: where it was sold, and whether its sale was paid into the hall
+        // gift account. A failed read stops this night (it is worked out again next run): a row
+        // written with the wrong source could never be put right.
         const cardIds = [...new Set(spends.map((s) => s.card).filter(Boolean))];
-        const { data: cards } = cardIds.length
-          ? await platformAdmin.from('gift_cards').select('id, issued_at_location_id').in('id', cardIds) : { data: [] };
-        const soldAt = new Map((cards ?? []).map((c: any) => [String(c.id), c.issued_at_location_id ? (toOps.get(String(c.issued_at_location_id)) || String(c.issued_at_location_id)) : null]));
-        for (const s of spends) s.sold_at = soldAt.get(s.card) ?? null;
+        const soldAt = new Map<string, string | null>();
+        const saleOf = new Map<string, { net_minor: number; face_minor: number }>();
+        for (let i = 0; i < cardIds.length; i += 100) {
+          const ids = cardIds.slice(i, i + 100);
+          const { data: cards, error: cErr } = await platformAdmin.from('gift_cards').select('id, issued_at_location_id, initial_amount_minor').in('id', ids);
+          if (cErr) throw new Error(cErr.message);
+          const faceOf = new Map<string, number>();
+          for (const c of cards ?? []) {
+            soldAt.set(String(c.id), c.issued_at_location_id ? (toOps.get(String(c.issued_at_location_id)) || String(c.issued_at_location_id)) : null);
+            faceOf.set(String(c.id), Number(c.initial_amount_minor) || 0);   // the card's own value (server written)
+          }
+          const { data: buys, error: pErr } = await platformAdmin.from('gift_card_purchases').select('id, gift_card_id')
+            .in('gift_card_id', ids).eq('status', 'fulfilled');
+          if (pErr) throw new Error(pErr.message);
+          const byPurchase = new Map((buys ?? []).map((b: any) => [String(b.id), b]));
+          if (byPurchase.size) {
+            const { data: sales, error: sErr } = await opsAdmin.from('food_hall_gift_sales').select('purchase_id, net_minor')
+              .in('purchase_id', [...byPurchase.keys()]).eq('org_id', h.org_id);
+            if (sErr) throw new Error(sErr.message);
+            for (const sl of sales ?? []) {
+              const b: any = byPurchase.get(String(sl.purchase_id));
+              const face = b ? faceOf.get(String(b.gift_card_id)) || 0 : 0;
+              if (b && face > 0) saleOf.set(String(b.gift_card_id), { net_minor: Number(sl.net_minor), face_minor: face });
+            }
+          }
+        }
+        for (const s of spends) { s.sold_at = soldAt.get(s.card) ?? null; (s as any).sale = saleOf.get(s.card) || null; }
         const owed = giftOwed({ spends, venueIds });
         for (const o of owed) {
           const { error } = await opsAdmin.from('food_hall_gift_transfers').insert({
@@ -166,52 +194,70 @@ export async function runGiftTransfers(opsAdmin: Db, platformAdmin: Db, now = Da
           if (!error) made += 1; else if (error.code !== '23505') errors.push(`gift night ${night}: ${error.message}`);
         }
       }
-      // Send what is waiting (new, or failed fewer than 10 times).
+      // Send what is waiting. A move's amount (less gift given back earlier) is fixed ONCE, before
+      // its first send, so every retry sends exactly the same thing under the same key. Retries
+      // never stop: they wait longer each time (30 minutes doubling, at most a day). Adyen keeps
+      // a key for at least 7 days, so a move whose answer was lost is sent again with the same
+      // key only inside 6 days of its first try; after that it waits for a person to check.
       const { data: rows } = await opsAdmin.from('food_hall_gift_transfers').select('*').eq('org_id', h.org_id)
-        .in('status', ['to_send', 'failed']).lt('attempts', 10).lt('business_date', today).order('business_date').limit(50);
+        .in('status', ['to_send', 'failed', 'sending']).lt('business_date', today).order('business_date').limit(100);
       for (const r of rows ?? []) {
+        const waitMs = Math.min(86_400_000, 30 * 60_000 * 2 ** Math.max(0, Number(r.attempts || 0) - 1));
+        const quiet = Date.now() - Date.parse(r.updated_at);
+        if (r.status === 'failed' && quiet < waitMs) continue;
+        if (r.status === 'sending' && quiet < 15 * 60_000) continue;   // another run is on it
+        if (r.send_key && r.first_sent_at && Date.now() - Date.parse(r.first_sent_at) > 6 * 86_400_000) {
+          await opsAdmin.from('food_hall_gift_transfers').update({ status: 'check', updated_at: new Date().toISOString() })
+            .eq('id', r.id).eq('status', r.status);
+          continue;
+        }
         const { data: claimed } = await opsAdmin.from('food_hall_gift_transfers')
-          .update({ status: 'sending', attempts: r.attempts + 1, updated_at: new Date().toISOString() })
-          .eq('id', r.id).eq('status', r.status).eq('attempts', r.attempts).select('id');
+          .update({ status: 'sending', attempts: Number(r.attempts || 0) + 1, updated_at: new Date().toISOString() })
+          .eq('id', r.id).eq('status', r.status).eq('attempts', Number(r.attempts || 0)).select('id');
         if (!claimed?.length) continue;
         const fail = (msg: string) => opsAdmin.from('food_hall_gift_transfers')
           .update({ status: 'failed', last_error: msg.slice(0, 300), updated_at: new Date().toISOString() }).eq('id', r.id);
         try {
+          // 1. Fix the amount once: take gift given back on earlier nights (same counter, same
+          //    source) off this move. Each carried row is changed by compare and swap.
+          let send = r.sent_minor == null ? null : Number(r.sent_minor);
+          if (send == null) {
+            send = Number(r.amount_minor);
+            const { data: carried } = await opsAdmin.from('food_hall_gift_transfers').select('id, amount_minor')
+              .eq('org_id', h.org_id).eq('venue_location_id', r.venue_location_id).eq('source', r.source)
+              .eq('status', 'carried').order('business_date');
+            for (const c of carried ?? []) {
+              if (send <= 0) break;
+              const take = Math.min(send, -Number(c.amount_minor));
+              const left = Number(c.amount_minor) + take;
+              const { data: moved } = await opsAdmin.from('food_hall_gift_transfers').update(left === 0
+                ? { status: 'netted', last_error: `taken off move ${r.id}`, updated_at: new Date().toISOString() }
+                : { amount_minor: left, updated_at: new Date().toISOString() })
+                .eq('id', c.id).eq('status', 'carried').eq('amount_minor', c.amount_minor).select('id');
+              if (moved?.length) send -= take;
+            }
+            await opsAdmin.from('food_hall_gift_transfers').update({ sent_minor: send }).eq('id', r.id);
+          }
+          if (send <= 0) {
+            await opsAdmin.from('food_hall_gift_transfers').update({ status: 'netted', last_error: 'all taken off by gift given back', updated_at: new Date().toISOString() }).eq('id', r.id);
+            continue;
+          }
           const dest = await adyenTargetFor(platformAdmin, String(r.venue_location_id), ['balance_account_id']);
-          const srcLoc = r.source === 'hall_gift' ? String(h.hall_location_id) : String(r.source).slice(6);
+          const srcLoc = r.source === 'hall_gift' || r.source === 'hall' ? String(h.hall_location_id) : String(r.source).slice(6);
           const src = await adyenTargetFor(platformAdmin, srcLoc, ['balance_account_id']);
           const destBa = dest?.row?.balance_account_id as string | undefined;
-          const srcBa = r.source === 'hall_gift' ? (h.gift_balance_account_id || (src?.row?.balance_account_id as string)) : (src?.row?.balance_account_id as string);
+          const srcBa = r.source === 'hall_gift' ? (h.gift_balance_account_id as string | null) : (src?.row?.balance_account_id as string);
           if (!dest || !src || !destBa || !srcBa) { await fail('a card account is missing'); continue; }
           if (dest.env !== src.env || dest.region !== src.region) { await fail('the accounts are on different Adyen platforms'); continue; }
           const currency = String(r.currency || 'GBP').toUpperCase();
-          // Gift given back on earlier nights (same counter, same source) comes off this move.
-          const { data: carried } = await opsAdmin.from('food_hall_gift_transfers').select('id, amount_minor')
-            .eq('org_id', h.org_id).eq('venue_location_id', r.venue_location_id).eq('source', r.source)
-            .eq('status', 'carried').order('business_date');
-          let send = Number(r.amount_minor);
-          const used: Array<{ id: string; left: number }> = [];
-          for (const c of carried ?? []) {
-            if (send <= 0) break;
-            const take = Math.min(send, -Number(c.amount_minor));
-            send -= take;
-            used.push({ id: c.id, left: Number(c.amount_minor) + take });
-          }
-          const applyCarried = async () => {
-            for (const u of used) {
-              await opsAdmin.from('food_hall_gift_transfers').update(u.left === 0
-                ? { status: 'netted', last_error: `taken off move ${r.id}`, updated_at: new Date().toISOString() }
-                : { amount_minor: u.left, updated_at: new Date().toISOString() }).eq('id', u.id).eq('status', 'carried');
-            }
-          };
-          if (send <= 0) {
-            await applyCarried();
-            await opsAdmin.from('food_hall_gift_transfers').update({ status: 'netted', sent_minor: 0, last_error: 'all taken off by gift given back', updated_at: new Date().toISOString() }).eq('id', r.id);
-            continue;
-          }
+          // The send key: kept while an answer is unknown (so Adyen never runs it twice), new after
+          // a clear no (nothing was sent, and Adyen may keep that no against the old key).
+          const key = r.send_key || `fhgift:${r.id}:${Number(r.attempts || 0) + 1}`;
+          if (!r.send_key) await opsAdmin.from('food_hall_gift_transfers').update({ send_key: key, first_sent_at: new Date().toISOString() }).eq('id', r.id);
+          const clearNo = (status: number) => status >= 400 && status < 500 && ![408, 409, 425, 429].includes(status);
           const res = await fetch(`${balancePlatformBase(dest.cfg).replace(/\/bcl\/v\d+$/, '/btl/v4')}/transfers`, {
             method: 'POST',
-            headers: { 'X-API-Key': dest.cfg.bpKey, 'Content-Type': 'application/json', 'Idempotency-Key': `fhgift:${r.id}` },
+            headers: { 'X-API-Key': dest.cfg.bpKey, 'Content-Type': 'application/json', 'Idempotency-Key': key },
             body: JSON.stringify({
               amount: { currency, value: send }, balanceAccountId: srcBa, category: 'internal',
               counterparty: { balanceAccountId: destBa },
@@ -220,11 +266,14 @@ export async function runGiftTransfers(opsAdmin: Db, platformAdmin: Db, now = Da
             }),
           });
           const j = await res.json().catch(() => ({}));
-          if (!res.ok) { await fail(String(j?.detail || j?.title || j?.message || `Adyen ${res.status}`)); continue; }
-          await applyCarried();
+          if (!res.ok) {
+            if (clearNo(res.status)) await opsAdmin.from('food_hall_gift_transfers').update({ send_key: null, first_sent_at: null }).eq('id', r.id);
+            await fail(String(j?.detail || j?.title || j?.message || `Adyen ${res.status}`));
+            continue;
+          }
           await opsAdmin.from('food_hall_gift_transfers').update({
             status: 'sent', adyen_transfer_id: j?.id || null, source_balance_account: srcBa, dest_balance_account: destBa,
-            currency, sent_minor: send, last_error: null, updated_at: new Date().toISOString(),
+            last_error: null, updated_at: new Date().toISOString(),
           }).eq('id', r.id);
           sent += 1;
         } catch (e) { await fail(String((e as Error)?.message || e)); }
@@ -240,14 +289,15 @@ export async function runGiftTransfers(opsAdmin: Db, platformAdmin: Db, now = Da
  * order can use it later, then puts the whole spend back on the card. Answers in_use if an
  * order already holds the proof (that order's row settles it instead).
  */
-export async function releaseHallGift(opsAdmin: Db, platformAdmin: Db, hallOpsId: string, hallRef: string, giftKey: string):
+export async function releaseHallGift(opsAdmin: Db, platformAdmin: Db, hallOpsId: string, hallRef: string, giftKey: string, hallIds: string[]):
   Promise<{ ok: boolean; reason?: string }> {
   if (!giftKey.startsWith(`giftcommit:fh-${hallRef}:`)) return { ok: false, reason: 'bad_request' };
   const { data: row } = await opsAdmin.from('food_hall_payments').select('id').eq('gift_key', giftKey).maybeSingle();
   if (row) return { ok: false, reason: 'in_use' };
-  const { data: spend } = await platformAdmin.from('gift_card_transactions').select('amount_minor')
+  const { data: spend } = await platformAdmin.from('gift_card_transactions').select('amount_minor, location_id')
     .eq('idempotency_key', giftKey).eq('type', 'redeem').maybeSingle();
   if (!spend) return { ok: true };   // nothing was taken
+  if (!hallIds.includes(String(spend.location_id))) return { ok: false, reason: 'other_venue' };   // only this hall's own spends
   const mark = `released:${hallRef}`.slice(0, 120);
   // A proof row that says "released" (made here if the screen never asked for one), so a late
   // payment-proof call or order finds it closed.
@@ -275,23 +325,31 @@ export async function releaseOrphanHallGifts(opsAdmin: Db, platformAdmin: Db): P
   const { data: locs } = await platformAdmin.from('locations').select('id, ops_location_id').in('ops_location_id', hallOps);
   const toOps = new Map<string, string>();
   for (const l of locs ?? []) { toOps.set(String(l.id), String(l.ops_location_id)); toOps.set(String(l.ops_location_id), String(l.ops_location_id)); }
+  for (const id of hallOps) toOps.set(id, id);
   const now = Date.now();
-  const { data: spends } = await platformAdmin.from('gift_card_transactions').select('idempotency_key, location_id')
+  // Every hall gift spend in the window, oldest first (all of them, not a first page).
+  const spends = await allRows(() => platformAdmin.from('gift_card_transactions').select('idempotency_key, location_id, card_id')
     .eq('type', 'redeem').like('idempotency_key', 'giftcommit:fh-%').in('location_id', [...toOps.keys()])
-    .lt('created_at', new Date(now - 30 * 60_000).toISOString()).gt('created_at', new Date(now - 7 * 86_400_000).toISOString()).limit(200);
-  const keys = (spends ?? []).map((s: any) => String(s.idempotency_key));
-  if (!keys.length) return { released, errors };
-  const { data: used } = await opsAdmin.from('food_hall_payments').select('gift_key').in('gift_key', keys);
-  const usedSet = new Set((used ?? []).map((u: any) => String(u.gift_key)));
-  const { data: returned } = await platformAdmin.from('gift_card_transactions').select('idempotency_key')
-    .in('idempotency_key', keys.map((k) => `refund:${k}:fhreturn`));
-  const returnedSet = new Set((returned ?? []).map((r: any) => String(r.idempotency_key)));
-  for (const s of spends ?? []) {
-    const key = String(s.idempotency_key);
-    if (usedSet.has(key) || returnedSet.has(`refund:${key}:fhreturn`)) continue;
-    const hallRef = key.split(':')[1].slice(3);
-    const r = await releaseHallGift(opsAdmin, platformAdmin, toOps.get(String(s.location_id)) || '', hallRef, key);
-    if (r.ok) released += 1; else if (r.reason !== 'in_use') errors.push(`gift ${hallRef}: ${r.reason}`);
+    .lt('created_at', new Date(now - 30 * 60_000).toISOString()).gt('created_at', new Date(now - 7 * 86_400_000).toISOString())
+    .order('created_at').order('id'));
+  for (let i = 0; i < spends.length; i += 50) {
+    const chunk = spends.slice(i, i + 50);
+    const keys = chunk.map((x: any) => String(x.idempotency_key));
+    const { data: used, error: uErr } = await opsAdmin.from('food_hall_payments').select('gift_key').in('gift_key', keys);
+    const { data: back, error: bErr } = await platformAdmin.from('gift_card_transactions').select('idempotency_key')
+      .in('idempotency_key', keys.map((k) => `refund:${k}:fhreturn`));
+    if (uErr || bErr) { errors.push(`gift orphans: ${(uErr || bErr)?.message}`); continue; }
+    const usedSet = new Set((used ?? []).map((u: any) => String(u.gift_key)));
+    const backSet = new Set((back ?? []).map((r: any) => String(r.idempotency_key)));
+    for (const x of chunk) {
+      const key = String(x.idempotency_key);
+      if (usedSet.has(key) || backSet.has(`refund:${key}:fhreturn`)) continue;
+      const hallRef = key.split(':')[1].slice(3);
+      const hallOpsId = toOps.get(String(x.location_id)) || '';
+      const ids = [hallOpsId, ...[...toOps.entries()].filter(([, o]) => o === hallOpsId).map(([k]) => k)];
+      const r = await releaseHallGift(opsAdmin, platformAdmin, hallOpsId, hallRef, key, ids);
+      if (r.ok) released += 1; else if (r.reason !== 'in_use') errors.push(`gift ${hallRef}: ${r.reason}`);
+    }
   }
   return { released, errors };
 }
