@@ -16,6 +16,11 @@ import { venueDisplayName } from '../../lib/venueDisplayName';
 import { checkoutPhone } from '../../lib/online/checkoutPhone';
 import { hallVenueMoney, buildHallVenueOrder, newHallRef } from '../../lib/foodHall/hallOrder';
 import { venuesInBasket } from '../../lib/foodHall/hallBasket';
+import { venueOpenInfo } from '../../lib/foodHall/hallOpen';
+import { readFoodHall } from '../../lib/foodHall/foodHallPublic';
+import { publicCheckTaxFields } from '../../lib/publicCheckTax';
+import { prepMinutes, prepRuleFromLocation, liveOrderCount } from '../../lib/prepTime';
+import { leadMinutesFor } from '../../lib/online/orderTiming';
 import { isComboPick } from '../../lib/combo';
 
 const wideId = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`);
@@ -30,6 +35,8 @@ const st = {
   ghost: { width: '100%', minHeight: 48, borderRadius: 12, border: '1px solid #ccc', background: '#fff', color: '#111', fontSize: 16, fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer', marginTop: 8 },
   err: { color: '#c62828', fontSize: 15, marginTop: 10 },
 };
+
+const s_name = (s) => s?.venue?.name || 'A counter';
 
 export default function FoodHallCheckout({ hallLocation, venues, parts, onClose, onPlaced }) {
   const [rules, setRules] = useState(null);   // opsId -> auto offer rules (null while loading)
@@ -49,8 +56,13 @@ export default function FoodHallCheckout({ hallLocation, venues, parts, onClose,
 
   useEffect(() => {
     let live = true;
-    Promise.all(inBasket.map((v) => fetchActiveDiscountRules(v.opsId).then(({ data }) => [v.opsId, Array.isArray(data) ? data : []]).catch(() => [v.opsId, []])))
-      .then((pairs) => { if (live) setRules(Object.fromEntries(pairs)); });
+    Promise.all(inBasket.map(async (v) => {
+      const [r, busy] = await Promise.all([
+        fetchActiveDiscountRules(v.opsId).then(({ data }) => (Array.isArray(data) ? data : [])).catch(() => []),
+        liveOrderCount(supabase, v.opsId).then((n) => n?.load ?? 0).catch(() => 0),
+      ]);
+      return [v.opsId, { rules: r, prepMin: prepMinutes(leadMinutesFor(v.row), busy, prepRuleFromLocation(v.row)).minutes }];
+    })).then((pairs) => { if (live) setRules(Object.fromEntries(pairs)); });
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inBasket.map((v) => v.opsId).join(',')]);
@@ -61,7 +73,7 @@ export default function FoodHallCheckout({ hallLocation, venues, parts, onClose,
     const sched = buildScheduleCtx(tz);
     return inBasket.map((v) => {
       const p = parts[v.opsId];
-      return { venue: v, part: p, money: hallVenueMoney({ cart: p.cart, taxCtx: p.taxCtx, taxRates: p.taxRates, autoRules: rules[v.opsId] || [], scheduleCtx: sched }) };
+      return { venue: v, part: p, prepMin: rules[v.opsId]?.prepMin || 0, money: hallVenueMoney({ cart: p.cart, taxCtx: p.taxCtx, taxRates: p.taxRates, autoRules: rules[v.opsId]?.rules || [], scheduleCtx: sched }) };
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rules, step === 'details' ? parts : null]);
@@ -69,16 +81,33 @@ export default function FoodHallCheckout({ hallLocation, venues, parts, onClose,
   const gate = inBasket.map((v) => parts[v.opsId]?.vatGate).find(Boolean) || null;
   const phoneRule = checkoutPhone({ phone, venue: hallLocation });
 
-  const toPay = () => {
+  const toPay = async () => {
     if (!name.trim()) { setError('Please add your name, so each counter can call you.'); return; }
     if (!phoneRule.ok) { setError(phoneRule.problem || 'Please add a mobile number, so each counter can text you when it is ready.'); return; }
     if (gate) { setError(gate.message || 'Prices are still loading. Please wait a moment.'); return; }
     if (!shares || totalMinor <= 0) { setError('Your basket is empty.'); return; }
-    setError(''); setStep('pay');
+    // Checked BEFORE the card is taken (the review of 19 Dec): every counter still open, the
+    // hall still switched on, and every share's tax record can be made, as OnlineCheckout does.
+    const shut = shares.find((s) => venueOpenInfo(s.venue.row));
+    if (shut) { setError(`${s_name(shut)} has just closed. Please take its items out of your basket.`); return; }
+    for (const s of shares) {
+      try { publicCheckTaxFields(s.money.chargedTaxBreakdown, { hasTaxConfig: s.money.hasTaxConfig, goods: s.money.subtotal }); }
+      catch { setError(`${s_name(s)} cannot take orders right now. Please take its items out of your basket.`); return; }
+    }
+    setError(''); setStep('checking');
+    const still = await readFoodHall(supabase, hallOpsId);
+    const ids = new Set((still?.venues || []).map((v) => v.location_id));
+    if (!still || shares.some((s) => !ids.has(s.venue.opsId))) { setStep('details'); setError('The food hall is not taking orders right now. Please order at a counter.'); return; }
+    setStep('pay');
   };
 
   const onPaid = async (paymentIntent) => {
     setStep('placing'); setError('');
+    try { await placeAll(paymentIntent); }
+    catch (e) { console.error('[FoodHallCheckout] after payment:', e?.message); setStep('stuck'); }
+  };
+
+  const placeAll = async (paymentIntent) => {
     const payId = paymentIntent?.id || null;
     const proof = await requestPaymentProof({ opsLocationId: hallOpsId, processor: 'adyen', kind: 'card', paymentRef: payId });
     if (!proof?.proofId) { setStep('stuck'); return; }
@@ -88,15 +117,21 @@ export default function FoodHallCheckout({ hallLocation, venues, parts, onClose,
       const ref = `${hallRef}-${i + 1}`;
       const { order, check } = buildHallVenueOrder({
         venue: s.venue.opsId, money: s.money, cart: s.part.cart, ref, checkId: `chk-${ref}-${idsRef.current.checkKey}`,
-        customer, menuId: s.part.menuId, payId, now, tz, hallRef, hallName: venueDisplayName(hallLocation),
+        customer, menuId: s.part.menuId, payId, now, tz, prepMin: s.prepMin, hallRef, hallName: venueDisplayName(hallLocation),
       });
       return { location_id: s.venue.opsId, order, check };
     });
     await ensureCustomerSession();
+    // A lost answer is asked again with the same ref: the server answers a repeat with the
+    // orders it already placed, never twice.
     let res;
-    try {
-      res = await supabase.rpc('place_food_hall_order', { p_hall_location_id: hallOpsId, p_hall_ref: hallRef, p_orders: orders, p_proof_ids: [proof.proofId] });
-    } catch (e) { res = { data: null, error: e }; }
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        res = await supabase.rpc('place_food_hall_order', { p_hall_location_id: hallOpsId, p_hall_ref: hallRef, p_orders: orders, p_proof_ids: [proof.proofId] });
+      } catch (e) { res = { data: null, error: e }; }
+      if (!res?.error) break;
+      await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
+    }
     const d = res?.data;
     if (res?.error || !d?.ok) {
       setStep('stuck');
@@ -123,7 +158,7 @@ export default function FoodHallCheckout({ hallLocation, venues, parts, onClose,
             <div style={st.h}>Your payment went through</div>
             <div style={{ marginBottom: 12 }}>We could not send the order to the counters yet. Please show this to a member of staff: order {hallRef}. You will not be charged twice.</div>
             {error && <div style={st.err}>{error}</div>}
-            <button type="button" style={st.btn} onClick={onClose}>Close</button>
+            <button type="button" style={st.btn} onClick={() => { onPlaced?.(); onClose(); }}>Close</button>
           </>
         ) : (
           <>
@@ -161,9 +196,10 @@ export default function FoodHallCheckout({ hallLocation, venues, parts, onClose,
                 onError={(e) => setError(e?.message || 'Payment failed')}
               />
             )}
+            {step === 'checking' && <div style={{ fontWeight: 700 }}>Checking the counters…</div>}
             {step === 'placing' && <div style={{ fontWeight: 700 }}>Sending your order to the counters…</div>}
             {error && <div style={st.err}>{error}</div>}
-            {step !== 'placing' && <button type="button" style={st.ghost} onClick={onClose}>Back to the menus</button>}
+            {step !== 'placing' && step !== 'checking' && <button type="button" style={st.ghost} onClick={onClose}>Back to the menus</button>}
           </>
         )}
       </div>

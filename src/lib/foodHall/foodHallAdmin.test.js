@@ -49,3 +49,14 @@ test('customer page counts the basket across venues, combo picks not counted twi
   assert.equal(s.count, 2); assert.equal(s.goodsMinor, 2100); assert.equal(s.venueCount, 2);
   assert.deepEqual(venuesInBasket(venues, parts).map((v) => v.opsId), ['a', 'b']);
 });
+
+test('customer page: a slow database reads as not a hall', async () => {
+  const slow = { rpc: () => new Promise((r) => setTimeout(() => r({ data: { hall: true, venues: [{ location_id: 'a' }] } }), 200)) };
+  assert.equal(await readFoodHall(slow, 'h', 20), null);
+});
+
+import { venueOpenInfo } from './hallOpen.js';
+test('a venue with no opening hours is closed: browse only, no order ahead', () => {
+  const c = venueOpenInfo({ timezone: 'Europe/London', opening_hours: null });
+  assert.equal(c.canOrderAhead, false);
+});

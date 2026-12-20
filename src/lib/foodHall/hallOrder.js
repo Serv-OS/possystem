@@ -72,8 +72,10 @@ export function hallVenueMoney({ cart, taxCtx = null, taxRates = [], autoRules =
  * One venue's order and paid check, in the shapes OnlineCheckout sends place_public_order.
  * `ref` is the venue's own ref (<hall ref>-<n>); the server sets it again from the hall ref.
  */
-export function buildHallVenueOrder({ venue, money, cart, ref, checkId, customer, menuId = null, payId = null, processor = 'adyen', now, tz = null, orderType = HALL_ORDER_TYPE, hallRef, hallName = '' }) {
+export function buildHallVenueOrder({ venue, money, cart, ref, checkId, customer, menuId = null, payId = null, processor = 'adyen', now, tz = null, prepMin = 0, orderType = HALL_ORDER_TYPE, hallRef, hallName = '' }) {
   const at = now instanceof Date ? now : new Date(now);
+  // Ready time: now plus the venue's own prep time, as online ordering quotes it (ASAP).
+  const ready = new Date(at.getTime() + Math.max(0, Number(prepMin) || 0) * 60_000);
   const items = (cart || []).map((l, i) => ({
     uid: l.uid || l.key || l.id || `l${i}`,
     itemId: l.itemId, name: l.name, price: l.price,
@@ -90,11 +92,11 @@ export function buildHallVenueOrder({ venue, money, cart, ref, checkId, customer
   const amount = money.remainingMinor / 100;
   const order = {
     ref, location_id: venue, type: orderType, status: 'prep', source: 'online', items,
-    customer: { ...cust, collection_at: at.toISOString() },
+    customer: { ...cust, collection_at: ready.toISOString() },
     total: money.totalMinor / 100,
     paid: true, payment_method: 'card',
     sent_at: at.toISOString(),
-    collection_time: at.toLocaleTimeString('en-GB', { ...(tz ? { timeZone: tz } : {}), hour: '2-digit', minute: '2-digit', hour12: false }),
+    collection_time: ready.toLocaleTimeString('en-GB', { ...(tz ? { timeZone: tz } : {}), hour: '2-digit', minute: '2-digit', hour12: false }),
     is_asap: true,
     menu_id: menuId || null,
     discounts: buildDeclaredDiscounts({ autoDiscounts: money.autoDiscounts, promo: null, reward: null }),

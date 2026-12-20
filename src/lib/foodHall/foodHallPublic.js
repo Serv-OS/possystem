@@ -4,14 +4,20 @@
 
 export const FOOD_HALL_MODES = ['online', 'qr', 'counter'];
 
-export async function readFoodHall(client, opsLocationId) {
+export const FOOD_HALL_READ_MS = 2500;   // a slow database never holds an ordering page
+
+export async function readFoodHall(client, opsLocationId, timeoutMs = FOOD_HALL_READ_MS) {
   if (!client || !opsLocationId) return null;
+  let timer;
   try {
-    const { data, error } = await client.rpc('food_hall_public', { p_location_id: opsLocationId });
+    const late = new Promise((resolve) => { timer = setTimeout(() => resolve({ data: null, error: { message: 'timeout' } }), timeoutMs); });
+    const { data, error } = await Promise.race([client.rpc('food_hall_public', { p_location_id: opsLocationId }), late]);
     if (error || !data || data.hall !== true) return null;
     const venues = Array.isArray(data.venues) ? data.venues.filter((v) => v && v.location_id) : [];
     return venues.length ? { hallLocationId: data.hall_location_id, venues } : null;
   } catch {
     return null;
+  } finally {
+    clearTimeout(timer);
   }
 }

@@ -14,13 +14,14 @@ test('food hall share, UK inclusive VAT: pays the menu price, VAT inside it', ()
   assert.equal(m.totalMinor, 1200);
   assert.equal(m.remainingMinor, 1200);
   assert.equal(m.hasTaxConfig, true);
-  const { order, check } = buildHallVenueOrder({ venue: 'pizza', money: m, cart, ref: 'FH-ABCDE-1', checkId: 'chk-1', customer: { name: 'Sam', phone: '', email: '' }, payId: 'PSP1', now: new Date('2026-12-19T12:00:00Z'), tz: 'Europe/London', hallRef: 'FH-ABCDE' });
+  const { order, check } = buildHallVenueOrder({ venue: 'pizza', money: m, cart, ref: 'FH-ABCDE-1', checkId: 'chk-1', customer: { name: 'Sam', phone: '', email: '' }, payId: 'PSP1', now: new Date('2026-12-19T12:00:00Z'), tz: 'Europe/London', prepMin: 15, hallRef: 'FH-ABCDE' });
   assert.equal(order.total, 12);
   assert.equal(order.type, 'dine-in');
   assert.equal(order.customer.paid, true);
   assert.equal(order.customer.counter_collect, true);
   assert.equal(order.customer.food_hall_ref, 'FH-ABCDE');
-  assert.equal(order.collection_time, '12:00');
+  assert.equal(order.collection_time, '12:15');
+  assert.equal(order.sent_at, '2026-12-19T12:00:00.000Z');
   assert.equal(order.items[0].itemId, 'p1');
   assert.equal(order.items[0].status, 'sent');
   assert.equal(check.total, 12);

@@ -10,6 +10,7 @@ import { platformSupabase } from '../../lib/supabase';
 import { lookupLocationBySlug } from '../../lib/customerUrl';
 import { venueDisplayName } from '../../lib/venueDisplayName';
 import { money } from '../../lib/currency';
+import { venueOpenInfo } from '../../lib/foodHall/hallOpen';
 import OnlineSurface from '../online/OnlineSurface';
 import FoodHallCheckout from './FoodHallCheckout';
 import { hallBasketSummary } from '../../lib/foodHall/hallBasket';
@@ -33,7 +34,7 @@ export default function FoodHallSurface({ hallLocation, hall }) {
         const slugOf = Object.fromEntries((data || []).map((r) => [r.ops_location_id, r.online_slug]));
         const rows = await Promise.all(ids.map((id) => (slugOf[id] ? lookupLocationBySlug(slugOf[id], platformSupabase) : null)));
         if (!live) return;
-        const list = (hall?.venues || []).map((v, i) => ({ opsId: v.location_id, name: rows[i] ? venueDisplayName(rows[i]) : v.name, row: rows[i] }))
+        const list = (hall?.venues || []).map((v, i) => ({ opsId: v.location_id, name: rows[i] ? venueDisplayName(rows[i]) : v.name, row: rows[i], closedInfo: rows[i] ? venueOpenInfo(rows[i]) : null }))
           .filter((v) => v.row);
         setVenues(list);
         if (list[0]) { setActive(list[0].opsId); setOpened({ [list[0].opsId]: true }); }
@@ -65,7 +66,7 @@ export default function FoodHallSurface({ hallLocation, hall }) {
             return (
               <button key={v.opsId} type="button" role="tab" aria-selected={on} onClick={() => pick(v.opsId)}
                 style={{ flex: '0 0 auto', minHeight: 44, padding: '0 16px', borderRadius: 22, border: on ? '2px solid #fff' : '1px solid #555', background: on ? '#fff' : 'transparent', color: on ? '#111' : '#fff', fontSize: 15, fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer' }}>
-                {v.name}{n > 0 ? ` (${n})` : ''}
+                {v.name}{v.closedInfo ? ' (closed)' : (n > 0 ? ` (${n})` : '')}
               </button>
             );
           })}
@@ -74,7 +75,7 @@ export default function FoodHallSurface({ hallLocation, hall }) {
 
       {venues.filter((v) => opened[v.opsId]).map((v) => (
         <div key={v.opsId} style={{ display: v.opsId === active ? 'block' : 'none' }}>
-          <OnlineSurface location={v.row} counter hall={hallProp}/>
+          <OnlineSurface location={v.row} counter hall={hallProp} closedInfo={v.closedInfo}/>
         </div>
       ))}
 
