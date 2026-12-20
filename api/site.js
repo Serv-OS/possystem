@@ -27,7 +27,6 @@ import { formsForPage } from './_lib/website/formsForPage.js';
 import { reviewsForPage } from './_lib/website/reviewsForPage.js';
 import { formStateFrom } from '../src/lib/forms/formRules.js';
 import { submitUrl } from '../src/lib/forms/formHtml.js';
-import { dropOfficeSites } from '../src/lib/foodHall/officeSites.js';
 
 // 5.12.20 (Peter published and saw the old page for minutes): a fresh copy every 15 s, a stale one
 // served for at most a minute more while the next is fetched. Was 60 s + 10 minutes stale.
@@ -99,12 +98,6 @@ export default async function handler(req, res) {
         res.setHeader('Cache-Control', CACHE_LIVE);
         return res.end();
       }
-    }
-
-    // 20 Dec 2026: a food hall's office site sells nothing, so the website never lists it.
-    if (snapshot && Array.isArray(snapshot.locations) && snapshot.locations.length) {
-      const kept = await dropOfficeSites(ops, snapshot.locations);
-      if (kept.length !== snapshot.locations.length) snapshot = { ...snapshot, locations: kept };
     }
 
     const offline = status === 'offline';

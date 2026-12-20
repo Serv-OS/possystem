@@ -5,7 +5,6 @@
 drop function if exists public.food_hall_rent_rules();
 drop function if exists public.food_hall_rent_rules(uuid);
 drop function if exists public.food_hall_admin_rent_sites(uuid, jsonb);
-drop function if exists public.food_hall_office_sites(uuid[]);
 
 create or replace function public.food_hall_admin_status(p_org uuid)
 returns jsonb language plpgsql stable security definer set search_path = '' as $fn$
