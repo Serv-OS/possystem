@@ -25,3 +25,10 @@ hall set up, one QR menu and basket for all venues, each kitchen gets its own it
 
 ## Checks before "launch"
 - node tests for the rules (basket split by venue, totals), SQL compiled on a scratch PG, npm build + full tests, independent review, two test companies, Peter runs the SQL file.
+
+## Findings (live DB, 19 Dec 2026)
+- `payment_proofs(id, processor, payment_ref, kind, location_id text, amount_minor, currency, verified_at, verified_by, used_by_ref, used_at, meta)`; UNIQUE (processor, payment_ref, kind).
+- LIVE `_public_order_proof_bound(p_loc, p_ref, p_check_id, p_kind, p_payment_ref, p_meta, p_since)`: if `meta->>'order_ref'` is set it simply returns `meta->>'order_ref' = p_ref`. So a CHILD proof with meta {order_ref: <venue order ref>} binds cleanly.
+- LIVE `place_public_order` (md5 aefd9d45161e19be9617af8b41daf339, 26,626 chars; repo copy is 20261020a_OPS_channel_parity_2.sql): reads `p_order->>'ref'`, `source`, `type`, `items`, `total`, `menu_id`, `customer`; proofs must have location_id = venue, kind card/gift, unused, verified in last 24 h, bound. It RETURNS {ok:false, reason, message} on failure (does not raise).
+- So `place_food_hall_order`: lock hall proof (location = hall, kind card, unused, < 24 h, meta.order_ref = hall ref if set); for each venue insert child proof (processor 'food_hall', payment_ref = <hall payment_ref>||':'||<venue>, kind 'card', location_id venue, amount_minor venue total, currency, verified_at now(), verified_by 'food_hall', meta {order_ref: venue ref, hall_proof_id, hall_ref}); call place_public_order; if any result ok=false raise inside a BEGIN..EXCEPTION block (rolls back all venues and child proofs) and return {ok:false, venue, message}; else mark hall proof used_by_ref = hall||':'||hall_ref. Sum of venue totals (minor) must equal the hall proof amount.
+- NEXT: find how QrCheckout/OnlineCheckout gets proof ids (edge function that verifies the Adyen payment and inserts payment_proofs) so the hall page can get the hall proof the same way.
