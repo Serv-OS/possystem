@@ -120,6 +120,17 @@ export default function SupplierDetailsTab({ detail, editable, reload, onArchive
     await reload();
   };
 
+  // 5.12.332 (Peter, 20 Dec 2026): "Email order reminders" saves on its own, at once. Off unless ticked: the
+  // "Order by" reminder still shows on the bell, but is only emailed for a ticked supplier (20270206a).
+  const saveReminders = async (on) => {
+    setBusy(true); setError(null);
+    const r = await stockApi.setOrderReminders(s.id, on);
+    setBusy(false);
+    if (r.error) { setError(r.error); return; }
+    showToast?.(on ? 'Order reminders will be emailed for this supplier.' : 'No more order reminder emails for this supplier.', 'success');
+    await reload();
+  };
+
   // SavedFirstModal says "Saved on top of <First>'s version..." itself, and only when this answers
   // with no error: a refused save never gets a toast.
   const saveOnTop = async () => {
@@ -196,6 +207,12 @@ export default function SupplierDetailsTab({ detail, editable, reload, onArchive
           <input type="checkbox" checked={s.fee_waived_over_min === true} disabled={locked || busy} onChange={(e) => saveWaiver(e.target.checked)} />
           <span>No delivery fee over the minimum</span>
         </label>
+        {'order_reminder_email' in s && (
+          <label style={{ ...ui.row, fontSize:16, marginBottom: 12, cursor: locked ? 'default' : 'pointer', opacity: locked ? 0.55 : 1 }}>
+            <input type="checkbox" checked={s.order_reminder_email === true} disabled={locked || busy} onChange={(e) => saveReminders(e.target.checked)} />
+            <span>Email order reminders <span style={{ color: 'var(--t3)' }}>(an email an hour before the order by time when nothing is ordered)</span></span>
+          </label>
+        )}
         {own('approval_limit', 'Approval limit', { inputMode: 'decimal', hint: ONE_SITE_WORDS.approvalHint })}
         <Field label={labelOf('order_method')}>
           <div style={{ display: 'grid', gap: 6 }}>

@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    v: '5.12.332',
+    date: '20 Dec 2026',
+    items: [
+      'Stock, Suppliers: a new tick box on each supplier, Email order reminders. The \u201cOrder by\u201d reminder (an hour before the order by time, when nothing is ordered) is now only emailed for suppliers with it ticked. It starts off for every supplier, old and new. The reminder still shows on the Back Office bell. Needs a database file Peter runs (20270206a).',
+    ],
+  },
+  {
     v: '5.12.330',
     date: '19 Dec 2026',
     items: [

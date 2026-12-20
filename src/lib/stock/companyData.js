@@ -259,6 +259,9 @@ export function createStockApi(client) {
       save('stock_save_supplier', { p_supplier: supplier, p_sites: nil(sites), p_version: nil(version), p_section: section }),
     archiveSupplier: (id, version, archived = true) =>
       save('stock_archive_supplier', { p_supplier: id, p_version: nil(version), p_archived: archived !== false, p_section: 'purchasing' }),
+    // 5.12.332: "Email order reminders" on a supplier (20270206a); off unless ticked
+    setOrderReminders: (supplierId, on) =>
+      save('stock_supplier_set_order_reminders', { p_supplier: supplierId, p_on: on === true }),
     saveSupplierSite: (supplierId, locationId, patch, version = null) =>
       save('stock_save_supplier_site', { p_supplier: supplierId, p_location: locationId, p_patch: patch || {}, p_version: nil(version), p_section: 'purchasing' }),
     saveSupplierItem: (si, version = null, section = 'purchasing') =>
