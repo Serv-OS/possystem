@@ -69,10 +69,29 @@ export function hallVenueMoney({ cart, taxCtx = null, taxRates = [], autoRules =
 }
 
 /**
+ * Part 3: a gift card over the hall basket, shared in proportion (rounded down), the pennies left
+ * one each to the first counters with room; never more than a counter's own total.
+ * KEEP IN SYNC with place_food_hall_order (20261222a): the server sets the same numbers.
+ * @param {number} giftMinor  @param {number[]} totals  venue totals in basket order
+ * @returns {number[]} the gift part of each venue
+ */
+export function hallGiftShares(giftMinor, totals) {
+  const t = (totals || []).map((x) => Math.max(0, Math.round(Number(x) || 0)));
+  const sum = t.reduce((a, b) => a + b, 0);
+  const gift = Math.min(Math.max(0, Math.round(Number(giftMinor) || 0)), sum);
+  const out = t.map((x) => (sum > 0 ? Math.floor((gift * x) / sum) : 0));
+  let left = gift - out.reduce((a, b) => a + b, 0);
+  while (left > 0) {
+    for (let i = 0; i < t.length && left > 0; i += 1) if (out[i] < t[i]) { out[i] += 1; left -= 1; }
+  }
+  return out;
+}
+
+/**
  * One venue's order and paid check, in the shapes OnlineCheckout sends place_public_order.
  * `ref` is the venue's own ref (<hall ref>-<n>); the server sets it again from the hall ref.
  */
-export function buildHallVenueOrder({ venue, money, cart, ref, checkId, customer, menuId = null, payId = null, processor = 'adyen', now, tz = null, prepMin = 0, orderType = HALL_ORDER_TYPE, hallRef, hallName = '' }) {
+export function buildHallVenueOrder({ venue, money, cart, ref, checkId, customer, menuId = null, payId = null, processor = 'adyen', now, tz = null, prepMin = 0, orderType = HALL_ORDER_TYPE, hallRef, hallName = '', gift = null }) {
   const at = now instanceof Date ? now : new Date(now);
   // Ready time: now plus the venue's own prep time, as online ordering quotes it (ASAP).
   const ready = new Date(at.getTime() + Math.max(0, Number(prepMin) || 0) * 60_000);
@@ -90,11 +109,18 @@ export function buildHallVenueOrder({ venue, money, cart, ref, checkId, customer
     food_hall_ref: hallRef, ...(hallName ? { food_hall_name: hallName } : {}),
   };
   const amount = money.remainingMinor / 100;
+  // Part 3: this venue's part of a gift card used over the hall basket (gift.minor), and the card.
+  const giftMinor = Math.min(money.remainingMinor, Math.max(0, Math.round(Number(gift?.minor) || 0)));
+  const cardMinor = money.remainingMinor - giftMinor;
+  const giftRecord = giftMinor > 0 ? {
+    card_id: gift.card_id || null, code_last4: gift.code_last4 || null, applied: giftMinor,
+    idempotency_key: gift.idempotency_key || null, food_hall_ref: hallRef,
+  } : null;
   const order = {
     ref, location_id: venue, type: orderType, status: 'prep', source: 'online', items,
     customer: { ...cust, collection_at: ready.toISOString() },
     total: money.totalMinor / 100,
-    paid: true, payment_method: 'card',
+    paid: true, payment_method: cardMinor > 0 ? 'card' : 'gift_card',
     sent_at: at.toISOString(),
     collection_time: ready.toLocaleTimeString('en-GB', { ...(tz ? { timeZone: tz } : {}), hour: '2-digit', minute: '2-digit', hour12: false }),
     is_asap: true,
@@ -107,12 +133,15 @@ export function buildHallVenueOrder({ venue, money, cart, ref, checkId, customer
     items: items.map((i) => ({ ...i, voided: false })),
     discounts: money.autoDiscounts, subtotal: money.subtotal, service: 0, tip: 0,
     ...publicCheckTaxFields(money.chargedTaxBreakdown, { hasTaxConfig: money.hasTaxConfig, goods: money.subtotal }),
-    total: amount, method: 'card',
-    tenders: finishTenders([tender('card', amount, 0, { pspRef: payId, processor })]),
-    stripe_payment_intent_id: payId,
-    payment_intents: payId ? [{ id: payId, amountMinor: money.remainingMinor }] : null,
+    total: amount, method: cardMinor > 0 ? 'card' : 'gift_card',
+    tenders: finishTenders([
+      ...(giftRecord ? [tender('gift_card', giftMinor / 100, 0, { giftCardId: giftRecord.card_id })] : []),
+      ...(cardMinor > 0 ? [tender('card', cardMinor / 100, 0, { pspRef: payId, processor })] : []),
+    ]),
+    stripe_payment_intent_id: cardMinor > 0 ? payId : null,
+    payment_intents: payId && cardMinor > 0 ? [{ id: payId, amountMinor: cardMinor }] : null,
     processor, drawer_id: null, shift_id: null, closed_at: at.toISOString(), status: 'paid', refunds: [],
-    table_id: null, table_label: `Online ${ref}`, source: 'online', gift_card: null, loyalty: null,
+    table_id: null, table_label: `Online ${ref}`, source: 'online', gift_card: giftRecord, loyalty: null,
   };
   return { order, check };
 }

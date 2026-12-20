@@ -37,3 +37,22 @@ test('refund comes back in the same ratio, from that counter only, never more th
   assert.deepEqual(s.map((x) => [x.type, x.amount.value]), [['BalanceAccount', 586], ['Commission', 14]]);
   assert.equal(buildHallRefundSplits({ reference: 'rf1', amountMinor: 1300, share }), null);
 });
+
+import { giftOwed } from '../../../supabase/functions/_shared/foodHallSplits.js';
+
+test('gift money owed: from the hall, from another counter, never from itself', () => {
+  const r = giftOwed({ venueIds: ['p', 't'], spends: [
+    { venue: 'p', amount_minor: 400, sold_at: 'hall' },
+    { venue: 'p', amount_minor: 100, sold_at: null },
+    { venue: 't', amount_minor: 300, sold_at: 'p' },
+    { venue: 't', amount_minor: 250, sold_at: 't' },
+    { venue: 'p', amount_minor: -50, sold_at: 'hall' },
+    { venue: 'x', amount_minor: 999, sold_at: 'hall' },
+  ] });
+  assert.deepEqual(r, [
+    { venue: 'p', source: 'hall_gift', amount_minor: 450 },
+    { venue: 't', source: 'venue:p', amount_minor: 300 },
+  ]);
+  assert.deepEqual(giftOwed({ venueIds: ['p'], spends: [{ venue: 'p', amount_minor: -200, sold_at: 'hall' }] }),
+    [{ venue: 'p', source: 'hall_gift', amount_minor: -200 }]);
+});

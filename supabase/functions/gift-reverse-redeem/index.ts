@@ -175,7 +175,10 @@ Deno.serve(async (req) => {
       type: 'refund',
       amount_minor: restoreAmount,        // positive = credit
       balance_after_minor: Number(card.balance_minor) + restoreAmount,
-      location_id: originalTx.location_id,
+      // Food halls part 3: a spend at the hall is shared by its counters, so a counter's refund of
+      // its part is booked at THAT counter (the nightly gift money moves net it off there).
+      location_id: String(originalTx.idempotency_key || '').startsWith('giftcommit:fh-') && body.location_id
+        ? body.location_id : originalTx.location_id,
       order_id: originalTx.order_id,
       channel: originalTx.channel,
       idempotency_key: refundKey,

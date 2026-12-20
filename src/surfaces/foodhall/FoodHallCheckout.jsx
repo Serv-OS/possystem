@@ -5,7 +5,9 @@
 // each venue's order on its own (a venue that says no is left out, Peter's rule), then
 // adyen-checkout hall_settle charges the card for exactly the orders placed, split to each
 // venue's own account, or releases the hold when no venue took the order. Each venue's share is priced by lib/foodHall/hallOrder.js with the
-// same functions online ordering uses. No gift card, promo, reward, tip or delivery in release 1.
+// same functions online ordering uses. Part 3: a gift card can pay all or part of the basket; it
+// is shared across the counters in proportion, and a counter that says no gets its gift part put
+// back on the card. No promo, reward, tip or delivery yet.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase';
@@ -16,7 +18,11 @@ import { requestPaymentProof, ensureCustomerSession } from '../../lib/publicOrde
 import { money, venueCurrency } from '../../lib/currency';
 import { venueDisplayName } from '../../lib/venueDisplayName';
 import { checkoutPhone } from '../../lib/online/checkoutPhone';
-import { hallVenueMoney, buildHallVenueOrder, newHallRef } from '../../lib/foodHall/hallOrder';
+import { hallVenueMoney, buildHallVenueOrder, newHallRef, hallGiftShares } from '../../lib/foodHall/hallOrder';
+import { stageGiftCard, commitGiftCard } from '../../lib/giftCommit';
+import { giftCodeDigits } from '../../lib/online/promoEntry';
+
+const FUNCTIONS_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1`;
 import { venuesInBasket } from '../../lib/foodHall/hallBasket';
 import { venueOpenInfo } from '../../lib/foodHall/hallOpen';
 import { readFoodHall } from '../../lib/foodHall/foodHallPublic';
@@ -49,6 +55,11 @@ export default function FoodHallCheckout({ hallLocation, venues, parts, onClose,
   const [error, setError] = useState('');
   const [placed, setPlaced] = useState(null);
   const [refused, setRefused] = useState([]);
+  const [giftCode, setGiftCode] = useState('');
+  const [giftCard, setGiftCard] = useState(null);   // { card_id, code, code_last4, balance }
+  const [giftBusy, setGiftBusy] = useState(false);
+  const [giftErr, setGiftErr] = useState('');
+  const [paidGift, setPaidGift] = useState(0);
   const idsRef = useRef(null);
   if (!idsRef.current) idsRef.current = { hallRef: newHallRef(), checkKey: wideId() };
   const { hallRef } = idsRef.current;
@@ -83,6 +94,27 @@ export default function FoodHallCheckout({ hallLocation, venues, parts, onClose,
   const totalMinor = (shares || []).reduce((s, x) => s + x.money.totalMinor, 0);
   const gate = inBasket.map((v) => parts[v.opsId]?.vatGate).find(Boolean) || null;
   const phoneRule = checkoutPhone({ phone, venue: hallLocation });
+  const giftMinor = giftCard ? Math.min(Number(giftCard.balance) || 0, totalMinor) : 0;
+  const cardMinor = Math.max(0, totalMinor - giftMinor);
+
+  const lookupGift = async () => {
+    const clean = giftCodeDigits(giftCode);
+    if (clean.length !== 16) { setGiftErr('A gift card code is 16 letters and numbers.'); return; }
+    setGiftBusy(true); setGiftErr('');
+    try {
+      const token = await ensureCustomerSession();
+      const res = await fetch(`${FUNCTIONS_URL}/gift-lookup`, {
+        method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+        body: JSON.stringify({ code: clean, location_id: hallOpsId }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok || j.error) throw new Error(j.error === 'Card not found' ? 'We could not find that gift card.' : (j.error || 'We could not check that gift card.'));
+      if (j.status !== 'active') throw new Error('This gift card cannot be used.');
+      if (!(Number(j.balance) > 0)) throw new Error('Nothing is left on this gift card.');
+      setGiftCard({ card_id: j.card_id, code: clean, code_last4: j.code_last4 || clean.slice(-4), balance: Number(j.balance) });
+    } catch (e) { setGiftErr(e?.message || 'We could not check that gift card.'); }
+    finally { setGiftBusy(false); }
+  };
 
   const toPay = async () => {
     if (!name.trim()) { setError('Please add your name, so each counter can call you.'); return; }
@@ -101,6 +133,7 @@ export default function FoodHallCheckout({ hallLocation, venues, parts, onClose,
     const still = await readFoodHall(supabase, hallOpsId);
     const ids = new Set((still?.venues || []).map((v) => v.location_id));
     if (!still || shares.some((s) => !ids.has(s.venue.opsId))) { setStep('details'); setError('The food hall is not taking orders right now. Please order at a counter.'); return; }
+    if (cardMinor === 0 && giftMinor > 0) { onPaid(null); return; }   // the gift card pays it all
     setStep('pay');
   };
 
@@ -112,11 +145,39 @@ export default function FoodHallCheckout({ hallLocation, venues, parts, onClose,
 
   const placeAll = async (paymentIntent) => {
     const payId = paymentIntent?.id || null;
-    const proof = await requestPaymentProof({ opsLocationId: hallOpsId, processor: 'adyen', kind: 'preauth', paymentRef: payId });
+    let giftKey = null;
     const release = () => supabase.functions.invoke('adyen-checkout', {
-      body: { action: 'hall_release', location_id: hallLocation?.id, psp_reference: payId, hall_ref: hallRef },
-    }).catch(() => null);   // lets the hold go if no order can use it; settles it if orders went in
-    if (!proof?.proofId) { release(); setStep('stuck'); return; }
+      body: { action: 'hall_release', location_id: hallLocation?.id, psp_reference: payId, hall_ref: hallRef, gift_key: giftKey },
+    }).catch(() => null);   // lets the hold go and puts the gift back if no order can use them; settles them if orders went in
+    const proofIds = [];
+    if (payId) {
+      const proof = await requestPaymentProof({ opsLocationId: hallOpsId, processor: 'adyen', kind: 'preauth', paymentRef: payId });
+      if (!proof?.proofId) { release(); setStep('stuck'); return; }
+      proofIds.push(proof.proofId);
+    }
+    // The gift card is taken only now, after the card hold (so a card that fails never spends it).
+    // Exactly the amount shown, or nothing.
+    let giftRec = null;
+    if (giftMinor > 0) {
+      const staged = stageGiftCard({ cardId: giftCard.card_id, code: giftCard.code, codeLast4: giftCard.code_last4, balanceMinor: giftCard.balance, amountDueMinor: giftMinor });
+      const token = await ensureCustomerSession();
+      const c = await commitGiftCard(staged, { functionsUrl: FUNCTIONS_URL, token, locationId: hallOpsId, channel: 'online', closedCheckId: `fh-${hallRef}`, allowPartial: false });
+      if (!c.ok || c.applied !== giftMinor) {
+        giftKey = c.idempotency_key || null;
+        release();
+        idsRef.current = { hallRef: newHallRef(), checkKey: wideId() };
+        setGiftCard(null);
+        setStep('details');
+        setError('Your gift card could not be used just now, so nothing was charged. Please check it and try again.');
+        return;
+      }
+      giftKey = c.idempotency_key;
+      const gp = await requestPaymentProof({ opsLocationId: hallOpsId, processor: 'gift', kind: 'gift', paymentRef: giftKey });
+      if (!gp?.proofId) { release(); setStep('stuck'); return; }
+      proofIds.push(gp.proofId);
+      giftRec = { card_id: c.card_id || giftCard.card_id, code_last4: giftCard.code_last4, idempotency_key: giftKey };
+    }
+    const giftParts = hallGiftShares(giftMinor, shares.map((s) => s.money.remainingMinor));
     const now = new Date();
     const customer = { name: name.trim(), phone: phoneRule.send, email: email.trim() };
     const orders = shares.map((s, i) => {
@@ -124,6 +185,7 @@ export default function FoodHallCheckout({ hallLocation, venues, parts, onClose,
       const { order, check } = buildHallVenueOrder({
         venue: s.venue.opsId, money: s.money, cart: s.part.cart, ref, checkId: `chk-${ref}-${idsRef.current.checkKey}`,
         customer, menuId: s.part.menuId, payId, now, tz, prepMin: s.prepMin, hallRef, hallName: venueDisplayName(hallLocation),
+        gift: giftRec && giftParts[i] > 0 ? { ...giftRec, minor: giftParts[i] } : null,
       });
       return { location_id: s.venue.opsId, order, check };
     });
@@ -133,7 +195,7 @@ export default function FoodHallCheckout({ hallLocation, venues, parts, onClose,
     let res;
     for (let attempt = 0; attempt < 3; attempt += 1) {
       try {
-        res = await supabase.rpc('place_food_hall_order', { p_hall_location_id: hallOpsId, p_hall_ref: hallRef, p_orders: orders, p_proof_ids: [proof.proofId] });
+        res = await supabase.rpc('place_food_hall_order', { p_hall_location_id: hallOpsId, p_hall_ref: hallRef, p_orders: orders, p_proof_ids: proofIds });
       } catch (e) { res = { data: null, error: e }; }
       if (!res?.error) break;
       await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
@@ -141,10 +203,10 @@ export default function FoodHallCheckout({ hallLocation, venues, parts, onClose,
     const d = res?.data;
     const nameOf = (id) => shares.find((s) => s.venue.opsId === id)?.venue?.name || 'A counter';
     const settle = () => supabase.functions.invoke('adyen-checkout', {
-      body: { action: 'hall_settle', location_id: hallLocation?.id, psp_reference: payId, hall_ref: hallRef },
+      body: { action: 'hall_settle', location_id: hallLocation?.id, psp_reference: payId || `gift:${hallRef}`, hall_ref: hallRef },
     }).catch(() => null);   // the sweep settles it if this is lost
     if (res?.error || !d) { release(); setStep('stuck'); return; }
-    const refusedList = (d.refused || []).map((r) => ({ name: nameOf(r.location_id), amountMinor: Number(r.amount_minor) || 0, message: r.message || '' }));
+    const refusedList = (d.refused || []).map((r) => ({ name: nameOf(r.location_id), amountMinor: Number(r.total_minor ?? r.amount_minor) || 0, giftMinor: Number(r.gift_minor) || 0, message: r.message || '' }));
     if (!d.ok && d.reason === 'refused') {
       settle();   // releases the hold: nothing is charged
       setRefused(refusedList);
@@ -155,12 +217,14 @@ export default function FoodHallCheckout({ hallLocation, venues, parts, onClose,
       // A plain no before any counter was tried (the card could not be confirmed): let the hold go.
       release();
       idsRef.current = { hallRef: newHallRef(), checkKey: wideId() };
+      setGiftCard(null);
       setStep('details');
       setError(d.message || 'We could not confirm your card. You have not been charged. Please try again.');
       return;
     }
     settle();
-    setPlaced((d.orders || []).map((o) => ({ name: nameOf(o.location_id), ref: o.ref, amountMinor: Number(o.amount_minor) || 0 })));
+    setPlaced((d.orders || []).map((o) => ({ name: nameOf(o.location_id), ref: o.ref, amountMinor: Number(o.total_minor ?? o.amount_minor) || 0 })));
+    setPaidGift(Number(d.gift_minor) || 0);
     setRefused(refusedList);
     setStep('done');
     onPlaced?.();
@@ -185,18 +249,20 @@ export default function FoodHallCheckout({ hallLocation, venues, parts, onClose,
                 {refused.map((r) => (
                   <div key={r.name} style={{ ...st.block, background: '#fff6f6' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800 }}><span>{r.name}</span><span>{money(r.amountMinor / 100)}</span></div>
-                    <div style={{ fontSize: 15 }}>{r.name} could not take this part of your order, so you have not been charged for it.{r.message ? ` (${r.message})` : ''}</div>
+                    <div style={{ fontSize: 15 }}>{r.name} could not take this part of your order, so you have not been charged for it.{r.giftMinor > 0 ? ' The gift card part goes back on your gift card.' : ''}{r.message ? ` (${r.message})` : ''}</div>
                   </div>
                 ))}
               </>
             )}
+            {paidGift > 0 && <div style={{ display: 'flex', justifyContent: 'space-between', margin: '12px 0 0' }}><span>Gift card</span><span>{money(paidGift / 100)}</span></div>}
+            {paidGift > 0 && <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Card</span><span>{money(((placed || []).reduce((a, p) => a + p.amountMinor, 0) - paidGift) / 100)}</span></div>}
             <div style={{ fontWeight: 800, fontSize: 19, margin: '12px 0' }}>You paid {money((placed || []).reduce((a, p) => a + p.amountMinor, 0) / 100)}</div>
             <button type="button" style={st.btn} onClick={onClose}>Done</button>
           </>
         ) : step === 'refused' ? (
           <>
             <div style={st.h}>The counters could not take your order</div>
-            <div style={{ marginBottom: 12 }}>You have not been charged. Your bank may show a hold for a short time; it drops off by itself.</div>
+            <div style={{ marginBottom: 12 }}>You have not been charged. Your bank may show a hold for a short time; it drops off by itself. Any gift card amount goes back on your gift card.</div>
             {refused.map((r) => (
               <div key={r.name} style={st.block}><b>{r.name}</b><div style={{ fontSize: 15 }}>{r.message || 'Could not take the order.'}</div></div>
             ))}
@@ -205,7 +271,7 @@ export default function FoodHallCheckout({ hallLocation, venues, parts, onClose,
         ) : step === 'stuck' ? (
           <>
             <div style={st.h}>Your card was approved</div>
-            <div style={{ marginBottom: 12 }}>We could not reach the counters to send your order. <b>Please do not pay again.</b> Show this screen to a member of staff: order {hallRef}. If your order was not sent, you are not charged: the hold on your card drops off by itself.</div>
+            <div style={{ marginBottom: 12 }}>We could not reach the counters to send your order. <b>Please do not pay again.</b> Show this screen to a member of staff: order {hallRef}. If your order was not sent, you are not charged: the hold on your card drops off by itself, and any gift card amount goes back on your gift card.</div>
             <button type="button" style={st.btn} onClick={() => { onPlaced?.(); onClose(); }}>Close</button>
           </>
         ) : (
@@ -229,13 +295,28 @@ export default function FoodHallCheckout({ hallLocation, venues, parts, onClose,
                 <input style={st.input} placeholder="Your name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name"/>
                 <input style={st.input} placeholder="Mobile (for a text when it's ready)" value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" autoComplete="tel"/>
                 <input style={st.input} placeholder="Email for your receipt (optional)" value={email} onChange={(e) => setEmail(e.target.value)} inputMode="email" autoComplete="email"/>
-                <button type="button" style={st.btn} onClick={toPay} disabled={!shares}>Pay {money(totalMinor / 100)}</button>
+                <div style={st.block}>
+                  <div style={{ fontWeight: 800, marginBottom: 8 }}>Gift card</div>
+                  {giftCard ? (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                      <span>Card ending {String(giftCard.code_last4).toUpperCase()}: {money(giftMinor / 100)} used</span>
+                      <button type="button" style={{ ...st.ghost, width: 'auto', marginTop: 0, padding: '0 14px' }} onClick={() => { setGiftCard(null); setGiftCode(''); }}>Remove</button>
+                    </div>
+                  ) : (
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <input style={{ ...st.input, marginBottom: 0 }} placeholder="16 letters and numbers" value={giftCode} onChange={(e) => setGiftCode(e.target.value)} autoCapitalize="characters" autoComplete="off"/>
+                      <button type="button" style={{ ...st.ghost, width: 'auto', marginTop: 0, padding: '0 16px' }} onClick={lookupGift} disabled={giftBusy}>{giftBusy ? 'Checking…' : 'Use'}</button>
+                    </div>
+                  )}
+                  {giftErr && <div style={st.err}>{giftErr}</div>}
+                </div>
+                <button type="button" style={st.btn} onClick={toPay} disabled={!shares}>{cardMinor === 0 && giftMinor > 0 ? 'Pay with gift card' : `Pay ${money(cardMinor / 100)}${giftMinor > 0 ? ' by card' : ''}`}</button>
               </>
             )}
             {step === 'pay' && (
               <AdyenPaymentForm
                 locationId={hallLocation?.id}
-                amountMinor={totalMinor}
+                amountMinor={cardMinor}
                 currency={venueCurrency()}
                 reference={hallRef}
                 captureMethod="manual"

@@ -125,8 +125,44 @@ export default function AdminFoodHall({ org }) {
             )}
           </div>
           {error && <div style={st.err}>{error}</div>}
+          {db.enabled && <GiftMoves orgId={orgId} nameOf={nameOf} />}
         </>
       )}
+    </div>
+  );
+}
+
+const MOVE_WORDS = { to_send: 'Waiting', sending: 'Sending', sent: 'Sent', failed: 'Failed, will retry', carried: 'Given back, taken off the next move', netted: 'Taken off' };
+const MOVE_COLOR = { sent: 'var(--grn, #2e7d32)', failed: 'var(--red)', carried: 'var(--t3)', netted: 'var(--t3)' };
+
+// Part 3: gift money moved each night from where the gift card money is kept to the counter it
+// was spent at. Read only; the nightly job sends and retries.
+function GiftMoves({ orgId, nameOf }) {
+  const [g, setG] = useState(null);
+  useEffect(() => {
+    let live = true;
+    api.giftStatus(orgId).then((r) => { if (live) setG(r); });
+    return () => { live = false; };
+  }, [orgId]);
+  if (!g) return null;
+  if (!g.ok) return g.missing ? null : <div style={st.err}>Gift money moved: {g.error}</div>;
+  const from = (src) => (src === 'hall_gift' ? 'Hall gift account' : (nameOf[String(src).slice(6)] || 'A counter'));
+  const fmt = (m, c) => { try { return new Intl.NumberFormat('en-GB', { style: 'currency', currency: c || 'GBP' }).format(m / 100); } catch { return (m / 100).toFixed(2); } };
+  return (
+    <div style={{ marginTop: 18 }}>
+      <div style={st.label}>Gift money moved</div>
+      <div style={st.sub}>
+        {g.account ? 'Gift cards sold at the hall are kept in the hall gift account until they are spent.' : 'The hall gift account is being set up (within half an hour of switching on).'}
+        {' '}Each night, gift card money spent at a counter moves to that counter.
+      </div>
+      {g.transfers.length === 0 ? <div style={st.sub}>Nothing moved yet.</div> : g.transfers.map((t) => (
+        <div key={t.id} style={st.row}>
+          <span style={{ width: 86, color: 'var(--t3)', fontVariantNumeric: 'tabular-nums' }}>{t.business_date}</span>
+          <span style={{ flex: 1 }}>{nameOf[t.venue_location_id] || 'A counter'}<span style={{ color: 'var(--t3)' }}> from {from(t.source)}</span></span>
+          <span style={{ fontVariantNumeric: 'tabular-nums' }}>{fmt(t.sent_minor ?? t.amount_minor, t.currency)}</span>
+          <span style={{ ...st.pill, color: MOVE_COLOR[t.status] || 'var(--t2)', border: '1px solid var(--bdr2)' }} title={t.last_error || ''}>{MOVE_WORDS[t.status] || t.status}</span>
+        </div>
+      ))}
     </div>
   );
 }

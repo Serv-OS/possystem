@@ -73,3 +73,31 @@ export function buildHallRefundSplits({ reference, amountMinor, share } = {}) {
   if (fromFee > 0) out.push({ type: 'Commission', amount: { value: fromFee }, reference: ref(`${reference}-fee`) });
   return out;
 }
+
+/**
+ * PART 3: gift money owed to each counter for one night, by where the card's money is kept.
+ * spends: [{ venue, amount_minor, sold_at }] (venue and sold_at as Ops location ids; a refund is a
+ * negative amount). A card sold at a counter of this hall keeps its money in that counter's account
+ * ('venue:<id>'); anything else (sold at the hall, imported, given away by the company) is the
+ * hall's ('hall_gift'). A counter spending its own card's money moves nothing.
+ * Answers [{ venue, source, amount_minor }], sorted. Below 0 = more given back than spent that
+ * night: carried and taken off the next move from the same source.
+ */
+export function giftOwed({ spends, venueIds } = {}) {
+  const venues = new Set((venueIds || []).map(String));
+  const sums = new Map();
+  for (const s of Array.isArray(spends) ? spends : []) {
+    const venue = String(s?.venue || '');
+    const amt = Math.round(Number(s?.amount_minor));
+    if (!venues.has(venue) || !Number.isFinite(amt) || amt === 0) continue;
+    const sold = s?.sold_at ? String(s.sold_at) : null;
+    if (sold === venue) continue;
+    const source = sold && venues.has(sold) ? `venue:${sold}` : 'hall_gift';
+    const key = `${venue}|${source}`;
+    sums.set(key, (sums.get(key) || 0) + amt);
+  }
+  return [...sums.entries()]
+    .filter(([, a]) => a !== 0)
+    .map(([k, a]) => { const [venue, source] = k.split('|'); return { venue, source, amount_minor: a }; })
+    .sort((x, y) => (x.venue + x.source).localeCompare(y.venue + y.source));
+}

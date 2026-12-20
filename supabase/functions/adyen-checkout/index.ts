@@ -35,7 +35,8 @@ import {
   resolveAdyenRateCard,
   type AdyenConfig,
 } from '../_shared/adyen.ts';
-import { buildHallSplits } from '../_shared/foodHallSplits.js';
+import { buildHallSplits, hallCommission } from '../_shared/foodHallSplits.js';
+import { returnHallGift, releaseHallGift } from '../_shared/foodHallGift.ts';
 
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type' };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, 'Content-Type': 'application/json' } });
@@ -491,6 +492,14 @@ async function isHallSite(platformLocationId: string | null): Promise<boolean> {
   }
   return !!data?.length;
 }
+// Part 3: the hall's gift account (null when this is not a hall site or it has none yet).
+async function hallGiftAccountFor(platformLocationId: string | null): Promise<string | null> {
+  if (!platformLocationId) return null;
+  const { data: loc } = await platformAdmin.from('locations').select('ops_location_id').eq('id', platformLocationId).maybeSingle();
+  const ids = [platformLocationId, loc?.ops_location_id].filter(Boolean) as string[];
+  const { data } = await opsAdmin.from('food_hall_company').select('gift_balance_account_id').in('hall_location_id', ids).limit(1);
+  return (data?.[0]?.gift_balance_account_id as string) || null;
+}
 const hallKeyHash = (s: string) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return h.toString(36); };
 async function hallPlatformSettings(): Promise<Record<string, unknown>> {
   if (hallSettingsCache && Date.now() - hallSettingsCache.at < 300_000) return hallSettingsCache.row;
@@ -512,7 +521,7 @@ async function settleHallPayment(venue: Venue, psp: string, hallRef: string): Pr
   if (!['to_capture', 'to_cancel', 'settling'].includes(row.status)) return { ok: true, status: row.status };
   if (row.status === 'settling' && Date.now() - Date.parse(row.updated_at) < 120_000) return { ok: true, status: 'settling' };
   const goal = Number(row.placed_minor) > 0 ? 'capture' : 'cancel';
-  const back = goal === 'capture' ? 'to_capture' : 'to_cancel';
+  const back = row.status === 'settling' ? (goal === 'capture' || row.has_card === false ? 'to_capture' : 'to_cancel') : row.status;
   const attempts = Number(row.attempts || 0) + 1;
   const { data: claimed } = await opsAdmin.from('food_hall_payments')
     .update({ status: 'settling', attempts, updated_at: new Date().toISOString() })
@@ -521,6 +530,17 @@ async function settleHallPayment(venue: Venue, psp: string, hallRef: string): Pr
   const finish = (patch: Record<string, unknown>) => opsAdmin.from('food_hall_payments')
     .update({ ...patch, updated_at: new Date().toISOString() }).eq('id', row.id).eq('status', 'settling');
   try {
+    // Part 3: the gift part of any counter that said no goes back on the customer's gift card
+    // first (once: the return is keyed on the spend), then the card is settled.
+    if (Number(row.gift_return_minor) > 0 && !row.gift_returned) {
+      const g = await returnHallGift(platformAdmin, String(row.gift_key || ''), Number(row.gift_return_minor), `Food hall ${hallRef}: a counter could not take the order`);
+      if (!g.ok) { await finish({ status: back, last_error: `gift: ${g.error}` }); return { ok: false, reason: 'gift' }; }
+      await opsAdmin.from('food_hall_payments').update({ gift_returned: true }).eq('id', row.id);
+    }
+    if (row.has_card === false) {   // paid by gift card alone: nothing to capture
+      await finish({ status: 'captured', last_error: null });
+      return { ok: true, status: 'captured' };
+    }
     if (goal === 'cancel') {
       const res = await adyenFetch('POST', checkoutUrl(cfg, `/payments/${encodeURIComponent(psp)}/cancels`),
         { merchantAccount, reference: `hall-cancel:${hallRef}`.slice(0, 80) },
@@ -885,6 +905,25 @@ Deno.serve(async (req) => {
       if (body.shopper_email) payment.shopperEmail = String(body.shopper_email);
       if (store) payment.store = store;
 
+      // Food halls part 3: a gift card bought at a hall site is paid into the hall's GIFT account
+      // (no payout), so the money waits there until it is spent at a counter; the hall's online
+      // card fee to ServOS as today. Not a hall, or no gift account yet: the store's own split.
+      if (reference.startsWith('gift:') && !body.capture_method) {
+        try {
+          const giftBa = await hallGiftAccountFor(platformLocationId);
+          if (giftBa) {
+            const { row: hallRow } = await adyenAccountForLocation<Record<string, unknown>>(platformAdmin, platformLocationId, ['rate_card', 'markup_percent', 'markup_fixed_pence']);
+            const tiers = resolveAdyenRateCard((hallRow ?? {}) as any, (await hallPlatformSettings()) as any) as Record<string, any>;
+            const fee = hallCommission(amount, tiers.card_not_present);
+            const tag = reference.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 50);
+            payment.splits = [
+              { type: 'BalanceAccount', account: giftBa, amount: { value: amount - fee }, reference: `${tag}-gift`, description: 'Food hall gift card' },
+              ...(fee > 0 ? [{ type: 'Commission', amount: { value: fee }, reference: `${tag}-fee` }] : []),
+            ];
+          }
+        } catch (e) { console.error('[adyen-checkout] hall gift split skipped:', (e as Error)?.message); }
+      }
+
       // Idempotency-Key from the form's per submit attempt_id (see paymentKeyFor).
       const idempotencyKey = await paymentKeyFor(body, platformLocationId, reference);
       const res = await adyenFetch('POST', checkoutUrl(cfg, '/payments'), payment, { cfg, idempotencyKey });
@@ -933,13 +972,22 @@ Deno.serve(async (req) => {
     // payment is settled instead (captured for them), never released.
     //   hall_release { location_id: <hall>, psp_reference, hall_ref } -> { ok, status }
     if (action === 'hall_release') {
-      const psp = String(body.psp_reference || '').trim();
       const hallRef = String(body.hall_ref || '').trim();
+      const giftKey = String(body.gift_key || '').trim();
+      // Part 3: paid by gift card alone, the hall row is keyed 'gift:<hall ref>'.
+      const psp = String(body.psp_reference || '').trim() || (giftKey ? `gift:${hallRef}` : '');
       if (!psp || !hallRef) return json({ ok: false, reason: 'bad_request' }, 400);
       try { if (!(await isHallSite(platformLocationId))) return json({ ok: false, reason: 'not_a_hall' }, 403); }
       catch { return json({ ok: false, reason: 'db' }, 503); }
-      const { data: hallRow } = await opsAdmin.from('food_hall_payments').select('id').eq('psp_reference', psp).maybeSingle();
+      const { data: hallRow } = await opsAdmin.from('food_hall_payments').select('id').eq('psp_reference', psp).eq('hall_ref', hallRef).maybeSingle();
       if (hallRow) return json(await settleHallPayment(venue, psp, hallRef));
+      // No order went in: the gift card spend goes back on the card first.
+      if (giftKey) {
+        const { data: locRow } = await platformAdmin.from('locations').select('ops_location_id').eq('id', platformLocationId).maybeSingle();
+        const g = await releaseHallGift(opsAdmin, platformAdmin, String(locRow?.ops_location_id || platformLocationId), hallRef, giftKey);
+        if (!g.ok) return json({ ok: false, reason: g.reason || 'gift' });
+      }
+      if (psp.startsWith('gift:')) return json({ ok: true, status: 'released' });
       const { data: open, error: oErr } = await opsAdmin.from('payment_proofs')
         .update({ used_by_ref: `released:${hallRef}`.slice(0, 120), used_at: new Date().toISOString() })
         .eq('processor', 'adyen').eq('payment_ref', psp).eq('kind', 'preauth').is('used_by_ref', null).select('id');
