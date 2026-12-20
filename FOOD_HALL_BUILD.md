@@ -34,3 +34,10 @@ hall set up, one QR menu and basket for all venues, each kitchen gets its own it
 - NEXT: find how QrCheckout/OnlineCheckout gets proof ids (edge function that verifies the Adyen payment and inserts payment_proofs) so the hall page can get the hall proof the same way.
 - `supabase/functions/payment-proof/index.ts` (149 lines): body {ops_location_id, processor:'adyen', kind:'card', payment_ref}; checks adyen_payments row belongs to that venue's platform ids (adyenProof venuePlatformIds), sets meta.order_ref from the merchant reference, upserts payment_proofs with location_id = ops id. So the hall page pays at the HALL location and asks payment-proof with ops_location_id = hall; no change needed there. The Adyen merchant reference = the hall order ref, so meta.order_ref = hall ref: place_food_hall_order must check the hall proof with `_public_order_proof_bound(hall, hall_ref, null, 'card', payment_ref, meta)`.
 - Client: copy how `OnlineCheckout.jsx` (around lines 1400-1510) pays by card, gets `proof`, then calls place_public_order with proofIds. The hall checkout does the same but calls `place_food_hall_order`.
+
+## Progress
+- [x] DB file written: `supabase/migrations/20261220a_OPS_food_hall.sql` + ROLLBACK (commit "Food hall R1: database file").
+- [ ] Compile it on a scratch PG (see memory reference_plpgsql_if_case_trap) with stubs for organisations, locations, payment_proofs, is_super_admin, is_anon_session, _fence_num, _public_order_proof_bound, place_public_order. Test: all-or-nothing rollback when 2nd venue refuses; sum mismatch; used proof.
+- [ ] Admin card `src/admin/sections/AdminFoodHall.jsx` in `CompanyAdminApp.jsx` near AdminMultiSiteMenu.
+- [ ] Customer `FoodHallSurface` from `CustomerBoot` (call food_hall_public with the ops location id).
+- [ ] Version 5.12.327 + changelog, tests, build, review, two test companies, Peter runs SQL.
