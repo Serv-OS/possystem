@@ -14,7 +14,11 @@ export async function readFoodHall(client, opsLocationId, timeoutMs = FOOD_HALL_
     const { data, error } = await Promise.race([client.rpc('food_hall_public', { p_location_id: opsLocationId }), late]);
     if (error || !data || data.hall !== true) return null;
     const venues = Array.isArray(data.venues) ? data.venues.filter((v) => v && v.location_id) : [];
-    return venues.length ? { hallLocationId: data.hall_location_id, venues } : null;
+    if (!venues.length) return null;
+    // 5.12.330: the hall's ways to order (at least one is on; an older database says nothing, so both).
+    const tableService = data.table_service !== false;
+    const counterCollect = data.counter_collect !== false || !tableService;
+    return { hallLocationId: data.hall_location_id, venues, tableService, counterCollect, showClosed: data.show_closed !== false };
   } catch {
     return null;
   } finally {

@@ -41,7 +41,7 @@ test('the page hands its timing and the delivery address seam to the checkout', 
 });
 
 test('the header block is online only; QR keeps its table pill and the prep pill left the online hero', () => {
-  assert.match(surface, /\{!isQr && \(\s*<OnlineHeaderBlock/);
+  assert.match(surface, /\{!isQr && !hall && \(\s*<OnlineHeaderBlock/);   // 5.12.330: not in a food hall either
   assert.match(surface, /\[\{ label: `Table \$\{effectiveTableLabel\}` \}\]\.concat\(prepBanner/);
   assert.match(surface, /: \[\{ label: 'Open now', dot: true, green: true \}\]\)/);
   assert.equal((surface.match(/\.concat\(prepBanner/g) || []).length, 1, 'only the QR pill row carries the wait pill');

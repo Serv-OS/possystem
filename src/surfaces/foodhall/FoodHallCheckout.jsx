@@ -8,6 +8,8 @@
 // same functions online ordering uses. Part 3: a gift card can pay all or part of the basket; it
 // is shared across the counters in proportion, and a counter that says no gets its gift part put
 // back on the card. No promo, reward, tip or delivery yet.
+// 5.12.330 (the screens Peter approved): a full page, grouped by kitchen, lines can be changed
+// here, "To my table" or "I'll collect", and on success the hall page shows each kitchen's progress.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase';
@@ -18,7 +20,8 @@ import { requestPaymentProof, ensureCustomerSession } from '../../lib/publicOrde
 import { money, venueCurrency } from '../../lib/currency';
 import { venueDisplayName } from '../../lib/venueDisplayName';
 import { checkoutPhone } from '../../lib/online/checkoutPhone';
-import { hallVenueMoney, buildHallVenueOrder, newHallRef, hallGiftShares } from '../../lib/foodHall/hallOrder';
+import { hallVenueMoney, buildHallVenueOrder, newHallRef, hallGiftShares, hallTableNumber } from '../../lib/foodHall/hallOrder';
+import { KitchenLogo } from './HallBits';
 import { stageGiftCard, commitGiftCard } from '../../lib/giftCommit';
 import { giftCodeDigits } from '../../lib/online/promoEntry';
 
@@ -33,33 +36,22 @@ import { isComboPick } from '../../lib/combo';
 
 const wideId = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`);
 
-const st = {
-  back: { position: 'fixed', inset: 0, zIndex: 80, background: 'rgba(0,0,0,.45)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' },
-  sheet: { width: '100%', maxWidth: 560, maxHeight: '92vh', overflowY: 'auto', background: '#fff', color: '#111', borderRadius: '16px 16px 0 0', padding: 20, fontSize: 17 },
-  h: { fontSize: 22, fontWeight: 800, marginBottom: 12 },
-  block: { border: '1px solid #e3e3e0', borderRadius: 12, padding: 12, marginBottom: 10 },
-  input: { width: '100%', minHeight: 48, padding: '0 12px', borderRadius: 10, border: '1px solid #ccc', fontSize: 17, fontFamily: 'inherit', boxSizing: 'border-box', marginBottom: 10 },
-  btn: { width: '100%', minHeight: 52, borderRadius: 12, border: 'none', background: '#111', color: '#fff', fontSize: 17, fontWeight: 800, fontFamily: 'inherit', cursor: 'pointer' },
-  ghost: { width: '100%', minHeight: 48, borderRadius: 12, border: '1px solid #ccc', background: '#fff', color: '#111', fontSize: 16, fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer', marginTop: 8 },
-  err: { color: '#c62828', fontSize: 15, marginTop: 10 },
-};
 
 const s_name = (s) => s?.venue?.name || 'A counter';
 
-export default function FoodHallCheckout({ hallLocation, venues, parts, onClose, onPlaced }) {
+export default function FoodHallCheckout({ hallLocation, venues, parts, how, table, ways, onHow, onTable, onClose, onAddMore, onEdit, onPlaced }) {
   const [rules, setRules] = useState(null);   // opsId -> auto offer rules (null while loading)
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [step, setStep] = useState('details');   // details | pay | placing | done | refused | stuck
   const [error, setError] = useState('');
-  const [placed, setPlaced] = useState(null);
   const [refused, setRefused] = useState([]);
   const [giftCode, setGiftCode] = useState('');
   const [giftCard, setGiftCard] = useState(null);   // { card_id, code, code_last4, balance }
   const [giftBusy, setGiftBusy] = useState(false);
   const [giftErr, setGiftErr] = useState('');
-  const [paidGift, setPaidGift] = useState(0);
+  const [sending, setSending] = useState(false);   // the card form has sent the payment: no going back
   const idsRef = useRef(null);
   if (!idsRef.current) idsRef.current = { hallRef: newHallRef(), checkKey: wideId() };
   const { hallRef } = idsRef.current;
@@ -117,6 +109,7 @@ export default function FoodHallCheckout({ hallLocation, venues, parts, onClose,
   };
 
   const toPay = async () => {
+    if (how === 'table' && !hallTableNumber(table)) { setError('Please add your table number, so the food finds you.'); onTable(); return; }
     if (!name.trim()) { setError('Please add your name, so each counter can call you.'); return; }
     if (!phoneRule.ok) { setError(phoneRule.problem || 'Please add a mobile number, so each counter can text you when it is ready.'); return; }
     if (gate) { setError(gate.message || 'Prices are still loading. Please wait a moment.'); return; }
@@ -186,6 +179,7 @@ export default function FoodHallCheckout({ hallLocation, venues, parts, onClose,
         venue: s.venue.opsId, money: s.money, cart: s.part.cart, ref, checkId: `chk-${ref}-${idsRef.current.checkKey}`,
         customer, menuId: s.part.menuId, payId, now, tz, prepMin: s.prepMin, hallRef, hallName: venueDisplayName(hallLocation),
         gift: giftRec && giftParts[i] > 0 ? { ...giftRec, minor: giftParts[i] } : null,
+        table: how === 'table' ? table : null,
       });
       return { location_id: s.venue.opsId, order, check };
     });
@@ -223,116 +217,176 @@ export default function FoodHallCheckout({ hallLocation, venues, parts, onClose,
       return;
     }
     settle();
-    setPlaced((d.orders || []).map((o) => ({ name: nameOf(o.location_id), ref: o.ref, amountMinor: Number(o.total_minor ?? o.amount_minor) || 0 })));
-    setPaidGift(Number(d.gift_minor) || 0);
-    setRefused(refusedList);
+    // Each kitchen's tracking key: its own token (5.12.330 SQL), else the last 4 phone digits.
+    const placedList = (d.orders || []).map((o) => ({ opsId: o.location_id, name: nameOf(o.location_id), ref: o.ref, amountMinor: Number(o.total_minor ?? o.amount_minor) || 0, token: o.track_token || null }));
     setStep('done');
-    onPlaced?.();
+    onPlaced?.({
+      hallRef, placed: placedList, refused: refusedList, paidGift: Number(d.gift_minor) || 0,
+      name: name.trim(), key: String(phoneRule.send || '').replace(/\D/g, '').slice(-4),
+      table: how === 'table' ? hallTableNumber(table) : '', at: Date.now(),
+    });
   };
 
+  const busy = step === 'checking' || step === 'placing' || (step === 'pay' && sending);
+  const locked = step !== 'details';
+  const venueById = Object.fromEntries((venues || []).map((v) => [v.opsId, v]));
+
+  if (step === 'refused') {
+    return (
+      <Page title="Not sent" onBack={onClose}>
+        <div className="fh-card">
+          <h3>The kitchens could not take your order</h3>
+          <div className="fh-note">You have not been charged. Your bank may show a hold for a short time; it drops off by itself. Any gift card amount goes back on your gift card.</div>
+          {refused.map((r) => <div key={r.name} style={{ marginTop: 10 }}><b>{r.name}</b><div className="fh-note">{r.message || 'Could not take the order.'}</div></div>)}
+        </div>
+        <button type="button" className="fh-pay" onClick={onClose}>Back to the kitchens</button>
+      </Page>
+    );
+  }
+  if (step === 'stuck') {
+    return (
+      <Page title="Your card was approved" onBack={null}>
+        <div className="fh-card">
+          <div className="fh-note">We could not reach the kitchens to send your order. <b>Please do not pay again.</b> Show this screen to a member of staff: order <b>{hallRef}</b>. If your order was not sent, you are not charged: the hold on your card drops off by itself, and any gift card amount goes back on your gift card.</div>
+        </div>
+        <button type="button" className="fh-pay" onClick={() => { onPlaced?.(null); onClose(); }}>Close</button>
+      </Page>
+    );
+  }
+
   return (
-    <div style={st.back} role="dialog" aria-modal="true">
-      <div style={st.sheet}>
-        {step === 'done' ? (
-          <>
-            <div style={st.h}>Thank you, your order is in</div>
-            <div style={{ marginBottom: 12 }}>Order {hallRef}. Each counter makes its own part. Collect from each counter when it is ready.</div>
-            {(placed || []).map((p) => (
-              <div key={p.ref} style={st.block}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800 }}><span>{p.name}</span><span>{money(p.amountMinor / 100)}</span></div>
-                <div>Order {p.ref}</div>
-              </div>
-            ))}
-            {refused.length > 0 && (
-              <>
-                <div style={{ fontWeight: 800, margin: '12px 0 6px' }}>Not charged</div>
-                {refused.map((r) => (
-                  <div key={r.name} style={{ ...st.block, background: '#fff6f6' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800 }}><span>{r.name}</span><span>{money(r.amountMinor / 100)}</span></div>
-                    <div style={{ fontSize: 15 }}>{r.name} could not take this part of your order, so you have not been charged for it.{r.giftMinor > 0 ? ' The gift card part goes back on your gift card.' : ''}{r.message ? ` (${r.message})` : ''}</div>
-                  </div>
-                ))}
-              </>
-            )}
-            {paidGift > 0 && <div style={{ display: 'flex', justifyContent: 'space-between', margin: '12px 0 0' }}><span>Gift card</span><span>{money(paidGift / 100)}</span></div>}
-            {paidGift > 0 && <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Card</span><span>{money(((placed || []).reduce((a, p) => a + p.amountMinor, 0) - paidGift) / 100)}</span></div>}
-            <div style={{ fontWeight: 800, fontSize: 19, margin: '12px 0' }}>You paid {money((placed || []).reduce((a, p) => a + p.amountMinor, 0) / 100)}</div>
-            <button type="button" style={st.btn} onClick={onClose}>Done</button>
-          </>
-        ) : step === 'refused' ? (
-          <>
-            <div style={st.h}>The counters could not take your order</div>
-            <div style={{ marginBottom: 12 }}>You have not been charged. Your bank may show a hold for a short time; it drops off by itself. Any gift card amount goes back on your gift card.</div>
-            {refused.map((r) => (
-              <div key={r.name} style={st.block}><b>{r.name}</b><div style={{ fontSize: 15 }}>{r.message || 'Could not take the order.'}</div></div>
-            ))}
-            <button type="button" style={st.btn} onClick={onClose}>Back to the menus</button>
-          </>
-        ) : step === 'stuck' ? (
-          <>
-            <div style={st.h}>Your card was approved</div>
-            <div style={{ marginBottom: 12 }}>We could not reach the counters to send your order. <b>Please do not pay again.</b> Show this screen to a member of staff: order {hallRef}. If your order was not sent, you are not charged: the hold on your card drops off by itself, and any gift card amount goes back on your gift card.</div>
-            <button type="button" style={st.btn} onClick={() => { onPlaced?.(); onClose(); }}>Close</button>
-          </>
-        ) : (
-          <>
-            <div style={st.h}>Your order</div>
-            {!shares ? <div>Loading…</div> : shares.map((s) => (
-              <div key={s.venue.opsId} style={st.block}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800 }}>
-                  <span>{s.venue.name}</span><span>{money(s.money.totalMinor / 100)}</span>
-                </div>
-                {s.part.cart.filter((l) => !isComboPick(l)).map((l, i) => (
-                  <div key={l.uid || i} style={{ fontSize: 15, color: '#444', marginTop: 4 }}>{l.qty || 1} x {l.name}</div>
-                ))}
-              </div>
-            ))}
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, fontSize: 19, margin: '12px 0' }}>
-              <span>Total</span><span>{money(totalMinor / 100)}</span>
+    <Page title="Your order" onBack={busy ? null : onClose}>
+      {!shares ? <div className="fh-note">Loading…</div> : shares.map((s) => {
+        const v = venueById[s.venue.opsId] || s.venue;
+        return (
+          <div key={s.venue.opsId} className="fh-kbox">
+            <div className="fh-khead">
+              <KitchenLogo v={v} size={36} />
+              <div style={{ flex: 1, minWidth: 0 }}><b style={{ display: 'block' }}>{v.name}</b><small>{s.prepMin ? `Ready in about ${s.prepMin} min` : 'Made fresh'}</small></div>
+              <span style={{ fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{money(s.money.totalMinor / 100)}</span>
             </div>
-            {step === 'details' && (
-              <>
-                <input style={st.input} placeholder="Your name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name"/>
-                <input style={st.input} placeholder="Mobile (for a text when it's ready)" value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" autoComplete="tel"/>
-                <input style={st.input} placeholder="Email for your receipt (optional)" value={email} onChange={(e) => setEmail(e.target.value)} inputMode="email" autoComplete="email"/>
-                <div style={st.block}>
-                  <div style={{ fontWeight: 800, marginBottom: 8 }}>Gift card</div>
-                  {giftCard ? (
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                      <span>Card ending {String(giftCard.code_last4).toUpperCase()}: {money(giftMinor / 100)} used</span>
-                      <button type="button" style={{ ...st.ghost, width: 'auto', marginTop: 0, padding: '0 14px' }} onClick={() => { setGiftCard(null); setGiftCode(''); }}>Remove</button>
-                    </div>
-                  ) : (
-                    <div style={{ display: 'flex', gap: 8 }}>
-                      <input style={{ ...st.input, marginBottom: 0 }} placeholder="16 letters and numbers" value={giftCode} onChange={(e) => setGiftCode(e.target.value)} autoCapitalize="characters" autoComplete="off"/>
-                      <button type="button" style={{ ...st.ghost, width: 'auto', marginTop: 0, padding: '0 16px' }} onClick={lookupGift} disabled={giftBusy}>{giftBusy ? 'Checking…' : 'Use'}</button>
-                    </div>
-                  )}
-                  {giftErr && <div style={st.err}>{giftErr}</div>}
-                </div>
-                <button type="button" style={st.btn} onClick={toPay} disabled={!shares}>{cardMinor === 0 && giftMinor > 0 ? 'Pay with gift card' : `Pay ${money(cardMinor / 100)}${giftMinor > 0 ? ' by card' : ''}`}</button>
-              </>
+            <div style={{ padding: '4px 0 8px' }}>
+              {s.part.cart.filter((l) => !isComboPick(l)).map((l, i) => {
+                const unit = (Number(l.price) || 0) + (l.mods || []).reduce((m, x) => m + (Number(x.price) || 0), 0);
+                const mods = (l.mods || []).map((m) => m.name).filter(Boolean).join(', ');
+                return (
+                  <div key={l.uid || i} className="fh-kline">
+                    <div className="nm">{l.name}{mods && <small>{mods}</small>}</div>
+                    <span className="pp">{money(unit * (l.qty || 1))}</span>
+                    {!locked && (
+                      <div className="fh-step" aria-label={`How many ${l.name}`}>
+                        <button type="button" aria-label={(l.qty || 1) > 1 ? `One less ${l.name}` : `Remove ${l.name}`}
+                          onClick={() => ((l.qty || 1) > 1 ? onEdit(s.venue.opsId, 'setQty', l.uid, (l.qty || 1) - 1) : onEdit(s.venue.opsId, 'remove', l.uid))}>{(l.qty || 1) > 1 ? '\u2212' : '\u00d7'}</button>
+                        <span>{l.qty || 1}</span>
+                        <button type="button" aria-label={`One more ${l.name}`} disabled={!!l.comboId} style={l.comboId ? { opacity: 0.35 } : undefined}
+                          onClick={() => onEdit(s.venue.opsId, 'setQty', l.uid, (l.qty || 1) + 1)}>+</button>
+                      </div>
+                    )}
+                    {locked && <span style={{ color: '#7d868f', fontWeight: 700 }}>x{l.qty || 1}</span>}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })}
+      {!locked && <button type="button" className="fh-addmore" onClick={onAddMore}>+ Add food from another kitchen</button>}
+
+      <div className="fh-card">
+        <h3>How do you want it?</h3>
+        {ways.table && (
+          <div style={{ display: 'flex', gap: 8, alignItems: 'stretch' }}>
+            <button type="button" className="fh-opt" aria-pressed={how === 'table'} disabled={locked} onClick={() => { onHow('table'); if (!hallTableNumber(table)) onTable(); }}>
+              <span className="rad" />
+              <span style={{ flex: 1 }}><b>Bring it to my table</b><small>{hallTableNumber(table) ? `Table ${hallTableNumber(table)}` : 'Add your table number'}</small></span>
+            </button>
+            {how === 'table' && !locked && (
+              <button type="button" className="fh-ghost" style={{ marginBottom: 8 }} onClick={onTable}>{hallTableNumber(table) ? 'Change' : 'Add'}</button>
             )}
-            {step === 'pay' && (
-              <AdyenPaymentForm
-                locationId={hallLocation?.id}
-                amountMinor={cardMinor}
-                currency={venueCurrency()}
-                reference={hallRef}
-                captureMethod="manual"
-                merchantName={venueDisplayName(hallLocation)}
-                customerEmail={email.trim() || undefined}
-                onSuccess={onPaid}
-                onError={(e) => setError(e?.message || 'Payment failed')}
-              />
-            )}
-            {step === 'checking' && <div style={{ fontWeight: 700 }}>Checking the counters…</div>}
-            {step === 'placing' && <div style={{ fontWeight: 700 }}>Sending your order to the counters…</div>}
-            {error && <div style={st.err}>{error}</div>}
-            {step !== 'placing' && step !== 'checking' && <button type="button" style={st.ghost} onClick={onClose}>Back to the menus</button>}
-          </>
+          </div>
+        )}
+        {ways.collect && (
+          <button type="button" className="fh-opt" aria-pressed={how === 'collect'} disabled={locked} onClick={() => onHow('collect')}>
+            <span className="rad" />
+            <span style={{ flex: 1 }}><b>I'll collect from each counter</b><small>We text you as each kitchen's food is ready</small></span>
+          </button>
         )}
       </div>
+
+      <div className="fh-card">
+        <h3>Your details</h3>
+        <div className="fh-field"><label htmlFor="fh-name">Name</label>
+          <input id="fh-name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" disabled={locked} /></div>
+        <div className="fh-field"><label htmlFor="fh-phone">Mobile, {how === 'table' ? 'so you can follow your order' : 'for a text when it is ready'}</label>
+          <input id="fh-phone" value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" autoComplete="tel" disabled={locked} /></div>
+        <div className="fh-field"><label htmlFor="fh-email">Email for your receipt (optional)</label>
+          <input id="fh-email" value={email} onChange={(e) => setEmail(e.target.value)} inputMode="email" autoComplete="email" disabled={locked} /></div>
+      </div>
+
+      <div className="fh-card">
+        <h3>Gift card</h3>
+        {giftCard ? (
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+            <span>Card ending {String(giftCard.code_last4).toUpperCase()}: {money(giftMinor / 100)} used</span>
+            {!locked && <button type="button" className="fh-ghost" onClick={() => { setGiftCard(null); setGiftCode(''); }}>Remove</button>}
+          </div>
+        ) : (
+          <div style={{ display: 'flex', gap: 8 }}>
+            <div className="fh-field" style={{ flex: 1, marginTop: 0 }}>
+              <input aria-label="Gift card code" placeholder="16 letters and numbers" value={giftCode} onChange={(e) => setGiftCode(e.target.value)} autoCapitalize="characters" autoComplete="off" disabled={locked} />
+            </div>
+            <button type="button" className="fh-ghost" onClick={lookupGift} disabled={giftBusy || locked}>{giftBusy ? 'Checking…' : 'Use'}</button>
+          </div>
+        )}
+        {giftErr && <div className="fh-err" style={{ marginTop: 8 }}>{giftErr}</div>}
+      </div>
+
+      <div className="fh-card">
+        {(shares || []).map((s) => (
+          <div key={s.venue.opsId} className="fh-sum"><span>{(venueById[s.venue.opsId] || s.venue).name}</span><span>{money(s.money.totalMinor / 100)}</span></div>
+        ))}
+        {giftMinor > 0 && <div className="fh-sum"><span>Gift card</span><span>-{money(giftMinor / 100)}</span></div>}
+        <div className="fh-sum tot"><span>{giftMinor > 0 ? 'To pay by card' : 'Total'}</span><span>{money(cardMinor / 100)}</span></div>
+      </div>
+
+      {step === 'details' && (
+        <button type="button" className="fh-pay" onClick={toPay} disabled={!shares || totalMinor <= 0}>
+          {cardMinor === 0 && giftMinor > 0 ? 'Pay with gift card' : `Pay ${money(cardMinor / 100)}`}
+        </button>
+      )}
+      {step === 'pay' && (
+        <div className="fh-card">
+          <AdyenPaymentForm
+            locationId={hallLocation?.id}
+            amountMinor={cardMinor}
+            currency={venueCurrency()}
+            reference={hallRef}
+            captureMethod="manual"
+            merchantName={venueDisplayName(hallLocation)}
+            customerEmail={email.trim() || undefined}
+            onSuccess={onPaid}
+            onSubmitting={() => setSending(true)}
+            onError={(e) => { setSending(false); setError(e?.message || 'Payment failed'); }}
+          />
+          {!sending && <button type="button" className="fh-ghost" style={{ marginTop: 10, width: '100%' }} onClick={() => setStep('details')}>Change my order</button>}
+        </div>
+      )}
+      {step === 'checking' && <div className="fh-note" style={{ fontWeight: 700 }}>Checking the kitchens…</div>}
+      {step === 'placing' && <div className="fh-note" style={{ fontWeight: 700 }}>Sending your order to the kitchens…</div>}
+      {error && <div className="fh-err" role="alert">{error}</div>}
+      <div className="fh-note">One payment for everything. Each kitchen gets its own part. If a kitchen cannot take its part, you are not charged for that part.</div>
+    </Page>
+  );
+}
+
+function Page({ title, onBack, children }) {
+  return (
+    <div className="fh-page">
+      <div className="fh-ptop">
+        {onBack && <button type="button" className="fh-back" onClick={onBack} aria-label="Back to the kitchens">{'\u2039'} Back</button>}
+        <h2>{title}</h2>
+      </div>
+      <div className="fh-pbody">{children}</div>
     </div>
   );
 }

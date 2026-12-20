@@ -148,17 +148,20 @@ export function kdsVisibleNote(note, notesOn) {
  *      label again when there is none. With CHECK ID the server is "#47 · CHECK ID" (or the
  *      name and CHECK ID), which that reader shows as the headline, so the flag is never lost.
  */
-export function kioskTicketLabels({ source, ref, srcLabel, qrTableLabel, kioskTable, orderType, customerName, idCheck } = {}) {
+export function kioskTicketLabels({ source, ref, srcLabel, qrTableLabel, kioskTable, orderType, customerName, idCheck, hallTable = false } = {}) {
   const fallback = `${srcLabel} ${ref}`;
   if (source !== 'kiosk') {
-    const tableLabel = source === 'qr' && qrTableLabel ? `Table ${qrTableLabel}` : fallback;
+    // 5.12.330: a food hall order brought to the table is an online order with the table on it
+    // (customer.tableLabel + customer.food_hall_table), labelled like a QR table order.
+    const atTable = (source === 'qr' || (source === 'online' && hallTable === true)) && !!qrTableLabel;
+    const tableLabel = atTable ? `Table ${qrTableLabel}` : fallback;
     const serverName = customerName || fallback;
     return {
       tableLabel,
       serverName,
       printTableLabel: tableLabel,
       printServerName: serverName,
-      isTable: source === 'qr' && !!qrTableLabel,
+      isTable: atTable,
       flagNote: null,
     };
   }
