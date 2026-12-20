@@ -354,7 +354,7 @@ Deno.serve(async (req) => {
     // A held hall card no order ever used (the customer's phone gave up before the orders went
     // in): after 30 minutes let it go. hall_release marks the proof used first, so it can never
     // race an order onto it.
-    const { data: hallSites } = await opsAdmin.from('food_hall_company').select('hall_location_id').eq('enabled', true);
+    const { data: hallSites } = await opsAdmin.from('food_hall_company').select('hall_location_id');   // on or off: a hold at a hall switched off still goes
     const hallIds = (hallSites ?? []).map((h: any) => String(h.hall_location_id)).filter(Boolean);
     if (hallIds.length) {
       const { data: orphans } = await opsAdmin.from('payment_proofs').select('payment_ref, location_id, meta')

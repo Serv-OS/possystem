@@ -477,6 +477,21 @@ function nudgeApplePayDomains(platformLocationId: string, env: string) {
 // Claimed first (status 'settling', attempts + 1, compare and set) so two callers never both
 // post; a capture Adyen answers "already captured" counts as sent.
 let hallSettingsCache: { at: number; row: Record<string, unknown> } | null = null;
+// Is this platform location a food hall's HALL site (switched on or off)? A hall site's card
+// payments are settled only by hall_settle / hall_release, never by tab_capture / tab_cancel.
+// Throws on a database error so callers fail closed.
+async function isHallSite(platformLocationId: string | null): Promise<boolean> {
+  if (!platformLocationId) return false;
+  const { data: loc } = await platformAdmin.from('locations').select('ops_location_id').eq('id', platformLocationId).maybeSingle();
+  const ids = [platformLocationId, loc?.ops_location_id].filter(Boolean) as string[];
+  const { data, error } = await opsAdmin.from('food_hall_company').select('org_id').in('hall_location_id', ids).limit(1);
+  if (error) {
+    if (/food_hall_company/.test(error.message || '') && /does not exist|not find|schema cache/i.test(error.message || '')) return false;
+    throw new Error(`food hall check failed: ${error.message}`);
+  }
+  return !!data?.length;
+}
+const hallKeyHash = (s: string) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return h.toString(36); };
 async function hallPlatformSettings(): Promise<Record<string, unknown>> {
   if (hallSettingsCache && Date.now() - hallSettingsCache.at < 300_000) return hallSettingsCache.row;
   let { data, error } = await platformAdmin.from('platform_settings')
@@ -518,12 +533,6 @@ async function settleHallPayment(venue: Venue, psp: string, hallRef: string): Pr
       return { ok: true, status: 'cancel_sent' };
     }
     const { data: ledger } = await platformAdmin.from('adyen_payments').select('rate_category, currency, captured_at, raw').eq('psp_reference', psp).maybeSingle();
-    // The ledger already shows a capture (an earlier attempt landed, its answer was lost):
-    // never capture twice. The fixed Idempotency-Key below is the second guard.
-    if (ledger?.captured_at || Number((ledger?.raw as any)?.captured_minor) > 0) {
-      await finish({ status: 'capture_sent', last_error: null });
-      return { ok: true, status: 'capture_sent' };
-    }
     const category = String(ledger?.rate_category || 'card_not_present');
     const settings = await hallPlatformSettings();
     const venues = [];
@@ -545,17 +554,28 @@ async function settleHallPayment(venue: Venue, psp: string, hallRef: string): Pr
       return { ok: false, reason: plan.ok ? 'sum' : plan.reason };
     }
     if (plan.fallback.length) console.warn('[adyen-checkout] hall_settle: counters with no card account, paid to the hall:', plan.fallback.join(','));
+    // The plan is saved whatever the status (the refunds and the ledger fee read it), BEFORE
+    // Adyen is asked: a fast webhook or a lost answer can never leave the row without it.
+    const saved = { shares: plan.shares, fallback: plan.fallback, splits: plan.splits, rate_category: category };
+    await opsAdmin.from('food_hall_payments').update({ splits: saved }).eq('id', row.id);
+    // The ledger already shows a capture (an earlier attempt landed, its answer was lost):
+    // never capture twice. The Idempotency-Key below is the second guard.
+    if (ledger?.captured_at || Number((ledger?.raw as any)?.captured_minor) > 0) {
+      await finish({ status: 'capture_sent', last_error: null });
+      return { ok: true, status: 'capture_sent' };
+    }
     const currency = String(row.currency || ledger?.currency || defaultCurrency(cfg)).toUpperCase();
     const res = await adyenFetch('POST', checkoutUrl(cfg, `/payments/${encodeURIComponent(psp)}/captures`),
       { merchantAccount, amount: { value: plan.captureMinor, currency }, reference: `hall:${hallRef}`.slice(0, 80), splits: plan.splits },
-      { cfg, idempotencyKey: `hallcap:${psp}`.slice(0, 64) });
-    const saved = { shares: plan.shares, fallback: plan.fallback, splits: plan.splits, rate_category: category };
+      // Same request, same key (a lost answer replays); a changed plan (a venue's account
+      // fixed after a refusal) is a new request, so a stored refusal never sticks.
+      { cfg, idempotencyKey: `hallcap:${psp}:${hallKeyHash(JSON.stringify(plan.splits))}`.slice(0, 64) });
     if (!res.ok && !/already/i.test(String(res.data?.message || ''))) {
       console.error('[adyen-checkout] hall capture refused:', res.status, JSON.stringify(res.data ?? {}).slice(0, 400));
-      await finish({ status: back, splits: saved, last_error: String(res.data?.message || `capture refused (${res.status})`).slice(0, 300) });
+      await finish({ status: back, last_error: String(res.data?.message || `capture refused (${res.status})`).slice(0, 300) });
       return { ok: false, reason: 'adyen' };
     }
-    await finish({ status: 'capture_sent', splits: saved, last_error: null });
+    await finish({ status: 'capture_sent', last_error: null });
     return { ok: true, status: 'capture_sent', charged_minor: plan.captureMinor };
   } catch (e) {
     await finish({ status: back, last_error: String((e as Error)?.message || e).slice(0, 300) });
@@ -916,6 +936,8 @@ Deno.serve(async (req) => {
       const psp = String(body.psp_reference || '').trim();
       const hallRef = String(body.hall_ref || '').trim();
       if (!psp || !hallRef) return json({ ok: false, reason: 'bad_request' }, 400);
+      try { if (!(await isHallSite(platformLocationId))) return json({ ok: false, reason: 'not_a_hall' }, 403); }
+      catch { return json({ ok: false, reason: 'db' }, 503); }
       const { data: hallRow } = await opsAdmin.from('food_hall_payments').select('id').eq('psp_reference', psp).maybeSingle();
       if (hallRow) return json(await settleHallPayment(venue, psp, hallRef));
       const { data: open, error: oErr } = await opsAdmin.from('payment_proofs')
@@ -938,6 +960,8 @@ Deno.serve(async (req) => {
       // A food hall payment is captured or released ONLY by hall_settle / hall_release, from
       // the database's numbers: never by a caller who knows its reference.
       {
+        try { if (await isHallSite(platformLocationId)) return json({ ok: false, error: 'not allowed' }, 403); }
+        catch { return json({ ok: false, error: 'Please try again.' }, 503); }
         const pspIn = String(body.psp_reference || '').trim();
         if (pspIn) {
           const { data: hallRow, error: hallErr } = await opsAdmin.from('food_hall_payments').select('id').eq('psp_reference', pspIn).maybeSingle();
