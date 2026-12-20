@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    v: '5.12.327',
+    date: '19 Dec 2026',
+    items: [
+      'Food halls, part 1 (switched on only by ServOS in Company Admin, off for everyone today). One QR code for several venues under one roof: customers pick from any venue, keep one basket and pay once. Each venue gets its own order on its own screens and printers, priced and taxed as its own online ordering. For now the whole payment lands in the hall site’s card account; splitting it to each venue comes in part 2.',
+    ],
+  },
+  {
     v: '5.12.326',
     date: '19 Dec 2026',
     items: [
