@@ -176,11 +176,7 @@ begin
   if v_org is null then
     return jsonb_build_object('ok', false, 'reason', 'not_a_hall', 'message', 'This food hall is not taking orders right now.');
   end if;
-  if v_ref = '' or length(v_ref) > 60 or jsonb_typeof(p_orders) <> 'array' then
-    return jsonb_build_object('ok', false, 'reason', 'bad_request', 'message', 'Something went wrong. Please try again.');
-  end if;
-  v_n := jsonb_array_length(p_orders);
-  if v_n < 1 or v_n > 30 then
+  if v_ref = '' or length(v_ref) > 60 then
     return jsonb_build_object('ok', false, 'reason', 'bad_request', 'message', 'Something went wrong. Please try again.');
   end if;
 
@@ -190,6 +186,18 @@ begin
      and p.location_id = v_hall and p.kind = 'card'
    order by p.verified_at desc limit 1
    for update;
+  -- Asked again for an order already placed (the answer was lost on the way back): the same answer.
+  if v_proof.id is not null and v_proof.used_by_ref = v_hall || ':' || v_ref then
+    return jsonb_build_object('ok', true, 'idempotent', true, 'hall_ref', v_ref,
+      'orders', coalesce((select jsonb_agg(jsonb_build_object('location_id', q.location_id, 'ref', q.ref) order by q.ref)
+                            from public.order_queue q
+                           where q.customer ->> 'food_hall_ref' = v_ref
+                             and q.customer ->> 'food_hall_location_id' = v_hall), '[]'::jsonb));
+  end if;
+  if jsonb_typeof(p_orders) is distinct from 'array' or jsonb_array_length(p_orders) not between 1 and 30 then
+    return jsonb_build_object('ok', false, 'reason', 'bad_request', 'message', 'Something went wrong. Please try again.');
+  end if;
+  v_n := jsonb_array_length(p_orders);
   if v_proof.id is null or v_proof.used_by_ref is not null
      or v_proof.verified_at < now() - interval '24 hours'
      or not public._public_order_proof_bound(v_hall, v_ref, null, 'card', v_proof.payment_ref, v_proof.meta) then
@@ -233,10 +241,12 @@ begin
                                || jsonb_build_object('food_hall_ref', v_ref, 'food_hall_location_id', v_hall)),
                  case when jsonb_typeof(v_o -> 'check') = 'object' then v_o -> 'check' end,
                  array[v_child]);
-      if not coalesce((v_res ->> 'ok')::boolean, false) then
+      -- A venue order the server does not count as paid (an item came off the menu, a price
+      -- changed) is a refusal too: the customer paid for all of it, so all or nothing.
+      if not coalesce((v_res ->> 'ok')::boolean, false) or not coalesce((v_res ->> 'paid')::boolean, false) then
         v_fail := jsonb_build_object('ok', false, 'reason', coalesce(v_res ->> 'reason', 'venue'),
                                      'location_id', v_loc,
-                                     'message', coalesce(v_res ->> 'message', 'One of the counters could not take the order.'));
+                                     'message', coalesce(v_res ->> 'message', 'One of the counters could not take the order. Please refresh the menus and try again.'));
         raise exception 'food hall venue refused' using errcode = 'FH001';
       end if;
       v_out := v_out || jsonb_build_array(jsonb_build_object('location_id', v_loc, 'ref', v_vref, 'result', v_res));
