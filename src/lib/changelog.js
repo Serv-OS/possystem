@@ -1,11 +1,18 @@
 export const CHANGELOG = [
   {
-    v: '5.12.331',
+    v: '5.12.333',
     date: '20 Dec 2026',
     items: [
       'Food halls: a basic rent report. Back Office, Reports, Food hall rent shows each kitchen\u2019s net sales for the dates picked (after VAT or sales tax, discounts and refunds), its rent %, the rent and what the kitchen keeps, with totals and a CSV download. Refunds count on the day they were made. It is a report only: no money is moved.',
       'Company Admin, Food hall: set each kitchen\u2019s rent % (0 to 100, or empty for no rent), and tick the sites whose Back Office shows the report. The office site starts ticked; only logins that can open a ticked site and its Reports see it.',
       'Food halls: on the admin card the hall site is now called the office site. It has no menu of its own: its ordering link and table QR codes open the hall page with every kitchen in one basket, and head office signs in there for the reports.',
+    ],
+  },
+  {
+    v: '5.12.332',
+    date: '20 Dec 2026',
+    items: [
+      'Stock, Suppliers: a new tick box on each supplier, Email order reminders. The \u201cOrder by\u201d reminder (an hour before the order by time, when nothing is ordered) is now only emailed for suppliers with it ticked. It starts off for every supplier, old and new. The reminder still shows on the Back Office bell. Needs a database file Peter runs (20270206a).',
     ],
   },
   {
