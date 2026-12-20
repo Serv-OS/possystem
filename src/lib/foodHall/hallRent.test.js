@@ -133,3 +133,25 @@ test('Peter 20 Dec: the report shows only at the sites ticked on the admin porta
   assert.match(admin, /Show the rent report at/);
   assert.match(admin, /api\.saveReportSites\(orgId, d\.reportSites\)/);
 });
+
+test('Peter 20 Dec: the office site is left out of every customer list of sites, and never empties one on a fault', async () => {
+  const { readOfficeSites, withoutOfficeSites, dropOfficeSites } = await import('./officeSites.js');
+  const A = '00000000-0000-0000-0000-000000000001';
+  const B = '00000000-0000-0000-0000-000000000002';
+  const list = [{ id: 'p1', ops_location_id: A, name: 'Office' }, { id: 'p2', ops_location_id: B, name: 'Pizza' }];
+  let asked = null;
+  const client = { rpc: async (n, a) => { asked = [n, a]; return { data: [A], error: null }; } };
+  assert.deepEqual((await dropOfficeSites(client, list)).map((v) => v.name), ['Pizza']);
+  assert.deepEqual(asked, ['food_hall_office_sites', { p_locations: [A, B] }]);
+  // Ops rows (the website snapshot carries ops_location_id; Ops lists carry id)
+  assert.deepEqual(withoutOfficeSites([{ id: A }, { id: B }], new Set([A])), [{ id: B }]);
+  // Faults: the list shows as it always did.
+  assert.equal((await dropOfficeSites(null, list)).length, 2);
+  assert.equal((await dropOfficeSites({ rpc: async () => ({ data: null, error: { message: 'Could not find the function' } }) }, list)).length, 2);
+  assert.equal((await dropOfficeSites({ rpc: async () => { throw new Error('offline'); } }, list)).length, 2);
+  assert.equal((await readOfficeSites({ rpc: () => new Promise(() => {}) }, [A], 20)).size, 0, 'a slow database never holds the page');
+  const { readFileSync } = await import('node:fs');
+  for (const f of ['../../surfaces/GroupOrderSurface.jsx', '../online/siblingVenues.js', '../../../api/site.js']) {
+    assert.match(readFileSync(new URL(f, import.meta.url), 'utf8'), /dropOfficeSites\(/, `${f} leaves the office site out`);
+  }
+});

@@ -8,7 +8,10 @@
 -- Report only: no money moves.
 -- Peter, 20 Dec 2026: "there needs to be a way to set up to say show this report on this location
 -- and not the others ... set in the admin portal". So the report shows ONLY at the sites ServOS
--- staff tick on the admin card (rent_report_sites); none are ticked to start.
+-- staff tick on the admin card (rent_report_sites); the hall site is ticked to start.
+-- Peter, 20 Dec 2026: the hall site is the OFFICE site ("doesnt actually sell anything ... make
+-- sure this site doesnt show up as a site you can order from"). food_hall_office_sites tells the
+-- customer pages which sites to leave out of every "pick a site" list.
 --
 -- Built from the LIVE text of food_hall_admin_status and food_hall_admin_settings (20261223a,
 -- read 20 Dec 2026). Safe to run twice. Undo: 20261224a_OPS_food_hall_rent_basic_ROLLBACK.sql.
@@ -24,6 +27,12 @@ end $$;
 
 -- 1b. The sites whose Back Office shows the report (none to start).
 alter table public.food_hall_company add column if not exists rent_report_sites uuid[] not null default '{}';
+
+-- The hall (office) site of a hall already set up starts ticked. Only where nothing is ticked yet,
+-- so running this again never undoes a choice made on the admin card.
+update public.food_hall_company
+   set rent_report_sites = array[hall_location_id]
+ where hall_location_id is not null and cardinality(rent_report_sites) = 0;
 
 -- 2. The admin card reads it.
 create or replace function public.food_hall_admin_status(p_org uuid)
@@ -152,6 +161,21 @@ $fn$;
 revoke all on function public.food_hall_rent_rules(uuid) from public, anon;
 grant execute on function public.food_hall_rent_rules(uuid) to authenticated;
 
+-- 5. Customer pages: which of these sites are the office site of a food hall that is switched on.
+--    Public (the company order page, the Change location sheet and the company website ask before
+--    showing a list of sites). Answers only ids it was given; at most 200.
+create or replace function public.food_hall_office_sites(p_locations uuid[])
+returns uuid[] language sql stable security definer set search_path = '' as $fn$
+  select coalesce(array_agg(c.hall_location_id), '{}')
+    from public.food_hall_company c
+   where c.enabled
+     and c.hall_location_id is not null
+     and cardinality(coalesce(p_locations, '{}')) <= 200
+     and c.hall_location_id = any(coalesce(p_locations, '{}'));
+$fn$;
+revoke all on function public.food_hall_office_sites(uuid[]) from public;
+grant execute on function public.food_hall_office_sites(uuid[]) to anon, authenticated;
+
 -- Checks: every row should say true.
 select 'rent column' as check_name,
        exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'food_hall_venues' and column_name = 'rent_percent') as ok
@@ -164,4 +188,6 @@ select 'report sites column', exists (select 1 from information_schema.columns w
 union all
 select 'admin card saves report sites', to_regprocedure('public.food_hall_admin_rent_sites(uuid,jsonb)') is not null
 union all
-select 'report rules per site', to_regprocedure('public.food_hall_rent_rules(uuid)') is not null;
+select 'report rules per site', to_regprocedure('public.food_hall_rent_rules(uuid)') is not null
+union all
+select 'office sites hidden from customers', to_regprocedure('public.food_hall_office_sites(uuid[])') is not null;

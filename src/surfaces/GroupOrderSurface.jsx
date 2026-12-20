@@ -56,6 +56,7 @@ import { readTheme, deriveVars, readableOn } from './menu/menuTheme';
 import MenuHeader from './menu/MenuHeader';
 import { pickBrandVenue, groupBodyBg } from '../lib/groupBrand';
 import { Icon } from '../components/ServOSIcons';
+import { dropOfficeSites } from '../lib/foodHall/officeSites';
 import { venueWord } from '../lib/venueWords';   // 5.12.310: UK and US words
 
 // ── Handoff design tokens (cream neutrals — fixed per the spec; the brand red is
@@ -216,7 +217,9 @@ export default function GroupOrderSurface({ groupSlug, variant = 'online' }) {
           .eq('company_id', company.id)
           .order('name');
         if (cancelled) return;
-        const venues = locs || [];
+        // 20 Dec 2026: a food hall's office site sells nothing, so it is never a site to pick.
+        const venues = await dropOfficeSites(supabase, locs || []);
+        if (cancelled) return;
 
         // v5.5.802: venue address for the picker cards. The platform row's address
         // is often unset — the ops DB `locations.address` (receipt/BO address) is

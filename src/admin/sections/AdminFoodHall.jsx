@@ -89,7 +89,7 @@ export default function AdminFoodHall({ org }) {
 
       {db.state === 'ready' && (
         <>
-          <div style={st.label}>Hall site (its QR code is the hall's QR code)</div>
+          <div style={st.label}>Office site (sells nothing; head office signs in here; its QR code is the hall's QR code)</div>
           <select style={st.select} value={hallId} disabled={working}
             onChange={(e) => { const id = e.target.value; setHallId(id); setVenueIds((v) => v.filter((x) => x !== id)); }}>
             <option value="">Pick a site</option>
@@ -144,7 +144,11 @@ function HallScreenSettings({ orgId, db, nameOf, onSaved }) {
     }])),
     ...(db.rentReady ? { reportSites: [...(db.reportSites || [])].sort() } : {}),
   });
-  const [d, setD] = useState(start);
+  // A hall with no site ticked for the report gets its office site ticked here, ready to Save.
+  const [d, setD] = useState(() => {
+    const s0 = start();
+    return s0.reportSites && !s0.reportSites.length && db.hallId ? { ...s0, reportSites: [String(db.hallId)] } : s0;
+  });
   const [working, setWorking] = useState(false);
   const [msg, setMsg] = useState('');
   const dirty = JSON.stringify(d) !== JSON.stringify(start());
@@ -211,10 +215,10 @@ function HallScreenSettings({ orgId, db, nameOf, onSaved }) {
           {(db.sites || []).map((site) => (
             <label key={site.id} style={{ ...st.row, cursor: 'pointer' }}>
               <input type="checkbox" checked={d.reportSites.includes(String(site.id))} disabled={working} onChange={() => flipSite(String(site.id))} />
-              <span>{site.name || 'Site'}</span>
+              <span>{site.name || 'Site'}{String(site.id) === String(db.hallId) ? ' (office site)' : ''}</span>
             </label>
           ))}
-          <div style={{ ...st.sub, marginTop: 8 }}>Only the sites ticked here get Reports, Food hall rent in their Back Office, and only for logins that can open that site and its Reports. Nothing shows while the food hall is switched off.</div>
+          <div style={{ ...st.sub, marginTop: 8 }}>Only the sites ticked here get Reports, Food hall rent in their Back Office, and only for logins that can open that site and its Reports. Nothing shows while the food hall is switched off. The office site never shows to customers as a site to order from.</div>
         </>
       ) : (
         <div style={st.sub}>Rent needs a ServOS database update first (20261224a).</div>

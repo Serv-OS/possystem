@@ -9,6 +9,7 @@
 // client. Never a service key: both clients are the anon ones the page already holds.
 
 import { venueText } from '../../../supabase/functions/_shared/venueWords.js';
+import { dropOfficeSites } from '../foodHall/officeSites.js';
 
 /** One address line, never null: platform address, else the ops address column, else the
  *  receipt header address lines joined, else ''. The same chain as the group landing page. */
@@ -72,7 +73,8 @@ export async function loadSiblingVenues({ platformSupabase, supabase, companyId,
       .eq('company_id', companyId)
       .order('name');
     if (error || !Array.isArray(locs)) return [];
-    const siblings = siblingVenues(locs, currentId);
+    // 20 Dec 2026: a food hall's office site sells nothing, so it is never offered.
+    const siblings = await dropOfficeSites(supabase, siblingVenues(locs, currentId));
     if (!siblings.length) return [];
     const opsById = {};
     if (supabase) {
