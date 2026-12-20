@@ -38,7 +38,7 @@ hall set up, one QR menu and basket for all venues, each kitchen gets its own it
 ## Progress
 - [x] DB file written: `supabase/migrations/20261220a_OPS_food_hall.sql` + ROLLBACK (commit "Food hall R1: database file").
 - [x] (DONE 19 Dec: 11 tests pass incl. all-or-nothing, rerun safe; live constraints checked: kind check allows 'card', no triggers, locations has id/org_id/name) Compile it on a scratch PG (see memory reference_plpgsql_if_case_trap) with stubs for organisations, locations, payment_proofs, is_super_admin, is_anon_session, _fence_num, _public_order_proof_bound, place_public_order. Test: all-or-nothing rollback when 2nd venue refuses; sum mismatch; used proof.
-- [ ] Admin card `src/admin/sections/AdminFoodHall.jsx` in `CompanyAdminApp.jsx` near AdminMultiSiteMenu.
+- [x] (DONE: src/lib/foodHall/foodHallAdmin.js + test, AdminFoodHall.jsx mounted after AdminMultiSiteMenu) Admin card `src/admin/sections/AdminFoodHall.jsx` in `CompanyAdminApp.jsx` near AdminMultiSiteMenu.
 - [ ] Customer `FoodHallSurface` from `CustomerBoot` (call food_hall_public with the ops location id).
 - [ ] Version 5.12.327 + changelog, tests, build, review, two test companies, Peter runs SQL.
 
