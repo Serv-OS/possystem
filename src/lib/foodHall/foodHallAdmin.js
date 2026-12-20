@@ -40,6 +40,15 @@ export function createFoodHallAdmin(client) {
   };
   return {
     status: (orgId) => call('food_hall_admin_status', { p_org: orgId }),
+    // Part 3: the hall's gift account and the last 60 nights of gift money moved.
+    giftStatus: async (orgId) => {
+      if (!client) return { ok: false, error: 'No database' };
+      try {
+        const { data, error } = await client.rpc('food_hall_gift_status', { p_org: orgId });
+        if (error) return { ok: false, missing: /food_hall_gift_status/.test(error.message || ''), error: error.message };
+        return { ok: true, account: data?.gift_balance_account_id || null, transfers: Array.isArray(data?.transfers) ? data.transfers : [], toCheck: Array.isArray(data?.to_check) ? data.to_check : [] };
+      } catch (e) { return { ok: false, error: e?.message || 'Could not load' }; }
+    },
     save: (orgId, { on, hallId, venueIds }) => call('food_hall_admin_set', {
       p_org: orgId, p_on: !!on, p_hall: hallId || null, p_venues: venueIds || [],
     }),
