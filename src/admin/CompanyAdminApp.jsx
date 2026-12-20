@@ -30,6 +30,7 @@ import { ORG_WIPE_TITLE, LOCATION_WIPE_TITLE, nameMatches, wipeSummary, wipeDone
 // v5.11.75: loaded only when a company is opened here, so the Multi site menu code never rides in
 // the bundle every till downloads.
 const AdminMultiSiteMenu = lazy(() => import('./sections/AdminMultiSiteMenu'));
+const AdminFoodHall = lazy(() => import('./sections/AdminFoodHall'));   // 5.12.327 food hall
 
 const S = {
   shell: { display:'flex', height:'100vh', fontFamily:'inherit', background:'var(--bg)', color:'var(--t1)' },
@@ -856,6 +857,8 @@ function AdminPanel({ authUser }) {
 
                 {/* v5.11.75: who may open the Multi site menu (named logins, ServOS only). */}
                 <Suspense fallback={null}><AdminMultiSiteMenu org={selectedOrg} allUsers={allUsers} /></Suspense>
+                {/* 5.12.327: food hall, ServOS only (one QR code, one basket across the venues). */}
+                <Suspense fallback={null}><AdminFoodHall org={selectedOrg} /></Suspense>
               </>
             )}
 

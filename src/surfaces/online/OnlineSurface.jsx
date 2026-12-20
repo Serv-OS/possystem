@@ -91,7 +91,7 @@ import { opensWords, localeString } from '../../lib/venueDates';
 // Shows a persistent closed banner, swaps the "Open now" pill, and gates checkout:
 // canOrderAhead → checkout forced to a scheduled slot (no ASAP); otherwise the
 // cart stays browsable but pay is disabled with the reason.
-export default function OnlineSurface({ location, mode = 'online', tableId = null, tableLabel = null, closedInfo = null, counter = false }) {
+export default function OnlineSurface({ location, mode = 'online', tableId = null, tableLabel = null, closedInfo = null, counter = false, hall = null }) {
   // v5.5.145: same surface drives both /?surface=online (collection/delivery)
   // and /?surface=qr&t=T5 (table-side). Mode flips a few small pieces:
   // welcome screen, sticky header chip, hero pills, checkout component,
@@ -813,6 +813,16 @@ export default function OnlineSurface({ location, mode = 'online', tableId = nul
   // otherwise the plain words the checkouts show. A menu that names rates the page did not get
   // is a failed load, whatever the read answered (lib/customerRates.js ratesGate).
   const vatGate = useMemo(() => ratesGate({ ratesState, expectsRates: venueExpectsRates(items), hasTaxConfig: taxCtxHasConfig(taxCtx) }), [ratesState, items, taxCtx]);
+  // 5.12.327 FOOD HALL: inside a hall page this venue's basket is one part of the hall's basket.
+  // The page is told what is in it and how it is priced; the hall pays for every venue at once.
+  const hallReport = hall?.report;
+  const hallVenueId = location?.ops_location_id || location?.id || null;
+  useEffect(() => {
+    if (!hallReport || !hallVenueId) return;
+    hallReport(hallVenueId, { cart, menuId: effectiveMenuId || null, taxCtx, taxRates, vatGate, location });
+  }, [hallReport, hallVenueId, cart, effectiveMenuId, taxCtx, taxRates, vatGate, location]);
+  const hallClearKey = hall?.clearKey || 0;
+  useEffect(() => { if (hallClearKey) setCart([]); }, [hallClearKey]);
 
   const addToCart = (item, mods, qty, notes = '') => {
     // 5.12.125: a Combo with steps never goes in as a plain line (the set price and no food for the
@@ -1504,6 +1514,7 @@ export default function OnlineSurface({ location, mode = 'online', tableId = nul
           onCheckout={() => {
             if (browseOnly) return; // belt & braces — the cart button is disabled too
             setShowCart(false);
+            if (hall) { hall.onCheckout(); return; }   // 5.12.327: the hall's one checkout
             setShowCheckout(true);
           }}
         />
