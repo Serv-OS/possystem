@@ -163,8 +163,10 @@ test('part refund: the gift card that paid part of the bill gets its share back,
   // The function: its own claim per part refund, capped at the spend less what parts put back.
   const fn = readRepo('supabase/functions/gift-reverse-redeem/index.ts');
   assert.match(fn, /const refundKey = part \? `\$\{partPrefix\}\$\{refundId\}` : fullKey;/);
-  assert.match(fn, /const restoreAmount = part \? Math\.min\(partMinor as number, Math\.max\(0, spent - putBack\)\) : Math\.max\(0, spent - putBack\);/);
-  assert.match(fn, /if \(total === null \|\| total > spent\) \{/, 'a race can never put back more than was spent');
+  assert.match(fn, /let restoreAmount = part \? Math\.min\(partMinor as number, Math\.max\(0, spent - putBack\)\) : Math\.max\(0, spent - putBack\);/);
+  assert.match(fn, /if \(total === null \|\| total > spent( \|\| venueOver)?\) \{/, 'a race can never put back more than was spent');
+  // Food halls part 3: a counter's refund of a hall gift spend is capped at its own part, rechecked after the claim.
+  assert.match(fn, /venueOver = !!aErr \|\|/);
   // v5.11.81 round 1: the part refund ledger is read twice before a reversal refuses (one transient
   // read error no longer leaves a guest's balance debited), and a read that fails twice still refuses.
   assert.match(fn, /const partRestored = async \(\): Promise<number \| null> => \{\n\s+for \(let attempt = 0; attempt < 2; attempt\+\+\) \{/);

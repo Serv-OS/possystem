@@ -52,6 +52,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { adyenConfig, adyenEnvForLocation, checkoutBase, adyenFetch, adyenNotConfiguredMessage, effectiveMerchantAccount, type AdyenConfig } from '../_shared/adyen.ts';
 import { applyTipToClosedCheck } from '../_shared/tip_capture.ts';
 
+import { ensureGiftAccounts, runGiftTransfers, releaseOrphanHallGifts } from '../_shared/foodHallGift.ts';
 const json = (b: unknown, s = 200) =>
   new Response(JSON.stringify(b), { status: s, headers: { 'Content-Type': 'application/json' } });
 
@@ -376,5 +377,16 @@ Deno.serve(async (req) => {
     }
   } catch (e) { errors.push({ id: 'food_hall', error: String((e as Error)?.message || e) }); }
 
-  return json({ ok: true, ...counts, food_hall_settled: hallSettled, errors: errors.slice(0, 20) });
+  // Food halls part 3: each hall's gift account, then last nights' gift money to the counters.
+  let giftMoves = { made: 0, sent: 0 };
+  try {
+    for (const e of await ensureGiftAccounts(opsAdmin, platformAdmin)) errors.push({ id: 'food_hall_gift_account', error: e });
+    const o = await releaseOrphanHallGifts(opsAdmin, platformAdmin);
+    for (const e of o.errors) errors.push({ id: 'food_hall_gift_orphan', error: e });
+    const g = await runGiftTransfers(opsAdmin, platformAdmin);
+    giftMoves = { made: g.made, sent: g.sent };
+    for (const e of g.errors) errors.push({ id: 'food_hall_gift', error: e });
+  } catch (e) { errors.push({ id: 'food_hall_gift', error: String((e as Error)?.message || e) }); }
+
+  return json({ ok: true, ...counts, food_hall_settled: hallSettled, food_hall_gift: giftMoves, errors: errors.slice(0, 20) });
 });

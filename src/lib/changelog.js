@@ -1,5 +1,13 @@
 export const CHANGELOG = [
   {
+    v: '5.12.329',
+    date: '19 Dec 2026',
+    items: [
+      'Food halls, part 3: gift cards across the hall. A customer can pay a hall order with a gift card, a card, or both. The gift card is shared across the venues in step with what each sold. If a venue cannot take its part, that venue\u2019s gift card part goes straight back on the gift card.',
+      'Gift cards sold at the hall are kept in a hall gift account, not paid out, until they are spent. Each night, the gift card money spent at each venue moves to that venue\u2019s card account. Company Admin, Food hall, shows every move by night and venue: sent, waiting, or failed and trying again.',
+    ],
+  },
+  {
     v: '5.12.328',
     date: '19 Dec 2026',
     items: [

@@ -73,3 +73,108 @@ export function buildHallRefundSplits({ reference, amountMinor, share } = {}) {
   if (fromFee > 0) out.push({ type: 'Commission', amount: { value: fromFee }, reference: ref(`${reference}-fee`) });
   return out;
 }
+
+/**
+ * PART 3: gift money owed to each counter for one night, by where the card's money is kept.
+ * spends: [{ venue, amount_minor, sold_at, sale }] (venue and sold_at as Ops location ids; a
+ * refund is a negative amount; sale = { net_minor, face_minor } when the card was bought with its
+ * money paid into the hall gift account, else null). Where the money is:
+ *   sale on record            'hall_gift': the hall gift account. It got the price paid less the
+ *                             card fee, so a spend moves that share of itself (net / face, rounded
+ *                             down), never more than went in.
+ *   sold at a counter here    'venue:<id>': that counter's account, full value. A counter spending
+ *                             its own card's money moves nothing.
+ *   anything else             'hall': the hall's own account (sold at the hall before its gift
+ *                             account, at the hall POS, imported, or given by the company).
+ * Answers [{ venue, source, amount_minor }] sorted. Below 0 = more given back than spent that
+ * night: carried and taken off the next move from the same source.
+ */
+export function giftOwed({ spends, venueIds } = {}) {
+  const venues = new Set((venueIds || []).map(String));
+  const sums = new Map();
+  for (const s of Array.isArray(spends) ? spends : []) {
+    const venue = String(s?.venue || '');
+    let amt = Math.round(Number(s?.amount_minor));
+    if (!venues.has(venue) || !Number.isFinite(amt) || amt === 0) continue;
+    if (s?.source) {   // already split by walkCard
+      const src = String(s.source);
+      if (src === `venue:${venue}` || (src === 'hall' && s.hall_self)) continue;
+      const key = `${venue}|${src}`;
+      sums.set(key, (sums.get(key) || 0) + amt);
+      continue;
+    }
+    const sold = s?.sold_at ? String(s.sold_at) : null;
+    const net = Number(s?.sale?.net_minor);
+    const face = Number(s?.sale?.face_minor);
+    let source;
+    if (s?.sale && face > 0 && net >= 0) {
+      source = 'hall_gift';
+      amt = Math.sign(amt) * Math.floor((Math.abs(amt) * Math.min(net, face)) / face);
+      if (amt === 0) continue;
+    } else if (sold && venues.has(sold)) {
+      if (sold === venue) continue;
+      source = `venue:${sold}`;
+    } else {
+      source = 'hall';
+      if (s?.hall_self) continue;   // the hall's own POS spending money kept in the hall's own account
+    }
+    const key = `${venue}|${source}`;
+    sums.set(key, (sums.get(key) || 0) + amt);
+  }
+  return [...sums.entries()]
+    .filter(([, a]) => a !== 0)
+    .map(([k, a]) => { const [venue, source] = k.split('|'); return { venue, source, amount_minor: a }; })
+    .sort((x, y) => (x.venue + x.source).localeCompare(y.venue + y.source));
+}
+
+/**
+ * PART 3 (third review): one gift card's whole life, in time order, split by where its money is.
+ * The card's money sits in layers: its first value (where it was sold; a card sold online at the
+ * hall sits in the hall gift account, scaled to what the sale put there) and then each top-up
+ * where it was made. Spending uses the oldest money first; a refund puts back the newest money
+ * first. Only money before a spend counts (a later top-up never changes an earlier night).
+ * items: [{ kind: 'load', amount_minor, source } | { kind: 'use', amount_minor (spend > 0,
+ *          refund < 0), ...anything }] in time order.
+ * first: { size, source, net? } (net only for the hall gift account layer).
+ * Answers, for each 'use' item in order: { item, parts: [{ source, amount_minor }] }; a part with
+ * source null is money the card's history cannot explain (shown for a person, never moved).
+ */
+export function walkCard(items, first) {
+  const layers = [];
+  const add = (size, source, net) => {
+    const z = Math.max(0, Math.round(Number(size) || 0));
+    if (z > 0) layers.push({ size: z, used: 0, source, net: net == null ? null : Math.max(0, Math.min(z, Math.round(Number(net) || 0))) });
+  };
+  const moved = (L, used) => (L.net == null ? used : Math.floor((used * L.net) / L.size));
+  add(first?.size, first?.source || null, first?.net);
+  const out = [];
+  for (const it of items || []) {
+    if (it?.kind === 'load') { add(Math.abs(Number(it.amount_minor) || 0), it.source || null, null); continue; }
+    const a = Math.round(Number(it?.amount_minor) || 0);
+    const parts = new Map();
+    const put = (src, amt) => { if (amt) parts.set(src, (parts.get(src) || 0) + amt); };
+    if (a > 0) {
+      let left = a;
+      for (const L of layers) {
+        if (!left) break;
+        const take = Math.min(left, L.size - L.used);
+        if (take <= 0) continue;
+        put(L.source, moved(L, L.used + take) - moved(L, L.used));
+        L.used += take; left -= take;
+      }
+      if (left) put(null, left);
+    } else if (a < 0) {
+      let left = -a;
+      for (let k = layers.length - 1; k >= 0 && left; k -= 1) {
+        const L = layers[k];
+        const give = Math.min(left, L.used);
+        if (give <= 0) continue;
+        put(L.source, -(moved(L, L.used) - moved(L, L.used - give)));
+        L.used -= give; left -= give;
+      }
+      if (left) put(null, -left);
+    }
+    out.push({ item: it, parts: [...parts].map(([source, amount_minor]) => ({ source, amount_minor })) });
+  }
+  return out;
+}

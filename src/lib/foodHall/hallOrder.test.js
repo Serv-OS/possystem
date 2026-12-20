@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { hallVenueMoney, buildHallVenueOrder, newHallRef } from './hallOrder.js';
+import { hallVenueMoney, buildHallVenueOrder, newHallRef, hallGiftShares } from './hallOrder.js';
 import { toStoreRate } from '../venueTaxRates.js';
 import { buildScheduleCtx } from '../scheduleCtx.js';
 
@@ -40,4 +40,29 @@ test('food hall share, US added on sales tax is charged on top, as online orderi
 test('hall refs look like FH-XXXXX', () => {
   assert.equal(newHallRef(() => 0), 'FH-AAAAA');
   assert.match(newHallRef(), /^FH-[A-Z2-9]{5}$/);
+});
+
+test('gift over the hall basket: shared 4/3/3 on 12/9/9, pennies fair, never more than a counter', () => {
+  assert.deepEqual(hallGiftShares(1000, [1200, 900, 900]), [400, 300, 300]);
+  assert.deepEqual(hallGiftShares(100, [33, 33, 34]), [33, 33, 34]);
+  assert.deepEqual(hallGiftShares(5, [1, 1, 1000]), [1, 0, 4]);   // the server gives the same
+  assert.deepEqual(hallGiftShares(3000, [1200, 900, 900]), [1200, 900, 900]);
+  assert.deepEqual(hallGiftShares(1, [1, 1]), [1, 0]);
+});
+
+test('a venue order paid part gift, part card: two tenders, gift record for refunds', () => {
+  const cart = [{ uid: 'a', itemId: 'p1', name: 'Margherita', price: 12, qty: 1, taxRateId: 'std' }];
+  const m = hallVenueMoney({ cart, taxCtx: { taxRates: [std] }, scheduleCtx: sched });
+  const gift = { minor: 400, card_id: 'G1', code_last4: 'ABCD', idempotency_key: 'giftcommit:fh-FH-ABCDE:G1' };
+  const { order, check } = buildHallVenueOrder({ venue: 'pizza', money: m, cart, ref: 'FH-ABCDE-1', checkId: 'chk-1', customer: { name: 'Sam' }, payId: 'PSP1', now: new Date('2026-12-19T12:00:00Z'), hallRef: 'FH-ABCDE', gift });
+  assert.equal(check.total, 12);
+  assert.deepEqual(check.tenders.map((t) => [t.method, t.amount]), [['gift_card', 4], ['card', 8]]);
+  assert.equal(check.gift_card.applied, 400);
+  assert.equal(check.gift_card.idempotency_key, 'giftcommit:fh-FH-ABCDE:G1');
+  assert.equal(check.payment_intents[0].amountMinor, 800);
+  assert.equal(order.payment_method, 'card');
+  const all = buildHallVenueOrder({ venue: 'pizza', money: m, cart, ref: 'FH-ABCDE-1', checkId: 'chk-1', customer: { name: 'Sam' }, payId: null, now: new Date(), hallRef: 'FH-ABCDE', gift: { ...gift, minor: 1200 } });
+  assert.deepEqual(all.check.tenders.map((t) => t.method), ['gift_card']);
+  assert.equal(all.check.payment_intents, null);
+  assert.equal(all.order.payment_method, 'gift_card');
 });
