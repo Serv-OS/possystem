@@ -7,7 +7,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../../lib/supabase';
-import { createFoodHallAdmin, foodHallDraftCheck } from '../../lib/foodHall/foodHallAdmin';
+import { createFoodHallAdmin, foodHallDraftCheck, rentProblem } from '../../lib/foodHall/foodHallAdmin';
 import BetaTag from '../../components/BetaTag';
 
 const api = createFoodHallAdmin(supabase);
@@ -138,7 +138,10 @@ export default function AdminFoodHall({ org }) {
 function HallScreenSettings({ orgId, db, nameOf, onSaved }) {
   const start = () => ({
     tableService: db.tableService, counterCollect: db.counterCollect, showClosed: db.showClosed,
-    venueText: Object.fromEntries(db.venueIds.map((id) => [id, { tagline: db.venueText?.[id]?.tagline || '', cuisine: db.venueText?.[id]?.cuisine || '' }])),
+    venueText: Object.fromEntries(db.venueIds.map((id) => [id, {
+      tagline: db.venueText?.[id]?.tagline || '', cuisine: db.venueText?.[id]?.cuisine || '',
+      ...(db.rentReady ? { rent: db.venueText?.[id]?.rent || '' } : {}),
+    }])),
   });
   const [d, setD] = useState(start);
   const [working, setWorking] = useState(false);
@@ -150,6 +153,8 @@ function HallScreenSettings({ orgId, db, nameOf, onSaved }) {
     return n.tableService || n.counterCollect ? n : x;   // one way to order always stays on
   });
   const save = async () => {
+    const bad = Object.values(d.venueText).map((t) => rentProblem(t?.rent)).find(Boolean);
+    if (bad) { setMsg(bad); return; }
     setWorking(true); setMsg('');
     const r = await api.saveSettings(orgId, d);
     setWorking(false);
@@ -178,8 +183,24 @@ function HallScreenSettings({ orgId, db, nameOf, onSaved }) {
         </div>
       ))}
       <div style={{ ...st.sub, marginTop: 8 }}>Logo, colours and picture come from each kitchen's own Back Office, Menu appearance.</div>
+      <div style={st.label}>Rent (Back Office, Reports, Food hall rent)</div>
+      {db.rentReady ? (
+        <>
+          {db.venueIds.map((id) => (
+            <div key={id} style={st.row}>
+              <span style={{ width: 150, fontWeight: 700 }}>{nameOf[id] || 'Site'}</span>
+              <input style={{ ...st.select, width: 90 }} value={d.venueText[id]?.rent ?? ''} inputMode="decimal" disabled={working}
+                placeholder="e.g. 15" aria-label={`Rent percent for ${nameOf[id] || 'this kitchen'}`} onChange={(e) => setText(id, 'rent', e.target.value)} />
+              <span style={{ color: 'var(--t3)' }}>% of net sales</span>
+            </div>
+          ))}
+          <div style={{ ...st.sub, marginTop: 8 }}>Net sales are after VAT or sales tax, discounts and refunds. Tips and service charge are left out. The report only shows the rent: no money is moved. Leave a box empty for no rent.</div>
+        </>
+      ) : (
+        <div style={st.sub}>Rent needs a ServOS database update first (20261224a).</div>
+      )}
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-        <button type="button" style={{ ...st.btn, ...st.on, opacity: dirty ? 1 : 0.5 }} disabled={working || !dirty} onClick={save}>Save what customers see</button>
+        <button type="button" style={{ ...st.btn, ...st.on, opacity: dirty ? 1 : 0.5 }} disabled={working || !dirty} onClick={save}>Save</button>
         {msg && <span style={{ fontSize: 12.5, color: msg === 'Saved.' ? 'var(--grn, #2e7d32)' : 'var(--red)' }}>{msg}</span>}
       </div>
     </div>
