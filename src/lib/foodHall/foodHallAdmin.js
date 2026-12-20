@@ -1,0 +1,47 @@
+// src/lib/foodHall/foodHallAdmin.js
+//
+// FOOD HALL release 1 (19 Dec 2026): what the Company Admin card sends and shows. PURE (tested in
+// foodHallAdmin.test.js). The database (20261220a_OPS_food_hall.sql) checks everything again:
+// ServOS with the second step, sites of this company, the hall is not also a venue.
+
+import { isNotInstalled } from '../../../supabase/functions/_shared/msmAccess.js';
+
+/** What the card can do with this draft, and the words to show if it cannot. */
+export function foodHallDraftCheck({ on, hallId, venueIds }) {
+  const venues = Array.isArray(venueIds) ? venueIds.filter(Boolean) : [];
+  if (hallId && venues.includes(hallId)) return { ok: false, words: 'The hall site cannot also be one of its venues.' };
+  if (new Set(venues).size !== venues.length) return { ok: false, words: 'A venue is listed twice.' };
+  if (on && (!hallId || venues.length < 1)) return { ok: false, words: 'Pick the hall site and at least one venue before switching it on.' };
+  return { ok: true, words: '' };
+}
+
+/** The database answer as the card state. */
+export function foodHallStatusFrom(res) {
+  if (res?.error) {
+    if (isNotInstalled(res.error)) return { state: 'missing' };
+    return { state: 'error', words: String(res.error.message || 'Could not load the food hall settings.') };
+  }
+  const d = res?.data && typeof res.data === 'object' ? res.data : {};
+  return {
+    state: 'ready',
+    enabled: d.enabled === true,
+    hallId: d.hall_location_id || '',
+    venueIds: Array.isArray(d.venues) ? d.venues.filter(Boolean) : [],
+    sites: Array.isArray(d.sites) ? d.sites.filter((s) => s && s.id) : [],
+  };
+}
+
+export function createFoodHallAdmin(client) {
+  const call = async (name, args) => {
+    if (!client) return foodHallStatusFrom({ error: new Error('No database') });
+    let res;
+    try { res = await client.rpc(name, args); } catch (e) { res = { data: null, error: e }; }
+    return foodHallStatusFrom(res);
+  };
+  return {
+    status: (orgId) => call('food_hall_admin_status', { p_org: orgId }),
+    save: (orgId, { on, hallId, venueIds }) => call('food_hall_admin_set', {
+      p_org: orgId, p_on: !!on, p_hall: hallId || null, p_venues: venueIds || [],
+    }),
+  };
+}
