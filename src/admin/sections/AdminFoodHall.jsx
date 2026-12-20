@@ -38,7 +38,6 @@ export default function AdminFoodHall({ org }) {
   useEffect(() => {
     if (!orgId) return undefined;
     let live = true;
-    setDb({ state: 'loading' });
     api.status(orgId).then((r) => {
       if (!live) return;
       setDb(r);
@@ -47,7 +46,7 @@ export default function AdminFoodHall({ org }) {
     return () => { live = false; };
   }, [orgId, reload]);
 
-  const sites = db.sites || [];
+  const sites = useMemo(() => db.sites || [], [db.sites]);
   const nameOf = useMemo(() => Object.fromEntries(sites.map((s) => [s.id, s.name || 'Site'])), [sites]);
   const dirty = db.state === 'ready' && (hallId !== db.hallId || venueIds.join(',') !== db.venueIds.join(','));
 
@@ -84,7 +83,7 @@ export default function AdminFoodHall({ org }) {
       {db.state === 'error' && (
         <div>
           <div style={st.err}>{db.words}</div>
-          <button type="button" style={{ ...st.btn, ...st.ghost, marginTop: 10 }} onClick={() => setReload((n) => n + 1)}>Try again</button>
+          <button type="button" style={{ ...st.btn, ...st.ghost, marginTop: 10 }} onClick={() => { setDb({ state: 'loading' }); setReload((n) => n + 1); }}>Try again</button>
         </div>
       )}
 

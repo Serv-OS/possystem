@@ -5,7 +5,7 @@
 // ONE card payment. The server turns it into one order per venue (place_food_hall_order), so each
 // kitchen gets only its own items. Release 1: the payment lands in the hall site's card account.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { platformSupabase } from '../../lib/supabase';
 import { lookupLocationBySlug } from '../../lib/customerUrl';
 import { venueDisplayName } from '../../lib/venueDisplayName';
