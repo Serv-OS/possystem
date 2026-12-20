@@ -38,7 +38,7 @@ test('refund comes back in the same ratio, from that counter only, never more th
   assert.equal(buildHallRefundSplits({ reference: 'rf1', amountMinor: 1300, share }), null);
 });
 
-import { giftOwed } from '../../../supabase/functions/_shared/foodHallSplits.js';
+import { giftOwed, splitCardSpends } from '../../../supabase/functions/_shared/foodHallSplits.js';
 
 test('gift money owed: gift account share, other counter, hall, never from itself', () => {
   const sale = { net_minor: 4850, face_minor: 5000 };   // £50 card, £1.50 fee
@@ -61,4 +61,18 @@ test('gift money owed: gift account share, other counter, hall, never from itsel
   const pieces = Array.from({ length: 7 }, () => ({ venue: 'p', amount_minor: 714, sold_at: 'hall', sale }));
   const moved = giftOwed({ venueIds: ['p'], spends: pieces })[0].amount_minor;
   assert.ok(moved <= Math.floor((7 * 714 * 4850) / 5000));
+});
+
+test('a topped up hall card: only its first face value is drawn from the gift account, pennies never past net', () => {
+  // £50 card sold at the hall (£48.50 reached the gift account), then £100 loaded at pizza.
+  const out = splitCardSpends([{ venue: 't', amount_minor: 15000 }], { face: 5000, net: 4850, loadSource: 'venue:p' });
+  assert.deepEqual(out, [{ venue: 't', amount_minor: 4850, source: 'hall_gift' }, { venue: 't', amount_minor: 10000, source: 'venue:p' }]);
+  // Many small spends and refunds never draw more than net in all.
+  const rows = [];
+  for (let i = 0; i < 30; i += 1) rows.push({ venue: 't', amount_minor: 333 }, { venue: 't', amount_minor: -111 });
+  const drawn = splitCardSpends(rows, { face: 5000, net: 4850 }).filter((x) => x.source === 'hall_gift').reduce((a, x) => a + x.amount_minor, 0);
+  assert.ok(drawn <= 4850 && drawn === Math.floor((Math.min(30 * 222, 5000) * 4850) / 5000));
+  // A refund after going past face takes back the loaded part first.
+  const back = splitCardSpends([{ venue: 't', amount_minor: -1000 }], { face: 5000, net: 4850, prior: 5500, loadSource: 'hall' });
+  assert.deepEqual(back, [{ venue: 't', amount_minor: -485, source: 'hall_gift' }, { venue: 't', amount_minor: -500, source: 'hall' }]);
 });

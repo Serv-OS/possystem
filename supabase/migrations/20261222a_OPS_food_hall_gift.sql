@@ -42,6 +42,50 @@ create table if not exists public.food_hall_gift_transfers (
   updated_at             timestamptz not null default now(),
   unique (org_id, business_date, venue_location_id, source)
 );
+-- Safe on a database where an earlier copy of this table exists.
+alter table public.food_hall_gift_transfers add column if not exists sent_minor bigint;
+alter table public.food_hall_gift_transfers add column if not exists send_key text;
+alter table public.food_hall_gift_transfers add column if not exists first_sent_at timestamptz;
+alter table public.food_hall_gift_transfers add column if not exists next_try_at timestamptz;
+alter table public.food_hall_gift_transfers drop constraint if exists food_hall_gift_transfers_status_check;
+alter table public.food_hall_gift_transfers add constraint food_hall_gift_transfers_status_check
+  check (status in ('to_send','sending','sent','failed','carried','netted','check'));
+alter table public.food_hall_gift_transfers drop constraint if exists food_hall_gift_transfers_amount_minor_check;
+alter table public.food_hall_gift_transfers add constraint food_hall_gift_transfers_amount_minor_check check (amount_minor <> 0);
+
+-- A move's amount, fixed ONCE before its first send, in one step: gift given back on earlier
+-- nights (same counter, same source) is taken off it, and those rows are used up together.
+create or replace function public.food_hall_gift_plan(p_id uuid)
+returns bigint language plpgsql security definer set search_path = 'public' as $fn$
+declare
+  r      public.food_hall_gift_transfers%rowtype;
+  c      record;
+  v_send bigint;
+  v_take bigint;
+begin
+  select * into r from public.food_hall_gift_transfers t where t.id = p_id for update;
+  if r.id is null then return null; end if;
+  if r.sent_minor is not null then return r.sent_minor; end if;
+  v_send := r.amount_minor;
+  for c in select t.id, t.amount_minor from public.food_hall_gift_transfers t
+            where t.org_id = r.org_id and t.venue_location_id = r.venue_location_id and t.source = r.source
+              and t.status = 'carried' order by t.business_date, t.id for update loop
+    exit when v_send <= 0;
+    v_take := least(v_send, -c.amount_minor);
+    if c.amount_minor + v_take = 0 then
+      update public.food_hall_gift_transfers set status = 'netted', last_error = 'taken off move ' || p_id, updated_at = now() where id = c.id;
+    else
+      update public.food_hall_gift_transfers set amount_minor = c.amount_minor + v_take, updated_at = now() where id = c.id;
+    end if;
+    v_send := v_send - v_take;
+  end loop;
+  update public.food_hall_gift_transfers set sent_minor = greatest(v_send, 0), updated_at = now() where id = p_id;
+  return greatest(v_send, 0);
+end
+$fn$;
+revoke all on function public.food_hall_gift_plan(uuid) from public, anon, authenticated;
+grant execute on function public.food_hall_gift_plan(uuid) to service_role;
+
 comment on table public.food_hall_gift_transfers is 'Food halls part 3 (19 Dec 2026): gift money moved each night to the counter it was spent at. Written by adyen-capture-sweep (service role).';
 alter table public.food_hall_gift_transfers enable row level security;
 revoke all on table public.food_hall_gift_transfers from public, anon, authenticated;

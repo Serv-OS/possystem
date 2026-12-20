@@ -96,6 +96,13 @@ export function giftOwed({ spends, venueIds } = {}) {
     const venue = String(s?.venue || '');
     let amt = Math.round(Number(s?.amount_minor));
     if (!venues.has(venue) || !Number.isFinite(amt) || amt === 0) continue;
+    if (s?.source) {   // already split by splitCardSpends
+      const src = String(s.source);
+      if (src === `venue:${venue}` || (src === 'hall' && s.hall_self)) continue;
+      const key = `${venue}|${src}`;
+      sums.set(key, (sums.get(key) || 0) + amt);
+      continue;
+    }
     const sold = s?.sold_at ? String(s.sold_at) : null;
     const net = Number(s?.sale?.net_minor);
     const face = Number(s?.sale?.face_minor);
@@ -107,7 +114,10 @@ export function giftOwed({ spends, venueIds } = {}) {
     } else if (sold && venues.has(sold)) {
       if (sold === venue) continue;
       source = `venue:${sold}`;
-    } else source = 'hall';
+    } else {
+      source = 'hall';
+      if (s?.hall_self) continue;   // the hall's own POS spending money kept in the hall's own account
+    }
     const key = `${venue}|${source}`;
     sums.set(key, (sums.get(key) || 0) + amt);
   }
@@ -115,4 +125,32 @@ export function giftOwed({ spends, venueIds } = {}) {
     .filter(([, a]) => a !== 0)
     .map(([k, a]) => { const [venue, source] = k.split('|'); return { venue, source, amount_minor: a }; })
     .sort((x, y) => (x.venue + x.source).localeCompare(y.venue + y.source));
+}
+
+/**
+ * PART 3 (second review): one gift card's spends in time order, split by where the money is.
+ * Only the card's first `face` of spending came from its hall sale, so only that part is drawn from
+ * the hall gift account, scaled to what the sale put there (net), counted on the card's running
+ * total so pennies never add up past net. Anything spent beyond face is money loaded later, sourced
+ * from `loadSource`. prior = what the card spent (less given back) before these rows.
+ * rows: [{ venue, amount_minor }] (refund = negative). Answers [{ venue, amount_minor, source }].
+ */
+export function splitCardSpends(rows, { face, net, prior = 0, loadSource = 'hall' } = {}) {
+  const F = Math.max(0, Math.round(Number(face) || 0));
+  const N = Math.max(0, Math.min(F, Math.round(Number(net) || 0)));
+  const moved = (c) => (F > 0 ? Math.floor((Math.min(Math.max(c, 0), F) * N) / F) : 0);
+  const within = (c) => Math.min(Math.max(c, 0), F);
+  let c = Math.round(Number(prior) || 0);
+  const out = [];
+  for (const r of rows || []) {
+    const a = Math.round(Number(r?.amount_minor) || 0);
+    if (!a) continue;
+    const next = c + a;
+    const fromGift = moved(next) - moved(c);
+    const beyond = a - (within(next) - within(c));
+    if (fromGift) out.push({ venue: r.venue, amount_minor: fromGift, source: 'hall_gift' });
+    if (beyond) out.push({ venue: r.venue, amount_minor: beyond, source: loadSource });
+    c = next;
+  }
+  return out;
 }

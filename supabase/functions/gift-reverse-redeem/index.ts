@@ -109,7 +109,11 @@ Deno.serve(async (req) => {
     if (!share) return json({ error: 'This counter had no part of that gift card payment.', code: 'gift_reverse_not_yours' }, 403);
     hallPrefix = `${partPrefix}fhv-${venueOps}-`;
     hallCap = share;
-    refundId = `fhv-${venueOps}-${refundId || 'full'}`.slice(0, 120);
+    // A long POS refund id is shortened by a hash, never cut, so two refunds never share a key.
+    const rid = refundId || 'full';
+    const short = rid.length <= 60 ? rid : 'h' + [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(rid)))]
+      .map((x) => x.toString(16).padStart(2, '0')).join('').slice(0, 40);
+    refundId = `fhv-${venueOps}-${short}`;
     if (partMinor == null) partMinor = share;
   }
   const part = partMinor != null && refundId !== '';
