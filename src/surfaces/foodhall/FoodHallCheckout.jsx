@@ -156,8 +156,7 @@ export default function FoodHallCheckout({ hallLocation, venues, parts, onClose,
         ) : step === 'stuck' ? (
           <>
             <div style={st.h}>Your payment went through</div>
-            <div style={{ marginBottom: 12 }}>We could not send the order to the counters yet. Please show this to a member of staff: order {hallRef}. You will not be charged twice.</div>
-            {error && <div style={st.err}>{error}</div>}
+            <div style={{ marginBottom: 12 }}>We could not send the order to the counters. <b>Please do not pay again.</b> Show this screen to a member of staff: order {hallRef}. They will sort it out or refund you.</div>
             <button type="button" style={st.btn} onClick={() => { onPlaced?.(); onClose(); }}>Close</button>
           </>
         ) : (

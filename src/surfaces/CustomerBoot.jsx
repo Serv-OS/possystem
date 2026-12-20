@@ -139,7 +139,7 @@ export default function CustomerBoot({ slug, mode, tableId }) {
   const status = isOpenNow(loc.opening_hours, tz);
   if (!status.open) {
     const next = nextOpensAt(loc.opening_hours, tz);
-    if (mode === 'online') {
+    if (mode === 'online' && !state.hall) {   // 5.12.327: a closed food hall shows the banner only
       // v5.5.802: closed ≠ locked out. The customer can always browse the full
       // menu, and — when the venue reopens within the checkout's 7-day slot
       // window — order ahead (checkout forces a scheduled slot, never ASAP).

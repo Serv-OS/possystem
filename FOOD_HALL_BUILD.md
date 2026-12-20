@@ -58,3 +58,4 @@ hall set up, one QR menu and basket for all venues, each kitchen gets its own it
 - [x] Customer page DONE: OnlineSurface `hall` prop; `src/surfaces/foodhall/FoodHallSurface.jsx` + `FoodHallCheckout.jsx`; `src/lib/foodHall/hallBasket.js`, `foodHallPublic.js`; CustomerBoot routes online/qr/counter at an enabled hall. Version 5.12.327 + changelog.
 - [x] npm test 12,274 pass 0 fail; build OK (19 Dec).
 - [ ] Independent review (2 lenses max), fix, then two test companies, then PR + Peter runs SQL.
+- [x] Independent review x2 (19 Dec): 5 findings + 2 new, all fixed. Left by design: a venue's own online/QR switch is not checked (ServOS adding it to the hall counts as on). Before launch: test a hall basket with combos and options on a test company (server must accept those lines).
