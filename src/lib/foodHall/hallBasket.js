@@ -1,7 +1,7 @@
 // src/lib/foodHall/hallBasket.js
 // FOOD HALL release 1: the hall basket across venues, from what each venue's menu reported. PURE.
 
-import { isComboPick } from '../combo';
+import { isComboPick } from '../combo.js';
 
 const unitOf = (l) => (Number(l.price) || 0) + (l.mods || []).reduce((m, x) => m + (Number(x.price) || 0), 0);
 

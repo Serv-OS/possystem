@@ -7,14 +7,14 @@
 // PURE: no clock, no network (the caller passes now, the venue's offers and its tax setup).
 // The server prices every venue again (place_food_hall_order → place_public_order).
 
-import { evaluateAutoDiscounts, toAppliedDiscount } from '../discountEngine';
-import { buildScheduleCtx } from '../locationTime';
-import { computeOrderTaxUnified, chargesAddedOnRate, taxCtxHasConfig } from '../taxCompute';
-import { publicCheckTaxFields, offerTaxForOnline } from '../publicCheckTax';
-import { creditDiscounts } from '../taxBasis';
-import { onlineChargedTotalMinor, buildDeclaredDiscounts } from '../publicOrder';
-import { tender, finishTenders } from '../accounting/tenders';
-import { linesWithoutPicks, comboFieldsOf } from '../online/comboCart';
+import { evaluateAutoDiscounts, toAppliedDiscount } from '../discountEngine.js';
+import { buildScheduleCtx } from '../scheduleCtx.js';
+import { computeOrderTaxUnified, chargesAddedOnRate, taxCtxHasConfig } from '../taxCompute.js';
+import { publicCheckTaxFields, offerTaxForOnline } from '../publicCheckTax.js';
+import { creditDiscounts } from '../taxBasis.js';
+import { onlineChargedTotalMinor, buildDeclaredDiscounts } from '../publicOrder.js';
+import { tender, finishTenders } from '../accounting/tenders.js';
+import { linesWithoutPicks, comboFieldsOf } from '../online/comboCart.js';
 
 export const HALL_ORDER_TYPE = 'dine-in';   // counter collect: eaten in the hall (lib/counterOrder.js)
 

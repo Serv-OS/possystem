@@ -1,52 +1,51 @@
-import { describe, it, expect } from 'vitest';
+import test from 'node:test';
+import assert from 'node:assert/strict';
 import { foodHallDraftCheck, foodHallStatusFrom, createFoodHallAdmin } from './foodHallAdmin.js';
-
-describe('food hall admin card', () => {
-  it('blocks the hall as a venue, doubles, and switching on with nothing picked', () => {
-    expect(foodHallDraftCheck({ on: false, hallId: 'h', venueIds: ['h'] }).ok).toBe(false);
-    expect(foodHallDraftCheck({ on: false, hallId: 'h', venueIds: ['a', 'a'] }).ok).toBe(false);
-    expect(foodHallDraftCheck({ on: true, hallId: '', venueIds: ['a'] }).ok).toBe(false);
-    expect(foodHallDraftCheck({ on: true, hallId: 'h', venueIds: [] }).ok).toBe(false);
-    expect(foodHallDraftCheck({ on: true, hallId: 'h', venueIds: ['a', 'b'] }).ok).toBe(true);
-    expect(foodHallDraftCheck({ on: false, hallId: '', venueIds: [] }).ok).toBe(true);
-  });
-  it('reads the database answer, and says when the database file has not run', () => {
-    expect(foodHallStatusFrom({ error: { code: 'PGRST202', message: 'Could not find the function' } }).state).toBe('missing');
-    expect(foodHallStatusFrom({ error: { message: 'Only ServOS staff can change this.' } })).toEqual({ state: 'error', words: 'Only ServOS staff can change this.' });
-    const s = foodHallStatusFrom({ data: { enabled: true, hall_location_id: 'h', venues: ['a', null], sites: [{ id: 'h', name: 'Hall' }, null] } });
-    expect(s).toEqual({ state: 'ready', enabled: true, hallId: 'h', venueIds: ['a'], sites: [{ id: 'h', name: 'Hall' }] });
-  });
-  it('sends what the database function takes', async () => {
-    const calls = [];
-    const api = createFoodHallAdmin({ rpc: async (n, a) => { calls.push([n, a]); return { data: { enabled: true }, error: null }; } });
-    await api.save('o', { on: true, hallId: 'h', venueIds: ['a'] });
-    expect(calls[0]).toEqual(['food_hall_admin_set', { p_org: 'o', p_on: true, p_hall: 'h', p_venues: ['a'] }]);
-    const bad = await createFoodHallAdmin({ rpc: async () => { throw new Error('offline'); } }).status('o');
-    expect(bad.state).toBe('error');
-  });
-});
-
 import { readFoodHall } from './foodHallPublic.js';
 import { hallBasketSummary, venuesInBasket } from './hallBasket.js';
 
-describe('food hall: customer page reads', () => {
-  it('fails closed to not a hall', async () => {
-    expect(await readFoodHall(null, 'x')).toBe(null);
-    expect(await readFoodHall({ rpc: async () => ({ data: null, error: { message: 'Could not find the function' } }) }, 'x')).toBe(null);
-    expect(await readFoodHall({ rpc: async () => ({ data: { hall: false }, error: null }) }, 'x')).toBe(null);
-    expect(await readFoodHall({ rpc: async () => { throw new Error('offline'); } }, 'x')).toBe(null);
-    expect(await readFoodHall({ rpc: async () => ({ data: { hall: true, venues: [] }, error: null }) }, 'x')).toBe(null);
-    expect(await readFoodHall({ rpc: async () => ({ data: { hall: true, hall_location_id: 'h', venues: [{ location_id: 'a', name: 'Pizza' }] }, error: null }) }, 'h'))
-      .toEqual({ hallLocationId: 'h', venues: [{ location_id: 'a', name: 'Pizza' }] });
-  });
-  it('counts the basket across venues, combo picks not counted twice', () => {
-    const venues = [{ opsId: 'a' }, { opsId: 'b' }, { opsId: 'c' }];
-    const parts = {
-      a: { cart: [{ price: 10, qty: 1, mods: [{ price: 2 }] }] },
-      b: { cart: [{ price: 9, qty: 1, comboId: 'k', comboRole: 'parent' }, { price: 0, qty: 1, comboId: 'k', comboRole: 'pick' }] },
-    };
-    const s = hallBasketSummary(venues, parts);
-    expect(s).toMatchObject({ count: 2, goodsMinor: 2100, venueCount: 2 });
-    expect(venuesInBasket(venues, parts).map((v) => v.opsId)).toEqual(['a', 'b']);
-  });
+test('admin card blocks the hall as a venue, doubles, and switching on with nothing picked', () => {
+  assert.equal(foodHallDraftCheck({ on: false, hallId: 'h', venueIds: ['h'] }).ok, false);
+  assert.equal(foodHallDraftCheck({ on: false, hallId: 'h', venueIds: ['a', 'a'] }).ok, false);
+  assert.equal(foodHallDraftCheck({ on: true, hallId: '', venueIds: ['a'] }).ok, false);
+  assert.equal(foodHallDraftCheck({ on: true, hallId: 'h', venueIds: [] }).ok, false);
+  assert.equal(foodHallDraftCheck({ on: true, hallId: 'h', venueIds: ['a', 'b'] }).ok, true);
+  assert.equal(foodHallDraftCheck({ on: false, hallId: '', venueIds: [] }).ok, true);
+});
+
+test('admin card reads the database answer, and says when the database file has not run', () => {
+  assert.equal(foodHallStatusFrom({ error: { code: 'PGRST202', message: 'Could not find the function' } }).state, 'missing');
+  assert.deepEqual(foodHallStatusFrom({ error: { message: 'Only ServOS staff can change this.' } }), { state: 'error', words: 'Only ServOS staff can change this.' });
+  const s = foodHallStatusFrom({ data: { enabled: true, hall_location_id: 'h', venues: ['a', null], sites: [{ id: 'h', name: 'Hall' }, null] } });
+  assert.deepEqual(s, { state: 'ready', enabled: true, hallId: 'h', venueIds: ['a'], sites: [{ id: 'h', name: 'Hall' }] });
+});
+
+test('admin card sends what the database function takes', async () => {
+  const calls = [];
+  const api = createFoodHallAdmin({ rpc: async (n, a) => { calls.push([n, a]); return { data: { enabled: true }, error: null }; } });
+  await api.save('o', { on: true, hallId: 'h', venueIds: ['a'] });
+  assert.deepEqual(calls[0], ['food_hall_admin_set', { p_org: 'o', p_on: true, p_hall: 'h', p_venues: ['a'] }]);
+  const bad = await createFoodHallAdmin({ rpc: async () => { throw new Error('offline'); } }).status('o');
+  assert.equal(bad.state, 'error');
+});
+
+test('customer page: fails closed to not a hall', async () => {
+  assert.equal(await readFoodHall(null, 'x'), null);
+  assert.equal(await readFoodHall({ rpc: async () => ({ data: null, error: { message: 'Could not find the function' } }) }, 'x'), null);
+  assert.equal(await readFoodHall({ rpc: async () => ({ data: { hall: false }, error: null }) }, 'x'), null);
+  assert.equal(await readFoodHall({ rpc: async () => { throw new Error('offline'); } }, 'x'), null);
+  assert.equal(await readFoodHall({ rpc: async () => ({ data: { hall: true, venues: [] }, error: null }) }, 'x'), null);
+  assert.deepEqual(await readFoodHall({ rpc: async () => ({ data: { hall: true, hall_location_id: 'h', venues: [{ location_id: 'a', name: 'Pizza' }] }, error: null }) }, 'h'),
+    { hallLocationId: 'h', venues: [{ location_id: 'a', name: 'Pizza' }] });
+});
+
+test('customer page counts the basket across venues, combo picks not counted twice', () => {
+  const venues = [{ opsId: 'a' }, { opsId: 'b' }, { opsId: 'c' }];
+  const parts = {
+    a: { cart: [{ price: 10, qty: 1, mods: [{ price: 2 }] }] },
+    b: { cart: [{ price: 9, qty: 1, comboId: 'k', comboRole: 'parent' }, { price: 0, qty: 1, comboId: 'k', comboRole: 'pick' }] },
+  };
+  const s = hallBasketSummary(venues, parts);
+  assert.equal(s.count, 2); assert.equal(s.goodsMinor, 2100); assert.equal(s.venueCount, 2);
+  assert.deepEqual(venuesInBasket(venues, parts).map((v) => v.opsId), ['a', 'b']);
 });
