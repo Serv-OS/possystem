@@ -71,6 +71,7 @@ export default function AdyenPaymentForm({
   shopperReference,
   onSuccess,
   onError,
+  onSubmitting,              // 5.12.330: (true) the moment a payment is sent, so a page can lock its own buttons
 }) {
   const holder = useRef(null);
   const dropinRef = useRef(null);
@@ -248,6 +249,7 @@ export default function AdyenPaymentForm({
           onSubmit: async (state, _component, actions) => {
             try {
               submittedAt.current = Date.now();   // from here a wallet error of THIS tap IS a payment error
+              onSubmitting?.(true);
               lastFailure.current = null;
               // One UUID per submit: the fn uses it as Adyen's Idempotency-Key,
               // so a retry after a refused card is a fresh decision, and the

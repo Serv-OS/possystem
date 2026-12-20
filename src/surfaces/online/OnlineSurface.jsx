@@ -91,7 +91,7 @@ import { opensWords, localeString } from '../../lib/venueDates';
 // Shows a persistent closed banner, swaps the "Open now" pill, and gates checkout:
 // canOrderAhead → checkout forced to a scheduled slot (no ASAP); otherwise the
 // cart stays browsable but pay is disabled with the reason.
-export default function OnlineSurface({ location, mode = 'online', tableId = null, tableLabel = null, closedInfo = null, counter = false, hall = null }) {
+export default function OnlineSurface({ location, mode = 'online', tableId = null, tableLabel = null, closedInfo = null, counter = false, hall = null, hallShown = true }) {
   // v5.5.145: same surface drives both /?surface=online (collection/delivery)
   // and /?surface=qr&t=T5 (table-side). Mode flips a few small pieces:
   // welcome screen, sticky header chip, hero pills, checkout component,
@@ -223,8 +223,12 @@ export default function OnlineSurface({ location, mode = 'online', tableId = nul
     })();
     return () => { alive = false; };
   }, [opsLocationId]);
-  useEffect(() => { applyMenuLang(menuLang, menuLangOffer); }, [menuLang, menuLangOffer]);
-  useEffect(() => () => applyMenuLang('en', null), []);
+  // The menu text store is one for the page: in a food hall only the kitchen on screen sets it
+  // (the others are mounted out of sight for the hall search and must not overwrite it).
+  const langOwner = !hall || hallShown;
+  const langOwnerRef = useRef(langOwner);
+  useEffect(() => { langOwnerRef.current = langOwner; if (langOwner) applyMenuLang(menuLang, menuLangOffer); }, [langOwner, menuLang, menuLangOffer]);
+  useEffect(() => () => { if (langOwnerRef.current) applyMenuLang('en', null); }, []);
   const allOrderTypes = useMemo(() => {
     const arr = [{ id: 'collection', label: venueWord('Collection', location), icon: 'takeaway', desc: 'Pick up at the venue' }];
     if (location.online_delivery_enabled) arr.push({ id: 'delivery', label: 'Delivery', icon: 'bike', desc: 'Brought to your door' });
@@ -732,6 +736,9 @@ export default function OnlineSurface({ location, mode = 'online', tableId = nul
   const browseOnly = !!(closedInfo && !closedInfo.canOrderAhead);
   // Measured so the sticky category header can sit just below the banner.
   const [noticeH, setNoticeH] = useState(0);
+  // 5.12.330 FOOD HALL: the hall's own bar (back to all kitchens) sits above this menu, so the
+  // menu's scroll frame starts under it.
+  const hallTop = Math.max(0, Number(hall?.top) || 0);
   const closedNotice = closedInfo ? (
     <div ref={el => { if (el && el.offsetHeight !== noticeH) setNoticeH(el.offsetHeight); }} style={{
       position: 'sticky', top: 0, zIndex: 40, background: '#1a1310', color: '#fff',
@@ -899,6 +906,60 @@ export default function OnlineSurface({ location, mode = 'online', tableId = nul
   };
   const updateQty = (uid, qty) => setCart(c => c.map(l => l.uid === uid ? { ...l, qty: Math.max(1, qty) } : l));
 
+  // 5.12.330 FOOD HALL: the hall's order screen changes this kitchen's basket (take a line out,
+  // change how many) and the hall search opens one of its dishes. The page calls in through one
+  // function it is given; the newest basket functions are kept in a ref so it never calls a stale one.
+  const hallEdit = useRef(null);
+  useEffect(() => {
+    hallEdit.current = {
+      remove: removeFromCart,
+      setQty: updateQty,
+      open: (id) => {
+        const it = (items || []).find((i) => i.id === id);
+        if (it && !isItemEightySixed(it, eightySixIds)) setOpenItem(it);
+      },
+    };
+  });
+  const hallBind = hall?.bind;
+  useEffect(() => {
+    if (!hallBind || !hallVenueId) return undefined;
+    return hallBind(hallVenueId, (op, ...args) => hallEdit.current?.[op]?.(...args));
+  }, [hallBind, hallVenueId]);
+  // A pop-up of this kitchen is open (a dish, allergies, rewards): the hall hides its own bars so
+  // they never sit over the pop-up's buttons.
+  const hallCover = hall?.cover;
+  const popUp = !!(openItem || showCart || showCheckout || showLoyalty || showAllergyPicker || sheet);
+  useEffect(() => {
+    if (!hallCover || !hallVenueId) return undefined;
+    hallCover(hallVenueId, popUp);
+    return () => hallCover(hallVenueId, false);
+  }, [hallCover, hallVenueId, popUp]);
+  // The dishes this kitchen shows (the same rows its own menu and search show), for the hall search.
+  const hallRowsReport = hall?.rows;
+  const hallRowsSent = useRef('');
+  useEffect(() => {
+    if (!hallRowsReport || !hallVenueId || loading) return;   // not before the menu has loaded
+    const seen = new Set();
+    const out = [];
+    for (const c of topCategories) {
+      for (const r of itemsForCat(c.id)) {
+        if (seen.has(r.id)) continue;
+        seen.add(r.id);
+        const kids = childrenByParent[r.id] || [];
+        const prices = kids.length ? kids.map((k) => Number(priceFor(k)) || 0).filter((n) => n > 0) : [];
+        out.push({
+          id: r.id, name: tItemName(r) || r.name || '', description: tItemDescription(r) || '',
+          price: prices.length ? Math.min(...prices) : (Number(priceFor(r)) || 0), from: prices.length > 1,
+          soldOut: isItemEightySixed(r, eightySixIds),
+        });
+      }
+    }
+    const sig = JSON.stringify(out);
+    if (sig === hallRowsSent.current) return;
+    hallRowsSent.current = sig;
+    hallRowsReport(hallVenueId, out);
+  });
+
   const muted    = theme.isLight ? '#6b6b70' : '#a0a0a8';
   const cardBg   = theme.isLight ? '#fafafa' : '#16161a';
   const cardBdr  = theme.isLight ? '#ececef' : '#2a2a30';
@@ -1025,7 +1086,7 @@ export default function OnlineSurface({ location, mode = 'online', tableId = nul
 
   if (isQr && !tableConfirmed) {
     return (
-      <ScrollShell theme={theme} vars={vars}>
+      <ScrollShell theme={theme} vars={vars} top={hallTop}>
         <ConfirmTableScreen
           theme={theme} cardBdr={theme.isLight ? '#ececef' : '#2a2a30'} muted={theme.isLight ? '#6b6b70' : '#a0a0a8'}
           locationName={venueDisplayName(location)}
@@ -1062,7 +1123,7 @@ export default function OnlineSurface({ location, mode = 'online', tableId = nul
   const openTabAtTable = pickedTableTab || tableTabs[0] || null;
   if (isQr && resumeChecked && tableConfirmed && openTabAtTable && !resumeTab && !joined) {
     return (
-      <ScrollShell theme={theme} vars={vars}>
+      <ScrollShell theme={theme} vars={vars} top={hallTop}>
         <JoinTabScreen
           theme={theme}
           tableLabel={effectiveTableLabel}
@@ -1109,7 +1170,7 @@ export default function OnlineSurface({ location, mode = 'online', tableId = nul
   if (isQr && resumeChecked && resumeTab && !existingTab) {
     const runningTotal = (resumeRounds || []).reduce((s, r) => s + Number(r.total || 0), 0);
     return (
-      <ScrollShell theme={theme} vars={vars}>
+      <ScrollShell theme={theme} vars={vars} top={hallTop}>
         <TabResumeScreen
           slug={location.online_slug}
           tableId={tableId}
@@ -1165,7 +1226,7 @@ export default function OnlineSurface({ location, mode = 'online', tableId = nul
   // Welcome step — first thing customers see
   if (!orderType) {
     return (
-      <ScrollShell theme={theme} vars={vars} notice={closedNotice}>
+      <ScrollShell theme={theme} vars={vars} top={hallTop} notice={closedNotice}>
         {paymentNotice === 'cancel' && (
           <div style={{
             position: 'fixed', top: 16, left: '50%', transform: 'translateX(-50%)', zIndex: 70,
@@ -1201,7 +1262,7 @@ export default function OnlineSurface({ location, mode = 'online', tableId = nul
   }
 
   return (
-    <ScrollShell theme={theme} vars={vars} extraBottomPad={cart.length > 0 ? 96 : 0} notice={closedNotice}>
+    <ScrollShell theme={theme} vars={vars} top={hallTop} extraBottomPad={cart.length > 0 || hall ? 96 : 0} notice={closedNotice}>
       {/* Themeable header (cinematic / framed / compact) */}
       <MenuHeader theme={mt} name={venueDisplayName(location)} pills={
         isQr
@@ -1215,8 +1276,13 @@ export default function OnlineSurface({ location, mode = 'online', tableId = nul
             : [])
       }/>
 
+      {/* 5.12.330 FOOD HALL: the hall chooses table or collect for every kitchen, so a kitchen in a
+          hall shows only how long it takes, never its own order type, address or venue switch. */}
+      {hall && !browseOnly && timingWords && (
+        <div style={{ padding: '12px 18px 4px', fontSize: 15, color: muted, maxWidth: 1100, margin: '0 auto' }}>{timingWords}</div>
+      )}
       {/* 5.12.34: the ordering header block (Toast's layout on our theme). Not on a QR table. */}
-      {!isQr && (
+      {!isQr && !hall && (
         <OnlineHeaderBlock
           theme={theme} muted={muted} narrow={narrow}
           name={venueDisplayName(location)} address={venueAddress}
@@ -1436,8 +1502,8 @@ export default function OnlineSurface({ location, mode = 'online', tableId = nul
         })()}
       </div>
 
-      {/* Floating cart CTA */}
-      {cart.length > 0 && (
+      {/* Floating cart CTA. In a food hall the hall shows one bar for every kitchen (5.12.330). */}
+      {cart.length > 0 && !hall && (
         <div style={{
           position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 20,
           padding: '14px 16px calc(14px + env(safe-area-inset-bottom)) 16px',
@@ -1616,11 +1682,11 @@ export default function OnlineSurface({ location, mode = 'online', tableId = nul
 // ─────────────────────────────────────────────────────────────────────────────
 // ScrollShell — wraps the surface in its own scroll container so we don't
 // inherit the operator app's body { overflow: hidden } from globals.css.
-function ScrollShell({ theme, vars, extraBottomPad = 0, notice = null, children }) {
+function ScrollShell({ theme, vars, extraBottomPad = 0, notice = null, top = 0, children }) {
   return (
     <div style={{
       ...(vars || {}),
-      position: 'fixed', inset: 0, overflowY: 'auto', overflowX: 'hidden',
+      position: 'fixed', top, left: 0, right: 0, bottom: 0, overflowY: 'auto', overflowX: 'hidden',
       WebkitOverflowScrolling: 'touch', containerType: 'inline-size',
       background: vars ? 'var(--bg)' : theme.bg, color: vars ? 'var(--ink)' : theme.fg,
       fontFamily: "'Hanken Grotesk', system-ui, sans-serif",

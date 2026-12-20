@@ -91,7 +91,13 @@ export function hallGiftShares(giftMinor, totals) {
  * One venue's order and paid check, in the shapes OnlineCheckout sends place_public_order.
  * `ref` is the venue's own ref (<hall ref>-<n>); the server sets it again from the hall ref.
  */
-export function buildHallVenueOrder({ venue, money, cart, ref, checkId, customer, menuId = null, payId = null, processor = 'adyen', now, tz = null, prepMin = 0, orderType = HALL_ORDER_TYPE, hallRef, hallName = '', gift = null }) {
+/** A table number as typed or from the table's QR code: trimmed, at most 12 characters, '' when none. */
+export function hallTableNumber(v) {
+  const t = String(v ?? '').replace(/\s+/g, ' ').trim().replace(/^table\s*/i, '');
+  return t.slice(0, 12);
+}
+
+export function buildHallVenueOrder({ venue, money, cart, ref, checkId, customer, menuId = null, payId = null, processor = 'adyen', now, tz = null, prepMin = 0, orderType = HALL_ORDER_TYPE, hallRef, hallName = '', gift = null, table = null }) {
   const at = now instanceof Date ? now : new Date(now);
   // Ready time: now plus the venue's own prep time, as online ordering quotes it (ASAP).
   const ready = new Date(at.getTime() + Math.max(0, Number(prepMin) || 0) * 60_000);
@@ -104,8 +110,11 @@ export function buildHallVenueOrder({ venue, money, cart, ref, checkId, customer
     status: 'sent', fired: true, course: l.noKitchen ? 0 : 1,
     ...comboFieldsOf(l),
   }));
+  // 5.12.330: brought to the table (the hall's "To my table") or collected at the counter.
+  const tableNo = hallTableNumber(table);
   const cust = {
-    ...customer, paid: true, counter_collect: true,
+    ...customer, paid: true, counter_collect: !tableNo,
+    ...(tableNo ? { tableLabel: tableNo, food_hall_table: true } : {}),
     food_hall_ref: hallRef, ...(hallName ? { food_hall_name: hallName } : {}),
   };
   const amount = money.remainingMinor / 100;
@@ -141,7 +150,7 @@ export function buildHallVenueOrder({ venue, money, cart, ref, checkId, customer
     stripe_payment_intent_id: cardMinor > 0 ? payId : null,
     payment_intents: payId && cardMinor > 0 ? [{ id: payId, amountMinor: cardMinor }] : null,
     processor, drawer_id: null, shift_id: null, closed_at: at.toISOString(), status: 'paid', refunds: [],
-    table_id: null, table_label: `Online ${ref}`, source: 'online', gift_card: giftRecord, loyalty: null,
+    table_id: null, table_label: tableNo ? `Table ${tableNo}` : `Online ${ref}`, source: 'online', gift_card: giftRecord, loyalty: null,
   };
   return { order, check };
 }

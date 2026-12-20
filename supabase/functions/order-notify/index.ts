@@ -213,6 +213,8 @@ Deno.serve(async (req) => {
   if (!mayMessageCustomer(order)) return json({ ok: true, skipped: 'ezCater owns this customer' });
   if (event === 'confirmed' && source === 'catering') return json({ ok: true, skipped: 'catering has its own confirmation' });
   if (event === 'ready' && String(order.type || '') === 'delivery') return json({ ok: true, skipped: 'delivery uses courier tracking' });
+  // 5.12.330: a food hall order brought to the table needs no "ready to collect" text.
+  if (event === 'ready' && (order.customer as Record<string, unknown> | null)?.food_hall_table === true) return json({ ok: true, skipped: 'food hall table service' });
   // Drive thru (16 Sep 2026): keyed on the literal type, so every other order reads exactly as before.
   const driveThru = String(order.type || '') === 'drive-thru';
 

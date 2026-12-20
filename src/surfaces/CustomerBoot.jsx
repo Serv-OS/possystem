@@ -169,7 +169,7 @@ export default function CustomerBoot({ slug, mode, tableId }) {
   // gain open-tab pre-auth in commit 2).
   // 5.12.327 FOOD HALL: the hall site's ordering link opens the hall (every venue, one basket),
   // after the hall site's own ordering switches and opening hours above.
-  if (state.hall && FOOD_HALL_MODES.includes(mode)) return <FoodHallSurface hallLocation={loc} hall={state.hall}/>;
+  if (state.hall && FOOD_HALL_MODES.includes(mode)) return <FoodHallSurface hallLocation={loc} hall={state.hall} tableId={mode === 'qr' ? tableId : null}/>;
   if (mode === 'online') return <OnlineSurface location={loc}/>;
   if (mode === 'qr')     return <OnlineSurface location={loc} mode="qr" tableId={tableId} tableLabel={tableId}/>;
   // v5.11.95 Counter collect: collected at the counter, no table. While closed it falls to the

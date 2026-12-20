@@ -125,9 +125,63 @@ export default function AdminFoodHall({ org }) {
             )}
           </div>
           {error && <div style={st.err}>{error}</div>}
+          {db.venueIds.length > 0 && <HallScreenSettings key={db.venueIds.join(',')} orgId={orgId} db={db} nameOf={nameOf} onSaved={setDb} />}
           {db.enabled && <GiftMoves orgId={orgId} nameOf={nameOf} />}
         </>
       )}
+    </div>
+  );
+}
+
+// 5.12.330: what customers see on the hall page. Ways to order (at least one on), whether closed
+// kitchens show, and each kitchen's tile words. Saved with food_hall_admin_settings.
+function HallScreenSettings({ orgId, db, nameOf, onSaved }) {
+  const start = () => ({
+    tableService: db.tableService, counterCollect: db.counterCollect, showClosed: db.showClosed,
+    venueText: Object.fromEntries(db.venueIds.map((id) => [id, { tagline: db.venueText?.[id]?.tagline || '', cuisine: db.venueText?.[id]?.cuisine || '' }])),
+  });
+  const [d, setD] = useState(start);
+  const [working, setWorking] = useState(false);
+  const [msg, setMsg] = useState('');
+  const dirty = JSON.stringify(d) !== JSON.stringify(start());
+  const setText = (id, k, v) => setD((x) => ({ ...x, venueText: { ...x.venueText, [id]: { ...x.venueText[id], [k]: v } } }));
+  const flip = (k) => setD((x) => {
+    const n = { ...x, [k]: !x[k] };
+    return n.tableService || n.counterCollect ? n : x;   // one way to order always stays on
+  });
+  const save = async () => {
+    setWorking(true); setMsg('');
+    const r = await api.saveSettings(orgId, d);
+    setWorking(false);
+    if (r.state === 'ready') { onSaved(r); setMsg('Saved.'); }
+    else setMsg(r.words || 'Could not save. Nothing was changed.');
+  };
+  return (
+    <div style={{ marginTop: 18 }}>
+      <div style={st.label}>What customers see</div>
+      {[['tableService', 'Bring to the table', "The customer gives a table number (filled in from the table's QR code). Each kitchen's food is taken to the table."],
+        ['counterCollect', 'Collect at the counter', "The customer is texted as each kitchen's part is ready."],
+        ['showClosed', 'Show closed kitchens', 'Greyed out with the time they open, so people can still look at the menu.']].map(([k, title, words]) => (
+        <label key={k} style={{ ...st.row, cursor: 'pointer', alignItems: 'flex-start' }}>
+          <input type="checkbox" checked={!!d[k]} disabled={working} onChange={() => flip(k)} style={{ marginTop: 3 }} />
+          <span style={{ flex: 1 }}><b>{title}</b><br /><span style={{ color: 'var(--t3)', fontSize: 12 }}>{words}</span></span>
+        </label>
+      ))}
+      <div style={st.label}>Each kitchen's tile</div>
+      {db.venueIds.map((id) => (
+        <div key={id} style={{ ...st.row, flexWrap: 'wrap' }}>
+          <span style={{ width: 150, fontWeight: 700 }}>{nameOf[id] || 'Site'}</span>
+          <input style={{ ...st.select, flex: 2, minWidth: 180 }} value={d.venueText[id]?.tagline || ''} maxLength={120} disabled={working}
+            placeholder="Short description, e.g. Wood fired sourdough pizza" onChange={(e) => setText(id, 'tagline', e.target.value)} />
+          <input style={{ ...st.select, flex: 1, minWidth: 110 }} value={d.venueText[id]?.cuisine || ''} maxLength={30} disabled={working}
+            placeholder="Food type, e.g. Pizza" onChange={(e) => setText(id, 'cuisine', e.target.value)} />
+        </div>
+      ))}
+      <div style={{ ...st.sub, marginTop: 8 }}>Logo, colours and picture come from each kitchen's own Back Office, Menu appearance.</div>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+        <button type="button" style={{ ...st.btn, ...st.on, opacity: dirty ? 1 : 0.5 }} disabled={working || !dirty} onClick={save}>Save what customers see</button>
+        {msg && <span style={{ fontSize: 12.5, color: msg === 'Saved.' ? 'var(--grn, #2e7d32)' : 'var(--red)' }}>{msg}</span>}
+      </div>
     </div>
   );
 }

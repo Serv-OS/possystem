@@ -17,7 +17,7 @@ test('admin card reads the database answer, and says when the database file has 
   assert.equal(foodHallStatusFrom({ error: { code: 'PGRST202', message: 'Could not find the function' } }).state, 'missing');
   assert.deepEqual(foodHallStatusFrom({ error: { message: 'Only ServOS staff can change this.' } }), { state: 'error', words: 'Only ServOS staff can change this.' });
   const s = foodHallStatusFrom({ data: { enabled: true, hall_location_id: 'h', venues: ['a', null], sites: [{ id: 'h', name: 'Hall' }, null] } });
-  assert.deepEqual(s, { state: 'ready', enabled: true, hallId: 'h', venueIds: ['a'], sites: [{ id: 'h', name: 'Hall' }] });
+  assert.deepEqual(s, { state: 'ready', enabled: true, hallId: 'h', venueIds: ['a'], sites: [{ id: 'h', name: 'Hall' }], tableService: true, counterCollect: true, showClosed: true, venueText: {} });
 });
 
 test('admin card sends what the database function takes', async () => {
@@ -36,7 +36,25 @@ test('customer page: fails closed to not a hall', async () => {
   assert.equal(await readFoodHall({ rpc: async () => { throw new Error('offline'); } }, 'x'), null);
   assert.equal(await readFoodHall({ rpc: async () => ({ data: { hall: true, venues: [] }, error: null }) }, 'x'), null);
   assert.deepEqual(await readFoodHall({ rpc: async () => ({ data: { hall: true, hall_location_id: 'h', venues: [{ location_id: 'a', name: 'Pizza' }] }, error: null }) }, 'h'),
-    { hallLocationId: 'h', venues: [{ location_id: 'a', name: 'Pizza' }] });
+    { hallLocationId: 'h', venues: [{ location_id: 'a', name: 'Pizza' }], tableService: true, counterCollect: true, showClosed: true });
+  // 5.12.330: the hall's ways to order; at least one always on (an older database says both).
+  const read = (d) => readFoodHall({ rpc: async () => ({ data: { hall: true, hall_location_id: 'h', venues: [{ location_id: 'a' }], ...d }, error: null }) }, 'h');
+  assert.deepEqual(await read({ table_service: false, counter_collect: true, show_closed: false }).then((r) => [r.tableService, r.counterCollect, r.showClosed]), [false, true, false]);
+  assert.deepEqual(await read({ table_service: true, counter_collect: false }).then((r) => [r.tableService, r.counterCollect]), [true, false]);
+  assert.deepEqual(await read({ table_service: false, counter_collect: false }).then((r) => [r.tableService, r.counterCollect]), [false, true]);
+});
+
+test('5.12.330: admin settings read and save', async () => {
+  const st = foodHallStatusFrom({ data: { enabled: true, venues: ['a'], table_service: false, counter_collect: true, show_closed: false,
+    venue_text: [{ location_id: 'a', tagline: 'Wood fired', cuisine: 'Pizza' }, { tagline: 'x' }] } });
+  assert.equal(st.tableService, false); assert.equal(st.showClosed, false);
+  assert.deepEqual(st.venueText, { a: { tagline: 'Wood fired', cuisine: 'Pizza' } });
+  let sent = null;
+  const api = createFoodHallAdmin({ rpc: async (n, args) => { sent = [n, args]; return { data: {}, error: null }; } });
+  await api.saveSettings('o', { tableService: true, counterCollect: false, showClosed: true, venueText: { a: { tagline: '  Hi ', cuisine: 'x'.repeat(50) } } });
+  assert.equal(sent[0], 'food_hall_admin_settings');
+  assert.deepEqual(sent[1].p_venue_text, [{ location_id: 'a', tagline: 'Hi', cuisine: 'x'.repeat(30) }]);
+  assert.equal(sent[1].p_collect, false);
 });
 
 test('customer page counts the basket across venues, combo picks not counted twice', () => {
