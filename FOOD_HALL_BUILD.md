@@ -55,3 +55,6 @@ hall set up, one QR menu and basket for all venues, each kitchen gets its own it
 
 - [x] Builder DONE: `src/lib/foodHall/hallOrder.js` (hallVenueMoney, buildHallVenueOrder, newHallRef) + test, 6 tests pass.
 - [ ] NEXT: OnlineSurface `hall` prop (report cart/ctx up, checkout button → hall.onCheckout), FoodHallSurface + FoodHallCheckout (AdyenPaymentForm at hall platform location id with reference = hall ref; then requestPaymentProof({opsLocationId: hall ops id, processor:'adyen', kind:'card', paymentRef: payId}); fetchActiveDiscountRules per venue; then supabase.rpc('place_food_hall_order', {p_hall_location_id, p_hall_ref, p_orders:[{location_id, order, check}], p_proof_ids:[proofId]})), route in CustomerBoot: counter/qr mode at a hall location → FoodHallSurface (check via rpc food_hall_public with loc.ops_location_id).
+- [x] Customer page DONE: OnlineSurface `hall` prop; `src/surfaces/foodhall/FoodHallSurface.jsx` + `FoodHallCheckout.jsx`; `src/lib/foodHall/hallBasket.js`, `foodHallPublic.js`; CustomerBoot routes online/qr/counter at an enabled hall. Version 5.12.327 + changelog.
+- [x] npm test 12,274 pass 0 fail; build OK (19 Dec).
+- [ ] Independent review (2 lenses max), fix, then two test companies, then PR + Peter runs SQL.
