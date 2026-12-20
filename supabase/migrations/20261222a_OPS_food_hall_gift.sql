@@ -104,6 +104,11 @@ begin
   select * into r from public.food_hall_gift_transfers t where t.id = p_id for update;
   if r.id is null then return null; end if;
   if r.sent_minor is not null then return r.sent_minor; end if;
+  -- A give-back sent as a move of its own: what is left of it goes back as it is.
+  if r.amount_minor < 0 then
+    update public.food_hall_gift_transfers set sent_minor = r.amount_minor, updated_at = now() where id = p_id;
+    return r.amount_minor;
+  end if;
   v_send := r.amount_minor;
   for c in select t.id, t.amount_minor from public.food_hall_gift_transfers t
             where t.org_id = r.org_id and t.venue_location_id = r.venue_location_id and t.source = r.source

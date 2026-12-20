@@ -125,15 +125,29 @@ export async function runGiftTransfers(opsAdmin: Db, platformAdmin: Db, now = Da
       if (!venueIds.length) continue;
       // Ops id <-> Platform id for the hall and its venues (gift rows carry either).
       const all = [...venueIds, String(h.hall_location_id)];
-      const { data: locs } = await platformAdmin.from('locations').select('id, ops_location_id, currency, timezone').in('ops_location_id', all);
-      const hallLoc: any = (locs ?? []).find((l: any) => String(l.ops_location_id) === String(h.hall_location_id)) || {};
+      const { data: locs, error: locErr } = await platformAdmin.from('locations').select('id, ops_location_id, currency, timezone').in('ops_location_id', all);
+      if (locErr) throw new Error(`sites: ${locErr.message}`);   // never lock a night on a failed read
+      const hallLoc: any = (locs ?? []).find((l: any) => String(l.ops_location_id) === String(h.hall_location_id));
+      if (!hallLoc) throw new Error('the hall site has no Platform row');
       const hallCurrency = String(hallLoc.currency || 'GBP').toUpperCase();
       const tz = String(hallLoc.timezone || 'Europe/London');
       const today = localDate(now, tz);
-      // Finished nights (two hours past the hall's midnight, so late writes are in), last 5.
+      // Finished nights (two hours past the hall's midnight, so late writes are in) not yet locked:
+      // every night after the last locked one (at most 31 back), or the last 5 the first time.
       const doneBy = localDate(now - 2 * 3_600_000, tz);
-      const nights = new Set([1, 2, 3, 4, 5].map((n) => localDate(now - n * 86_400_000, tz)).filter((d) => d < doneBy && d < today));
+      const { data: lastLock, error: llErr } = await opsAdmin.from('food_hall_gift_nights').select('business_date')
+        .eq('org_id', h.org_id).order('business_date', { ascending: false }).limit(1);
+      if (llErr) throw new Error(llErr.message);
+      const lastDone = lastLock?.[0]?.business_date ? String(lastLock[0].business_date) : null;
+      const nights = new Set<string>();
+      for (let n = 1; n <= 31; n += 1) {
+        const d = localDate(now - n * 86_400_000, tz);
+        if (lastDone ? d <= lastDone : n > 5) break;
+        if (d < doneBy && d < today) nights.add(d);
+      }
+      const nightSince = nights.size ? new Date(Date.parse(`${[...nights].sort()[0]}T00:00:00Z`) - 2 * 86_400_000).toISOString() : since;
       const toOps = new Map<string, string>();
+      for (const id of all) toOps.set(id, id);   // a counter with no Platform row is still found by its Ops id
       for (const l of locs ?? []) { toOps.set(String(l.id), String(l.ops_location_id)); toOps.set(String(l.ops_location_id), String(l.ops_location_id)); }
       const anyIds = [...toOps.keys()];
       // A night is worked out ONCE and then locked (food_hall_gift_record_night writes its moves
@@ -148,11 +162,12 @@ export async function runGiftTransfers(opsAdmin: Db, platformAdmin: Db, now = Da
         // Cards used at the hall or a counter in the window.
         const cardSet = new Set<string>();
         const recent = await allRows(() => platformAdmin.from('gift_card_transactions').select('id, card_id')
-          .in('location_id', anyIds).in('type', ['redeem', 'refund']).gte('created_at', since).order('created_at').order('id'));
+          .in('location_id', anyIds).in('type', ['redeem', 'refund']).gte('created_at', nightSince).order('created_at').order('id'));
         for (const t of recent) cardSet.add(String(t.card_id));
         const cardIds = [...cardSet];
         const byNight = new Map<string, any[]>();
         const notes: Record<string, string[]> = {};
+        const waiting = new Set<string>();   // nights with a hall basket not yet placed or given back
         const placeOf = (loc: string | null | undefined, opsOf: Map<string, string>) => {
           if (!loc) return 'hall';
           const o = opsOf.get(String(loc)) || String(loc);
@@ -162,7 +177,7 @@ export async function runGiftTransfers(opsAdmin: Db, platformAdmin: Db, now = Da
           const ids = cardIds.slice(i, i + 100);
           // Each card's whole life (a night's answer never depends on where this run's window starts).
           const life = await allRows(() => platformAdmin.from('gift_card_transactions')
-            .select('id, card_id, type, amount_minor, location_id, created_at, idempotency_key')
+            .select('id, card_id, type, amount_minor, location_id, created_at, idempotency_key, note')
             .in('card_id', ids).in('type', ['load', 'redeem', 'refund']).order('created_at').order('id'));
           const { data: cards, error: cErr } = await platformAdmin.from('gift_cards').select('id, issued_at_location_id, initial_amount_minor').in('id', ids);
           if (cErr) throw new Error(cErr.message);
@@ -197,6 +212,8 @@ export async function runGiftTransfers(opsAdmin: Db, platformAdmin: Db, now = Da
             if (hErr) throw new Error(hErr.message);
             for (const p of hp ?? []) placedOf.set(String(p.gift_key), p);
           }
+          const givenBack = new Set(life.filter((t: any) => t.type === 'refund' && !String(t.note || '').startsWith('pending:'))
+            .map((t: any) => String(t.idempotency_key || '')));
           for (const c of cards ?? []) {
             const card = String(c.id);
             const face = Number(c.initial_amount_minor) || 0;
@@ -205,11 +222,16 @@ export async function runGiftTransfers(opsAdmin: Db, platformAdmin: Db, now = Da
               if (String(t.card_id) !== card) continue;
               const key = String(t.idempotency_key || '');
               const where = opsOf.get(String(t.location_id)) || String(t.location_id || '');
+              // Switching on a blank card writes a load row AND sets the card's first value: count it once.
+              if (t.type === 'load' && String(t.note || '') === 'activate') continue;
               if (t.type === 'load') { items.push({ kind: 'load', amount_minor: Math.abs(Number(t.amount_minor)), source: placeOf(t.location_id, opsOf) }); continue; }
               if (key.includes('giftcommit:fh-') && where === hallOps) {
                 // The basket spend becomes one use per counter that took its order; the hall's own
                 // give-back rows for refused counters are already left out of those shares.
                 const p = t.type === 'redeem' ? placedOf.get(key) : null;
+                if (t.type === 'redeem' && !p && !givenBack.has(`refund:${key}:fhreturn`)) {
+                  waiting.add(localDate(Date.parse(t.created_at), tz));   // not settled yet: do not lock its night
+                }
                 for (const e of (Array.isArray(p?.placed) ? p.placed : [])) {
                   if (Number(e.gift_minor) > 0) items.push({ kind: 'use', amount_minor: Number(e.gift_minor), venue: String(e.location_id), at: t.created_at });
                 }
@@ -232,7 +254,9 @@ export async function runGiftTransfers(opsAdmin: Db, platformAdmin: Db, now = Da
             }
           }
         }
-        for (const night of todo) {
+        // Nights in order; stop at the first one still waiting (the next run tries again).
+        for (const night of [...todo].sort()) {
+          if (waiting.has(night)) break;
           const owed = giftOwed({ spends: byNight.get(night) || [], venueIds: dests });
           const { data: n, error } = await opsAdmin.rpc('food_hall_gift_record_night', {
             p_org: h.org_id, p_date: night, p_currency: hallCurrency,
@@ -243,6 +267,12 @@ export async function runGiftTransfers(opsAdmin: Db, platformAdmin: Db, now = Da
           else if (Number(n) > 0) made += Number(n);
         }
       }
+      // Gift given back on a night that no later move to that counter has taken off within 3 days
+      // goes back as a move of its own (from the counter to where the money came from), so no
+      // account is left paying out more than it took in.
+      const backBy = localDate(now - 3 * 86_400_000, tz);
+      await opsAdmin.from('food_hall_gift_transfers').update({ status: 'to_send', updated_at: new Date().toISOString() })
+        .eq('org_id', h.org_id).eq('status', 'carried').lt('amount_minor', 0).lte('business_date', backBy);
       // Send what is waiting. A move's amount (less gift given back earlier) is fixed ONCE, before
       // its first send, so every retry sends exactly the same thing under the same key. Retries
       // never stop: they wait longer each time (30 minutes doubling, at most a day). Adyen keeps
@@ -270,7 +300,7 @@ export async function runGiftTransfers(opsAdmin: Db, platformAdmin: Db, now = Da
           const { data: planned, error: planErr } = await opsAdmin.rpc('food_hall_gift_plan', { p_id: r.id });
           if (planErr || planned == null) { await fail(`plan: ${planErr?.message || 'no row'}`); continue; }
           const send = Number(planned);
-          if (send <= 0) {
+          if (send === 0) {
             await opsAdmin.from('food_hall_gift_transfers').update({ status: 'netted', last_error: 'all taken off by gift given back', updated_at: new Date().toISOString() }).eq('id', r.id);
             continue;
           }
@@ -295,8 +325,9 @@ export async function runGiftTransfers(opsAdmin: Db, platformAdmin: Db, now = Da
             method: 'POST',
             headers: { 'X-API-Key': dest.cfg.bpKey, 'Content-Type': 'application/json', 'Idempotency-Key': key },
             body: JSON.stringify({
-              amount: { currency, value: send }, balanceAccountId: srcBa, category: 'internal',
-              counterparty: { balanceAccountId: destBa },
+              // Below 0: money going back from the counter to where it came from.
+              amount: { currency, value: Math.abs(send) }, balanceAccountId: send < 0 ? destBa : srcBa, category: 'internal',
+              counterparty: { balanceAccountId: send < 0 ? srcBa : destBa },
               description: `Food hall gift cards ${r.business_date}`.slice(0, 140),
               reference: `fhgift-${r.id}`.slice(0, 80), referenceForBeneficiary: `Gift cards ${r.business_date}`.slice(0, 80),
             }),
