@@ -26,12 +26,14 @@ export const HALL = {
 
 /** The hall page's own small style sheet (classes start fh-). */
 export const HALL_CSS = `
-.fh{font-family:${HALL.body};color:${HALL.ink};background:${HALL.ground};min-height:100vh;-webkit-font-smoothing:antialiased}
+.fh{position:fixed;inset:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;font-family:${HALL.body};color:${HALL.ink};background:${HALL.ground};-webkit-font-smoothing:antialiased}
 .fh *{box-sizing:border-box}
-.fh button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+:where(.fh) button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
 .fh button:focus-visible,.fh input:focus-visible{outline:3px solid var(--fh-acc);outline-offset:2px}
 .fh-bar{background:${HALL.bar};color:#fff;padding:18px 16px 16px;position:relative;overflow:hidden}
 .fh-bar:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(115deg,rgba(255,255,255,.035) 0 2px,transparent 2px 14px);pointer-events:none}
+.fh-in,.fh-home{max-width:1100px;margin-left:auto;margin-right:auto;position:relative;z-index:1}
+.fh-in .fh-howto,.fh-in .fh-tline{max-width:560px}
 .fh-row{display:flex;align-items:center;gap:12px;position:relative;z-index:1}
 .fh-mark{width:44px;height:44px;border-radius:10px;background:var(--fh-acc);color:var(--fh-acc-ink);display:grid;place-items:center;font-family:${HALL.display};font-weight:900;font-size:17px;overflow:hidden;flex:none}
 .fh-mark img{width:100%;height:100%;object-fit:cover}
@@ -45,6 +47,9 @@ export const HALL_CSS = `
 .fh-tline b{color:#fff;font-weight:600}
 .fh-tline button{color:var(--fh-acc);font-weight:700;font-size:14px;min-height:36px;padding:0 4px}
 .fh-search{margin:16px 16px 0;display:flex;align-items:center;gap:10px;background:#fff;border:1px solid ${HALL.line};border-radius:14px;padding:0 14px;min-height:50px}
+.fh-search:focus-within{outline:3px solid var(--fh-acc);outline-offset:1px}
+.fh .fh-search input:focus-visible{outline:0}
+.fh-search input::-webkit-search-cancel-button{display:none}
 .fh-search input{border:0;outline:0;font:inherit;font-size:17px;flex:1;background:none;color:${HALL.ink};min-width:0}
 .fh-search button{color:${HALL.ink3};font-size:14px;font-weight:600;min-height:40px}
 .fh-chips{display:flex;gap:8px;overflow-x:auto;padding:12px 16px 4px;scrollbar-width:none}
@@ -52,15 +57,15 @@ export const HALL_CSS = `
 .fh-chip{flex:none;min-height:40px;padding:0 15px;border-radius:999px;border:1px solid ${HALL.line};background:#fff;font-size:15px;font-weight:600;color:${HALL.ink2}}
 .fh-chip[aria-pressed="true"]{background:${HALL.ink};border-color:${HALL.ink};color:#fff}
 .fh-sect{display:flex;justify-content:space-between;align-items:baseline;padding:16px 16px 10px;gap:8px}
-.fh-sect h2{font-family:${HALL.display};font-weight:800;font-size:19px;margin:0}
-.fh-sect span{font-size:14px;color:${HALL.ink3}}
+.fh-sect h2{font-family:${HALL.display};font-weight:800;font-size:19px;margin:0;white-space:nowrap}
+.fh-sect span{font-size:14px;color:${HALL.ink3};text-align:right}
 .fh-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;padding:0 16px 130px;max-width:1100px}
 .fh-tile{background:${HALL.card};border-radius:18px;overflow:hidden;text-align:left;display:flex;flex-direction:column;box-shadow:0 1px 0 ${HALL.line},0 6px 16px -12px rgba(0,0,0,.25);transition:transform .15s ease}
 .fh-tile:active{transform:scale(.98)}
 .fh-cover{height:100px;position:relative;display:flex;align-items:flex-end;padding:10px;background-size:cover;background-position:center}
 .fh-pat{position:absolute;inset:0;opacity:.18;background:repeating-linear-gradient(135deg,rgba(255,255,255,.9) 0 3px,transparent 3px 16px)}
 .fh-logo{width:48px;height:48px;border-radius:12px;display:grid;place-items:center;font-family:${HALL.display};font-weight:900;font-size:16px;position:relative;z-index:1;box-shadow:0 0 0 3px rgba(255,255,255,.95);overflow:hidden;flex:none;background:#fff}
-.fh-logo img{width:100%;height:100%;object-fit:cover}
+.fh-logo img{width:100%;height:100%;object-fit:contain;padding:2px}
 .fh-status{position:absolute;top:9px;right:9px;z-index:1;font-size:12.5px;font-weight:700;padding:4px 9px;border-radius:999px;display:flex;align-items:center;gap:5px}
 .fh-status.open{background:${HALL.okBg};color:${HALL.ok}}
 .fh-status.open:before{content:"";width:7px;height:7px;border-radius:50%;background:${HALL.ok}}
@@ -77,7 +82,7 @@ export const HALL_CSS = `
 .fh-res b{display:block;font-size:16px}
 .fh-res small{font-size:13.5px;color:${HALL.ink3}}
 .fh-res .pr{margin-left:auto;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
-.fh-ktop{position:sticky;top:0;z-index:45;height:64px;background:#fff;border-bottom:1px solid ${HALL.line};padding:0 8px 0 4px;display:flex;align-items:center;gap:6px}
+.fh-ktop{position:fixed;top:0;left:0;right:0;z-index:45;height:64px;background:#fff;border-bottom:1px solid ${HALL.line};padding:0 8px 0 4px;display:flex;align-items:center;gap:6px}
 .fh-back{display:flex;align-items:center;gap:2px;min-height:48px;padding:0 10px 0 6px;font-weight:700;font-size:16px;border-radius:12px;flex:none;color:${HALL.ink}}
 .fh-strip{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;padding:6px 6px;flex:1;align-items:center}
 .fh-strip::-webkit-scrollbar{display:none}
@@ -108,11 +113,11 @@ export const HALL_CSS = `
 .fh-step{display:flex;align-items:center;border:1px solid ${HALL.line};border-radius:10px;flex:none}
 .fh-step button{width:40px;height:40px;display:grid;place-items:center;font-size:19px;font-weight:700}
 .fh-step span{min-width:18px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
-.fh-addmore{min-height:52px;border-radius:14px;border:1.5px dashed #b9c0c4 !important;font-weight:700;font-size:16px;color:${HALL.ink2}}
+.fh-addmore{min-height:52px;border-radius:14px;border:1.5px dashed #b9c0c4;font-weight:700;font-size:16px;color:${HALL.ink2}}
 .fh-card{background:#fff;border-radius:18px;padding:14px}
 .fh-card h3{font-size:13.5px;text-transform:uppercase;letter-spacing:.06em;color:${HALL.ink3};font-weight:700;margin:0 0 10px}
-.fh-opt{display:flex;align-items:center;gap:12px;min-height:60px;border:1.5px solid ${HALL.line} !important;border-radius:14px;padding:6px 14px !important;width:100%;text-align:left;margin-bottom:8px}
-.fh-opt[aria-pressed="true"]{border-color:${HALL.ink} !important;background:#f6f7f6}
+.fh-opt{display:flex;align-items:center;gap:12px;min-height:60px;border:1.5px solid ${HALL.line};border-radius:14px;padding:6px 14px;width:100%;text-align:left;margin-bottom:8px}
+.fh-opt[aria-pressed="true"]{border-color:${HALL.ink};background:#f6f7f6}
 .fh-opt .rad{width:22px;height:22px;border-radius:50%;border:2px solid #b3babe;flex:none;display:grid;place-items:center}
 .fh-opt[aria-pressed="true"] .rad{border-color:${HALL.ink}}
 .fh-opt[aria-pressed="true"] .rad:after{content:"";width:11px;height:11px;border-radius:50%;background:${HALL.ink}}
@@ -123,11 +128,11 @@ export const HALL_CSS = `
 .fh-field input{min-height:50px;border:1.5px solid ${HALL.line};border-radius:12px;padding:0 12px;font:inherit;font-size:17px;background:#fff;color:${HALL.ink};width:100%}
 .fh-sum{display:flex;justify-content:space-between;font-size:15.5px;padding:4px 0;font-variant-numeric:tabular-nums}
 .fh-sum.tot{font-weight:800;font-size:19px;border-top:1px solid ${HALL.line};margin-top:6px;padding-top:10px}
-.fh-pay{width:100%;min-height:58px;border-radius:16px;background:${HALL.ink} !important;color:#fff !important;font-weight:800;font-size:17px}
+.fh-pay{width:100%;min-height:58px;border-radius:16px;background:${HALL.ink};color:#fff;font-weight:800;font-size:17px}
 .fh-pay[disabled]{opacity:.5}
 .fh-note{font-size:14px;color:${HALL.ink2};line-height:1.45}
 .fh-err{color:${HALL.bad};font-size:15px;line-height:1.4}
-.fh-ghost{min-height:48px;border-radius:12px;border:1px solid #c9ced1 !important;font-weight:700;padding:0 16px !important;background:#fff !important}
+.fh-ghost{min-height:48px;border-radius:12px;border:1px solid #c9ced1;font-weight:700;padding:0 16px;background:#fff}
 .fh-sheetbg{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}
 .fh-sheet{background:#fff;width:100%;max-width:560px;border-radius:20px 20px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom))}
 .fh-sheet h3{font-family:${HALL.display};font-weight:850;font-size:21px;margin:0 0 6px}

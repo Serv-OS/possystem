@@ -1,5 +1,15 @@
 export const CHANGELOG = [
   {
+    v: '5.12.330',
+    date: '19 Dec 2026',
+    items: [
+      'Food halls: new customer screens. The hall QR code opens a page with the hall\u2019s name and a tile for each kitchen in its own brand: logo, picture, a short description, Open or Closed, and how long it takes. Customers can search every kitchen and dish at once, or filter by Open now or by food type.',
+      'Tap a tile to see that kitchen\u2019s own menu. A bar at the top goes back to all kitchens, and a strip of kitchen logos hops between them, each showing how many of its things are in the basket. One order page groups the basket by kitchen, lines can be changed there, and one payment pays for everything.',
+      'Customers choose To my table or I\u2019ll collect. A table order carries the table number (filled in from the table\u2019s QR code) to every kitchen\u2019s screen and ticket, and no ready to collect text is sent. After paying, one page shows each kitchen\u2019s progress, and it is still there if the page is reloaded.',
+      'Company Admin, Food hall: switch To my table and I\u2019ll collect on or off (one always stays on), choose whether closed kitchens show, and set each kitchen\u2019s description and food type.',
+    ],
+  },
+  {
     v: '5.12.329',
     date: '19 Dec 2026',
     items: [

@@ -68,6 +68,8 @@ export default function FoodHallSurface({ hallLocation, hall, tableId = null }) 
   const [clearKey, setClearKey] = useState(0);
   const [searched, setSearched] = useState(false);   // once someone searches, every kitchen's menu is read
   const binds = useRef({});
+  const page = useRef(null);   // the hall's own scroll frame (customer pages do not scroll the window)
+  const toTop = useCallback(() => { if (page.current) page.current.scrollTop = 0; }, []);
 
   useEffect(() => { loadHallFonts(); }, []);
   useEffect(() => {
@@ -115,7 +117,7 @@ export default function FoodHallSurface({ hallLocation, hall, tableId = null }) 
     binds.current[opsId] = fn;
     return () => { if (binds.current[opsId] === fn) delete binds.current[opsId]; };
   }, []);
-  const goOrder = useCallback(() => { setView('order'); window.scrollTo?.(0, 0); }, []);
+  const goOrder = useCallback(() => { setView('order'); toTop(); }, [toTop]);
   const hallProp = useMemo(() => ({ report, rows: reportRows, bind, onCheckout: goOrder, clearKey, top: KTOP }), [report, reportRows, bind, goOrder, clearKey]);
   const summary = useMemo(() => hallBasketSummary(venues, parts), [venues, parts]);
   const cuisines = useMemo(() => hallCuisines(showClosed ? venues : venues.filter((v) => !v.closedInfo)), [venues, showClosed]);
@@ -132,10 +134,10 @@ export default function FoodHallSurface({ hallLocation, hall, tableId = null }) 
     setActive(id);
     setOpened((o) => ({ ...o, [id]: true }));
     setView('kitchen');
-    window.scrollTo?.(0, 0);
+    toTop();
     if (dishId) setTimeout(() => binds.current[id]?.('open', dishId), 60);
   };
-  const goHome = () => { setView('home'); window.scrollTo?.(0, 0); };
+  const goHome = () => { setView('home'); toTop(); };
   const edit = (opsId, op, ...args) => binds.current[opsId]?.(op, ...args);
 
   const onPlaced = (t) => {
@@ -145,7 +147,7 @@ export default function FoodHallSurface({ hallLocation, hall, tableId = null }) 
     try { localStorage.setItem(trackKey(hallOpsId), JSON.stringify(kept)); } catch { /* private mode: shown, not kept */ }
     setTrack(kept);
     setView('track');
-    window.scrollTo?.(0, 0);
+    toTop();
   };
   const orderMore = () => {
     try { localStorage.removeItem(trackKey(hallOpsId)); } catch { /* nothing kept */ }
@@ -168,12 +170,13 @@ export default function FoodHallSurface({ hallLocation, hall, tableId = null }) 
     : `Ready in about ${busy[v.opsId] ?? leadMinutesFor(v.row)} min`);
 
   return (
-    <div className="fh" style={cssVars}>
+    <div className="fh" style={cssVars} ref={page}>
       <style>{HALL_CSS}</style>
 
       {view === 'home' && (
         <>
           <header className="fh-bar">
+            <div className="fh-in">
             <div className="fh-row">
               <span className="fh-mark">{hallTheme.logo ? <img src={hallTheme.logo} alt="" /> : hallName.slice(0, 2).toUpperCase()}</span>
               <div style={{ minWidth: 0 }}>
@@ -190,7 +193,9 @@ export default function FoodHallSurface({ hallLocation, hall, tableId = null }) 
                 ? <><span>{table ? <>Food comes to <b>table {table}</b></> : 'Add your table number'}</span><button type="button" onClick={() => setTableSheet(true)}>{table ? 'Change' : 'Add'}</button></>
                 : <span>Collect from each counter. We text you when it is ready.</span>}
             </div>
+            </div>
           </header>
+          <div className="fh-home">
 
           <div className="fh-search">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={HALL.ink3} strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
@@ -225,7 +230,7 @@ export default function FoodHallSurface({ hallLocation, hall, tableId = null }) 
                   {cuisines.map((c) => <button key={c} type="button" className="fh-chip" aria-pressed={chip === c} onClick={() => setChip(c)}>{c}</button>)}
                 </div>
               )}
-              <div className="fh-sect"><h2>Choose a kitchen</h2><span>{summary.count > 0 ? 'Mix and match, pay once' : 'Order from as many as you like'}</span></div>
+              <div className="fh-sect"><h2>Choose a kitchen</h2><span>Mix and match, pay once</span></div>
               <div className="fh-grid">
                 {tiles.map((v) => {
                   const n = summary.byVenue[v.opsId]?.count || 0;
@@ -250,6 +255,7 @@ export default function FoodHallSurface({ hallLocation, hall, tableId = null }) 
               </div>
             </>
           )}
+          </div>
         </>
       )}
 

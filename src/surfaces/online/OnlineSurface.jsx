@@ -732,11 +732,12 @@ export default function OnlineSurface({ location, mode = 'online', tableId = nul
   const browseOnly = !!(closedInfo && !closedInfo.canOrderAhead);
   // Measured so the sticky category header can sit just below the banner.
   const [noticeH, setNoticeH] = useState(0);
-  // 5.12.330 FOOD HALL: the hall's own bar (back to all kitchens) sits above this menu's sticky bars.
+  // 5.12.330 FOOD HALL: the hall's own bar (back to all kitchens) sits above this menu, so the
+  // menu's scroll frame starts under it.
   const hallTop = Math.max(0, Number(hall?.top) || 0);
   const closedNotice = closedInfo ? (
     <div ref={el => { if (el && el.offsetHeight !== noticeH) setNoticeH(el.offsetHeight); }} style={{
-      position: 'sticky', top: hallTop, zIndex: 40, background: '#1a1310', color: '#fff',
+      position: 'sticky', top: 0, zIndex: 40, background: '#1a1310', color: '#fff',
       padding: '9px 14px', textAlign: 'center', fontSize: 13, fontWeight: 700, lineHeight: 1.45,
       borderBottom: '2px solid var(--brand)',
     }}>
@@ -1072,7 +1073,7 @@ export default function OnlineSurface({ location, mode = 'online', tableId = nul
 
   if (isQr && !tableConfirmed) {
     return (
-      <ScrollShell theme={theme} vars={vars}>
+      <ScrollShell theme={theme} vars={vars} top={hallTop}>
         <ConfirmTableScreen
           theme={theme} cardBdr={theme.isLight ? '#ececef' : '#2a2a30'} muted={theme.isLight ? '#6b6b70' : '#a0a0a8'}
           locationName={venueDisplayName(location)}
@@ -1109,7 +1110,7 @@ export default function OnlineSurface({ location, mode = 'online', tableId = nul
   const openTabAtTable = pickedTableTab || tableTabs[0] || null;
   if (isQr && resumeChecked && tableConfirmed && openTabAtTable && !resumeTab && !joined) {
     return (
-      <ScrollShell theme={theme} vars={vars}>
+      <ScrollShell theme={theme} vars={vars} top={hallTop}>
         <JoinTabScreen
           theme={theme}
           tableLabel={effectiveTableLabel}
@@ -1156,7 +1157,7 @@ export default function OnlineSurface({ location, mode = 'online', tableId = nul
   if (isQr && resumeChecked && resumeTab && !existingTab) {
     const runningTotal = (resumeRounds || []).reduce((s, r) => s + Number(r.total || 0), 0);
     return (
-      <ScrollShell theme={theme} vars={vars}>
+      <ScrollShell theme={theme} vars={vars} top={hallTop}>
         <TabResumeScreen
           slug={location.online_slug}
           tableId={tableId}
@@ -1212,7 +1213,7 @@ export default function OnlineSurface({ location, mode = 'online', tableId = nul
   // Welcome step — first thing customers see
   if (!orderType) {
     return (
-      <ScrollShell theme={theme} vars={vars} notice={closedNotice}>
+      <ScrollShell theme={theme} vars={vars} top={hallTop} notice={closedNotice}>
         {paymentNotice === 'cancel' && (
           <div style={{
             position: 'fixed', top: 16, left: '50%', transform: 'translateX(-50%)', zIndex: 70,
@@ -1248,7 +1249,7 @@ export default function OnlineSurface({ location, mode = 'online', tableId = nul
   }
 
   return (
-    <ScrollShell theme={theme} vars={vars} extraBottomPad={cart.length > 0 ? 96 : 0} notice={closedNotice}>
+    <ScrollShell theme={theme} vars={vars} top={hallTop} extraBottomPad={cart.length > 0 || hall ? 96 : 0} notice={closedNotice}>
       {/* Themeable header (cinematic / framed / compact) */}
       <MenuHeader theme={mt} name={venueDisplayName(location)} pills={
         isQr
@@ -1262,8 +1263,13 @@ export default function OnlineSurface({ location, mode = 'online', tableId = nul
             : [])
       }/>
 
+      {/* 5.12.330 FOOD HALL: the hall chooses table or collect for every kitchen, so a kitchen in a
+          hall shows only how long it takes, never its own order type, address or venue switch. */}
+      {hall && !browseOnly && timingWords && (
+        <div style={{ padding: '12px 18px 4px', fontSize: 15, color: muted, maxWidth: 1100, margin: '0 auto' }}>{timingWords}</div>
+      )}
       {/* 5.12.34: the ordering header block (Toast's layout on our theme). Not on a QR table. */}
-      {!isQr && (
+      {!isQr && !hall && (
         <OnlineHeaderBlock
           theme={theme} muted={muted} narrow={narrow}
           name={venueDisplayName(location)} address={venueAddress}
@@ -1279,7 +1285,7 @@ export default function OnlineSurface({ location, mode = 'online', tableId = nul
 
       {/* Sticky header — order-type pill + allergy filter + loyalty + categories */}
       <div style={{
-        position: 'sticky', top: hallTop + noticeH, zIndex: 8,
+        position: 'sticky', top: noticeH, zIndex: 8,
         background: headerBg, backdropFilter: 'saturate(180%) blur(12px)',
         WebkitBackdropFilter: 'saturate(180%) blur(12px)',
         borderBottom: `1px solid ${cardBdr}`,
@@ -1462,7 +1468,7 @@ export default function OnlineSurface({ location, mode = 'online', tableId = nul
             }));
             const results = searchMenuRows(rows, query, { name: tItemName, description: tItemDescription, section: (r) => sectionsOf.get(r.id) || [] });
             return (
-              <section id="search-results" aria-live="polite" style={{ marginBottom: 36, scrollMarginTop: 80 + hallTop + noticeH }}>
+              <section id="search-results" aria-live="polite" style={{ marginBottom: 36, scrollMarginTop: 80 + noticeH }}>
                 {heading('Results', searchCountWords(results.length, query))}
                 {results.length
                   ? <div style={grid}>{results.map(cardFor)}</div>
@@ -1474,7 +1480,7 @@ export default function OnlineSurface({ location, mode = 'online', tableId = nul
             const catItems = itemsForCat(cat.id);
             if (!catItems.length) return null;
             return (
-              <section key={cat.id} id={`cat-${cat.id}`} style={{ marginBottom: 36, scrollMarginTop: 80 + hallTop + noticeH }}>
+              <section key={cat.id} id={`cat-${cat.id}`} style={{ marginBottom: 36, scrollMarginTop: 80 + noticeH }}>
                 {heading(<>{tCategoryLabel(cat) || cat.name}</>, `${catItems.length} item${catItems.length === 1 ? '' : 's'}`)}
                 <div style={grid}>{catItems.map(cardFor)}</div>
               </section>
@@ -1663,11 +1669,11 @@ export default function OnlineSurface({ location, mode = 'online', tableId = nul
 // ─────────────────────────────────────────────────────────────────────────────
 // ScrollShell — wraps the surface in its own scroll container so we don't
 // inherit the operator app's body { overflow: hidden } from globals.css.
-function ScrollShell({ theme, vars, extraBottomPad = 0, notice = null, children }) {
+function ScrollShell({ theme, vars, extraBottomPad = 0, notice = null, top = 0, children }) {
   return (
     <div style={{
       ...(vars || {}),
-      position: 'fixed', inset: 0, overflowY: 'auto', overflowX: 'hidden',
+      position: 'fixed', top, left: 0, right: 0, bottom: 0, overflowY: 'auto', overflowX: 'hidden',
       WebkitOverflowScrolling: 'touch', containerType: 'inline-size',
       background: vars ? 'var(--bg)' : theme.bg, color: vars ? 'var(--ink)' : theme.fg,
       fontFamily: "'Hanken Grotesk', system-ui, sans-serif",
