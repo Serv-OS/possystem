@@ -34,7 +34,7 @@ export function foodHallStatusFrom(res) {
     showClosed: d.show_closed !== false,
     venueText: Object.fromEntries((Array.isArray(d.venue_text) ? d.venue_text : []).filter((v) => v && v.location_id)
       .map((v) => [v.location_id, { tagline: v.tagline || '', cuisine: v.cuisine || '', rent: rentText(v.rent_percent) }])),
-    // 20 Dec 2026, basic rent report: false until 20261224a has run (the old function sends no
+    // 20 Dec 2026, basic rent report: false until 20261230b has run (the old function sends no
     // rent_report_sites, and would quietly ignore a rent typed in).
     rentReady: Array.isArray(d.rent_report_sites),
     // The sites whose Back Office shows the rent report (Peter: "show this report on this location

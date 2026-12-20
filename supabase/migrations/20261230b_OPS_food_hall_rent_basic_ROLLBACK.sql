@@ -1,5 +1,5 @@
--- 20261224a_OPS_food_hall_rent_basic_ROLLBACK.sql (Ops database)
--- Undoes 20261224a: puts back the 20261223a admin functions, removes the report read and the
+-- 20261230b_OPS_food_hall_rent_basic_ROLLBACK.sql (Ops database)
+-- Undoes 20261230b: puts back the 20261223a admin functions, removes the report read and the
 -- rent column (the rent % typed in is lost). Safe to run twice.
 
 drop function if exists public.food_hall_rent_rules();

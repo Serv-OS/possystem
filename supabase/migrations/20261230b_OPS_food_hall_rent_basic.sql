@@ -1,4 +1,4 @@
--- 20261224a_OPS_food_hall_rent_basic.sql (Ops database)
+-- 20261230b_OPS_food_hall_rent_basic.sql (Ops database)
 --
 -- FOOD HALLS: BASIC RENT REPORT (20 Dec 2026).
 -- Peter, 20 Dec 2026: the full vendor statement is parked until a food hall signs ("each food
@@ -13,7 +13,7 @@
 -- no menu of its own; its ordering link and QR code open the hall page with every kitchen.
 --
 -- Built from the LIVE text of food_hall_admin_status and food_hall_admin_settings (20261223a,
--- read 20 Dec 2026). Safe to run twice. Undo: 20261224a_OPS_food_hall_rent_basic_ROLLBACK.sql.
+-- read 20 Dec 2026). Safe to run twice. Undo: 20261230b_OPS_food_hall_rent_basic_ROLLBACK.sql.
 
 -- 1. The rent % per kitchen (empty = not set).
 alter table public.food_hall_venues add column if not exists rent_percent numeric(5,2);

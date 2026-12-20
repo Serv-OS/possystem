@@ -223,7 +223,7 @@ function HallScreenSettings({ orgId, db, nameOf, onSaved }) {
           <div style={{ ...st.sub, marginTop: 8 }}>Only the sites ticked here get Reports, Food hall rent in their Back Office, and only for logins that can open that site and its Reports. Nothing shows while the food hall is switched off.</div>
         </>
       ) : (
-        <div style={st.sub}>Rent needs a ServOS database update first (20261224a).</div>
+        <div style={st.sub}>Rent needs a ServOS database update first (20261230b).</div>
       )}
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         <button type="button" style={{ ...st.btn, ...st.on, opacity: dirty ? 1 : 0.5 }} disabled={working || !dirty} onClick={save}>Save</button>

@@ -121,7 +121,7 @@ test('review 20 Dec: a kitchen this login may not read says so, and is left out 
 
 test('Peter 20 Dec: the report shows only at the sites ticked on the admin portal (wiring)', async () => {
   const { readFileSync } = await import('node:fs');
-  const sql = readFileSync(new URL('../../../supabase/migrations/20261224a_OPS_food_hall_rent_basic.sql', import.meta.url), 'utf8');
+  const sql = readFileSync(new URL('../../../supabase/migrations/20261230b_OPS_food_hall_rent_basic.sql', import.meta.url), 'utf8');
   assert.match(sql, /where c\.enabled and p_location = any\(c\.rent_report_sites\)/, 'hall on, and this site ticked');
   assert.match(sql, /p_location::text not in \(select public\.user_accessible_locations\(\)\)/, 'and this login can open the site');
   assert.match(sql, /'readable', v\.location_id::text in \(select public\.user_accessible_locations\(\)\)/);
