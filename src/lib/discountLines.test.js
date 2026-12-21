@@ -87,3 +87,19 @@ test('the day totals in the database use the same rule (20270207a), with an undo
   assert.match(sql, /pg_get_functiondef/);
   assert.match(sql, /sales_day_sums_rebuild\(r\.loc/);
 });
+
+test('the long range day totals take item discounts off too (20270208a), with an undo', () => {
+  const sql = readFileSync(new URL('../../supabase/migrations/20270208a_OPS_day_sums_item_discounts.sql', import.meta.url), 'utf8');
+  const undo = readFileSync(new URL('../../supabase/migrations/20270208a_OPS_day_sums_item_discounts_ROLLBACK.sql', import.meta.url), 'utf8');
+  assert.match(sql, /create or replace function public\._rds_item_disc\(p_items jsonb\)/);
+  assert.match(sql, /end \+ public\._rds_item_disc\(q\.items\) as disc,/);
+  assert.match(sql, /v_d1 := round\(round\(v_s_disc \+ v_v_disc \+ v_i_disc, 6\), 2\);/);
+  // report_day_sums runs as the signed in login, which may not call the stock helpers
+  assert.doesNotMatch(sql.split('$function$')[1], /stock_js_/);
+  assert.match(sql, /set local role authenticated/);
+  assert.match(undo, /drop function if exists public\._rds_item_disc\(jsonb\)/);
+});
+
+test('item discounts are not rounded per line, so the screens and the database add up alike', () => {
+  assert.equal(itemDiscountMoney({ price: 18.99, qty: 1, discount: { type: 'percent', value: 50 } }).toFixed(3), '9.495');
+});

@@ -16,12 +16,13 @@
 //   * an item discount is what came off its own line: price x qty less the line after its
 //     discount (taxBasis.lineAfterItemDiscount, the till's own maths). Voided lines and gift
 //     cards sold take no discount.
+// Amounts are NOT rounded (a check discount is stored unrounded, 10% of 4.75 is 0.475, and the
+// database's day totals add them exactly): the screens round what they show.
 // PURE: runs under node --test.
 
 import { lineAfterItemDiscount } from './taxBasis.js';
 
 const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : null; };
-const round2 = (n) => Math.round(n * 100) / 100;
 const words = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
 
 /** The money one check discount took off (major units, never negative). */
@@ -41,7 +42,9 @@ const liveItem = (i) => !!i && typeof i === 'object' && !i.voided && i.status !=
 export function itemDiscountMoney(i) {
   if (!liveItem(i) || !i.discount) return 0;
   const base = (num(i.price) ?? 0) * (i.qty || 1);   // the same quantity rule as lineAfterItemDiscount
-  return Math.max(0, round2(base - lineAfterItemDiscount(i)));
+  // Not rounded per line: the till works unrounded (50% of 18.99 is 9.495), as the database's
+  // day totals do (20270208a). Totals round once; the screen rounds what it shows.
+  return Math.max(0, base - lineAfterItemDiscount(i));
 }
 
 /**
@@ -56,7 +59,7 @@ export function discountLines(check) {
     if (!d || typeof d !== 'object') continue;
     out.push({
       label: words(d.label) || words(d.name) || words(d.reason) || 'Discount',
-      amount: round2(discountMoney(d)), scope: 'check', item: null,
+      amount: discountMoney(d), scope: 'check', item: null,
       rate: d.type === 'percent' ? num(d.value) : null, raw: d,
     });
   }
@@ -77,8 +80,8 @@ export function discountLines(check) {
 }
 
 /** The check discounts' money only (what reports that already read item prices after item discounts need). */
-export const checkDiscountsTotal = (check) => round2((Array.isArray(check?.discounts) ? check.discounts : [])
-  .reduce((s, d) => s + discountMoney(d), 0));
+export const checkDiscountsTotal = (check) => (Array.isArray(check?.discounts) ? check.discounts : [])
+  .reduce((s, d) => s + discountMoney(d), 0);
 
 /** Every discount's money on a check, check and item discounts together. */
-export const allDiscountsTotal = (check) => round2(discountLines(check).reduce((s, l) => s + l.amount, 0));
+export const allDiscountsTotal = (check) => discountLines(check).reduce((s, l) => s + l.amount, 0);
