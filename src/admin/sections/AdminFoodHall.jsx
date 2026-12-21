@@ -75,7 +75,7 @@ export default function AdminFoodHall({ org }) {
       </div>
       <div style={st.sub}>
         One QR code for several venues under one roof. Customers order from any venue in one basket and pay once.
-        Each venue gets its own order on its own screens and printers. For now the whole payment lands in the hall site's card account.
+        Each venue gets its own order on its own screens and printers. The card is charged only for the orders each venue takes, and each venue's share, less its own card fee, goes straight to its own card account. Gift card money spent at a venue moves to it each night.
       </div>
 
       {db.state === 'loading' && <div style={st.sub}>Loading…</div>}
