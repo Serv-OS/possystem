@@ -18,7 +18,7 @@
 * Responsive: scales by viewport width; min target sizes 60x60px for touch.
 */
 
-import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef, useContext } from 'react';
 import { autoPromo as kioskAutoPromo } from './kiosk/kioskApi';
 import { productImage, resolveDefaultProductImage } from '../lib/productImage';
 import { supabase, platformSupabase, getLocationId, ensureAuthToken } from '../lib/supabase';
@@ -37,7 +37,10 @@ import { resolveItemPrice, variantFromPrice, refusesNoPriceLine } from '../lib/m
 import { depleteForSaleServer } from '../lib/stock/deplete';
 import KioskProductModal from './KioskProductModal';
 // v5.11.108: the one allergen chip row every surface shows (kiosk, online, QR, till).
-import AllergenChips, { KIOSK_ALLERGEN_PALETTE } from '../components/AllergenChips.js';
+import AllergenChips, { KIOSK_ALLERGEN_PALETTE, AllergenDisplayContext } from '../components/AllergenChips.js';
+// 5.12.337: a kiosk can turn allergens off; a UK kiosk then shows an ask staff line instead.
+import { kioskShowsAllergens } from '../lib/kioskAllergens';
+import KioskAskStaffAllergens from './kiosk/KioskAskStaffAllergens';
 import DietaryChips, { KIOSK_DIET_PALETTE } from '../components/DietaryChips.js';
 import { compareMenuItems } from '../lib/menuItemOrder.js';
 // v5.11.108: the device keyboard never covers a box the customer types in (lib/kioskKeyboard.js).
@@ -734,6 +737,8 @@ export default function KioskApp({ kioskId, onUnpair }) {
   // v5.8.65: per profile category photo switch. Missing column (before the migration) reads as on;
   // photo tiles still only show when a category actually has a photo (railTileMode).
   const categoryPhotos = profile?.kiosk_category_photos !== false;
+  // 5.12.337: allergens on or off at this kiosk (missing column reads as on).
+  const showAllergens = kioskShowsAllergens(profile);
   // Category photos only ever show from this app's own Supabase storage.
   const categoryPhotoOrigin = useMemo(() => { try { return OPS_URL ? new URL(OPS_URL).origin : null; } catch { return null; } }, []);
   // Tile mode comes from EVERY venue category, so a timed menu change never flips the rail.
@@ -1569,9 +1574,11 @@ export default function KioskApp({ kioskId, onUnpair }) {
     // 8 Oct 2026 (VAT audit, Fix 2): the VAT gate rides a context so LinkedScreenPay (a module level
     // component, kept stable so ScreenPay never remounts) can read it. Shut = ScreenPay never mounts.
     return (
+      <AllergenDisplayContext.Provider value={showAllergens}>
       <KioskVatGateContext.Provider value={kioskVatGateCtx}>
         <KioskV2Root engine={engine} ScreenPay={LinkedScreenPay} />
       </KioskVatGateContext.Provider>
+      </AllergenDisplayContext.Provider>
     );
   }
 
@@ -1580,6 +1587,7 @@ export default function KioskApp({ kioskId, onUnpair }) {
   // on the IME overlay, NOT the React tree, so onPointerDown alone let the idle timer fire while
   // a customer was transcribing a gift-card code (or a phone number on the loyalty step).
   return (
+    <AllergenDisplayContext.Provider value={showAllergens}>
     <KioskVatGateContext.Provider value={kioskVatGateCtx}>
     <div onPointerDown={resetIdle} onKeyDown={resetIdle} onInput={resetIdle} data-kiosk-theme={isLight ? "light" : "dark"} style={kioskShell(brandColor, effectiveBg, brandAccent)}>
       {screen === 'attract' && <ScreenAttract brandName={brandName} brandColor={brandColor} brandAccent={brandAccent} brandLogoUrl={brandLogoUrl} attractVideoUrl={attractVideoUrl} avgWaitMinutes={avgWaitMinutes} banner={bannerFor('attract')} ctaLabel={labelTapToOrder} onStart={() => { resetIdle(); setScreen('orderType'); }} />}
@@ -1638,7 +1646,7 @@ export default function KioskApp({ kioskId, onUnpair }) {
       {screen === 'done' && <ScreenDone brandColor={brandColor} customerName={customerName} customerPhone={customerPhone} orderNumber={orderNumber} orderType={orderType} tableNumber={tableNumber} counterPicked={counterPicked} avgWaitMinutes={avgWaitMinutes} banner={bannerFor('done')} onDone={resetSession} />}
 
       {/* v5.4.0: Allergen picker overlay */}
-      {showAllergenPicker && (
+      {showAllergenPicker && showAllergens && (
         <AllergenPickerOverlay
           brandColor={brandColor}
           allergens={Array.from(new Set(items.flatMap(i => Array.isArray(i.allergens) ? i.allergens : [])))}
@@ -1671,6 +1679,7 @@ export default function KioskApp({ kioskId, onUnpair }) {
       )}
     </div>
     </KioskVatGateContext.Provider>
+    </AllergenDisplayContext.Provider>
   );
 }
 
@@ -2336,6 +2345,7 @@ function ScreenTableNumber({ brandColor, value, onChange, onContinue, onBack, on
 function ScreenMenu({ brandColor, brandAccent, categoryPhotos = true, categoryPhotoOrigin = null, railCategories = null, categories, items, allItems = [], selectedCategoryId, onSelectCategory, onSelectItem, cartItemCount, subtotal, onCart, orderType, activeMenuId, banner, allergenFilter, onShowAllergenPicker, eightySixIds = [], dailyCounts = {}, venueRow = null, onBack, onCancel }) {
   const hasCart = cartItemCount > 0;
   const hasAllergenFilter = allergenFilter && allergenFilter.size > 0;
+  const allergensShown = useContext(AllergenDisplayContext) !== false;   // 5.12.337
   // Child rows bucketed by parent so a variant parent's card can show
   // "from <cheapest size>" without re-scanning the whole menu per card.
   // `items` holds parents only (visibleItems drops parent_id rows), so the
@@ -2377,6 +2387,7 @@ function ScreenMenu({ brandColor, brandAccent, categoryPhotos = true, categoryPh
         {/* Allergen filter — prominent banner-button. Stretches to fill the
             top bar so it can't be missed. Amber when inactive, brand-active
             (with stronger fill + count badge) when filters are applied. */}
+        {allergensShown ? (
         <button
           onClick={onShowAllergenPicker}
           aria-label={hasAllergenFilter ? t('menu.allergens.editFilter') : t('menu.allergens.tap')}
@@ -2460,6 +2471,11 @@ function ScreenMenu({ brandColor, brandAccent, categoryPhotos = true, categoryPh
             <span>{hasAllergenFilter ? t('menu.allergens.editFilter') + ' ›' : '›'}</span>
           </span>
         </button>
+        ) : (
+          <div style={{ flex: 1, minWidth: 0, textAlign: 'center' }}>
+            <KioskAskStaffAllergens style={{ fontSize: 'clamp(16px, 2vw, 22px)', color: 'var(--kFg)' }} />
+          </div>
+        )}
         <CancelOrderBtn onClick={onCancel} />
       </div>
 
@@ -2852,6 +2868,7 @@ function ScreenCart({ brandColor, cart, subtotal, exclusiveTax = 0, cartItemCoun
   // v5.11.97: Counter collect is eat in with no table, but the customer picks it up.
   const isPickup = orderType === 'takeaway' || counterPicked === true;
   const titleKey = isPickup ? 'cart.title.pickup' : 'cart.title.dineIn';
+  const allergensShown = useContext(AllergenDisplayContext) !== false;   // 5.12.337
   return (
     <div style={fullScreen()}>
       {/* Header — title left, View Allergens + Cancel right */}
@@ -2870,6 +2887,7 @@ function ScreenCart({ brandColor, cart, subtotal, exclusiveTax = 0, cartItemCoun
           color: brandColor,
           minWidth: 0,
         }}>{t(titleKey)}</div>
+        {allergensShown && (
         <button
           onClick={onShowAllergenPicker}
           style={{
@@ -2886,6 +2904,7 @@ function ScreenCart({ brandColor, cart, subtotal, exclusiveTax = 0, cartItemCoun
             flexShrink: 0,
           }}
         >{t('cart.viewAllergens')}</button>
+        )}
         <CancelOrderBtn onClick={onCancel} />
       </div>
 

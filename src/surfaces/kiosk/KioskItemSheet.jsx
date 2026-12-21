@@ -15,13 +15,13 @@
  *
  * Sizes are design px (the canvas scales them). No vw, vh or clamp.
  */
-import { useMemo, useRef, useState } from 'react';
+import { useContext, useMemo, useRef, useState } from 'react';
 import { t, tf } from '../../lib/i18n';
 import { money } from '../../lib/currency';
 import { itemName, itemDescription, groupName, optionName, useMenuText } from '../../lib/menuText';
 import { kioskAllergenLabels, kioskPickedOptionIds, shownAllergenIds, sheetUnsafeIds } from '../../lib/kioskAllergens';
 // v5.11.108: the one allergen chip row every surface shows (kiosk, online, QR, till).
-import AllergenChips, { KIOSK_ALLERGEN_PALETTE } from '../../components/AllergenChips.js';
+import AllergenChips, { KIOSK_ALLERGEN_PALETTE, AllergenDisplayContext } from '../../components/AllergenChips.js';
 import DietaryChips, { KIOSK_DIET_PALETTE } from '../../components/DietaryChips.js';
 // v5.11.108: the device keyboard never covers the notes box or the Add button (lib/kioskKeyboard.js).
 import { useKioskKeyboardLift, kioskRevealOnFocus } from '../../lib/kioskKeyboard.js';
@@ -39,6 +39,8 @@ export default function KioskItemSheet(props) {
     stockErr, tryAdd, onCancel, showError, allItems = [], avoidAllergens = null, ackRequired = false, onPickAllergens,
     selections, nestedSelections, subGroupsCache, resolveOpt, showCalories = false,
   } = props;
+  // 5.12.337: a kiosk with allergens off hides the may contain and check lines too.
+  const allergensShown = useContext(AllergenDisplayContext) !== false;
   const facts = item?.stockFacts || null;   // v5.11.93: the stock recipe's facts at this site, when any
   // v5.11.108: while the notes box has focus, the sheet's bottom sits on top of the keyboard.
   const shellRef = useRef(null);
@@ -129,10 +131,10 @@ export default function KioskItemSheet(props) {
             {/* v5.11.110: dietary tags as words; the picked size's own tags win over the item's. */}
             <DietaryChips item={pickedVariantOpt ? byId.get(pickedVariantOpt.id) || null : null} fallback={item} size="detail" palette={KIOSK_DIET_PALETTE} fontSize={19} translate={t} style={{ marginTop: 10 }} />
             <AllergenChips ids={shownIds} size="detail" active={avoidAllergens} palette={KIOSK_ALLERGEN_PALETTE} fontSize={19} translate={t} style={{ marginTop: 10 }} />
-            {facts?.mayContain?.length ? (
+            {allergensShown && facts?.mayContain?.length ? (
               <div style={{ fontSize: 19, color: 'var(--k2InkSubtle)', marginTop: 4, lineHeight: 1.35 }}>{mayContainWords(kioskAllergenLabels(facts.mayContain, t), t)}</div>
             ) : null}
-            {facts?.needsCheck ? (
+            {allergensShown && facts?.needsCheck ? (
               <div style={{ fontSize: 19, color: 'var(--k2WarnInk)', fontWeight: 700, marginTop: 4, lineHeight: 1.35 }}>{t(ALLERGEN_CHECK_KEY)}</div>
             ) : null}
           </div>

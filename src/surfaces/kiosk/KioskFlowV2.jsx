@@ -39,6 +39,7 @@ import KioskStartScreen from './KioskStartScreen';
 import KioskLanguageSheet from './KioskLanguageSheet';
 import KioskMenuScreen from './KioskMenuScreen';
 import KioskBasketSheet from './KioskBasketSheet';
+import { kioskShowsAllergens } from '../../lib/kioskAllergens';   // 5.12.337
 import KioskAllergenSheet from './KioskAllergenSheet';
 import KioskReviewScreen from './KioskReviewScreen';
 import KioskPhoneSheet from './KioskPhoneSheet';
@@ -402,7 +403,7 @@ export default function KioskFlowV2({
           onPay={goReview}
         />
       )}
-      {screen === 'menu' && overlay === 'allergens' && (
+      {screen === 'menu' && overlay === 'allergens' && kioskShowsAllergens(engine.profile) && (
         <KioskAllergenSheet
           allergenFilter={engine.allergenFilter}
           setAllergenFilter={engine.setAllergenFilter}
@@ -470,7 +471,7 @@ function ItemSheet({ engine, primary, api, onLineAllergens, onClose }) {
       dailyCounts={engine.dailyCounts}
       cartItemUsage={engine.cartItemUsage}
       avoidAllergens={engine.allergenFilter}
-      ackRequired={engine.profile?.kiosk_allergen_required === true}
+      ackRequired={kioskShowsAllergens(engine.profile) && engine.profile?.kiosk_allergen_required === true}
       onPickAllergens={(ids) => { pickAllergensRef.current = Array.isArray(ids) ? ids : []; }}
       fetchGroups={api?.loadModifierGroups}
       onAdd={({ qty, selections, summary, priceEach, mods, instructions, variantItem }) => {

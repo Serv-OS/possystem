@@ -22,7 +22,8 @@ import {
   kioskRailRoots, kioskActiveRoot, kioskMenuSections, kioskSectionItemCount, kioskAddMode,
   kioskAvailableSizes, kioskLowStock, kioskCardButton,
 } from '../../lib/kioskMenu';
-import { isUnsafe } from '../../lib/kioskAllergens';
+import { isUnsafe, kioskShowsAllergens } from '../../lib/kioskAllergens';
+import KioskAskStaffAllergens from './KioskAskStaffAllergens';   // 5.12.337
 import { KioskBackButton, KioskCancelPill } from './KioskChrome';
 import { WarningIcon } from './KioskIcons';
 import KioskCategoryTile from './KioskCategoryTile';
@@ -95,6 +96,7 @@ export default function KioskMenuScreen({
           <div style={{ fontSize: 17, color: 'var(--k2InkSubtle)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{tf(labels.subKey, labels.vars)}</div>
         </div>
         <div style={{ flex: 1 }} />
+        {kioskShowsAllergens(engine.profile) ? (
         <button
           type="button"
           onClick={onOpenAllergens}
@@ -108,6 +110,9 @@ export default function KioskMenuScreen({
           <WarningIcon size={24} />
           <span>{marked ? tn('k2.menu.allergensMarked', marked) : t('k2.menu.allergens')}</span>
         </button>
+        ) : (
+          <KioskAskStaffAllergens style={{ fontSize: 20, color: 'var(--k2Ink)', maxWidth: 380, textAlign: 'right', flex: 'none' }} />
+        )}
         <KioskCancelPill onClick={onCancel} />
       </div>
       {/* v5.11.93 (multi site stock Drop 2): the 2,000 kcal line once, where the venue shows calories. */}

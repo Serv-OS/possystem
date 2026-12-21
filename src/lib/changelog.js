@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    v: '5.12.337',
+    date: '21 Dec 2026',
+    items: [
+      'Kiosk settings: a new Show allergens switch for each kiosk, on as before. Switched off, that kiosk shows no allergens: no allergen button, no allergen labels on items, no may contain lines and no allergen check box before paying. A UK kiosk shows \u201cAsk a member of staff about allergens\u201d in the menu header instead. The POS, online ordering and QR ordering are not changed.',
+    ],
+  },
+  {
     v: '5.12.336',
     date: '21 Dec 2026',
     items: [
