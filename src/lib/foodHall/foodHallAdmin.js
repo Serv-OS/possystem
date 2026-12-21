@@ -33,8 +33,29 @@ export function foodHallStatusFrom(res) {
     counterCollect: d.counter_collect !== false,
     showClosed: d.show_closed !== false,
     venueText: Object.fromEntries((Array.isArray(d.venue_text) ? d.venue_text : []).filter((v) => v && v.location_id)
-      .map((v) => [v.location_id, { tagline: v.tagline || '', cuisine: v.cuisine || '' }])),
+      .map((v) => [v.location_id, { tagline: v.tagline || '', cuisine: v.cuisine || '', rent: rentText(v.rent_percent) }])),
+    // 20 Dec 2026, basic rent report: false until 20261230b has run (the old function sends no
+    // rent_report_sites, and would quietly ignore a rent typed in).
+    rentReady: Array.isArray(d.rent_report_sites),
+    // The sites whose Back Office shows the rent report (Peter: "show this report on this location
+    // and not the others"). None to start.
+    reportSites: Array.isArray(d.rent_report_sites) ? d.rent_report_sites.filter(Boolean).map(String) : [],
   };
+}
+
+/** A stored rent percent as the box shows it: '' when not set, else e.g. '15' or '12.5'. */
+export function rentText(v) {
+  if (v === null || v === undefined || v === '') return '';
+  const n = Number(v);
+  return Number.isFinite(n) ? String(Math.round(n * 100) / 100) : '';
+}
+
+/** '' (not set) or a percent from 0 to 100 with at most 2 decimal places; else the words to show. */
+export function rentProblem(text) {
+  const t = String(text ?? '').trim();
+  if (t === '') return '';
+  if (!/^[0-9]{1,3}(\.[0-9]{1,2})?$/.test(t) || Number(t) > 100) return 'Rent must be a percent from 0 to 100, at most 2 decimal places.';
+  return '';
 }
 
 export function createFoodHallAdmin(client) {
@@ -58,7 +79,14 @@ export function createFoodHallAdmin(client) {
     // 5.12.330: ways to order (at least one on), closed kitchens, and each kitchen's tile words.
     saveSettings: (orgId, { tableService, counterCollect, showClosed, venueText }) => call('food_hall_admin_settings', {
       p_org: orgId, p_table: !!tableService, p_collect: !!counterCollect, p_show_closed: showClosed !== false,
-      p_venue_text: Object.entries(venueText || {}).map(([id, t]) => ({ location_id: id, tagline: String(t?.tagline || '').trim().slice(0, 120), cuisine: String(t?.cuisine || '').trim().slice(0, 30) })),
+      p_venue_text: Object.entries(venueText || {}).map(([id, t]) => ({
+        location_id: id, tagline: String(t?.tagline || '').trim().slice(0, 120), cuisine: String(t?.cuisine || '').trim().slice(0, 30),
+        // Sent only when the screen has the rent box (a row without the key keeps its rent).
+        ...(t && Object.prototype.hasOwnProperty.call(t, 'rent') ? { rent_percent: String(t.rent ?? '').trim() } : {}),
+      })),
+    }),
+    saveReportSites: (orgId, siteIds) => call('food_hall_admin_rent_sites', {
+      p_org: orgId, p_sites: [...new Set((siteIds || []).filter(Boolean).map(String))],
     }),
     save: (orgId, { on, hallId, venueIds }) => call('food_hall_admin_set', {
       p_org: orgId, p_on: !!on, p_hall: hallId || null, p_venues: venueIds || [],

@@ -7,7 +7,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../../lib/supabase';
-import { createFoodHallAdmin, foodHallDraftCheck } from '../../lib/foodHall/foodHallAdmin';
+import { createFoodHallAdmin, foodHallDraftCheck, rentProblem } from '../../lib/foodHall/foodHallAdmin';
 import BetaTag from '../../components/BetaTag';
 
 const api = createFoodHallAdmin(supabase);
@@ -89,7 +89,7 @@ export default function AdminFoodHall({ org }) {
 
       {db.state === 'ready' && (
         <>
-          <div style={st.label}>Hall site (its QR code is the hall's QR code)</div>
+          <div style={st.label}>Office site (no menu of its own: its ordering link and QR code open the hall page with every kitchen; head office signs in here)</div>
           <select style={st.select} value={hallId} disabled={working}
             onChange={(e) => { const id = e.target.value; setHallId(id); setVenueIds((v) => v.filter((x) => x !== id)); }}>
             <option value="">Pick a site</option>
@@ -138,9 +138,19 @@ export default function AdminFoodHall({ org }) {
 function HallScreenSettings({ orgId, db, nameOf, onSaved }) {
   const start = () => ({
     tableService: db.tableService, counterCollect: db.counterCollect, showClosed: db.showClosed,
-    venueText: Object.fromEntries(db.venueIds.map((id) => [id, { tagline: db.venueText?.[id]?.tagline || '', cuisine: db.venueText?.[id]?.cuisine || '' }])),
+    venueText: Object.fromEntries(db.venueIds.map((id) => [id, {
+      tagline: db.venueText?.[id]?.tagline || '', cuisine: db.venueText?.[id]?.cuisine || '',
+      ...(db.rentReady ? { rent: db.venueText?.[id]?.rent || '' } : {}),
+    }])),
+    // Only sites still in this company: a ticked site that left (moved or closed) would have no
+    // box to untick and would make every later save refused, so it drops off on the next Save.
+    ...(db.rentReady ? { reportSites: (db.reportSites || []).filter((id) => (db.sites || []).some((x) => String(x.id) === String(id))).sort() } : {}),
   });
-  const [d, setD] = useState(start);
+  // A hall with no site ticked for the report gets its office site ticked here, ready to Save.
+  const [d, setD] = useState(() => {
+    const s0 = start();
+    return s0.reportSites && !s0.reportSites.length && db.hallId ? { ...s0, reportSites: [String(db.hallId)] } : s0;
+  });
   const [working, setWorking] = useState(false);
   const [msg, setMsg] = useState('');
   const dirty = JSON.stringify(d) !== JSON.stringify(start());
@@ -150,12 +160,25 @@ function HallScreenSettings({ orgId, db, nameOf, onSaved }) {
     return n.tableService || n.counterCollect ? n : x;   // one way to order always stays on
   });
   const save = async () => {
+    const bad = Object.values(d.venueText).map((t) => rentProblem(t?.rent)).find(Boolean);
+    if (bad) { setMsg(bad); return; }
     setWorking(true); setMsg('');
-    const r = await api.saveSettings(orgId, d);
+    let r = await api.saveSettings(orgId, d);
+    // The sites that show the rent report save on their own call; only sent when changed.
+    if (r.state === 'ready' && d.reportSites && JSON.stringify(d.reportSites) !== JSON.stringify(start().reportSites)) {
+      const r2 = await api.saveReportSites(orgId, d.reportSites);
+      if (r2.state !== 'ready') {
+        onSaved(r); setWorking(false);
+        setMsg(`Saved, but the report sites were not: ${r2.words || 'could not save them'}.`);
+        return;
+      }
+      r = r2;
+    }
     setWorking(false);
     if (r.state === 'ready') { onSaved(r); setMsg('Saved.'); }
     else setMsg(r.words || 'Could not save. Nothing was changed.');
   };
+  const flipSite = (id) => setD((x) => ({ ...x, reportSites: (x.reportSites.includes(id) ? x.reportSites.filter((s) => s !== id) : [...x.reportSites, id]).sort() }));
   return (
     <div style={{ marginTop: 18 }}>
       <div style={st.label}>What customers see</div>
@@ -178,8 +201,32 @@ function HallScreenSettings({ orgId, db, nameOf, onSaved }) {
         </div>
       ))}
       <div style={{ ...st.sub, marginTop: 8 }}>Logo, colours and picture come from each kitchen's own Back Office, Menu appearance.</div>
+      <div style={st.label}>Rent (Back Office, Reports, Food hall rent)</div>
+      {db.rentReady ? (
+        <>
+          {db.venueIds.map((id) => (
+            <div key={id} style={st.row}>
+              <span style={{ width: 150, fontWeight: 700 }}>{nameOf[id] || 'Site'}</span>
+              <input style={{ ...st.select, width: 90 }} value={d.venueText[id]?.rent ?? ''} inputMode="decimal" disabled={working}
+                placeholder="e.g. 15" aria-label={`Rent percent for ${nameOf[id] || 'this kitchen'}`} onChange={(e) => setText(id, 'rent', e.target.value)} />
+              <span style={{ color: 'var(--t3)' }}>% of net sales</span>
+            </div>
+          ))}
+          <div style={{ ...st.sub, marginTop: 8 }}>Net sales are after VAT or sales tax, discounts and refunds. Tips and service charge are left out. The report only shows the rent: no money is moved. Leave a box empty for no rent.</div>
+          <div style={st.label}>Show the rent report at</div>
+          {(db.sites || []).map((site) => (
+            <label key={site.id} style={{ ...st.row, cursor: 'pointer' }}>
+              <input type="checkbox" checked={d.reportSites.includes(String(site.id))} disabled={working} onChange={() => flipSite(String(site.id))} />
+              <span>{site.name || 'Site'}{String(site.id) === String(db.hallId) ? ' (office site)' : ''}</span>
+            </label>
+          ))}
+          <div style={{ ...st.sub, marginTop: 8 }}>Only the sites ticked here get Reports, Food hall rent in their Back Office, and only for logins that can open that site and its Reports. Nothing shows while the food hall is switched off.</div>
+        </>
+      ) : (
+        <div style={st.sub}>Rent needs a ServOS database update first (20261230b).</div>
+      )}
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-        <button type="button" style={{ ...st.btn, ...st.on, opacity: dirty ? 1 : 0.5 }} disabled={working || !dirty} onClick={save}>Save what customers see</button>
+        <button type="button" style={{ ...st.btn, ...st.on, opacity: dirty ? 1 : 0.5 }} disabled={working || !dirty} onClick={save}>Save</button>
         {msg && <span style={{ fontSize: 12.5, color: msg === 'Saved.' ? 'var(--grn, #2e7d32)' : 'var(--red)' }}>{msg}</span>}
       </div>
     </div>
