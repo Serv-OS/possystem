@@ -18,6 +18,7 @@ import { voidedValue } from '../../../lib/voidRules';
 import { isSplit, sumFields, tagPartRows } from '../../../lib/reportSplit.js';
 import { useParts, exportSites, titleSt } from './_siteSplit';
 import { SplitHeader, Blocks, GroupChange, SiteChange, SiteRows, SiteCell } from './SiteSplit';
+import { discountLines } from '../../../lib/discountLines';
 
 const SORT_COLS = [
   { id:'revenue',  label:'Revenue',  fmt: r => r.revenue },
@@ -52,8 +53,9 @@ function rollUp(checks, clock) {
       map[s].covers  += c.covers || 1;
       map[s].revenue += c.total || 0;
       map[s].tips    += c.tip   || 0;
-      (c.discounts || []).forEach(d => {
-        map[s].discounts     += d.amount || d.value || 0;
+      // 21 Dec 2026: what each discount really took off, item discounts too (lib/discountLines.js).
+      discountLines(c).forEach(l => {
+        map[s].discounts     += l.amount;
         map[s].discountCount += 1;
       });
     }
