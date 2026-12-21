@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    v: '5.12.335',
+    date: '21 Dec 2026',
+    items: [
+      'Business summary over a long date range: discounts put on one item (Staff Drinks on a latte) now come off the sales, as they already did for short ranges. Before, long ranges left them in, so sales read too high (about \u00a3430 a month across the Coffee Boy sites). Food hall rent and the AI agents read the same totals and are right too.',
+    ],
+  },
+  {
     v: '5.12.334',
     date: '21 Dec 2026',
     items: [
