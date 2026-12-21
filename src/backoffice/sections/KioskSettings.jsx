@@ -23,7 +23,8 @@ import { Icon } from '../../components/ServOSIcons';
 import MenuTranslations from './MenuTranslations';
 import { terminalProcessor } from '../../lib/payments/terminalProcessor.js';
 import { COUNTER_DEFAULT_LABEL, COUNTER_LABEL_MAX, counterLabel, counterLabelToSave } from '../../lib/counterOrder';
-import { foodLawWords } from '../../lib/foodLaw';
+import { foodLawWords, isUsVenue } from '../../lib/foodLaw';
+import { activeCountry } from '../../lib/regionPack';
 import { activeText, activeWord } from '../../lib/venueWords.js';   // 5.12.313: UK and US words
 
 // v5.8.76 (Peter, 15 Sep 2026): one eat in mode per kiosk, in plain words, the same for both kiosk
@@ -90,6 +91,7 @@ export default function KioskSettings({ kioskId, onBack }) {
           kiosk_tip_presets:       prof?.kiosk_tip_presets       ?? [10, 12.5, 15],
           kiosk_loyalty_enabled:   prof?.kiosk_loyalty_enabled   ?? true,
           kiosk_allergen_required: prof?.kiosk_allergen_required ?? false,
+          kiosk_show_allergens:    prof?.kiosk_show_allergens !== false,
           kiosk_avg_wait_minutes:  prof?.kiosk_avg_wait_minutes  ?? 8,
           kiosk_banners:           prof?.kiosk_banners           ?? [],
           kiosk_category_photos:   prof?.kiosk_category_photos   ?? true,
@@ -123,6 +125,8 @@ export default function KioskSettings({ kioskId, onBack }) {
   const smsReady = !!profile && Object.prototype.hasOwnProperty.call(profile, 'kiosk_sms_enabled');
   // v5.11.97 Counter collect (lib/counterOrder.js): only once 20261028a has added the columns.
   const counterReady = !!profile && Object.prototype.hasOwnProperty.call(profile, 'kiosk_counter_collect');
+  // 5.12.337: the Show allergens switch needs migration 20270209a (kiosk_show_allergens).
+  const allergenSwitchReady = !!profile && Object.prototype.hasOwnProperty.call(profile, 'kiosk_show_allergens');
   // The page shows the new design's settings only while this profile uses it.
   const v2 = designReady && draft.kiosk_new_design === true;
 
@@ -150,6 +154,7 @@ export default function KioskSettings({ kioskId, onBack }) {
         kiosk_tip_presets:       draft.kiosk_tip_presets       || [10, 12.5, 15],
         kiosk_loyalty_enabled:   !!draft.kiosk_loyalty_enabled,
         kiosk_allergen_required: !!draft.kiosk_allergen_required,
+        kiosk_show_allergens:    draft.kiosk_show_allergens !== false,
         kiosk_avg_wait_minutes:  draft.kiosk_avg_wait_minutes  ?? 8,
         kiosk_banners:           draft.kiosk_banners           || [],
         kiosk_category_photos:   draft.kiosk_category_photos !== false,
@@ -169,6 +174,7 @@ export default function KioskSettings({ kioskId, onBack }) {
       if (!smsReady || !touchedRef.current.has('kiosk_sms_enabled')) delete patch.kiosk_sms_enabled;
       if (!counterReady || !touchedRef.current.has('kiosk_counter_collect')) delete patch.kiosk_counter_collect;
       if (!counterReady || !touchedRef.current.has('kiosk_label_counter_collect')) delete patch.kiosk_label_counter_collect;
+      if (!allergenSwitchReady || !touchedRef.current.has('kiosk_show_allergens')) delete patch.kiosk_show_allergens;
       const { error } = await supabase.from('device_profiles').update(patch).eq('id', profile.id);
       if (error) throw error;
       setSuccess('Saved. Refresh the kiosk to see changes.');
@@ -602,8 +608,10 @@ export default function KioskSettings({ kioskId, onBack }) {
                     desc={activeText('Customers who [[collect]] their order ([[take away]], or [[eat in]] with no table number) can add their mobile number to get one text when it is ready. This is separate from points.')}
                   />
                 ) : null}
+                <ShowAllergensRow large ready={allergenSwitchReady} draft={draft} setField={setField} />
                 <LargeToggleRow
-                  checked={!!draft.kiosk_allergen_required}
+                  checked={!!draft.kiosk_allergen_required && draft.kiosk_show_allergens !== false}
+                  disabled={draft.kiosk_show_allergens === false}
                   onChange={v => setField('kiosk_allergen_required', v)}
                   title={activeText('Force allergen [[acknowledgement]]')}
                   desc="Customers must check a box to say they have read the allergens before paying. They also confirm when adding an item that contains an allergen they asked to avoid."
@@ -620,8 +628,10 @@ export default function KioskSettings({ kioskId, onBack }) {
                   title="Loyalty sign-in & rewards"
                   desc="Customers can sign in with their phone before paying to earn points/stamps, redeem rewards and use linked gift cards. Turning this OFF removes the whole loyalty step from the kiosk."
                 />
+                <ShowAllergensRow large={false} ready={allergenSwitchReady} draft={draft} setField={setField} />
                 <ToggleRow
-                  checked={!!draft.kiosk_allergen_required}
+                  checked={!!draft.kiosk_allergen_required && draft.kiosk_show_allergens !== false}
+                  disabled={draft.kiosk_show_allergens === false}
                   onChange={v => setField('kiosk_allergen_required', v)}
                   title={activeText('Force allergen [[acknowledgement]]')}
                   desc={foodLawWords().kioskAllergenConfirmDesc /* 5.12.57: the law named only at a UK venue */}
@@ -810,12 +820,13 @@ function FileSlot({ currentUrl, onUpload, onClear, accept, uploading, kind, comp
   );
 }
 
-function ToggleRow({ checked, onChange, title, desc }) {
+function ToggleRow({ checked, onChange, title, desc, disabled = false }) {
   return (
-    <button onClick={() => onChange(!checked)} style={{
+    <button disabled={disabled} onClick={() => { if (!disabled) onChange(!checked); }} style={{
+      opacity: disabled ? 0.5 : 1,
       display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', marginBottom: 8,
       background: 'var(--bg2)', border: '1px solid var(--bdr)', borderRadius: 8,
-      cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit', color: 'inherit', width: '100%',
+      cursor: disabled ? 'not-allowed' : 'pointer', textAlign: 'left', fontFamily: 'inherit', color: 'inherit', width: '100%',
     }}>
       <span style={{ position: 'relative', width: 36, height: 20, background: checked ? 'var(--acc)' : 'var(--bg3)', borderRadius: 10, flexShrink: 0, transition: 'background .15s' }}>
         <span style={{ position: 'absolute', top: 2, left: checked ? 18 : 2, width: 16, height: 16, background: '#fff', borderRadius: '50%', transition: 'all .15s' }} />
@@ -825,6 +836,27 @@ function ToggleRow({ checked, onChange, title, desc }) {
         <span style={{ fontSize: 11, color: 'var(--t3)' }}>{desc}</span>
       </span>
     </button>
+  );
+}
+
+// 5.12.337 (Peter 21 Dec 2026: "Be able to turn allergens off at kiosks"): on by default. Off hides
+// the allergen button, chips, may contain lines and the check box on this kiosk only; a UK kiosk
+// shows "Ask a member of staff about allergens" in the menu header instead.
+function ShowAllergensRow({ large, ready, draft, setField }) {
+  const Row = large ? LargeToggleRow : ToggleRow;
+  if (!ready) {
+    return <div style={{ fontSize: 15, color: 'var(--t3)', lineHeight: 1.45, marginBottom: 8 }}>Show allergens needs the database update 20270209a first.</div>;
+  }
+  const uk = !isUsVenue(activeCountry());
+  return (
+    <Row
+      checked={draft.kiosk_show_allergens !== false}
+      onChange={v => setField('kiosk_show_allergens', v)}
+      title="Show allergens"
+      desc={'On: customers see allergens on every item and can filter the menu by them. Off: no allergens show on this kiosk'
+        + (uk ? ', and the menu shows "Ask a member of staff about allergens" instead.' : '.')
+        + ' The POS, online ordering and QR ordering are not changed.'}
+    />
   );
 }
 
@@ -854,12 +886,13 @@ function CounterCollectRow({ v2, ready, draft, setField }) {
   );
 }
 
-function LargeToggleRow({ checked, onChange, title, desc }) {
+function LargeToggleRow({ checked, onChange, title, desc, disabled = false }) {
   return (
-    <button type="button" role="switch" aria-checked={!!checked} onClick={() => onChange(!checked)} style={{
+    <button type="button" role="switch" aria-checked={!!checked} disabled={disabled} onClick={() => { if (!disabled) onChange(!checked); }} style={{
+      opacity: disabled ? 0.5 : 1,
       display: 'flex', alignItems: 'center', gap: 14, padding: '14px 16px', marginBottom: 8,
       background: 'var(--bg2)', border: '1px solid var(--bdr)', borderRadius: 8,
-      cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit', color: 'inherit', width: '100%',
+      cursor: disabled ? 'not-allowed' : 'pointer', textAlign: 'left', fontFamily: 'inherit', color: 'inherit', width: '100%',
     }}>
       <span style={{ position: 'relative', width: 44, height: 24, background: checked ? 'var(--acc)' : 'var(--bg3)', borderRadius: 12, flexShrink: 0, transition: 'background .15s' }}>
         <span style={{ position: 'absolute', top: 2, left: checked ? 22 : 2, width: 20, height: 20, background: '#fff', borderRadius: '50%', transition: 'all .15s' }} />

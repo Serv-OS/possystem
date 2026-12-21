@@ -31,7 +31,7 @@
  *     the resolved sub-group must also satisfy its own min/max
  */
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useContext } from 'react';
 import { productImage } from '../lib/productImage';
 import { supabase } from '../lib/supabase';
 import { useStore } from '../store';
@@ -47,7 +47,7 @@ import { normalizeGroup, kioskSheetGroupHint } from '../lib/kioskGroupRules';
 import { kcalWords, mayContainWords, kcalNote, ALLERGEN_CHECK_KEY } from '../lib/menuStockFacts';
 import { kioskAllergenLabels, kioskPickedOptionIds, shownAllergenIds } from '../lib/kioskAllergens';
 // v5.11.108: the one allergen chip row every surface shows (kiosk, online, QR, till).
-import AllergenChips, { KIOSK_ALLERGEN_PALETTE } from '../components/AllergenChips.js';
+import AllergenChips, { KIOSK_ALLERGEN_PALETTE, AllergenDisplayContext } from '../components/AllergenChips.js';
 import DietaryChips, { KIOSK_DIET_PALETTE } from '../components/DietaryChips.js';
 import {
   kioskOptionGroupPlan, kioskSheetGroupIds, kioskSheetInstructionIds, kioskSheetGroups,
@@ -104,6 +104,8 @@ export default function KioskProductModal({ item, allItems = [], brandColor, bra
   const storeShowCalories = useStore(s => s.kioskShowCalories);
   const kcalOn = (showCalories ?? storeShowCalories) === true;
   const facts = item?.stockFacts || null;
+  // 5.12.337: a kiosk with allergens off hides the whole allergen block (chips, may contain, check).
+  const allergensShown = useContext(AllergenDisplayContext) !== false;
   const mayContainLine = facts?.mayContain?.length ? mayContainWords(kioskAllergenLabels(facts.mayContain, t), t) : '';
 
   // v5.5.285: Stock enforcement — cap qty selector and modifier selections
@@ -802,7 +804,7 @@ export default function KioskProductModal({ item, allItems = [], brandColor, bra
         <DietaryChips item={pickedVariantOpt ? (allItems || []).find(i => i && i.id === pickedVariantOpt.id) || null : null} fallback={item} size="detail" palette={KIOSK_DIET_PALETTE} fontSize="clamp(15px, 1.8vw, 19px)" translate={t} style={{ marginBottom: 'clamp(20px, 2.6vw, 28px)' }} />
         {/* v5.11.108: the allergens as the shared chip row (the item, its size and the picked
             options), then the stock recipe's may contain and check lines. */}
-        {(shownIds.length > 0 || mayContainLine || facts?.needsCheck) && (
+        {allergensShown && (shownIds.length > 0 || mayContainLine || facts?.needsCheck) && (
           <div style={{ marginBottom: 'clamp(24px, 3.2vw, 36px)' }}>
             <AllergenChips ids={shownIds} size="detail" active={avoidAllergens} palette={KIOSK_ALLERGEN_PALETTE} fontSize="clamp(15px, 1.8vw, 19px)" translate={t} />
             {mayContainLine && (
