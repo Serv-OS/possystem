@@ -70,7 +70,7 @@ export const NAV_IA = [
   { label:'Customers',  icon:'customers', children:[['customers','Customers'],['promotions','Promotions'],['segments','Segments'],['campaigns','Campaigns'],['quicksend','Quick send'],['marketing-forms','Forms'],['workflows','Automations'],['marketing-reports','Marketing report'],['website-report','Website report'],['compliance','Marketing compliance'],['wifi','WiFi'],['reviews','Reviews'],['loyalty','Loyalty'],['giftcards','Gift cards'],['messages','Messages']] },
   { label:'Channels',   icon:'channels',  children:[['online','Online ordering'],['catering','Catering ordering'],['catering-orders','Advance orders'],['hubrise','3rd Party orders'],['uber-direct','Delivery'],['deliveries-live','Deliveries (live)'],['waitlist','Tables Ready'],['table-bookings','Table bookings'],['packages','Packages & events'],['menu-appearance','Appearance'],['kiosks','Kiosks'],['menuboards','Menu boards'],['order-screens','Order screens'],['print-menu','Print menu']] },
   { label:'Hardware',   icon:'hardware',  children:[['devices','Terminals'],['profiles','Device profiles'],['printers','Printers'],['printing','Production printing'],['cardreaders','Card readers'],['cashdrawers','Cash drawers'],['network','Network & sync']] },
-  { label:'Reports',    icon:'reports',   children:[['reports','All reports'],['stock-gp','Stock and GP'],['shift','Shifts'],['eod','Close day'],['pettycash','Petty cash'],['waitlist-insights','Tables Ready']] },
+  { label:'Reports',    icon:'reports',   children:[['reports','All reports'],['stock-gp','Stock and GP'],['shift','Shifts'],['eod','Close day'],['pettycash','Petty cash'],['waitlist-insights','Tables Ready'],['food-hall-rent','Food hall rent']] },
   { label:'Card payments', icon:'card',   single:'card-payments' },
   { label:'Settings',   icon:'settings',  children:[['location','Location settings'],['security','Sign in security'],['servos-messages','Messages from ServOS'],['billing','Billing'],['receipt','Receipt'],['sending-domain','Email domain'],['xero','Xero (accounting)'],['quickbooks','QuickBooks (accounting)'],['ai','AI assistant']] },
 ];
@@ -150,6 +150,7 @@ export function sectionKeyOfRoute(routeId) {
 // which fails closed). Owners and ServOS staff are NOT let in automatically. Anything else
 // (not read yet, not installed, a failed read, switched off) is no.
 export const MSM_ROUTE = 'multi-site-menu';
+export const FOOD_HALL_RENT_ROUTE = 'food-hall-rent';
 
 // ── Stock and GP (v5.11.92, multi site stock Drop 4a, contract 2.2) ────────────────────────
 // Reports > Stock and GP is the head office reports home for a MULTI SITE company: it opens once
@@ -198,6 +199,9 @@ const ROUTE_GATES = Object.freeze({
   'ops-prep': (p) => !produceOpen(p),
   [BILLING_ROUTE]: billingRole,
   [MSM_ROUTE]: (profile) => !!profile && typeof profile === 'object' && profile.multiSiteMenu?.canOpen === true,
+  // 20 Dec 2026: the basic food hall rent report shows only for a company that is a food hall
+  // (food_hall_rent_rules found it); until that answers, and on any failure, it stays hidden.
+  [FOOD_HALL_RENT_ROUTE]: (p) => !!p && typeof p === 'object' && p.foodHall?.isHall === true,
   [STOCK_GP_ROUTE]: (p) => stockReportsOpen(p) && sectionsAllowStock(p),
   [STOCK_REPORTS_ROUTE]: (p) => !stockReadyMulti(p),
   'central-kitchen': (p) => stockReady(p) && p.stock.hasKitchen === true && (p.stock.level === 'all' || p.stock.reachesKitchen === true),

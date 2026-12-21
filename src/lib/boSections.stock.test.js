@@ -113,9 +113,9 @@ test('one site company (and while the scope loads or fails): the filtered sideba
   }
   // the owner's sidebar is NAV_IA less the Multi site menu and the central kitchen (it needs a second site)
   const STILL_GATED = STOCK_GATED.filter((id) => !ONE_SITE_OPEN.includes(id));
-  assert.deepEqual(filterNav(NAV_IA, { ...PEOPLE.owner, stock: STOCK.oneSite }), without(NAV_IA, [MSM_ROUTE, ...STILL_GATED, 'ops-prep']));   // 5.12.308: an owner opens Prep, so the old Prep schedule row is hidden
+  assert.deepEqual(filterNav(NAV_IA, { ...PEOPLE.owner, stock: STOCK.oneSite }), without(NAV_IA, [MSM_ROUTE, ...STILL_GATED, 'ops-prep', 'food-hall-rent']));   // 5.12.308: an owner opens Prep, so the old Prep schedule row is hidden
   const named = { ...PEOPLE.owner, multiSiteMenu: { canOpen: true }, stock: STOCK.oneSite };
-  assert.deepEqual(filterNav(NAV_IA, named), without(NAV_IA, [...STILL_GATED, 'ops-prep']), 'added by name: everything but the central kitchen');
+  assert.deepEqual(filterNav(NAV_IA, named), without(NAV_IA, [...STILL_GATED, 'ops-prep', 'food-hall-rent']), 'added by name: everything but the central kitchen');
   assert.deepEqual(STILL_GATED, ['central-kitchen'], 'the one stock route that needs a second site');
   for (const id of STILL_GATED) for (const stock of [STOCK.loading, STOCK.failed, STOCK.oneSite]) assert.equal(canOpenRoute(id, { ...PEOPLE.owner, stock }), false, id);
   // a failed read (timeout, error): the company screens stay closed for one site AND many sites (the fallback is one site)
@@ -140,7 +140,8 @@ test('multi site company: "Batch and prep", the 10 Purchasing screens in order, 
   assert.deepEqual({ ...LABEL_WHEN_MULTI }, { batches: 'Batch and prep' });
   assert.ok(Object.isFrozen(LABEL_WHEN_MULTI));
   const want = (label, kitchen, profile) => NAV_IA.find((r) => r.label === label).children
-    .filter((c) => c[0] !== MSM_ROUTE && (kitchen || c[0] !== 'central-kitchen') && (c[0] !== 'ops-prep' || canOpenRoute('ops-prep', profile)))
+    // 20 Dec 2026: Food hall rent shows only for a food hall (none here)
+    .filter((c) => c[0] !== MSM_ROUTE && c[0] !== 'food-hall-rent' && (kitchen || c[0] !== 'central-kitchen') && (c[0] !== 'ops-prep' || canOpenRoute('ops-prep', profile)))
     // Drop 4a: Inventory > Reports forwards; Stock and GP shows for a login whose sections reach stock
     .filter((c) => c[0] !== STOCK_REPORTS_ROUTE && (c[0] !== STOCK_GP_ROUTE || allowsStock(profile)))
     .map(([id, l]) => [id, LABEL_WHEN_MULTI[id] || l]);
@@ -220,7 +221,7 @@ test('Drop 3 adds exactly six routes and Drop 4a exactly stock-gp: no multi-site
   assert.ok(!allRoutes.includes('multi-site-stock'), 'Menu > Multi site stock never comes back');
   assert.ok(allRoutes.includes(STOCK_GP_ROUTE));
   assert.deepEqual([...BETA_ROUTES], [MSM_ROUTE, ...HQ_ROUTES]);   // 5.12.87: the head office hub released as BETA
-  assert.equal(allRoutes.length, 103 + 7 + 1 + 1 + 1 + 1, '5.12.308 prep plus ai-manager (5.12.233) plus billing (5.12.180) plus quickbooks (5.12.131) plus the 93 routes of v5.11.84 plus the 6 of Drop 3 plus stock-gp plus wf-chat (5.11.102) plus marketing-forms (5.12.40) plus website-report (5.12.67) plus the 7 Head office routes (16 Nov 2026, slice 2 adds hq-safe and hq-targets)');
+  assert.equal(allRoutes.length, 103 + 7 + 1 + 1 + 1 + 1 + 1, 'food-hall-rent (20 Dec 2026) plus 5.12.308 prep plus ai-manager (5.12.233) plus billing (5.12.180) plus quickbooks (5.12.131) plus the 93 routes of v5.11.84 plus the 6 of Drop 3 plus stock-gp plus wf-chat (5.11.102) plus marketing-forms (5.12.40) plus website-report (5.12.67) plus the 7 Head office routes (16 Nov 2026, slice 2 adds hq-safe and hq-targets)');
   for (const id of STOCK_GATED) assert.ok(allRoutes.includes(id), id);
   assert.doesNotMatch(read('./boSections.js'), /multi-site-stock/);
   assert.equal(STOCK_GP_ROUTE, 'stock-gp');

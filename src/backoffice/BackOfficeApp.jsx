@@ -96,6 +96,7 @@ import PettyCash from './sections/PettyCash';
 import Challenge21 from './sections/Challenge21';
 import DiscountManager from './sections/DiscountManager';
 import GiftCards from './sections/GiftCards';
+import FoodHallRent from './sections/FoodHallRent';
 import MessageTemplates from './sections/MessageTemplates';
 import LoyaltyManager from './sections/LoyaltyManager';
 import Workforce from './sections/Workforce';
@@ -169,6 +170,9 @@ export const navGroupMaxHeight = (rows) => Math.max(1, Number(rows) || 0) * 44 +
 const MOCK_STOCK_SCOPE = Object.freeze({ ready: true, failed: false, orgId: null, homeSite: null, openCount: 0, multiSince: null, multi: false, level: 'sites', sections: null, sites: [], closedSites: [], groups: [], kitchens: [], editors: [] });
 
 // Demo mode (no database): the Multi site menu opens on made up sites (src/lib/msm/msmDemo.js).
+// Demo mode: a made up food hall with two kitchens, so Reports > Food hall rent can be looked at.
+const MOCK_FOOD_HALL = Object.freeze({ isHall: true, hall: { org_id: 'org-demo', kitchens: [
+  { location_id: 'k1', name: 'Wood fired pizza', rent_percent: 15, readable: true }, { location_id: 'k2', name: 'Taco counter', rent_percent: null, readable: true }] } });
 const MOCK_MSM_ACCESS = Object.freeze({ installed: true, enabled: true, role: 'editor', orgId: 'org-demo', orgName: 'Demo company', canOpen: true, canEdit: true, companies: [], reason: null });
 
 const NAV = [
@@ -244,6 +248,7 @@ const NAV = [
   { id: 'receipt', label: 'Receipt', icon: 'receipt', group: 'Configuration' },
   { id: 'challenge21', label: 'Challenge ID', icon: 'idCard', group: 'Configuration' },
   { id: 'giftcards', label: 'Gift Cards', icon: 'gift', group: 'Analytics' },
+  { id: 'food-hall-rent', label: 'Food hall rent', icon: 'reports', group: 'Analytics' },
   { id: 'loyalty', label: 'Loyalty', icon: 'star', group: 'Analytics' },
   { id: 'messages', label: 'Messages', icon: 'chat', group: 'Configuration' },
   { id: 'reviews', label: 'Reviews', icon: 'star', group: 'Analytics' },
@@ -549,9 +554,30 @@ export default function BackOfficeApp() {
     return () => { live = false; };
   }, [stockUserId, stockLocationId, stockScopeTry]);
   const stockAccess = useMemo(() => stockAccessOf(stockScope), [stockScope]);
+  // FOOD HALL RENT (20 Dec 2026, basic report): asks food_hall_rent_rules about THIS site. The
+  // database answers only when the hall is on, ServOS ticked this site on the admin card (Peter:
+  // "show this report on this location and not the others") and this login can open the site.
+  // Null (entry hidden) until it answers, on any failure, and before the SQL.
+  const [foodHall, setFoodHall] = useState(isMock ? MOCK_FOOD_HALL : null);
+  const foodHallLocId = orgCtx && !orgCtx.loadFailed ? orgCtx.locationId || null : null;
+  const foodHallUserId = orgCtx && !orgCtx.loadFailed ? orgCtx.userId || null : null;
+  useEffect(() => {
+    if (isMock) return undefined;
+    setFoodHall(null);
+    if (!foodHallUserId || !foodHallLocId || !supabase) return undefined;
+    let live = true;
+    Promise.resolve(supabase.rpc('food_hall_rent_rules', { p_location: foodHallLocId }))
+      .then(({ data, error }) => {
+        if (!live || error) return;
+        const hall = data && typeof data === 'object' && Array.isArray(data.kitchens) ? data : null;
+        setFoodHall(hall ? { isHall: true, hall } : { isHall: false, hall: null });
+      })
+      .catch((e) => { console.warn('[BackOfficeApp] food hall rules not read:', e?.message); });
+    return () => { live = false; };
+  }, [foodHallLocId, foodHallUserId]);
   const access = useMemo(
-    () => (isMock ? { ...EVERYTHING, multiSiteMenu: msmAccess, stock: stockAccess } : (orgCtx && !orgCtx.loadFailed ? { role: orgCtx.role, sections: orgCtx.boSections, multiSiteMenu: msmAccess, stock: stockAccess } : null)),
-    [orgCtx, msmAccess, stockAccess],
+    () => (isMock ? { ...EVERYTHING, multiSiteMenu: msmAccess, stock: stockAccess, foodHall } : (orgCtx && !orgCtx.loadFailed ? { role: orgCtx.role, sections: orgCtx.boSections, multiSiteMenu: msmAccess, stock: stockAccess, foodHall } : null)),
+    [orgCtx, msmAccess, stockAccess, foodHall],
   );
   // The one site the stock screens work on: the signed in venue for a one site company (and while
   // the scope loads), the picked site for a multi site company, null on All sites or a group.
@@ -1400,6 +1426,7 @@ export default function BackOfficeApp() {
           {section === 'discounts'  && <DiscountManager />}
           {section === 'challenge21' && <Challenge21 />}
           {section === 'giftcards' && <GiftCards />}
+          {section === 'food-hall-rent' && <FoodHallRent hall={foodHall?.hall || null} />}
           {section === 'loyalty' && <LoyaltyManager />}
           {section === 'messages' && <MessageTemplates />}
           </PauseGate>

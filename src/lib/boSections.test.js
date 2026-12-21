@@ -17,7 +17,7 @@ import {
   sectionsToStore, sectionsToTicks, describeSections, canEditSectionsFor,
   checkSections, storedSections, withinSections, sameSections, sectionsFromAnswer, isEverythingRole,
   isSectionsColumnMissing, missingProfileColumn, readProfileRow, sectionsFromProfileRow, PROFILE_COLUMNS, OPTIONAL_PROFILE_COLUMNS,
-  canSwitchLoginOn, MSM_ROUTE, routeGateOk, STOCK_GP_ROUTE, STOCK_REPORTS_ROUTE, STOCK_REPORTS_ALIAS, LABEL_WHEN_MULTI,
+  canSwitchLoginOn, MSM_ROUTE, FOOD_HALL_RENT_ROUTE, routeGateOk, STOCK_GP_ROUTE, STOCK_REPORTS_ROUTE, STOCK_REPORTS_ALIAS, LABEL_WHEN_MULTI,
 } from './boSections.js';
 import { planLoginSections } from '../../supabase/functions/_shared/boSectionRules.js';
 import { oneSiteScope } from './stock/siteScope.js';
@@ -40,11 +40,11 @@ const allRoutes = NAV_IA.flatMap(routesOfRow);
 // stock scope at all, like every person below, never sees it either.
 const STOCK_GATED = ['central-kitchen', 'due-to-order', 'forecast', 'stock-deliveries', 'credits', 'budgets'];
 // 5.12.308: Operations > Prep schedule shows only for a login that cannot open Produce > Prep.
-const GATED = [MSM_ROUTE, ...STOCK_GATED, STOCK_GP_ROUTE, 'ops-prep'];
+const GATED = [MSM_ROUTE, ...STOCK_GATED, STOCK_GP_ROUTE, 'ops-prep', FOOD_HALL_RENT_ROUTE];
 const ungated = allRoutes.filter((id) => !GATED.includes(id));
 const without = (nav, ids) => nav.map((r) => (r.children ? { ...r, children: r.children.filter((c) => !ids.includes(c[0])) } : r));
 const NAV_NO_MSM = without(NAV_IA, GATED);
-const NAV_NO_STOCK3 = without(NAV_IA, [...STOCK_GATED, STOCK_GP_ROUTE, 'ops-prep']);
+const NAV_NO_STOCK3 = without(NAV_IA, [...STOCK_GATED, STOCK_GP_ROUTE, 'ops-prep', FOOD_HALL_RENT_ROUTE]);
 const MULTI_STOCK = { ready: true, multi: true, level: 'all', hasKitchen: false, reachesKitchen: false, sections: null };
 
 // The people in the story.
@@ -79,7 +79,7 @@ test('15 sections, the decided keys, in sidebar order', () => {
 });
 
 test('the route map is built from the sidebar: every route in exactly one section', () => {
-  assert.equal(allRoutes.length, 103 + 7 + 1 + 1 + 1 + 1)   // 5.12.308: prep (Produce > Prep);   // 5.12.233: ai-manager (AI Manager)   // 5.12.180: billing (Billing) under Settings; 5.12.131: quickbooks (QuickBooks (accounting)) under Settings; 16 Nov 2026: the 7 hq- routes under Head office (no key, so they are in NO section); 5.12.67: website-report (Website report) under Customers; 5.12.40: marketing-forms (Forms) under Customers; 5.11.102: wf-chat (Team chat) under Workforce; 16 Oct 2026: stock-areas and stock-transfers under Inventory; 17 Oct: multi-site-menu under Menu; v5.11.96: the 6 Drop 3 stock routes; v5.11.92 (Drop 4a): stock-gp under Reports
+  assert.equal(allRoutes.length, 103 + 7 + 1 + 1 + 1 + 1 + 1)   // 20 Dec 2026: food-hall-rent (Food hall rent) under Reports; 5.12.308: prep (Produce > Prep);   // 5.12.233: ai-manager (AI Manager)   // 5.12.180: billing (Billing) under Settings; 5.12.131: quickbooks (QuickBooks (accounting)) under Settings; 16 Nov 2026: the 7 hq- routes under Head office (no key, so they are in NO section); 5.12.67: website-report (Website report) under Customers; 5.12.40: marketing-forms (Forms) under Customers; 5.11.102: wf-chat (Team chat) under Workforce; 16 Oct 2026: stock-areas and stock-transfers under Inventory; 17 Oct: multi-site-menu under Menu; v5.11.96: the 6 Drop 3 stock routes; v5.11.92 (Drop 4a): stock-gp under Reports
   assert.equal(new Set(allRoutes).size, allRoutes.length, 'no route listed twice');
   const map = buildRouteSections(NAV_IA);
   assert.equal(map.size, allRoutes.length - 7, 'the 7 Head office routes are in no section');
@@ -142,7 +142,7 @@ test('null is everything; owners and ServOS staff ignore any list', () => {
     assert.equal(canOpenRoute(STOCK_REPORTS_ROUTE, multi), false);
     // (a multi site company also reads "Batch and prep": LABEL_WHEN_MULTI, pinned in boSections.stock.test.js)
     // (no kitchen in MULTI_STOCK, so the Drop 3 Central kitchen stays hidden; its other five routes show)
-    const relabelled = without(NAV_IA, [MSM_ROUTE, STOCK_REPORTS_ROUTE, 'central-kitchen', 'ops-prep']).map((r) => (r.children ? { ...r, children: r.children.map(([id, label]) => [id, LABEL_WHEN_MULTI[id] || label]) } : r));
+    const relabelled = without(NAV_IA, [MSM_ROUTE, STOCK_REPORTS_ROUTE, 'central-kitchen', 'ops-prep', FOOD_HALL_RENT_ROUTE]).map((r) => (r.children ? { ...r, children: r.children.map(([id, label]) => [id, LABEL_WHEN_MULTI[id] || label]) } : r));
     assert.deepEqual(filterNav(NAV_IA, multi), relabelled);
     assert.equal(STOCK_REPORTS_ALIAS(STOCK_REPORTS_ROUTE, multi), STOCK_GP_ROUTE);
     assert.equal(STOCK_REPORTS_ALIAS(STOCK_REPORTS_ROUTE, who), STOCK_REPORTS_ROUTE, 'no stock scope: as asked');
@@ -614,7 +614,8 @@ test('BackOfficeApp: one list, and every way in goes through the guard', () => {
   // Who is signed in: nobody until the profile has loaded, and nobody when it failed to load.
   // 17 Oct 2026: plus the Multi site menu answer (null until msm_my_access says otherwise).
   // v5.11.89 (Drop 1): plus the stock site scope's facts (stockAccessOf: not ready, not multi while it loads).
-  assert.match(boCode, /\(\) => \(isMock \? \{ \.\.\.EVERYTHING, multiSiteMenu: msmAccess, stock: stockAccess \} : \(orgCtx && !orgCtx\.loadFailed \? \{ role: orgCtx\.role, sections: orgCtx\.boSections, multiSiteMenu: msmAccess, stock: stockAccess \} : null\)\),\s+\[orgCtx, msmAccess, stockAccess\],/);
+  // 20 Dec 2026: plus the food hall answer (null until food_hall_rent_rules says otherwise).
+  assert.match(boCode, /\(\) => \(isMock \? \{ \.\.\.EVERYTHING, multiSiteMenu: msmAccess, stock: stockAccess, foodHall \} : \(orgCtx && !orgCtx\.loadFailed \? \{ role: orgCtx\.role, sections: orgCtx\.boSections, multiSiteMenu: msmAccess, stock: stockAccess, foodHall \} : null\)\),\s+\[orgCtx, msmAccess, stockAccess, foodHall\],/);
   assert.match(boCode, /const stockAccess = useMemo\(\(\) => stockAccessOf\(stockScope\), \[stockScope\]\);/);
   assert.match(boCode, /const \[stockScope, setStockScope\] = useState\(isMock \? MOCK_STOCK_SCOPE : null\);/);
   // demo mode is a one site company: the literal is exactly oneSiteScope(null, { failed: false })
@@ -978,4 +979,14 @@ test('BackOfficeApp: the site picker shows only for a multi site company, on Inv
   for (const words of ['>Sites</label>', '`All sites (${allCount})`', 'label="Site groups"', 'label="Sites"', "'Show closed sites'", "'Hide closed sites'", 'Your site only']) assert.ok(picker.includes(words), words);
   // a one site company: no picker at all (it renders nothing when not multi)
   assert.match(pickerCode, /if \(!sc\.ready \|\| !sc\.multi\) return null;/);
+});
+
+test('Food hall rent: only for a company the database says is a food hall', () => {
+  for (const who of [OWNER, SERVOS, MANAGER]) {
+    assert.equal(canOpenRoute(FOOD_HALL_RENT_ROUTE, who), false, 'not until food_hall_rent_rules answers');
+    assert.equal(canOpenRoute(FOOD_HALL_RENT_ROUTE, { ...who, foodHall: { isHall: false } }), false);
+    assert.equal(canOpenRoute(FOOD_HALL_RENT_ROUTE, { ...who, foodHall: { isHall: true } }), true);
+  }
+  assert.equal(canOpenRoute(FOOD_HALL_RENT_ROUTE, { role: 'manager', sections: ['team'], foodHall: { isHall: true } }), false, 'a login without Reports never sees it');
+  assert.equal(canOpenRoute(FOOD_HALL_RENT_ROUTE, { role: 'manager', sections: ['reports'], foodHall: { isHall: true } }), true);
 });
