@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    v: '5.12.336',
+    date: '21 Dec 2026',
+    items: [
+      'Company Admin, Food hall: the card now says how the money really goes. Each venue\u2019s share, less its own card fee, goes to its own card account, and gift card money moves to each venue each night. It used to say the whole payment went to the hall site.',
+    ],
+  },
+  {
     v: '5.12.335',
     date: '21 Dec 2026',
     items: [
