@@ -33,6 +33,7 @@ import { localeDateString, localeTimeString, zoneOr } from '../../lib/venueDates
 import { displayOrder, lineShow, comboUids, isComboParent, COMBO_WORDS } from '../../lib/combo.js';
 import { showPhone } from '../../lib/regionPack';   // 5.12.212: (801) 555-1234 at a US venue
 import { activeOrderType, activeWord } from '../../lib/venueWords.js';   // 5.12.313: UK and US words
+import { discountLines } from '../../lib/discountLines';
 
 // ── Formatting helpers ──────────────────────────────────────────────
 // timeZone: only passed when several sites are listed, so each row reads on its own site's
@@ -481,12 +482,15 @@ export default function Transactions({ checks: parentChecks = [], fmt: parentFmt
                             </table>
 
                             {/* Discounts */}
-                            {(c.discounts || []).length > 0 && (
+                            {/* 21 Dec 2026 (R74801): what each discount really took off (lib/discountLines.js).
+                                A 0 amount shows 0, never its percent as money, and item discounts are listed
+                                with their item. */}
+                            {discountLines(c).length > 0 && (
                               <div style={{ marginTop: 12 }}>
                                 <div style={{ fontSize:15, fontWeight: 700, color: 'var(--t4)', marginBottom: 4 }}>Discounts</div>
-                                {c.discounts.map((d, i) => (
-                                  <div key={i} style={{ fontSize:16, color: '#16a34a', padding: '2px 0' }}>
-                                    {d.name || d.label || 'Discount'}: -{fmt(d.amount || d.value || 0)}
+                                {discountLines(c).map((l, i) => (
+                                  <div key={i} data-discount-line={l.scope} style={{ fontSize:16, color: '#16a34a', padding: '2px 0' }}>
+                                    {l.label}{l.rate != null && !String(l.label).includes('%') ? ` ${l.rate}%` : ''}{l.scope === 'item' && l.item ? ` (${l.item})` : ''}: -{fmt(l.amount)}
                                   </div>
                                 ))}
                               </div>

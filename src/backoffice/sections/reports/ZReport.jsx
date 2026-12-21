@@ -32,6 +32,7 @@ import { venueZone } from '../../../../supabase/functions/_shared/businessDay.js
 import { venueZoneLabel } from '../../../lib/payments/venueTime';
 import { computeSalesStats } from './SalesSummary';
 import { vatMissingLine } from '../../../lib/salesStats';
+import { discountLines } from '../../../lib/discountLines';
 import { getActiveCurrencyCode } from '../../../lib/currency';
 import { localeDateString, localeTimeString } from '../../../lib/venueDates';
 import { breakdownLines, rewardsVatLine } from '../../../lib/salesBreakdown';
@@ -123,7 +124,8 @@ export default function ZReport({ checks, periodLabelText, rangeFrom, rangeTo, t
     return Object.values(m).filter(r => r.gross > 0).sort((a, b) => b.gross - a.gross);
   }, [checks, taxCtx, taxRates]);
 
-  const discountCount = checks.reduce((s, c) => s + (c.discounts?.length || 0), 0);
+  // 21 Dec 2026: the Discounts line already takes item discounts off, so the count names them too.
+  const discountCount = checks.reduce((s, c) => s + discountLines(c).length, 0);
   const countFor = { voids: sales.voidCount, refunds: sales.refundCount, discounts: discountCount };
   const toneFor = { voids: 'var(--red)', refunds: 'var(--red)', discounts: 'var(--acc)', rewards: 'var(--acc)' };
   const rewardsNote = rewardsVatLine(sales, fmt);
