@@ -4,6 +4,7 @@
 import { refundVatOf, saleGoods } from '../../supabase/functions/_shared/saleVat.js';
 import { isGiftSaleLine } from '../../supabase/functions/_shared/accountingDay.js';
 import { taxWords } from '../../supabase/functions/_shared/taxWords.js';
+import { allDiscountsTotal } from './discountLines.js';
 
 // 29 Oct 2026 (Drop C): a gift card sold at the till is a line of kind 'gift_card_sale'. Money in,
 // not sales: its value leaves gross (the stored subtotal, when that holds it) and net, and is
@@ -68,7 +69,9 @@ export function computeSalesStats(checks) {
       tax = Math.max(0, tot - sub - giftInSub - svc - tip); taxDerived += tax;
       if (c.status !== 'voided' && saleGoods(c) > 0) vatMissing.push({ id: c.id, ref: c.ref, total: tot });
     }
-    const dDiscounts = (c.discounts||[]).reduce((s,d) => s + (d.amount || d.value || 0), 0);
+    // 21 Dec 2026: what each discount really took off (lib/discountLines.js): a 0 amount is 0, never
+    // the percent read as money, and item discounts count too (the subtotal is before them).
+    const dDiscounts = allDiscountsTotal(c);
     let dRefunds=0, dRefTip=0, dRefSvc=0, dRefTax=0;
     (c.refunds||[]).forEach(r => {
       const amt = Number(r.amount) || 0;

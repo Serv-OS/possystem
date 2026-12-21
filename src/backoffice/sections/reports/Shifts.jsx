@@ -28,6 +28,7 @@ import { useParts, exportSites, titleSt } from './_siteSplit';
 import { SplitHeader, Blocks, SiteRows, SiteCell } from './SiteSplit';
 import { Icon } from '../../../components/ServOSIcons';
 import { activeWord } from '../../../lib/venueWords.js';   // 5.12.311: UK and US words
+import { allDiscountsTotal } from '../../../lib/discountLines';
 
 // Aggregate a check bundle into shift stats. Reused for both business-day and server session.
 function aggregate(checks) {
@@ -38,7 +39,8 @@ function aggregate(checks) {
   const cash       = paid.filter(c => (c.method || '').toLowerCase() === 'cash').reduce((s, c) => s + (c.total || 0), 0);
   const voidCount  = checks.filter(c => c.status === 'voided').length;
   const voidValue  = checks.filter(c => c.status === 'voided').reduce((s, c) => s + voidedValue(c), 0);   // 30 Sep 2026: a tombstone's value is on its lines
-  const discounts  = paid.reduce((s, c) => s + (c.discounts || []).reduce((x, d) => x + (d.amount || d.value || 0), 0), 0);
+  // 21 Dec 2026: what each discount really took off, item discounts too (lib/discountLines.js).
+  const discounts  = paid.reduce((s, c) => s + allDiscountsTotal(c), 0);
   const refunds    = paid.reduce((s, c) => s + (c.refunds || []).reduce((x, r) => x + (r.amount || 0), 0), 0);
   const times      = checks.map(c => c.closedAt).filter(Boolean).sort((a, b) => a - b);
   const firstAt    = times[0] || null;

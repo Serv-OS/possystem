@@ -1,4 +1,5 @@
 import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback, lazy, Suspense } from 'react';
+import { discountLines } from '../lib/discountLines';
 import { applyBoFit, clearBoFit } from '../lib/boFit.js';
 import { useStore, loadVenueMenu, whenMenuLoadIdle, whenMenuWritesIdle, beginMenuRead, applyVenueMenuRead, saveUnsavedMenuRows, failedCreateIds, MENU_WAIT_MS, instructionGroupsBase, setInstructionGroupsBase } from '../store';
 import { withTimeout } from '../lib/withTimeout';
@@ -1936,7 +1937,8 @@ function BOOverview({ setSection, canOpen = () => true, orgCtx, aiItems = null, 
       const t = c.orderType || 'dine-in';
       types[t] = (types[t] || 0) + (c.total || 0);
       tips += c.tip || 0;
-      (c.discounts || []).forEach(d => { discTotal += (d.amount || d.value || 0); discCount += 1; });
+      // 21 Dec 2026: what each discount really took off, item discounts too (lib/discountLines.js).
+      discountLines(c).forEach(l => { discTotal += l.amount; discCount += 1; });
       (c.refunds || []).forEach(r => { refunds += (r.amount || 0); });
       (c.items || []).forEach(it => {
         const n = it.name || 'Item';

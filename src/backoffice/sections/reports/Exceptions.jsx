@@ -12,6 +12,7 @@ import { isSplit, sumFields, siteNameKey } from '../../../lib/reportSplit.js';
 import { useParts, exportSites, titleSt } from './_siteSplit';
 import { SplitHeader, Blocks, SiteRows, SiteCell } from './SiteSplit';
 import { localeString, localeTimeString, zoneOr } from '../../../lib/venueDates';
+import { discountLines } from '../../../lib/discountLines';
 
 // Flatten closed checks into a single event list sorted by time (newest first).
 // A single check can produce multiple events (one void + two discounts, for example).
@@ -31,13 +32,16 @@ function flattenEvents(checks) {
         reason: plainText(c.voidReason) || null, approvedBy: plainText(c.voidedBy) || null,
       });
     }
-    (c.discounts||[]).forEach(d => {
+    // v5.5.853: label first (POS manual/auto discounts and channel promos all carry `label`).
+    // 21 Dec 2026: the amount is what the discount really took off (lib/discountLines.js): a 0
+    // amount is 0, never its percent read as money, and item discounts (Staff Drinks on one
+    // line) are listed too, named with their item.
+    discountLines(c).forEach(l => {
+      const d = l.raw || {};
+      const name = plainText(l.label) || 'Discount';
       events.push({
-        // v5.5.853: label first — POS manual/auto discounts and channel promos all carry
-        // `label` (name was only ever set on channel entries), so the real discount name
-        // shows instead of the generic 'Discount'.
-        type:'discount', amount: d.amount || d.value || 0, ts: c.closedAt, ref, server, tableLabel,
-        reason: plainText(d.label) || plainText(d.name) || plainText(d.reason) || 'Discount',
+        type:'discount', amount: l.amount, ts: c.closedAt, ref, server, tableLabel,
+        reason: l.scope === 'item' && l.item ? `${name} (${plainText(l.item)})` : name,
         approvedBy: plainText(d.appliedBy) || plainText(d.by) || plainText(d.manager) || null,
       });
     });

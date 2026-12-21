@@ -1,5 +1,13 @@
 export const CHANGELOG = [
   {
+    v: '5.12.334',
+    date: '21 Dec 2026',
+    items: [
+      'Discounts show what they really took off. A percent discount that took off nothing (for example 50% on a check that was already free) showed its rate as money, so 50% read as \u00a350.00. Transactions, Exceptions & discounts, Server scorecard, Shifts, the dashboard, the Z report and the Business summary over long date ranges now show \u00a30.00.',
+      'Item discounts are listed. A discount put on one item (Staff Drinks on a latte) now shows under Discounts on the transaction, with its item, and counts in the Exceptions & discounts list, the Server scorecard, Shifts and the dashboard discount totals.',
+    ],
+  },
+  {
     v: '5.12.333',
     date: '20 Dec 2026',
     items: [
