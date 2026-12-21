@@ -17,7 +17,7 @@
 //
 // Plain createElement (no JSX) so a node test renders it as the browser does (allergenChips.test.js).
 
-import { createElement as h } from 'react';
+import { createElement as h, createContext, useContext } from 'react';
 import { t as i18nT } from '../lib/i18n.js';
 import { itemAllergenIds, orderIds, kioskAllergenLabels } from '../lib/kioskAllergens.js';
 import { getActiveCurrencyCode } from '../lib/currency.js';
@@ -115,7 +115,12 @@ export function allergenChipLabels(ids, translate = i18nT, country = 'UK') {
  *   country  : 5.12.57, the venue's country (default: the venue the screen is on; a customer
  *              screen sets it from its own venue). 'US' reads Wheat/Gluten, Sulfites, Mollusks.
  */
+// 5.12.337: a kiosk with allergens switched off wraps its screens in this with false, so every
+// chip row on it (cards, item screen, options) shows nothing. Every other screen leaves it true.
+export const AllergenDisplayContext = createContext(true);
+
 export default function AllergenChips({ ids, size = 'card', active = null, palette = null, fontSize = null, heading = null, style = null, translate = i18nT, country = activeCountry() } = {}) {
+  if (useContext(AllergenDisplayContext) === false) return null;
   const rows = allergenChipLabels(ids, translate, country);
   if (!rows.length) return null;
   const pal = { ...DEFAULT_PALETTE, ...(palette || {}) };

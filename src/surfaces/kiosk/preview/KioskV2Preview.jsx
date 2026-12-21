@@ -18,6 +18,7 @@ import { kioskVariant, kioskCartUsage, kioskLineRemaining, kioskLineRoom } from 
 import { kioskLineKeyV2 } from '../../../lib/kioskBasket';
 import { kioskLoyaltyCreditMinor } from '../../../lib/kioskLoyaltyReward';
 import KioskV2Root from '../KioskV2Root';
+import { AllergenDisplayContext } from '../../../components/AllergenChips.js';   // 5.12.337
 import KioskCardScreen from '../KioskCardScreen';
 import {
   FIXTURE_LOCATION_ID, FIXTURE_COMPANY_ID, FIXTURE_CATEGORIES, FIXTURE_ITEMS, FIXTURE_TABLE_STATES,
@@ -36,7 +37,7 @@ export default function KioskV2Preview() {
   const lang = useKioskLang();
   const [opts, setOpts] = useState({
     tableMode: 'either', tables: 'zones', logo: false, video: '', color: '', loyalty: true, sms: true, wait: 8,
-    stock: true, allergenAck: false, rules: 'loaded', photos: true, tipping: 'venue', network: 'ok',
+    stock: true, allergenAck: false, allergens: true, rules: 'loaded', photos: true, tipping: 'venue', network: 'ok',
     submit: 'ok', idle: false,
   });
   const [log, setLog] = useState({ alert: null, points: null, adopted: null, ignoredResets: 0 });
@@ -54,6 +55,7 @@ export default function KioskV2Preview() {
     kiosk_sms_enabled: opts.sms,
     kiosk_avg_wait_minutes: opts.wait,
     kiosk_allergen_required: opts.allergenAck,
+    kiosk_show_allergens: opts.allergens,
     kiosk_category_photos: opts.photos,
   }), [opts]);
 
@@ -233,7 +235,9 @@ export default function KioskV2Preview() {
 
   return (
     <>
-      <KioskV2Root engine={engine} api={api} ScreenPay={PreviewPay} />
+      <AllergenDisplayContext.Provider value={opts.allergens !== false}>
+        <KioskV2Root engine={engine} api={api} ScreenPay={PreviewPay} />
+      </AllergenDisplayContext.Provider>
       <PreviewPanel
         open={panelOpen}
         onToggle={() => setPanelOpen(o => !o)}
@@ -352,6 +356,7 @@ function PreviewPanel({ open, onToggle, opts, set, screen, onJump, onAddSample, 
       <label style={row}><input type="checkbox" checked={opts.loyalty} onChange={e => set('loyalty', e.target.checked)} /> Collect points</label>
       <label style={row}><input type="checkbox" checked={opts.stock} onChange={e => set('stock', e.target.checked)} /> Stock states (low, sold out, 86)</label>
       <label style={row}><input type="checkbox" checked={opts.allergenAck} onChange={e => set('allergenAck', e.target.checked)} /> Allergen checkbox required</label>
+      <label style={row}><input type="checkbox" checked={opts.allergens} onChange={e => set('allergens', e.target.checked)} /> Show allergens</label>
       <label style={row}><input type="checkbox" checked={opts.photos} onChange={e => set('photos', e.target.checked)} /> Category photos switch</label>
       <label style={row}>Group rules
         <select value={opts.rules} onChange={e => set('rules', e.target.value)} style={{ fontSize: 15 }}>

@@ -252,3 +252,17 @@ export function toggleAllergen(filter, id) {
   if (next.has(norm)) next.delete(norm); else next.add(norm);
   return next;
 }
+
+// 5.12.337: a kiosk can turn allergens off (device_profiles.kiosk_show_allergens, Back Office,
+// Kiosk settings). Missing (before the migration) reads as on, so no kiosk changes until a venue
+// switches it off. Off hides the allergen button, chips, "may contain" lines and the check box on
+// that kiosk only; POS, online and QR keep theirs.
+export function kioskShowsAllergens(profile) {
+  return profile?.kiosk_show_allergens !== false;
+}
+
+// Peter 21 Dec 2026: with allergens off, a UK (or Irish) kiosk still says where to ask, as food
+// law needs allergen information on offer; a US kiosk shows nothing.
+export function kioskAskStaffAboutAllergens(profile, country = 'UK') {
+  return !kioskShowsAllergens(profile) && String(country || 'UK').toUpperCase() !== 'US';
+}

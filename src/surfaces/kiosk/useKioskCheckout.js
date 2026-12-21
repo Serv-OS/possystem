@@ -20,7 +20,7 @@
  */
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { tipInitialKey, tipAmount } from '../../lib/tipping';
-import { basketAllergens } from '../../lib/kioskAllergens';
+import { basketAllergens, kioskShowsAllergens } from '../../lib/kioskAllergens';
 import { alcoholCategorySet, orderHasAlcohol } from '../../lib/kioskStaffFlags';
 import { kioskPhoneRegion, kioskE164, kioskMaskPhone } from '../../lib/kioskPhone';
 import {
@@ -129,7 +129,8 @@ export default function useKioskCheckout({ engine, api, screen, tipping, alcohol
     });
   };
   const allergenList = useMemo(() => basketAllergens(cart, items, lineAllergens), [cart, items, lineAllergens]);
-  const allergenAckRequired = profile?.kiosk_allergen_required === true && allergenList.length > 0;
+  // 5.12.337: a kiosk with allergens off never asks for the allergen check.
+  const allergenAckRequired = kioskShowsAllergens(profile) && profile?.kiosk_allergen_required === true && allergenList.length > 0;
   const [ackedCart, setAckedCart] = useState(null);
   const allergenAck = ackedCart !== null && ackedCart === cart;
   const toggleAck = () => setAckedCart(allergenAck ? null : cart);
