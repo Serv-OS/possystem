@@ -123,9 +123,9 @@ test('1 Mar: Sandy pay rise to $16.00 dated the day it took effect; the $15.00 r
   const today = '2027-03-02';
   const { main } = personJobs([{ ...sandyRec, rate_override: 16 }, provoRec], roles, names);
   const changes = [
-    { target_kind: 'staff', staff_id: 'r1', effective_from: '2027-03-01', status: 'applied' },
-    { target_kind: 'staff', staff_id: 'r1', effective_from: '2027-04-01', status: 'scheduled' },
-    { target_kind: 'staff', staff_id: 'r2', effective_from: '2027-03-02', status: 'applied' },
+    { target_kind: 'staff', staff_id: 'r1', effective_from: '2027-03-01', status: 'applied', new_rate: 16 },
+    { target_kind: 'staff', staff_id: 'r1', effective_from: '2027-04-01', status: 'scheduled', new_rate: 18 },
+    { target_kind: 'staff', staff_id: 'r2', effective_from: '2027-03-02', status: 'applied', new_rate: 17 },
   ];
   const effective = payEffectiveDate(main, changes, today);
   assert.equal(effective, '2027-03-01');
@@ -133,7 +133,7 @@ test('1 Mar: Sandy pay rise to $16.00 dated the day it took effect; the $15.00 r
   const pay = compensationPlan(main, rows, { ...ctxBase, today, effective });
   assert.deepEqual(pay.row, { startDate: '2027-03-01', rate: { value: '16.00', currency: 'USD' }, type: 'Hourly', paidPer: 'Hour' });
   // a job wide rise at the site counts too
-  assert.equal(payEffectiveDate(main, [{ target_kind: 'role', role_key: 'server', location_id: SANDY, effective_from: '2027-02-20', status: 'applied' }], today), '2027-02-20');
+  assert.equal(payEffectiveDate(main, [{ target_kind: 'role', role_key: 'server', location_id: SANDY, effective_from: '2027-02-20', status: 'applied', new_rate: 16 }], today), '2027-02-20');
   // no scheduled change: today
   assert.equal(compensationPlan(main, rows, { ...ctxBase, today, effective: null }).row.startDate, today);
 });
@@ -282,4 +282,21 @@ test('review fixes: time off goes by the moment it was decided, never a later ed
   const r = timeOffPlan([after], { t3: { state: 'sending', bamboo_id: null } }, map, goLive);
   assert.equal(r.ops.length, 0);
   assert.match(r.blocked[0], /may already be in BambooHR/);
+});
+
+test('second review: no BambooHR number means a hand change; a cut off send whose request is gone is flagged; a change without an amount never dates pay', () => {
+  const map = { holiday: { id: '78', units: 'hours' } };
+  const goLive = '2027-03-01T15:00:00.000Z';
+  const req = { id: 't1', type: 'holiday', status: 'approved', start_date: '2027-04-01', end_date: '2027-04-01', days: 1, decided_at: '2027-03-02T10:00:00Z' };
+  // sent, confirmed by hand, no number: a cancel asks for a hand cancel, never a call with no number
+  let r = timeOffPlan([{ ...req, status: 'cancelled' }], { t1: { state: 'sent', bamboo_id: null, detail: { words: '1 Apr' } } }, map, goLive);
+  assert.equal(r.ops.length, 0); assert.match(r.blocked[0], /by hand/);
+  // changed dates, no number: by hand
+  r = timeOffPlan([{ ...req, end_date: '2027-04-02', days: 2 }], { t1: { state: 'sent', bamboo_id: null, detail: { print: 'old' } } }, map, goLive);
+  assert.equal(r.ops.length, 0); assert.match(r.blocked[0], /by hand/);
+  // a cut off send whose request was then cancelled
+  r = timeOffPlan([], { t1: { state: 'sending', bamboo_id: null } }, map, goLive);
+  assert.equal(r.ops.length, 0); assert.match(r.blocked[0], /may already be in BambooHR/);
+  const job = { recordId: 'r1', roleKey: 'server', locationId: SANDY, kind: 'hourly', amount: 16 };
+  assert.equal(payEffectiveDate(job, [{ status: 'applied', target_kind: 'staff', staff_id: 'r1', effective_from: '2026-06-15', new_rate: null, new_salary_annual: 40000 }], '2027-01-10'), null);
 });

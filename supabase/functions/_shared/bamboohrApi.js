@@ -163,7 +163,7 @@ export async function changeRow(c, employeeId, table, rowId, row) {
 export async function addTimeOff(c, employeeId, body) {
   const r = await c.call('PUT', `/v1/employees/${encodeURIComponent(employeeId)}/time_off/request`, { json: body });
   const id = idFrom(r);
-  if (!id) throw new BambooError('BambooHR took the time off but did not say its number', r.status);
+  if (!id) throw new BambooError('BambooHR took the time off but did not say its number. Check BambooHR', 0);
   return id;
 }
 
@@ -181,9 +181,21 @@ export async function uploadFile(c, employeeId, { bytes, fileName, category }) {
   return idFrom(r);
 }
 
+/** The employee number of the person's manager (BambooHR's table rows give Reports to as a name). */
+export async function readSupervisorId(c, employeeId) {
+  try {
+    const r = await c.call('GET', `/v1/employees/${encodeURIComponent(employeeId)}?fields=supervisorEId`);
+    const v = r.data?.supervisorEId;
+    return v != null && /^\d+$/.test(String(v)) ? String(v) : null;
+  } catch { return null; }
+}
+
+/** BambooHR answered, and said no: nothing was made there, so it is safe to try again. */
+export const answeredNo = (e) => e instanceof BambooError && e.status >= 400 && e.status < 500;
+
 export async function createEmployee(c, body) {
   const r = await c.call('POST', '/v1/employees', { json: body });
   const id = idFrom(r);
-  if (!id) throw new BambooError('BambooHR made the person but did not say their number', r.status);
+  if (!id) throw new BambooError('BambooHR made the person but did not say their number. Pick them in the list', 0);
   return id;
 }

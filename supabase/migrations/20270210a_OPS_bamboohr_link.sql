@@ -45,6 +45,7 @@ create table if not exists public.bamboohr_connections (
   mapping         jsonb not null default '{}'::jsonb,
   go_live_date    date,
   go_live_at      timestamptz,   -- the moment sending was first switched On: time off decided after it is sent
+  disconnected_at timestamptz,   -- disconnected: the row stays (mode off, key gone) so a later connect knows which BambooHR it was
   connected_by    uuid,
   connected_at    timestamptz not null default now(),
   last_run_at     timestamptz,
@@ -102,6 +103,17 @@ create table if not exists public.bamboohr_log (
 );
 alter table public.bamboohr_log enable row level security;
 create index if not exists bamboohr_log_org_idx on public.bamboohr_log (org_id, created_at desc);
+
+-- Safe to run again over an earlier copy of this file: new columns and the wider checks.
+alter table public.bamboohr_connections add column if not exists go_live_at timestamptz;
+alter table public.bamboohr_connections add column if not exists disconnected_at timestamptz;
+alter table public.bamboohr_people add column if not exists dirty_seq bigint not null default 0;
+alter table public.bamboohr_people add column if not exists locked_until timestamptz not null default 'epoch';
+alter table public.bamboohr_people drop constraint if exists bamboohr_people_status_check;
+alter table public.bamboohr_people add constraint bamboohr_people_status_check
+  check (status in ('new', 'ok', 'unmatched', 'confirm', 'blocked', 'failed', 'preview', 'leaver'));
+alter table public.bamboohr_sent drop constraint if exists bamboohr_sent_state_check;
+alter table public.bamboohr_sent add constraint bamboohr_sent_state_check check (state in ('sending', 'sent', 'cancelled'));
 
 revoke all on table public.bamboohr_connections, public.bamboohr_people, public.bamboohr_sent, public.bamboohr_log from public, anon, authenticated;
 grant all on table public.bamboohr_connections, public.bamboohr_people, public.bamboohr_sent, public.bamboohr_log to service_role;
@@ -165,6 +177,27 @@ begin
     join public.bamboohr_connections c on c.org_id = s.org_id and c.mode <> 'off'
    where s.id = p_staff
   on conflict (org_id, person_key) do update set dirty = true, dirty_seq = p.dirty_seq + 1, next_try_at = now(), attempts = 0, updated_at = now();
+end
+$fn$;
+
+-- Mark people to check from the edge function: the change counter goes up in the database, never
+-- read then written, so a mark is never lost to a run working at the same time.
+create or replace function public.bamboohr_mark(p_org uuid, p_keys text[], p_fresh_plan boolean default false)
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $fn$
+declare
+  n integer;
+begin
+  insert into public.bamboohr_people as p (org_id, person_key, dirty, next_try_at, attempts)
+  select p_org, k, true, now(), 0 from unnest(p_keys) k where k is not null
+  on conflict (org_id, person_key) do update
+    set dirty = true, dirty_seq = p.dirty_seq + 1, next_try_at = now(), attempts = 0, updated_at = now(),
+        plan_print = case when p_fresh_plan then null else p.plan_print end;
+  get diagnostics n = row_count;
+  return n;
 end
 $fn$;
 
@@ -322,10 +355,12 @@ revoke all on function public.bamboohr_key_drop(uuid) from public, anon, authent
 revoke all on function public.bamboohr__dirty_staff(uuid) from public, anon, authenticated, service_role;
 revoke all on function public.bamboohr__on_change() from public, anon, authenticated, service_role;
 revoke all on function public.bamboohr_cron_ok(text) from public, anon, authenticated;
+revoke all on function public.bamboohr_mark(uuid, text[], boolean) from public, anon, authenticated;
 revoke all on function public.bamboohr_cron_run() from public, anon, authenticated, service_role;
 revoke all on function public.bamboohr_nightly() from public, anon, authenticated, service_role;
 grant execute on function public.bamboohr_key_put(uuid, text) to service_role;
 grant execute on function public.bamboohr_key_get(uuid) to service_role;
+grant execute on function public.bamboohr_mark(uuid, text[], boolean) to service_role;
 grant execute on function public.bamboohr_key_drop(uuid) to service_role;
 grant execute on function public.bamboohr_cron_ok(text) to service_role;
 

@@ -122,7 +122,7 @@ export function payEffectiveDate(job, changes = [], today) {
       || (c.target_kind === 'role' && c.role_key === job.roleKey && String(c.location_id) === String(job.locationId));
     // Only a change that set the pay the person has now dates it (a later hand edit is dated today).
     const amt = job.kind === 'salary' ? c.new_salary_annual : c.new_rate;
-    if (amt != null && job.amount != null && money2(amt) !== money2(job.amount)) continue;
+    if (amt == null || job.amount == null || money2(amt) !== money2(job.amount)) continue;
     if (mine && (!best || d > best)) best = d;
   }
   return best;
@@ -296,7 +296,7 @@ export function timeOffPlan(requests = [], sent = {}, typeMap = {}, goLive) {
     const decided = r.decided_at || r.created_at || null;   // never updated_at: any later edit moves it
     const was = sent[String(r.id)];
     if (!was && (!goLive || !decided || String(decided) < String(goLive))) continue;
-    if (was?.state === 'sending') { blocked.push(`Time off ${ymd(r.start_date)} may already be in BambooHR (the last send was cut off). Check BambooHR, then press Send again`); continue; }
+    if (was?.state === 'sending') { blocked.push(`Time off ${ymd(r.start_date)} may already be in BambooHR (the last send was cut off). Check BambooHR: if it is there press It is in BambooHR, if not press Send again`); continue; }
     const t = typeMap[r.type];
     if (!t?.id) { if (!was) blocked.push(`Pick the BambooHR time off type for ${r.type}`); continue; }
     const amount = timeOffAmount(r, t.units);
@@ -304,12 +304,16 @@ export function timeOffPlan(requests = [], sent = {}, typeMap = {}, goLive) {
     const words = `${ymd(r.start_date)}${ymd(r.end_date) !== ymd(r.start_date) ? ` to ${ymd(r.end_date)}` : ''}, ${amount} ${norm(t.units) === 'days' ? 'days' : 'hours'}`;
     const body = { status: 'approved', start: ymd(r.start_date), end: ymd(r.end_date), timeOffTypeId: String(t.id), amount, notes: [{ from: 'manager', note: 'Approved in ServOS' }] };
     if (!was || was.state === 'cancelled') ops.push({ create: String(r.id), body, print, summary: `Time off: ${words}` });
+    else if (was.detail?.print !== print && !was.bamboo_id) blocked.push(`Time off ${words} changed: BambooHR's copy has no number in ServOS, so change it in BambooHR by hand`);
     else if (was.detail?.print !== print) ops.push({ create: String(r.id), body: { ...body, previousRequest: String(was.bamboo_id) }, print, summary: `Time off changed: ${words}` });
   }
   for (const [id, was] of Object.entries(sent)) {
-    if (was.state !== 'sent') continue;
     const r = byId.get(String(id));
-    if (!r || r.status !== 'approved') ops.push({ cancel: String(id), bambooId: String(was.bamboo_id), summary: `Time off cancelled (was ${was.detail?.words || 'sent before'})` });
+    const gone = !r || r.status !== 'approved';
+    if (was.state === 'sending' && gone) { blocked.push('A time off request that was cancelled may already be in BambooHR (its send was cut off). Check BambooHR and cancel it there, then press It is in BambooHR'); continue; }
+    if (was.state !== 'sent') continue;
+    if (gone && !was.bamboo_id) { blocked.push(`Time off cancelled (was ${was.detail?.words || 'sent before'}): cancel it in BambooHR by hand`); continue; }
+    if (gone) ops.push({ cancel: String(id), bambooId: String(was.bamboo_id), summary: `Time off cancelled (was ${was.detail?.words || 'sent before'})` });
   }
   return { ops, blocked };
 }

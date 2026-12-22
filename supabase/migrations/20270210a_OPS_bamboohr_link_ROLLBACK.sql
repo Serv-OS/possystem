@@ -23,6 +23,7 @@ drop trigger if exists bamboohr_on_change on public.wf_roles;
 
 drop function if exists public.bamboohr__on_change();
 drop function if exists public.bamboohr__dirty_staff(uuid);
+drop function if exists public.bamboohr_mark(uuid, text[], boolean);
 drop function if exists public.bamboohr_cron_run();
 drop function if exists public.bamboohr_nightly();
 drop function if exists public.bamboohr_cron_ok(text);

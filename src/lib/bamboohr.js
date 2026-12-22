@@ -26,5 +26,6 @@ export const bambooPair = (locationId, personKey, bambooId) => call({ action: 'p
 export const bambooCreateEmployee = (locationId, personKey) => call({ action: 'create_employee', locationId, personKey });
 export const bambooRun = (locationId) => call({ action: 'run', locationId });
 export const bambooSendOne = (locationId, personKey) => call({ action: 'send_one', locationId, personKey });
+export const bambooInBamboo = (locationId, personKey) => call({ action: 'in_bamboo', locationId, personKey });
 export const bambooResend = (locationId, personKey) => call({ action: 'resend', locationId, personKey });
 export const bambooDisconnect = (locationId) => call({ action: 'disconnect', locationId });
