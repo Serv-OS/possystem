@@ -510,6 +510,10 @@ export const setPrimaryLocation = (staffId, locationId) => peopleDoor('wf_staff_
 function mapRole(r) {
   return {
     id: r.id, key: r.key, lbl: r.label, grp: r.grp, payType: r.pay_type,
+    // 5.12.342: a position sits in one of the site's own Sections, and "Manager or supervisor" is its
+    // own box (the fixed Groups are gone from the screens). Before the SQL ran, the old group decides.
+    sectionId: r.section_id ?? null,
+    isManager: r.is_manager != null ? !!r.is_manager : r.grp === 'mgmt',
     rate: r.base_rate != null ? Number(r.base_rate) : null,
     salary: r.salary_annual != null ? Number(r.salary_annual) : null,
     contractedWeek: r.contracted_week != null ? Number(r.contracted_week) : 40,
@@ -539,16 +543,24 @@ export async function loadRoles(locationId) {
 }
 function seedRoleObjects() {
   return Object.entries(SEED_ROLES).map(([key, r], i) => ({
-    id: `wf-role-${key}`, key, lbl: r.lbl, grp: r.grp, payType: r.salary ? 'salaried' : r.band ? 'ageBanded' : 'hourly',
+    id: `wf-role-${key}`, key, lbl: r.lbl, grp: r.grp, sectionId: null, isManager: r.grp === 'mgmt', payType: r.salary ? 'salaried' : r.band ? 'ageBanded' : 'hourly',
     rate: r.rate ?? null, salary: r.salary ?? null, contractedWeek: 40, ageBands: [], troncWeight: 1,
     requiresSIA: !!r.requiresSIA, premiumEligible: true, sortOrder: i,
   }));
+}
+/** The old group column is still NOT NULL and older app builds read it: keep it in step with the
+ *  manager box (Management for a manager, otherwise the position's old group, else Floor). */
+export function legacyGroupOf(role) {
+  if (role?.isManager) return 'mgmt';
+  const g = String(role?.grp || '');
+  return g && g !== 'mgmt' ? g : 'floor';
 }
 export async function saveRole(role, locationId, orgId) {
   if (isMock || !supabase) return lsUpsert('roles', role);
   const org = await resolveOrgForLocation(locationId, orgId);
   const row = {
-    location_id: locationId, org_id: org, key: role.key, label: role.lbl, grp: role.grp,
+    location_id: locationId, org_id: org, key: role.key, label: role.lbl, grp: legacyGroupOf(role),
+    section_id: role.sectionId || null, is_manager: !!role.isManager,
     pay_type: role.payType || 'hourly', base_rate: role.rate ?? null, salary_annual: role.salary ?? null,
     contracted_week: role.contractedWeek ?? 40, tronc_weight: role.troncWeight ?? 1,
     requires_sia: !!role.requiresSIA, premium_eligible: role.premiumEligible !== false, sort_order: role.sortOrder || 0,

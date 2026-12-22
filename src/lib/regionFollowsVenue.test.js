@@ -20,7 +20,8 @@ test('Workforce draws only after the site region is set, and offers only the sit
   const wf = read('src/backoffice/sections/Workforce.jsx');
   assert.match(wf, /adoptVenueRegion\(locationId\)/);
   assert.match(wf, /\{\(!locationId \|\| regionFor === locationId\) && <>/);
-  assert.match(wf, /const rolesMap = roles\.map \|\| \{\};/, 'no fallback to the built in sample positions');
+  assert.match(wf, /const rolesMap = rolesView\.map \|\| \{\};/, 'no fallback to the built in sample positions');
+  assert.match(wf, /const rolesView = useMemo\(\(\) => withSections\(roles, sections\), \[roles, sections\]\);/, '5.12.342: the site positions, with their sections');
   assert.doesNotMatch(wf, /roles\.map : ROLES/);
   assert.match(wf, /const valid = f\.name\.trim\(\)\.length > 1 && !!f\.role && !!roles\[f\.role\];/, 'a real position is needed');
   assert.match(wf, /No positions yet\. Add one in Workforce, Positions first\./);

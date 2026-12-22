@@ -6,6 +6,7 @@
 
 import { Icon } from '../components/ServOSIcons';
 import { venueMoney } from '../lib/regionPack';
+import { roleColor } from './roleSections';
 
 // v5.11.101: the venue's money (the region pack follows the venue's currency). A UK venue reads
 // byte for byte as before ("£1,234"); a US venue reads "$1,234".
@@ -14,6 +15,7 @@ export const HUE = { mgmt: 250, bar: 200, floor: 150, kitchen: 38, door: 285 };
 export const groupColor = grp => `oklch(var(--cat-l) var(--cat-c) ${HUE[grp] ?? 250})`;
 export const cellTint = (col, a) => `color-mix(in oklch, ${col} ${a}%, transparent)`;
 export const GRP_SECTION = { bar: 'Bar', floor: 'Floor', kitchen: 'Kitchen', door: 'Door', mgmt: 'Management' };
+
 export const initials = n => (n || '').split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2) || '?';
 
 export const inputStyle = { width: '100%', background: 'var(--bg3)', border: '1.5px solid var(--bdr2)', borderRadius: 10, padding: '10px 12px', height: 46, fontSize:16, color: 'var(--t1)', fontFamily: 'inherit', outline: 'none' };
@@ -29,7 +31,7 @@ export function Card({ children, style }) {
 export function RoleChip({ role, roles = {} }) {
   const r = roles[role];
   if (!r) return <span style={{ color: 'var(--t3)' }}>{role || '—'}</span>;
-  const col = groupColor(r.grp);
+  const col = roleColor(r);
   return <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize:15, fontWeight: 600, color: col }}><span style={{ width: 7, height: 7, borderRadius: '50%', background: col }} />{r.lbl}</span>;
 }
 

@@ -169,7 +169,7 @@ Deno.serve(async (req) => {
         // v5.11.101: an open shift (nobody on it) shares no tips.
         admin.from('wf_shifts').select('staff_id, computed_hours, role_key')
           .eq('location_id', location_id).gte('shift_date', week_start).lte('shift_date', weekEnd).eq('status', 'published').not('staff_id', 'is', null),
-        admin.from('wf_roles').select(pack.country === 'US' ? 'key, tronc_weight, grp, pay_type' : 'key, tronc_weight').eq('location_id', location_id),
+        admin.from('wf_roles').select(pack.country === 'US' ? 'key, tronc_weight, grp, is_manager, pay_type' : 'key, tronc_weight').eq('location_id', location_id),
         admin.from('wf_timesheets').select('staff_id, actual_hours')
           .eq('location_id', location_id).in('status', ['approved', 'paid']).gte('clock_in', week_start).lt('clock_in', weekEndExcl),
         admin.from('wf_staff').select('id, role_key').eq('location_id', location_id),
@@ -209,7 +209,7 @@ Deno.serve(async (req) => {
           if (pack.country !== 'US') return true;
           const rk = byStaff[r.staff_id].role || null;
           const rr = (rk && roleRow[rk]) || {};
-          const reason = tipPoolExclusion({ country: pack.country, grp: rr.grp ?? null, roleKey: rk, payType: rr.pay_type ?? null, settings: (tipVs as any)?.settings ?? null });
+          const reason = tipPoolExclusion({ country: pack.country, grp: rr.grp ?? null, isManager: rr.is_manager ?? null, roleKey: rk, payType: rr.pay_type ?? null, settings: (tipVs as any)?.settings ?? null });
           if (reason) leftOut.push({ staff_id: r.staff_id, reason });
           return !reason;
         });

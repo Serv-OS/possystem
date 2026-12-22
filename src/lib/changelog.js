@@ -1,5 +1,14 @@
 export const CHANGELOG = [
   {
+    v: '5.12.342',
+    date: '22 Dec 2026',
+    items: [
+      'Workforce, Positions & rates: Groups are gone. Each position now sits in one of the site\'s own Sections (the list in Workforce settings), and you can add a new section straight from the position. The schedule groups people under their sections, in your order and colours.',
+      'US sites: a position has its own "Manager or supervisor" box. Checked, it stays out of the tip pool (US law), as the old Management group did.',
+      'Existing positions move over by themselves: each old group becomes a section with the same name (Floor, Kitchen, Bar, Door, Management), made with no minimum cover so the schedule shows no new warnings.',
+    ],
+  },
+  {
     v: '5.12.341',
     date: '22 Dec 2026',
     items: [
