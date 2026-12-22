@@ -2,7 +2,8 @@
 //
 // Federal FLSA: managers and supervisors may not keep or receive pooled tips, and a service charge
 // the venue adds to the bill is the venue's money: paid out it is wages, never tips. So at a US venue
-//   * a position in the management group (wf_roles.grp 'mgmt': Supervisor, Duty Manager and the like)
+//   * a position marked "Manager or supervisor" (wf_roles.is_manager, 5.12.342; before that the
+//     old management group, wf_roles.grp 'mgmt', which still counts when is_manager is unknown)
 //     shares nothing, nor does a position in the venue's no overtime (exempt) list (Workforce settings,
 //     the same rule payroll uses: _shared/multiSiteOvertime.js overtimeRules; salaried positions
 //     start ticked), and the Back Office refuses a tip pool weight above 0 for them;
@@ -15,9 +16,9 @@
 import { overtimeRules } from './multiSiteOvertime.js';
 
 /** Why a position is left out of a US tip pool ('manager' | 'exempt'), or null when it shares. */
-export function tipPoolExclusion({ country = 'UK', grp = null, roleKey = null, payType = null, settings = null } = {}) {
+export function tipPoolExclusion({ country = 'UK', grp = null, isManager = null, roleKey = null, payType = null, settings = null } = {}) {
   if (country !== 'US') return null;
-  if (String(grp || '') === 'mgmt') return 'manager';
+  if (isManager === true || (isManager == null && String(grp || '') === 'mgmt')) return 'manager';
   if (roleKey && overtimeRules({ settings, roleKey, payType }).exempt) return 'exempt';
   return null;
 }

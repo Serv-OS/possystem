@@ -7,7 +7,8 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { Icon } from '../../../components/ServOSIcons';
-import { Card, EmptyState, Badge, RoleChip, money, th, td, inputStyle, labelStyle, groupColor, GRP_SECTION, LoadingCard } from '../../../staff/wfUi';
+import { Card, EmptyState, Badge, RoleChip, money, th, td, inputStyle, labelStyle, LoadingCard } from '../../../staff/wfUi';
+import { roleColor, SECTION_COLOURS } from '../../../staff/roleSections';
 import * as wf from '../../../staff/wfData';
 import { activeRegionPack } from '../../../lib/regionPack';
 // 5.12.57: at a US venue managers, supervisors and exempt positions cannot share the tip pool (FLSA).
@@ -34,7 +35,7 @@ export const ZERO_HOURS_WORDS = 'Hours are set per person: Add staff member, Con
 export const SALARY_WEEK_WORDS = 'Enter the hours a week the salary covers (above 0).';
 
 const blankRole = () => ({
-  key: '', lbl: '', grp: 'floor', payType: 'hourly',
+  key: '', lbl: '', grp: 'floor', sectionId: null, isManager: false, payType: 'hourly',
   rate: null, salary: null, contractedWeek: 40, troncWeight: 1, requiresSIA: false,
 });
 
@@ -44,11 +45,11 @@ function rateLabel(r) {
   return r.rate != null ? `${money(r.rate, 2)}/h` : '—';
 }
 
-export default function WfPay({ ctx, staff, roles, sections, settings, week, showToast, onRolesChanged }) {
+export default function WfPay({ ctx, staff, roles, sections, settings, week, showToast, onRolesChanged, onSectionsChanged }) {
   const pack = activeRegionPack();
   const us = pack.country === 'US';
   // 5.12.57: why a position shares no tips at this venue ('manager' | 'exempt'), or null (always null in the UK).
-  const poolOut = (r) => tipPoolExclusion({ country: pack.country, grp: r.grp, roleKey: r.key || null, payType: r.payType, settings: settings?.settings || null });
+  const poolOut = (r) => tipPoolExclusion({ country: pack.country, grp: r.grp, isManager: r.isManager ?? null, roleKey: r.key || null, payType: r.payType, settings: settings?.settings || null });
   const [roleList, setRoleList] = useState(roles?.list || []);
   const [editing, setEditing] = useState(null);     // role object being edited (or new)
   const [busy, setBusy] = useState(false);
@@ -111,6 +112,18 @@ export default function WfPay({ ctx, staff, roles, sections, settings, week, sho
     } finally { setBusy(false); }
   }
 
+  // 5.12.342: a section made from the position editor joins the site's list (Workforce settings,
+  // Sections) with no minimum cover, so the schedule gains no new warning.
+  async function addSection(name) {
+    const list = sections || [];
+    const saved = await wf.saveSection({
+      name, color: SECTION_COLOURS[list.length % SECTION_COLOURS.length], minCoverage: 0,
+      sortOrder: list.reduce((m, x) => Math.max(m, x.sortOrder || 0), 0) + 1,
+    }, ctx.locationId, ctx.orgId);
+    onSectionsChanged?.([...list, saved]);
+    return saved;
+  }
+
   async function removeRole(role) {
     const used = (staff || []).filter(s => s.role === role.key).length;
     const msg = used
@@ -160,7 +173,7 @@ export default function WfPay({ ctx, staff, roles, sections, settings, week, sho
               <thead>
                 <tr>
                   <th style={th}>Role</th>
-                  <th style={th}>Group</th>
+                  <th style={th}>Section</th>
                   <th style={th}>Pay type</th>
                   <th style={{ ...th, textAlign: 'right' }}>Rate</th>
                   <th style={{ ...th, textAlign: 'right' }}>{tipWeightName(pack)}</th>
@@ -174,9 +187,10 @@ export default function WfPay({ ctx, staff, roles, sections, settings, week, sho
                     <td style={td}><RoleChip role={r.key} roles={roleMap} /></td>
                     <td style={{ ...td, color: 'var(--t3)' }}>
                       <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                        <span style={{ width: 7, height: 7, borderRadius: '50%', background: groupColor(r.grp) }} />
-                        {GRP_SECTION[r.grp] || r.grp}
+                        <span style={{ width: 7, height: 7, borderRadius: '50%', background: roleColor(r) }} />
+                        {r.sectionName || 'No section'}
                       </span>
+                      {us && r.isManager && <div style={{ fontSize: 15, color: 'var(--t4)' }}>Manager or supervisor</div>}
                     </td>
                     <td style={{ ...td, color: 'var(--t2)' }}>{(PAY_TYPES.find(p => p.v === r.payType) || {}).lbl || r.payType}{r.payType === 'ageBanded' && <div style={{ fontSize:15, color: 'var(--t4)' }}>Bands not built yet</div>}</td>
                     <td style={{ ...td, textAlign: 'right' }} className="mono">{rateLabel(r)}</td>
@@ -267,6 +281,8 @@ export default function WfPay({ ctx, staff, roles, sections, settings, week, sho
           busy={busy}
           pack={pack}
           poolOut={poolOut}
+          sections={sections || []}
+          onAddSection={addSection}
           onClose={() => setEditing(null)}
           onSave={saveRole}
           onDelete={removeRole}
@@ -277,10 +293,13 @@ export default function WfPay({ ctx, staff, roles, sections, settings, week, sho
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-function RoleEditor({ role, busy, pack = activeRegionPack(), poolOut = () => null, onClose, onSave, onDelete }) {
+function RoleEditor({ role, busy, pack = activeRegionPack(), poolOut = () => null, sections = [], onAddSection, onClose, onSave, onDelete }) {
   const [draft, setDraft] = useState(role);
   const [weekRefused, setWeekRefused] = useState(false);  // 5.12.58: a salaried position with no week
   const isNew = !role.id;
+  const [newSec, setNewSec] = useState(null);     // 5.12.342: the name typed for a new section, or null
+  const [secBusy, setSecBusy] = useState(false);
+  const [secError, setSecError] = useState('');
   const set = patch => setDraft(d => ({ ...d, ...patch }));
   const us = pack.country === 'US';
 
@@ -305,6 +324,9 @@ function RoleEditor({ role, busy, pack = activeRegionPack(), poolOut = () => nul
       // Contract) can never trip the database's week > 0 check. A salaried position must say its week.
       contractedWeek: draft.payType === 'salaried' ? num(draft.contractedWeek) : 40,
       troncWeight: num(draft.troncWeight) ?? 1,
+      // a section deleted since this page loaded is not sent (it would be refused by the database)
+      sectionId: sections.some(x => x.id === draft.sectionId) ? draft.sectionId : null,
+      isManager: !!draft.isManager,
     };
     if (next.contractedWeek == null || next.contractedWeek <= 0) { setWeekRefused(true); return; }
     onSave(next);
@@ -328,9 +350,16 @@ function RoleEditor({ role, busy, pack = activeRegionPack(), poolOut = () => nul
 
           <div style={{ display: 'flex', gap: 12 }}>
             <div style={{ flex: 1 }}>
-              <label style={labelStyle}>Group</label>
-              <select style={inputStyle} value={draft.grp} onChange={e => set({ grp: e.target.value })}>
-                {Object.entries(GRP_SECTION).map(([v, lbl]) => <option key={v} value={v}>{lbl}</option>)}
+              <label style={labelStyle}>Section</label>
+              <select style={inputStyle} value={newSec != null ? '__new' : (draft.sectionId || '')}
+                onChange={e => {
+                  setSecError('');
+                  if (e.target.value === '__new') { setNewSec(''); return; }
+                  setNewSec(null); set({ sectionId: e.target.value || null });
+                }}>
+                <option value="">No section</option>
+                {sections.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
+                <option value="__new">+ New section</option>
               </select>
             </div>
             <div style={{ flex: 1 }}>
@@ -340,6 +369,38 @@ function RoleEditor({ role, busy, pack = activeRegionPack(), poolOut = () => nul
               </select>
             </div>
           </div>
+
+          {newSec != null && (
+            <div>
+              <label style={labelStyle}>New section name</label>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <input style={inputStyle} autoFocus value={newSec} placeholder="e.g. Front, Kitchen, Bar" onChange={e => setNewSec(e.target.value)} />
+                <button type="button" className="btn btn-acc" disabled={secBusy || !newSec.trim()}
+                  onClick={async () => {
+                    const name = newSec.trim();
+                    const dupe = sections.find(x => String(x.name || '').trim().toLowerCase() === name.toLowerCase());
+                    if (dupe) { set({ sectionId: dupe.id }); setNewSec(null); return; }
+                    setSecBusy(true); setSecError('');
+                    try { const saved = await onAddSection?.(name); if (saved?.id) set({ sectionId: saved.id }); setNewSec(null); }
+                    catch (err) { setSecError(err?.message || 'The section was not saved. Try again.'); }
+                    finally { setSecBusy(false); }
+                  }}>{secBusy ? 'Adding…' : 'Add'}</button>
+              </div>
+              {secError && <div style={{ fontSize: 15, color: 'var(--red)', marginTop: 5 }}>{secError}</div>}
+              <div style={{ fontSize: 15, color: 'var(--t3)', marginTop: 5 }}>Sections are shared by every position here, and you can rename them in Workforce settings.</div>
+            </div>
+          )}
+
+          {us && (
+            <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, cursor: 'pointer', color: 'var(--t1)', fontSize: 16 }}>
+              <input type="checkbox" style={{ width: 20, height: 20, marginTop: 2, flexShrink: 0 }} checked={!!draft.isManager}
+                onChange={e => set(e.target.checked ? { isManager: true, troncWeight: 0 } : { isManager: false })} />
+              <span>
+                <b>Manager or supervisor</b>
+                <span style={{ display: 'block', fontSize: 15, color: 'var(--t3)', marginTop: 2 }}>US law (FLSA): managers and supervisors cannot take from the tip pool, so their tip pool weight stays 0.</span>
+              </span>
+            </label>
+          )}
 
           <div style={{ display: 'flex', gap: 12 }}>
             {draft.payType === 'salaried' ? (

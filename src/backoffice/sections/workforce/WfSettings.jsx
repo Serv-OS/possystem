@@ -10,6 +10,7 @@ import { useState, useEffect, useRef } from 'react';
 import { readTemplateFile, insertAt } from '../../../staff/templateFile';
 import { Icon } from '../../../components/ServOSIcons';
 import { Card, EmptyState, th, td, inputStyle, labelStyle, LoadingCard } from '../../../staff/wfUi';
+import { SECTION_COLOURS } from '../../../staff/roleSections';
 import * as wf from '../../../staff/wfData';
 import { payPeriod, shiftPayPeriod } from '../../../staff/wfWeek';
 import WfGeofenceCard from './WfGeofenceCard';
@@ -65,7 +66,7 @@ const SALES_SOURCES = [
   { v: 'pos', lbl: 'POS: live takings' },
   { v: 'manual', lbl: 'Manual — entered by managers' },
 ];
-const SECTION_COLOURS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6', '#64748b'];
+// 5.12.342: the section colours are shared with Positions & rates (a section made there).
 
 const pct = frac => Math.round(Number(frac || 0) * 1000) / 10; // fraction -> whole-ish %
 
@@ -90,7 +91,7 @@ const WFS_CSS = `
 }
 `;
 
-export default function WfSettings({ ctx, staff, roles, sections, settings, week, showToast, onSettingsSaved }) {
+export default function WfSettings({ ctx, staff, roles, sections, settings, week, showToast, onSettingsSaved, onSectionsChanged }) {
   // v5.11.101: the region pack follows the venue (its currency, set in Location settings). No switch here.
   const pack = activeRegionPack();
   const [loading, setLoading] = useState(true);
@@ -228,6 +229,7 @@ export default function WfSettings({ ctx, staff, roles, sections, settings, week
     try {
       const rows = await wf.loadSections(ctx.locationId);
       setSecList(rows || []);
+      onSectionsChanged?.(rows || []);   // 5.12.342: positions and the schedule take their section from here
     } catch (e) {
       showToast(e.message || 'Could not reload sections', 'error');
     }
@@ -331,6 +333,7 @@ export default function WfSettings({ ctx, staff, roles, sections, settings, week
     try {
       await wf.deleteSection(sec.id);
       showToast('Section removed', 'success');
+      await reloadSections();   // 5.12.342: positions and the schedule drop it at once (review)
     } catch (e) {
       showToast(e.message || 'Could not remove section', 'error');
       await reloadSections();
@@ -784,7 +787,7 @@ export default function WfSettings({ ctx, staff, roles, sections, settings, week
           </button>
         </div>
         <div style={{ fontSize:16, color: 'var(--t3)', lineHeight: 1.6, maxWidth: 760, marginBottom: 16 }}>
-          Sections are the service zones you schedule against — Bar, Floor, Kitchen and so on. Minimum coverage warns you on the {activeWord('rota')} when a section is under-staffed.
+          Sections are the areas your team works in: Front, Kitchen, Bar and so on. Each position belongs to one (Positions & rates), and the {activeWord('rota')} groups people by it. Minimum cover warns you on the {activeWord('rota')} when a section is short.
         </div>
 
         {loading ? (
