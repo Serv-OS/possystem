@@ -76,8 +76,14 @@ async function requireAccess(req: Request, locationId: string) {
   if (!ul && prof?.role !== 'super_admin') return { ok: false as const, res: json({ error: 'No access to this site' }, 403) };
   if (!loc?.org_id) return { ok: false as const, res: json({ error: 'This site has no company' }, 400) };
   // The link sends the whole company's pay, time off and signed contracts: the owner only.
-  const owner = prof?.role === 'super_admin' || ul?.role === 'owner';   // the site link's role, not the profile label
-  if (!owner) return { ok: false as const, res: json({ error: 'Only the company owner can set up BambooHR.' }, 403) };
+  // The owner of ANY site in this company (most owners are linked as manager at their other sites),
+  // judged by the site links, not the profile label.
+  let owner = prof?.role === 'super_admin' || ul?.role === 'owner';
+  if (!owner) {
+    const { data: links } = await sb.from('user_locations').select('location_id, locations!inner(org_id)').eq('user_id', user.id).eq('role', 'owner').eq('locations.org_id', loc.org_id).limit(1);
+    owner = !!links?.length;
+  }
+  if (!owner) return { ok: false as const, res: json({ error: 'Only the company owner can set up BambooHR. Sign in with the login that is owner of one of this company\'s sites.' }, 403) };
   return { ok: true as const, userId: user.id, orgId: String(loc.org_id) };
 }
 
