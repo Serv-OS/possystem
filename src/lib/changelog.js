@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    v: '5.12.341',
+    date: '22 Dec 2026',
+    items: [
+      'Workforce, Positions & rates: a new or edited position now shows in the list straight away, and in the Staff position choices too. Before, it only appeared after refreshing the page.',
+    ],
+  },
+  {
     v: '5.12.340',
     date: '22 Dec 2026',
     items: [

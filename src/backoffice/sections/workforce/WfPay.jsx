@@ -96,12 +96,12 @@ export default function WfPay({ ctx, staff, roles, sections, settings, week, sho
     setBusy(true);
     try {
       const saved = await wf.saveRole(role, ctx.locationId, ctx.orgId);
-      let nextList;
-      setRoleList(prev => {
-        const i = prev.findIndex(r => r.id === saved.id || r.key === saved.key);
-        nextList = i >= 0 ? prev.map((r, j) => j === i ? saved : r) : [...prev, saved];
-        return nextList;
-      });
+      // 5.12.341: build the new list here, not inside a state updater. React runs updaters later,
+      // so the old code sent an empty list up to Workforce, which then wiped this list and a new
+      // position only showed after a page refresh.
+      const i = roleList.findIndex(r => r.id === saved.id || r.key === saved.key);
+      const nextList = i >= 0 ? roleList.map((r, j) => j === i ? saved : r) : [...roleList, saved];
+      setRoleList(nextList);
       onRolesChanged?.(nextList);
       setEditing(null);
       showToast('Rate card saved', 'success');
