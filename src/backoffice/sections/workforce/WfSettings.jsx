@@ -70,15 +70,23 @@ const SECTION_COLOURS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', 
 const pct = frac => Math.round(Number(frac || 0) * 1000) / 10; // fraction -> whole-ish %
 
 // The settings page: help text readable (the two faintest greys become the readable one, on this
-// page only), checkboxes a real size beside their words, and each row of boxes lined up: a long
-// label or help line no longer pushes one box below its neighbours.
+// page only), checkboxes a real size beside their words, and every setting one row: its label and
+// box on the left, its help text beside it on the right, a line between settings. Nothing is
+// squeezed into columns, so a long help line never pushes other boxes about. Narrow: stacked.
 const WFS_CSS = `
 .wfs-page { --t3: var(--t2); --t4: var(--t2); }
 .wfs-page input[type=checkbox] { width: 20px; height: 20px; margin: 2px 0 0; flex-shrink: 0; accent-color: var(--acc); cursor: pointer; }
-.wfs-grid { align-items: start; }
-@supports (grid-template-rows: subgrid) {
-  .wfs-grid > div { display: grid; grid-template-rows: subgrid; grid-row: span 3; row-gap: 6px; align-content: start; }
-  .wfs-grid > div > label:first-child { margin-bottom: 0 !important; align-self: end; }
+.wfs-grid { display: flex !important; flex-direction: column; gap: 0 !important; }
+.wfs-grid > * { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); column-gap: 28px; row-gap: 6px; align-items: start; padding: 14px 0; border-top: 1px solid var(--bdr); }
+.wfs-grid > *:first-child { border-top: 0; padding-top: 2px; }
+.wfs-grid > * > * { grid-column: 1; }
+.wfs-grid > * > label:first-child { margin-bottom: 0 !important; }
+.wfs-grid > * > :nth-child(3) { grid-column: 2; grid-row: 1 / span 2; margin-top: 0 !important; align-self: center; max-width: 620px; line-height: 1.5; }
+.wfs-grid > [style*="grid-column"] > * { grid-column: 1 / -1 !important; grid-row: auto !important; align-self: start !important; max-width: none; }
+.wfs-grid > label { max-width: none; }
+@media (max-width: 900px) {
+  .wfs-grid > * { grid-template-columns: minmax(0, 1fr); }
+  .wfs-grid > * > :nth-child(3) { grid-column: 1; grid-row: auto; }
 }
 `;
 
@@ -589,7 +597,7 @@ export default function WfSettings({ ctx, staff, roles, sections, settings, week
           <div style={{ fontSize:15, color: 'var(--t3)', lineHeight: 1.6, marginBottom: 10 }}>
             Extra pay, as a percent of the hourly rate, for hours worked at these times. Where two apply to the same hour the higher one is paid, never both. Hourly pay only, for positions marked premium eligible. Blank is off.
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 14 }} className="wfs-grid">
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 14, alignItems: 'end' }}>
             <div>
               <label style={labelStyle}>Weekend %</label>
               <input style={{ ...inputStyle, fontFamily: 'var(--font-mono)' }} type="number" min="0" max="500" step="0.5" inputMode="decimal" placeholder="Off"
@@ -697,7 +705,7 @@ export default function WfSettings({ ctx, staff, roles, sections, settings, week
           <div style={{ marginTop: 14, display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'flex-end' }}>
             <div>
               <label style={labelStyle}>State break rules</label>
-              <select style={{ ...inputStyle, width: 260 }} value={usBreakState} onChange={e => setUsBreakState(e.target.value)} disabled={savingVenue}>
+              <select style={{ ...inputStyle, width: '100%', maxWidth: 420 }} value={usBreakState} onChange={e => setUsBreakState(e.target.value)} disabled={savingVenue}>
                 <option value="">No state rule (federal, for example Utah)</option>
                 {Object.entries(US_STATE_BREAKS).sort((a, b) => a[1].label.localeCompare(b[1].label)).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
                 <option value="custom">Your own rule</option>
