@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    v: '5.12.339',
+    date: '22 Dec 2026',
+    items: [
+      'Workforce, Settings: easier to read. The help text under each setting is now a clear grey instead of a faint one, the boxes in each row line up even when one label or help line is longer, dropdowns are wide enough to show their whole choice, the tick boxes are bigger and sit level with their words, and the automatic break line reads as one sentence. Only who can connect BambooHR also changed: the owner of any site in the company can now connect it, not only the owner of the site that is open.',
+    ],
+  },
+  {
     v: '5.12.338',
     date: '22 Dec 2026',
     items: [

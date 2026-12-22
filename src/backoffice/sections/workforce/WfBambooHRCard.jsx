@@ -35,7 +35,7 @@ const LOG_TONE = { sent: 'green', preview: 'blue', blocked: 'amber', failed: 're
 const norm = (s) => String(s ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
 const box = { border: '1px solid var(--bdr)', borderRadius: 12, padding: 14, marginBottom: 12 };
 const head = { fontSize: 15, fontWeight: 700, marginBottom: 8 };
-const help = { fontSize: 16, color: 'var(--t3)', lineHeight: 1.6, maxWidth: 720 };
+const help = { fontSize: 16, color: 'var(--t3)', lineHeight: 1.6, maxWidth: 760 };
 
 export default function WfBambooHRCard({ ctx, showToast }) {
   const loc = ctx?.locationId;
