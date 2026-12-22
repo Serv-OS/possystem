@@ -100,7 +100,7 @@ export default function WfEmployerCard({ ctx, staff, currency, showToast }) {
   return (
     <Card>
       <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 4 }}>Employer for payroll</div>
-      <div style={{ fontSize:16, color: 'var(--t3)', lineHeight: 1.6, maxWidth: 620, marginBottom: 14 }}>
+      <div style={{ fontSize:16, color: 'var(--t3)', lineHeight: 1.6, maxWidth: 760, marginBottom: 14 }}>
         The company that pays this site&apos;s staff. Payroll is sent once per employer: {country === 'US' ? 'one EIN, one QuickBooks company' : 'one PAYE scheme, one Xero organisation'}.
         Sites run by the same company choose the same employer.
       </div>

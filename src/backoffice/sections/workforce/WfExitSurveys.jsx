@@ -43,7 +43,7 @@ export function ExitSurveySettingsCard({ ctx, settings, showToast, onSettingsSav
   return (
     <Card>
       <div style={{ fontSize: 15, fontWeight: 700 }}>Exit surveys</div>
-      <div style={{ fontSize:16, color: 'var(--t3)', marginTop: 2, lineHeight: 1.6, maxWidth: 560 }}>
+      <div style={{ fontSize:16, color: 'var(--t3)', marginTop: 2, lineHeight: 1.6, maxWidth: 760 }}>
         When you archive someone {activeUsWords() ? 'who has left' : 'as a leaver'}, they are sent a 2 minute survey by email and text (and the staff app, if they have it): why they left, a few ratings, and what you could do better. Their answers are emailed to the people below and kept under Staff, {activeWord('Leavers')}.
       </div>
       <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginTop: 14, cursor: 'pointer' }}>
