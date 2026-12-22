@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    v: '5.12.338',
+    date: '22 Dec 2026',
+    items: [
+      'Workforce, Settings: a new BambooHR card. Connect your BambooHR and ServOS keeps it up to date for the whole company: each person\u2019s main position, location and pay (with the date it changed), the other sites they work at, approved time off and signed offer letters and contracts. People are matched by email, then by name, and anyone else is picked from a list or added to BambooHR. A new connection starts in Preview, so ServOS only reads BambooHR and lists what it would send until you switch it On. Time off is only sent if it was approved after the day you switch On.',
+    ],
+  },
+  {
     v: '5.12.337',
     date: '21 Dec 2026',
     items: [

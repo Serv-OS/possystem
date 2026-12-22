@@ -270,18 +270,27 @@ export function payJobs(records = [], rolesByLoc = {}, siteNames = {}) {
     const role = (rolesByLoc[r.location_id] || {})[r.role_key] || null;
     const job = clean(role?.label || r.role_key || 'No job set', 100);
     const site = clean(siteNames[r.location_id] || '', 100);
-    const ownRate = r.rate_override != null;
-    // Salaried: the contract says so, the person has their own salary, or the job is salary only.
-    const salaried = r.contract_type === 'salaried' || (r.salary_annual != null && !ownRate)
-      || (!ownRate && role?.base_rate == null && role?.salary_annual != null);
-    if (salaried) {
-      const salary = r.salary_annual ?? role?.salary_annual ?? null;
-      return salary != null ? { site, job, kind: 'salary', amount: money2(salary) } : { site, job, kind: 'none', amount: 0 };
-    }
-    const rate = r.rate_override ?? role?.base_rate ?? null;
-    return rate != null ? { site, job, kind: 'hourly', amount: money2(rate) } : { site, job, kind: 'none', amount: 0 };
+    return { site, job, ...payOf(r, role) };
   });
   return out.sort((a, b) => `${a.site}|${a.job}`.localeCompare(`${b.site}|${b.job}`));
+}
+
+/**
+ * 5.12.338: what one staff record is paid, { kind: 'hourly'|'salary'|'none', amount }. Shared by the
+ * QuickBooks pay list and the BambooHR link so both always agree.
+ *   r: wf_staff row { contract_type, rate_override, salary_annual }; role: wf_roles row or null
+ */
+export function payOf(r = {}, role = null) {
+  const ownRate = r.rate_override != null;
+  // Salaried: the contract says so, the person has their own salary, or the job is salary only.
+  const salaried = r.contract_type === 'salaried' || (r.salary_annual != null && !ownRate)
+    || (!ownRate && role?.base_rate == null && role?.salary_annual != null);
+  if (salaried) {
+    const salary = r.salary_annual ?? role?.salary_annual ?? null;
+    return salary != null ? { kind: 'salary', amount: money2(salary) } : { kind: 'none', amount: 0 };
+  }
+  const rate = r.rate_override ?? role?.base_rate ?? null;
+  return rate != null ? { kind: 'hourly', amount: money2(rate) } : { kind: 'none', amount: 0 };
 }
 
 /** One line of text that changes whenever the pay to copy changes. */
