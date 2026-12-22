@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    v: '5.12.340',
+    date: '22 Dec 2026',
+    items: [
+      'Workforce, Settings: every setting is now one row, with its name and box on the left and its help beside it on the right, and a line between settings. Long help text no longer pushes other boxes about or squeezes into narrow columns. The short Pay premiums boxes stay side by side, and the State break rules box shows its whole choice. On a narrow screen the help sits under the box.',
+    ],
+  },
+  {
     v: '5.12.339',
     date: '22 Dec 2026',
     items: [
