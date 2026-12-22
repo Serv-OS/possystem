@@ -8,7 +8,8 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { Icon } from '../../../components/ServOSIcons';
-import { Card, EmptyState, Badge, RoleChip, th, td, inputStyle, labelStyle, groupColor, cellTint, initials, LoadingCard } from '../../../staff/wfUi';
+import { Card, EmptyState, Badge, RoleChip, th, td, inputStyle, labelStyle, cellTint, initials, LoadingCard } from '../../../staff/wfUi';
+import { roleColor } from '../../../staff/roleSections';
 import * as wf from '../../../staff/wfData';
 import { isHourly, avgHoursPerDay, FIXED_HOLIDAY_DAYS } from '../../../staff/labour';
 import { proposeLeaveDays } from '../../../staff/leaveDays';
@@ -956,7 +957,7 @@ function Toolbar({ title, sub, action }) {
 
 function Avatar({ name, role, roles }) {
   const r = role && roles?.map?.[role];
-  const col = r ? groupColor(r.grp) : 'var(--t3)';
+  const col = r ? roleColor(r) : 'var(--t3)';
   return (
     <span style={{ minWidth:38, minHeight:38, borderRadius: '50%', flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize:15, fontWeight: 700, color: col, background: cellTint(col, 14), border: `1px solid ${cellTint(col, 30)}` }}>
       {initials(name)}

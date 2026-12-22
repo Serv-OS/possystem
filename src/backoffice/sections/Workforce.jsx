@@ -58,6 +58,7 @@ import { loadPrivateDetails, loadSiteRates, HIDDEN_WORDS } from '../../staff/pri
 // 5.12.57: the words that follow the venue's law (Holiday or PTO, Tronc or Tip pool, the leaver balance).
 import { holidayWord, holidayWordLower, tipPoolName, ukHoliday, leaverBalanceWords } from '../../staff/payLaw';
 import { searchAndSort, noMatchWords } from '../../staff/staffSearch';
+import { withSections, roleColor } from '../../staff/roleSections';   // 5.12.342: positions sit in the site's Sections
 import { ExitSummaryCard, ExitSurveyCell, ExitAnswersModal } from './workforce/WfExitSurveys';
 import { exitSurveyCfg } from '../../../supabase/functions/_shared/exitSurvey.js';
 import { activeText, activeUsWords, activeWord } from '../../lib/venueWords.js';   // 5.12.311: UK and US words
@@ -67,8 +68,6 @@ import { activeText, activeUsWords, activeWord } from '../../lib/venueWords.js';
 const money = (n, dp = 0) => venueMoney(n, dp);
 const rateText = (r) => `${venueMoney(r, 2)}/h`;
 const salaryText = (a) => `${activeRegionPack().currencySymbol}${Math.round(a / 1000)}k/yr`;
-const HUE = { mgmt: 250, bar: 200, floor: 150, kitchen: 38, door: 285 };
-const groupColor = grp => `oklch(var(--cat-l) var(--cat-c) ${HUE[grp] ?? 250})`;
 const initials = n => (n || '').split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2) || '?';
 
 const SUBS = {
@@ -214,8 +213,11 @@ export default function Workforce({ section, orgCtx }) {
   // onSettingsSaved / onRolesChanged: child sections push saved state back up
   // so the rest of Workforce (staff role dropdown, rota, pay maths) sees the
   // change without a reload — deleted positions must leave dropdowns at once.
+  // 5.12.342: every position carries its section's name and colour (schedule headings, chips, lists).
+  const rolesView = useMemo(() => withSections(roles, sections), [roles, sections]);
   const sectionProps = {
-    ctx, staff: staffView, privateHidden: !privateOk, roles, sections, settings, week, showToast,
+    ctx, staff: staffView, privateHidden: !privateOk, roles: rolesView, sections, settings, week, showToast,
+    onSectionsChanged: (list) => setSections(list || []),
     leavers,               // 5.12.91: Training and Compliance show people who have left apart from the team
     staffQuery: searchable ? staffQuery : '', aToZ,   // 5.12.219: search and A to Z on the staff pages
     onSetPos: setPosFor,   // 5.12.91: Onboarding gives till access without leaving the page
@@ -224,7 +226,7 @@ export default function Workforce({ section, orgCtx }) {
   };
   // 5.12.58: the site's own positions only. An empty site used to fall back to the built in samples
   // (Bartender, Barback, ... at 12.50), so deleted positions came back in Add staff member.
-  const rolesMap = roles.map || {};
+  const rolesMap = rolesView.map || {};
   const [title0, sub0] = SUBS[section] || ['Workforce', ''];
   // 5.12.311: the names above are the UK's; a US venue reads its own (its Schedule page is not "Schedule & labor" twice).
   const sub = !activeUsWords() ? sub0 : section === 'wf-rota' ? 'Shifts & labor' : section === 'wf-onboarding' ? 'New hire setup' : section === 'wf-timeoff' ? 'Requests, availability & swaps' : sub0;
@@ -490,7 +492,7 @@ function Card({ children, style }) {
   return <div style={{ background: 'var(--glass-bg)', backdropFilter: 'blur(22px) saturate(150%)', WebkitBackdropFilter: 'blur(22px) saturate(150%)', border: '1px solid var(--glass-border)', boxShadow: 'var(--glass-shadow), var(--glass-hi)', borderRadius: 16, padding: 18, ...style }}>{children}</div>;
 }
 function RoleChip({ role, roles = {} }) {
-  const r = roles[role]; if (!r) return <span style={{ color: 'var(--t3)' }}>{role || '—'}</span>; const col = groupColor(r.grp);
+  const r = roles[role]; if (!r) return <span style={{ color: 'var(--t3)' }}>{role || '—'}</span>; const col = roleColor(r);
   return <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize:15, fontWeight: 600, color: col }}><span style={{ width: 7, height: 7, borderRadius: '50%', background: col }} />{r.lbl}</span>;
 }
 const BADGE = { green: ['var(--grn-d)', 'var(--grn-b)', 'var(--grn)'], amber: ['rgba(245,166,35,.13)', 'rgba(245,166,35,.30)', 'var(--amber)'], red: ['var(--red-d)', 'var(--red-b)', 'var(--red)'], blue: ['var(--blu-d)', 'var(--blu-b)', 'var(--blu)'], grey: ['var(--inset)', 'var(--inset-border)', 'var(--t3)'] };

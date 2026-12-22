@@ -12,7 +12,8 @@
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { Icon } from '../../../components/ServOSIcons';
-import { Card, EmptyState, Badge, RoleChip, money, th, td, inputStyle, labelStyle, groupColor, cellTint, GRP_SECTION, initials, LoadingCard } from '../../../staff/wfUi';
+import { Card, EmptyState, Badge, RoleChip, money, th, td, inputStyle, labelStyle, cellTint, initials, LoadingCard } from '../../../staff/wfUi';
+import { staffBySection } from '../../../staff/roleSections';
 import * as wf from '../../../staff/wfData';
 import { buildWeek, addWeeks, alignWeek, weekRangeLabel, ymd } from '../../../staff/wfWeek';
 import { zoneOr, workweekStartDow, venueSpan, venueHhmm, active12h } from '../../../lib/venueDates';
@@ -41,7 +42,6 @@ import { stockApi } from '../../../lib/stock/stockApi';
 import { aiSuggestions, actualByDay } from '../../../../supabase/functions/_shared/oneForecast.js';
 import { historyFromRows } from '../../../../supabase/functions/_shared/salesForecast.js';
 
-const GRP_ORDER = ['mgmt', 'bar', 'floor', 'kitchen', 'door'];
 
 // 5.12.57 batch 8 (Peter 8.2, 4 Nov 2026): every place the rota shows a shift's times reads them the
 // venue's way: "17:00\u201323:00" at a UK venue, exactly the bytes it showed before, and
@@ -457,15 +457,8 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ctx.locationId, ctx.orgId, wk.startIso, personKey]);
 
-  // staff grouped by their role's section
-  const groups = useMemo(() => {
-    const by = {};
-    staff.forEach(s => {
-      const grp = roles.map[s.role]?.grp || 'mgmt';
-      (by[grp] = by[grp] || []).push(s);
-    });
-    return GRP_ORDER.filter(g => by[g]?.length).map(g => ({ grp: g, label: GRP_SECTION[g] || g, rows: by[g] }));
-  }, [staff, roles]);
+  // staff grouped by their position's section (5.12.342: the site's own Sections, not fixed groups)
+  const groups = useMemo(() => staffBySection(staff, roles.map || {}), [staff, roles]);
 
   // ALL shifts for a staff/day — a person can work multiple (split shifts),
   // and rendering only the first used to HIDE duplicates (e.g. repeated AI
@@ -545,17 +538,15 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
   // any shift with no section assigned (which is most of them) was silently
   // dropped. A week showing 12 shifts under "By staff" showed 3 under
   // "By section". The two views also group by different things entirely: By
-  // staff groups by the person's ROLE GROUP (Floor / Kitchen, from wfUi's
-  // GRP_SECTION), By section groups by the shift's own section.
+  // staff groups by the person's POSITION's section (5.12.342), By section groups by the shift's own section.
   //
   // Resolution order for a shift: its explicit section → a section whose NAME
-  // matches the person's role group (a Chef lands in "Kitchen") → Unassigned.
+  // matches the person's position's section → Unassigned.
   // The Unassigned row is what makes the drop impossible rather than unlikely.
   // The person's role-group display name ('Kitchen', 'Floor'), which is what the
   // By-staff view groups on. Bridging the two models is the whole fix.
   const groupNameOf = useCallback((sh) => {
-    const grp = roles?.map?.[sh.roleKey || staffById[sh.staffId]?.role]?.grp;
-    return grp ? (GRP_SECTION[grp] || grp) : null;
+    return roles?.map?.[sh.roleKey || staffById[sh.staffId]?.role]?.sectionName || null;
   }, [roles, staffById]);
 
   // Bucketed once, so the cells and the footer total read the SAME map and can
@@ -1007,7 +998,7 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
         // 5.12.61: the pattern in effect for the week being built.
         const av = availabilityInEffect(availabilityRowsOf(avail, s.id), wk?.days?.[0]?.iso);
         return {
-          staffId: s.id, name: s.name, position: role.lbl || s.role, section: GRP_SECTION[role.grp] || role.grp || 'Floor',
+          staffId: s.id, name: s.name, position: role.lbl || s.role, section: role.sectionName || null,
           rate: Math.round((rate || 0) * 100) / 100, maxWeeklyHours: s.weeklyHoursTarget || s.contractedWeek || null,
           availability: av?.perDay?.length ? av.perDay : 'flexible',
           approvedLeave: (timeOff || []).filter(l => l.staffId === s.id && l.status === 'approved' && l.endDate >= wk.startIso && l.startDate <= wk.endIso).map(l => ({ from: l.startDate, to: l.endDate })),
@@ -1066,7 +1057,7 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
         const { rate, source } = resolveRateOn(s, role, p.date, rateChanges);
         const breakMins = Number(p.breakMins) || 0;
         const hours = Math.max(0, hoursOf(p.start, p.finish) - breakMins / 60);
-        const section = p.section || (GRP_SECTION[role?.grp] || null);
+        const section = p.section || role?.sectionName || null;
         return {
           staffId: s.id, roleKey: s.role, date: p.date, start: p.start, finish: p.finish, breakMins,
           section, sectionId: (secs || []).find(x => String(x.name || '').toLowerCase() === String(section || '').toLowerCase())?.id || null, status: 'draft',
@@ -1484,7 +1475,7 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
 
 // ── group of staff rows under a section heading ───────────────────────────────
 function RotaGroup({ g, wk, roles, shiftsFor, otherFor, weekLineFor, personWeekFor, warnFor, onCell }) {
-  const col = groupColor(g.grp);
+  const col = g.color;
   return (
     <>
       <tr>
