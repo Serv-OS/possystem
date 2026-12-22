@@ -69,6 +69,19 @@ const SECTION_COLOURS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', 
 
 const pct = frac => Math.round(Number(frac || 0) * 1000) / 10; // fraction -> whole-ish %
 
+// The settings page: help text readable (the two faintest greys become the readable one, on this
+// page only), checkboxes a real size beside their words, and each row of boxes lined up: a long
+// label or help line no longer pushes one box below its neighbours.
+const WFS_CSS = `
+.wfs-page { --t3: var(--t2); --t4: var(--t2); }
+.wfs-page input[type=checkbox] { width: 20px; height: 20px; margin: 2px 0 0; flex-shrink: 0; accent-color: var(--acc); cursor: pointer; }
+.wfs-grid { align-items: start; }
+@supports (grid-template-rows: subgrid) {
+  .wfs-grid > div { display: grid; grid-template-rows: subgrid; grid-row: span 3; row-gap: 6px; align-content: start; }
+  .wfs-grid > div > label:first-child { margin-bottom: 0 !important; align-self: end; }
+}
+`;
+
 export default function WfSettings({ ctx, staff, roles, sections, settings, week, showToast, onSettingsSaved }) {
   // v5.11.101: the region pack follows the venue (its currency, set in Location settings). No switch here.
   const pack = activeRegionPack();
@@ -319,7 +332,8 @@ export default function WfSettings({ ctx, staff, roles, sections, settings, week
   const roleCount = roles?.list?.length || 0;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+    <div className="wfs-page" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <style>{WFS_CSS}</style>
       {/* ───────────── MOBILE CLOCK-IN FENCE ───────────── */}
       <WfGeofenceCard
         ctx={ctx}
@@ -342,12 +356,12 @@ export default function WfSettings({ ctx, staff, roles, sections, settings, week
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 15, fontWeight: 700, marginBottom: 4 }}>
           <Icon name="status" size={15} /> Venue
         </div>
-        <div style={{ fontSize:16, color: 'var(--t3)', lineHeight: 1.6, maxWidth: 520, marginBottom: 16 }}>
+        <div style={{ fontSize:16, color: 'var(--t3)', lineHeight: 1.6, maxWidth: 760, marginBottom: 16 }}>
           {pack.country === 'US'
             ? activeText('The [[labour]] target drives the [[rota]]’s cost against sales gauge. Paid time off (PTO) is off until you switch it on below: no US law requires it. Currency and sales source affect how takings appear across Workforce.')
             : 'The labour target drives the rota’s cost-vs-sales gauge. Holiday accrues at the statutory UK rate of 12.07% by default. Currency and sales source affect how takings appear across Workforce.'}
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 14 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 14 }} className="wfs-grid">
           <div>
             <label style={labelStyle}>{activeWord('Labour')} target %</label>
             <input
@@ -422,7 +436,7 @@ export default function WfSettings({ ctx, staff, roles, sections, settings, week
           </div>
           <div>
             <label style={labelStyle}>Currency and country</label>
-            <div style={{ ...inputStyle, display: 'flex', alignItems: 'center', color: 'var(--t2)' }}>{ALL_CURRENCIES[currency]?.label || currency} · {pack.countryName}</div>
+            <div style={{ ...inputStyle, height: 'auto', minHeight: 46, display: 'flex', alignItems: 'center', color: 'var(--t2)' }}>{ALL_CURRENCIES[currency]?.label || currency} · {pack.countryName}</div>
             <div style={{ fontSize:15, color: 'var(--t4)', marginTop: 5 }}>Follows the venue (Location settings). {pack.country === 'US' ? 'US payroll fields, I-9 and W-4, semi-monthly pay and 40 hour overtime are on.' : 'UK payroll fields, Right to Work and 12.07% holiday are on.'}</div>
           </div>
           <div>
@@ -436,7 +450,7 @@ export default function WfSettings({ ctx, staff, roles, sections, settings, week
         {/* ── Pay period — type + anchor + pay day; locks "Run payroll" to these dates ── */}
         <div style={{ marginTop: 18, padding: '14px 16px', borderRadius: 12, background: 'var(--inset)', border: '1px solid var(--inset-border)' }}>
           <div style={{ fontSize:17, fontWeight: 700, marginBottom: 10 }}>Pay period</div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 14 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 14 }} className="wfs-grid">
             <div>
               <label style={labelStyle}>Frequency</label>
               <select style={inputStyle} value={payType} onChange={e => setPayType(e.target.value)} disabled={savingVenue}>
@@ -551,7 +565,7 @@ export default function WfSettings({ ctx, staff, roles, sections, settings, week
           <div style={{ fontSize:15, color: 'var(--t3)', lineHeight: 1.6, marginBottom: 10 }}>
             Staff claim open shifts and say when they cannot do a shift from the staff app. The checks always run: their position, no overlap with their other shifts, not on {activeWord('approved leave')}, not marked unavailable that day, and the hours cap below. The first claim wins.
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 14 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 14 }} className="wfs-grid">
             <div>
               <label style={labelStyle}>Claims and swaps</label>
               <select style={inputStyle} value={swapApproval} onChange={e => setSwapApproval(e.target.value)} disabled={savingVenue}>
@@ -575,7 +589,7 @@ export default function WfSettings({ ctx, staff, roles, sections, settings, week
           <div style={{ fontSize:15, color: 'var(--t3)', lineHeight: 1.6, marginBottom: 10 }}>
             Extra pay, as a percent of the hourly rate, for hours worked at these times. Where two apply to the same hour the higher one is paid, never both. Hourly pay only, for positions marked premium eligible. Blank is off.
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 14 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 14 }} className="wfs-grid">
             <div>
               <label style={labelStyle}>Weekend %</label>
               <input style={{ ...inputStyle, fontFamily: 'var(--font-mono)' }} type="number" min="0" max="500" step="0.5" inputMode="decimal" placeholder="Off"
@@ -618,7 +632,7 @@ export default function WfSettings({ ctx, staff, roles, sections, settings, week
                 ? 'How card tips are shared. A service charge is not a tip at a US venue: it is the venue’s money, paid out as wages, and never added to the tip pool. US federal law (FLSA): all tips belong to staff. Owners, managers and supervisors can’t keep or receive pooled tips (the tip pool leaves them out), and tip credit rules vary by state.'
                 : 'How card tips are shared. Service charge is always pooled and distributed via the weekly pool run. US federal law (FLSA): all tips belong to staff — owners, managers and supervisors can’t keep or receive pooled tips, and tip-credit rules vary by state.'}
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 14 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 14 }} className="wfs-grid">
             <div>
               <label style={labelStyle}>Card tips go to</label>
               <select style={inputStyle} value={tipMode} onChange={e => setTipMode(e.target.value)} disabled={savingVenue}>
@@ -732,12 +746,15 @@ export default function WfSettings({ ctx, staff, roles, sections, settings, week
           <input type="checkbox" checked={autoBreak} onChange={e => setAutoBreak(e.target.checked)} disabled={savingVenue} style={{ marginTop: 3 }} />
           <span>
             <b>Auto-deduct the default break at clock-out</b>
-            <span style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4, fontSize:15, color: 'var(--t3)' }}>
-              when no break was punched and the shift is over
+            <span style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginTop: 6, fontSize:15, color: 'var(--t3)' }}>
+              <span>When no break was punched and the shift is over</span>
               <input type="number" min="1" max="13" step="0.5" value={autoBreakHours}
                 onChange={e => setAutoBreakHours(e.target.value)} disabled={savingVenue || !autoBreak}
-                style={{ width: 52, padding: '3px 6px', borderRadius: 6, border: '1px solid var(--bdr2)', background: 'var(--bg2)', color: 'var(--t1)', fontFamily: 'inherit', fontSize:15 }} />
-              hours. {pack.country === 'US' ? 'When it deducts, the amount is at least the meal break your state rule asks for (State break rules above); managers can still edit any timesheet.' : "When it deducts, the amount is at least the UK statutory minimum for the worker's age (the under-18 rule needs a date of birth on their record); managers can still edit any timesheet."}
+                style={{ width: 64, height: 36, padding: '4px 8px', borderRadius: 6, border: '1px solid var(--bdr2)', background: 'var(--bg2)', color: 'var(--t1)', fontFamily: 'inherit', fontSize:15 }} />
+              <span>hours</span>
+            </span>
+            <span style={{ display: 'block', marginTop: 6, fontSize:15, color: 'var(--t3)', lineHeight: 1.5 }}>
+              {pack.country === 'US' ? 'When it deducts, the amount is at least the meal break your state rule asks for (State break rules above); managers can still edit any timesheet.' : "When it deducts, the amount is at least the UK statutory minimum for the worker's age (the under-18 rule needs a date of birth on their record); managers can still edit any timesheet."}
             </span>
           </span>
         </label>
@@ -758,7 +775,7 @@ export default function WfSettings({ ctx, staff, roles, sections, settings, week
             <Icon name="plus" size={14} /> Add section
           </button>
         </div>
-        <div style={{ fontSize:16, color: 'var(--t3)', lineHeight: 1.6, maxWidth: 520, marginBottom: 16 }}>
+        <div style={{ fontSize:16, color: 'var(--t3)', lineHeight: 1.6, maxWidth: 760, marginBottom: 16 }}>
           Sections are the service zones you schedule against — Bar, Floor, Kitchen and so on. Minimum coverage warns you on the {activeWord('rota')} when a section is under-staffed.
         </div>
 
@@ -811,7 +828,7 @@ export default function WfSettings({ ctx, staff, roles, sections, settings, week
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 15, fontWeight: 700, marginBottom: 4 }}>
           <Icon name="team" size={15} /> Roles &amp; pay rates
         </div>
-        <div style={{ fontSize:16, color: 'var(--t3)', lineHeight: 1.6, maxWidth: 560 }}>
+        <div style={{ fontSize:16, color: 'var(--t3)', lineHeight: 1.6, maxWidth: 760 }}>
           Your venue has {roleCount} role{roleCount === 1 ? '' : 's'} configured. {pack.country === 'US' ? 'Roles and their hourly rates, salaries and tip pool weighting are managed on the rate card under' : 'Roles and their hourly rates, salaries, tronc weighting and SIA requirements are managed on the rate card under'}{' '}
           <span style={{ color: 'var(--t1)', fontWeight: 600 }}>Pay &amp; rates</span>. {pack.country === 'US' ? activeText('Changes there flow through to [[rota]] costing, timesheets and the tip pool automatically.') : 'Changes there flow through to rota costing, timesheets and tronc automatically.'}
         </div>
