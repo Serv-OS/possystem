@@ -168,8 +168,10 @@ export function jobInfoPlan(main, rows = [], ctx) {
   if (cur && norm(cur.location) === norm(location) && norm(cur.jobTitle) === norm(jobTitle)) return null;
   const wanted = rows.length ? ctx.today : (ctx.startDate && ctx.startDate <= ctx.today ? ctx.startDate : ctx.today);
   const date = rowDate(wanted, cur, 'date', ctx.today);
-  if (!date) return { blocked: 'BambooHR already has a job information row dated today; check it there' };
-  return { table: 'jobInfo', row: { date, location, jobTitle }, summary: `Job information: ${jobTitle} at ${location}`, date };
+  const row = { date: date || ymd(cur.date), location, jobTitle };
+  // BambooHR's current row is already dated today (a second change the same day): correct that row.
+  if (!date) return cur?.id ? { table: 'jobInfo', change: String(cur.id), row, summary: `Job information: ${jobTitle} at ${location} (today's row corrected)`, date: row.date } : { blocked: 'BambooHR already has a job information row dated today; check it there' };
+  return { table: 'jobInfo', row, summary: `Job information: ${jobTitle} at ${location}`, date };
 }
 
 /**
@@ -184,14 +186,12 @@ export function compensationPlan(main, rows = [], ctx) {
   const wanted = !rows.length ? (ctx.startDate && ctx.startDate <= ctx.today ? ctx.startDate : ctx.today)
     : (ctx.effective && ctx.effective <= ctx.today ? ctx.effective : ctx.today);
   const date = rowDate(wanted, cur, 'startDate', ctx.today);
-  if (!date) return { blocked: 'BambooHR already has a pay row dated today; check it there' };
   const amount = money2(main.amount).toFixed(2);
-  return {
-    table: 'compensation',
-    row: { startDate: date, rate: { value: amount, currency: ctx.currency || 'USD' }, type, paidPer: type === 'Salary' ? 'Year' : 'Hour' },
-    summary: `Pay: ${amount} ${ctx.currency || ''} ${type === 'Salary' ? 'a year' : 'an hour'}`.replace(/\s+/g, ' ').trim(),
-    date,
-  };
+  const row = { startDate: date || ymd(cur.startDate), rate: { value: amount, currency: ctx.currency || 'USD' }, type, paidPer: type === 'Salary' ? 'Year' : 'Hour' };
+  const summary = `Pay: ${amount} ${ctx.currency || ''} ${type === 'Salary' ? 'a year' : 'an hour'}`.replace(/\s+/g, ' ').trim();
+  // BambooHR's current pay row is already dated today (a second change the same day): correct that row.
+  if (!date) return cur?.id ? { table: 'compensation', change: String(cur.id), row, summary: `${summary} (today's row corrected)`, date: row.startDate } : { blocked: 'BambooHR already has a pay row dated today; check it there' };
+  return { table: 'compensation', row, summary, date };
 }
 
 /**

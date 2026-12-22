@@ -22,6 +22,7 @@
 //     pair            { personKey, bambooId | '' }  '' = not in BambooHR: never matched by itself
 //     create_employee { personKey }  adds the person to BambooHR (On only)
 //     run             check this company now          resend { personKey }
+//     send_one        { personKey }  sends this one person now, even in Preview (to try the link)
 //     disconnect      removes the key and the connection (matches and what was sent are kept)
 //   POST { action: 'run' } from pg_cron with header x-cron-key (bamboohr_cron_ok), or the service role:
 //     every company with someone waiting.
@@ -263,7 +264,8 @@ async function runPerson(conn: any, c: any, ctx: any, prow: any, st: RunState, b
   let failed: string | null = null;
   for (const o of ops) {
     try {
-      if (o.table === 'jobInfo' || o.table === 'compensation') await addRow(c, bambooId, o.table, o.row);
+      if ((o.table === 'jobInfo' || o.table === 'compensation') && o.change) await changeRow(c, bambooId, o.table, o.change, o.row);
+      else if (o.table === 'jobInfo' || o.table === 'compensation') await addRow(c, bambooId, o.table, o.row);
       else if (o.add) await addRow(c, bambooId, o.table, o.add);
       else if (o.end) await changeRow(c, bambooId, o.table, o.end, o.row);
       else if (o.create) {
@@ -293,9 +295,11 @@ async function runPerson(conn: any, c: any, ctx: any, prow: any, st: RunState, b
 }
 
 /** Check a company's waiting people (or just one). Claims each person first so two runs never send twice. */
-async function runCompany(orgId: string, byUser: string | null, onlyKey: string | null = null, started = Date.now()) {
+async function runCompany(orgId: string, byUser: string | null, onlyKey: string | null = null, started = Date.now(), forceOn = false) {
   const conn = await connectionOf(orgId);
   if (!conn || conn.mode === 'off') return { checked: 0 };
+  // Send now (one person, while in Preview): that person is sent as if On, to try the link safely.
+  if (forceOn && onlyKey) conn.mode = 'on';
   const now = new Date().toISOString();
   let q = sb.from('bamboohr_people').select('*').eq('org_id', orgId).eq('dirty', true).lte('next_try_at', now).order('next_try_at').limit(MAX_PEOPLE_PER_RUN);
   if (onlyKey) q = q.eq('person_key', onlyKey);
@@ -515,11 +519,11 @@ Deno.serve(async (req) => {
       return json({ ok: true, ...(await status(orgId)) });
     }
 
-    if (action === 'run' || action === 'resend') {
-      if (action === 'resend') {
+    if (action === 'run' || action === 'resend' || action === 'send_one') {
+      if (action === 'resend' || action === 'send_one') {
         const personKey = String(body.personKey || '');
         await sb.from('bamboohr_people').update({ dirty: true, plan_print: null, attempts: 0, next_try_at: new Date().toISOString() }).eq('org_id', orgId).eq('person_key', personKey);
-        await runCompany(orgId, userId, personKey);
+        await runCompany(orgId, userId, personKey, Date.now(), action === 'send_one');
       } else {
         await runCompany(orgId, userId);
       }

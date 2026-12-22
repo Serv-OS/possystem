@@ -142,7 +142,9 @@ test('a pay row is never dated before the row BambooHR shows now', () => {
   const { main } = personJobs([{ ...sandyRec, rate_override: 16 }], roles, names);
   const rows = [{ id: '3', startDate: '2027-03-05', rate: '15.50', type: 'Hourly' }];
   assert.equal(compensationPlan(main, rows, { ...ctxBase, today: '2027-03-06', effective: '2027-03-01' }).row.startDate, '2027-03-06');
-  assert.match(compensationPlan(main, rows, { ...ctxBase, today: '2027-03-05', effective: '2027-03-01' }).blocked, /dated today/);
+  const same = compensationPlan(main, rows, { ...ctxBase, today: '2027-03-05', effective: '2027-03-01' });
+  assert.equal(same.change, '3', 'BambooHR row dated today: corrected, not dated before it');
+  assert.equal(same.row.startDate, '2027-03-05');
   // a future dated row in BambooHR is not the current one
   assert.equal(currentRow([{ id: '1', startDate: '2027-01-01' }, { id: '2', startDate: '2099-01-01' }], 'startDate', '2027-03-06').id, '1');
 });
@@ -226,4 +228,20 @@ test('preview logs only a changed plan; failures wait longer each time', () => {
   assert.equal(a, planPrint([{ summary: 'Pay: 16.00 USD an hour', date: '2027-03-01' }], []));
   assert.notEqual(a, planPrint([{ summary: 'Pay: 16.50 USD an hour', date: '2027-03-01' }], []));
   assert.deepEqual([1, 2, 3, 4, 9].map(retryDelayMinutes), [5, 30, 120, 1440, 1440]);
+});
+
+test('a second change the same day corrects BambooHR\'s row dated today, never adds a clashing row', () => {
+  const today = '2027-03-01';
+  const { main } = personJobs([{ ...sandyRec, rate_override: 16 }], roles, names);
+  const pay = compensationPlan(main, [{ id: '7', startDate: today, rate: { value: '15.00', currency: 'USD' }, type: 'Hourly' }], { ...ctxBase, today });
+  assert.equal(pay.change, '7');
+  assert.equal(pay.row.startDate, today);
+  assert.equal(pay.row.rate.value, '16.00');
+  const job = jobInfoPlan(main, [{ id: '8', date: today, location: 'Provo', jobTitle: 'Server' }], { ...ctxBase, today });
+  assert.equal(job.change, '8');
+  assert.equal(job.row.location, 'Sandy');
+  // an earlier row: a new dated row as before
+  const later = compensationPlan(main, [{ id: '7', startDate: '2027-02-01', rate: { value: '15.00' }, type: 'Hourly' }], { ...ctxBase, today });
+  assert.equal(later.change, undefined);
+  assert.equal(later.row.startDate, today);
 });
