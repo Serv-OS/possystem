@@ -69,12 +69,15 @@ async function requireAccess(req: Request, locationId: string) {
   const { data: { user } } = await sb.auth.getUser(token);
   if (!user) return { ok: false as const, res: json({ error: 'Invalid token' }, 401) };
   const [{ data: ul }, { data: prof }, { data: loc }] = await Promise.all([
-    sb.from('user_locations').select('location_id').eq('user_id', user.id).eq('location_id', locationId).maybeSingle(),
-    sb.from('user_profiles').select('role').eq('id', user.id).maybeSingle(),
+    sb.from('user_locations').select('location_id, role').eq('user_id', user.id).eq('location_id', locationId).maybeSingle(),
+    sb.from('user_profiles').select('role, org_id').eq('id', user.id).maybeSingle(),
     sb.from('locations').select('id, org_id').eq('id', locationId).maybeSingle(),
   ]);
   if (!ul && prof?.role !== 'super_admin') return { ok: false as const, res: json({ error: 'No access to this site' }, 403) };
   if (!loc?.org_id) return { ok: false as const, res: json({ error: 'This site has no company' }, 400) };
+  // The link sends the whole company's pay, time off and signed contracts: the owner only.
+  const owner = prof?.role === 'super_admin' || ul?.role === 'owner' || (prof?.role === 'owner' && String(prof?.org_id || '') === String(loc.org_id));
+  if (!owner) return { ok: false as const, res: json({ error: 'Only the company owner can set up BambooHR.' }, 403) };
   return { ok: true as const, userId: user.id, orgId: String(loc.org_id) };
 }
 
@@ -100,7 +103,7 @@ async function companyContext(orgId: string) {
   const [staff, roles, changes] = await Promise.all([
     allRows((a, b) => sb.from('wf_staff').select('id, person_id, location_id, name, email, role_key, contract_type, rate_override, salary_annual, status, start_date, primary_venue_id').in('location_id', locIds).order('id').range(a, b)),
     allRows((a, b) => sb.from('wf_roles').select('location_id, key, label, base_rate, salary_annual').in('location_id', locIds).order('id').range(a, b)),
-    allRows((a, b) => sb.from('wf_rate_changes').select('target_kind, staff_id, role_key, location_id, effective_from, status').eq('status', 'applied').in('location_id', locIds).order('id').range(a, b)),
+    allRows((a, b) => sb.from('wf_rate_changes').select('target_kind, staff_id, role_key, location_id, effective_from, status, new_rate, new_salary_annual').eq('status', 'applied').in('location_id', locIds).order('id').range(a, b)),
   ]);
   const rolesByLoc: Record<string, Record<string, any>> = {};
   roles.forEach((r: any) => { (rolesByLoc[r.location_id] ||= {})[r.key] = r; });
@@ -128,7 +131,9 @@ async function log(orgId: string, personKey: string | null, kind: string, status
 /** Everyone still working is checked (after connecting, a new match, or switching mode). */
 async function markEveryone(orgId: string, ctx?: any) {
   const c = ctx || await companyContext(orgId);
-  const rows = c.people.filter((p: any) => p.active).map((p: any) => ({ org_id: orgId, person_key: p.key, dirty: true, next_try_at: new Date().toISOString(), attempts: 0 }));
+  const seq = new Map((await allRows((a, b) => sb.from('bamboohr_people').select('person_key, dirty_seq').eq('org_id', orgId).order('person_key').range(a, b)))
+    .map((r: any) => [r.person_key, Number(r.dirty_seq || 0)]));
+  const rows = c.people.filter((p: any) => p.active).map((p: any) => ({ org_id: orgId, person_key: p.key, dirty: true, dirty_seq: (seq.get(p.key) || 0) + 1, next_try_at: new Date().toISOString(), attempts: 0 }));
   for (let i = 0; i < rows.length; i += 500) {
     const { error } = await sb.from('bamboohr_people').upsert(rows.slice(i, i + 500), { onConflict: 'org_id,person_key' });
     if (error) throw new Error(`Could not mark people to check: ${error.message}`);
@@ -137,8 +142,10 @@ async function markEveryone(orgId: string, ctx?: any) {
 }
 
 // ── SIGNED DOCUMENTS AS PDF ──────────────────────────────────────────────────────────────────
-async function documentPdf(onb: any, kind: 'offer' | 'contract', person: any, siteName: string) {
+async function documentPdf(onb: any, kind: 'offer' | 'contract', person: any, ctx: any) {
+  if (!onb) throw new Error('The onboarding record is gone');
   const meta = onb.meta || {};
+  const siteName = ctx.siteNames[onb.location_id] || '';
   const doc = await PDFDocument.create();
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
@@ -154,7 +161,10 @@ async function documentPdf(onb: any, kind: 'offer' | 'contract', person: any, si
   };
   let usedUpload = false;
   if (kind === 'contract' && meta.contractPath && !meta.contractHtml) {
-    const { data: blob } = await sb.storage.from('wf-documents').download(String(meta.contractPath));
+    // Stored as locationId/staffId/...: only a file under one of this company's own sites is read.
+    const path = String(meta.contractPath);
+    if (!ctx.siteNames[path.split('/')[0]] || path.includes('..')) throw new Error('The uploaded contract is not stored under this company');
+    const { data: blob } = await sb.storage.from('wf-documents').download(path);
     if (blob) {
       const bytes = new Uint8Array(await blob.arrayBuffer());
       const head = new TextDecoder().decode(bytes.slice(0, 5));
@@ -187,34 +197,98 @@ async function documentPdf(onb: any, kind: 'offer' | 'contract', person: any, si
 
 // ── ONE PERSON ───────────────────────────────────────────────────────────────────────────────
 type RunState = { employees: any[] | null; lists: any | null; tables: any[] | null };
+const EPOCH = '1970-01-01T00:00:00.000Z';
+const must = (r: any, what: string) => { if (r?.error) throw new Error(`Could not read ${what}: ${r.error.message}`); return r.data; };
+
+/** Hold one person for this run. The change markers never touch locked_until, so a save during a run cannot let a second run in. */
+async function claimPerson(orgId: string, personKey: string) {
+  const now = new Date().toISOString();
+  const r = await sb.from('bamboohr_people').update({ locked_until: new Date(Date.now() + 10 * 60_000).toISOString() })
+    .eq('org_id', orgId).eq('person_key', personKey).lt('locked_until', now).select('*');
+  if (r.error) throw new Error(`Could not hold the person: ${r.error.message}`);
+  return r.data?.[0] || null;
+}
+
+/** Mark one item as being sent BEFORE the call: only one run can, so nothing goes to BambooHR twice. */
+async function claimSent(orgId: string, kind: string, ref: string, personKey: string, was: any) {
+  const stamp = new Date().toISOString();
+  const r = was
+    ? await sb.from('bamboohr_sent').update({ state: 'sending', person_key: personKey, updated_at: stamp }).eq('org_id', orgId).eq('kind', kind).eq('ref_id', ref).eq('state', was.state).select('ref_id')
+    : await sb.from('bamboohr_sent').upsert({ org_id: orgId, kind, ref_id: ref, person_key: personKey, state: 'sending', updated_at: stamp }, { onConflict: 'org_id,kind,ref_id', ignoreDuplicates: true }).select('ref_id');
+  if (r.error) throw new Error(`Could not mark it as sending: ${r.error.message}`);
+  return (r.data || []).length === 1;
+}
+/** BambooHR answered no: put the item back as it was, so the next run tries again. */
+async function unclaimSent(orgId: string, kind: string, ref: string, was: any) {
+  const q = was
+    ? sb.from('bamboohr_sent').update({ state: was.state }).eq('org_id', orgId).eq('kind', kind).eq('ref_id', ref).eq('state', 'sending')
+    : sb.from('bamboohr_sent').delete().eq('org_id', orgId).eq('kind', kind).eq('ref_id', ref).eq('state', 'sending');
+  const { error } = await q;
+  if (error) console.warn('[bamboohr] unclaim', error.message);
+}
+async function recordSent(orgId: string, kind: string, ref: string, fields: Record<string, unknown>) {
+  const { error } = await sb.from('bamboohr_sent').update({ ...fields, updated_at: new Date().toISOString() }).eq('org_id', orgId).eq('kind', kind).eq('ref_id', ref);
+  if (error) throw new Error(`Sent to BambooHR, but ServOS could not record it (${error.message}). It will not be sent again; check BambooHR.`);
+}
+
+/** Everything already sent for this person: by the requests and documents themselves (so a person
+ * linked to another site keeps them), plus anything still under their keys (deleted requests). */
+async function sentFor(orgId: string, keys: string[], refs: string[]) {
+  const out = new Map<string, any>();
+  const cols = 'kind, ref_id, bamboo_id, state, detail';
+  for (let i = 0; i < refs.length; i += 100) {
+    const rows = must(await sb.from('bamboohr_sent').select(cols).eq('org_id', orgId).in('ref_id', refs.slice(i, i + 100)).limit(1000), 'what was sent');
+    (rows || []).forEach((r: any) => out.set(`${r.kind}|${r.ref_id}`, r));
+  }
+  const rows = await allRows((a, b) => sb.from('bamboohr_sent').select(cols).eq('org_id', orgId).in('person_key', keys).order('ref_id').range(a, b));
+  rows.forEach((r: any) => out.set(`${r.kind}|${r.ref_id}`, r));
+  return [...out.values()];
+}
 
 async function runPerson(conn: any, c: any, ctx: any, prow: any, st: RunState, byUser: string | null) {
   const orgId = conn.org_id;
   const mode = conn.mode;
   const mapping = conn.mapping || {};
   const person = ctx.byKey.get(prow.person_key);
+  const seq = Number(prow.dirty_seq || 0);
+  // Save the result and let go of the person. "Checked" (dirty false) only if no change came in meanwhile.
   const done = async (fields: Record<string, unknown>) => {
-    const { error } = await sb.from('bamboohr_people').update({ ...fields, updated_at: new Date().toISOString() }).eq('org_id', orgId).eq('person_key', prow.person_key);
-    if (error) console.warn('[bamboohr] person', error.message);
+    const base = { ...fields, locked_until: EPOCH, updated_at: new Date().toISOString() };
+    if (fields.dirty === false) {
+      const r = await sb.from('bamboohr_people').update(base).eq('org_id', orgId).eq('person_key', prow.person_key).eq('dirty_seq', seq).select('person_key');
+      if (r.error) throw new Error(`Could not save the result: ${r.error.message}`);
+      if (r.data?.length) return;
+      const { dirty, ...rest } = base as any;
+      const r2 = await sb.from('bamboohr_people').update({ ...rest, next_try_at: new Date().toISOString() }).eq('org_id', orgId).eq('person_key', prow.person_key);
+      if (r2.error) throw new Error(`Could not save the result: ${r2.error.message}`);
+      return;
+    }
+    const r = await sb.from('bamboohr_people').update(base).eq('org_id', orgId).eq('person_key', prow.person_key);
+    if (r.error) throw new Error(`Could not save the result: ${r.error.message}`);
   };
   if (!person || !person.active) return done({ status: 'leaver', dirty: false, note: 'Not working here now: not sent (leavers are not sent)' });
 
   // Which BambooHR employee? The saved match; else one carried over from before the person was
-  // linked across sites; else by email, then by a unique full name.
+  // linked across sites; else by email, then by a unique full name (which must be confirmed).
   let bambooId = prow.bamboo_id ? String(prow.bamboo_id) : null;
+  let matchedBy = prow.matched_by || null;
   if (!bambooId && !prow.matched_by) {
     const ids = person.records.map((r: any) => String(r.id));
-    const { data: old } = await sb.from('bamboohr_people').select('person_key, bamboo_id, matched_by').eq('org_id', orgId).in('person_key', ids).not('bamboo_id', 'is', null).limit(1);
+    const old = must(await sb.from('bamboohr_people').select('person_key, bamboo_id, matched_by').eq('org_id', orgId).in('person_key', ids).not('bamboo_id', 'is', null).limit(1), 'earlier matches');
     if (old?.[0]?.bamboo_id && old[0].person_key !== prow.person_key) {
-      await sb.from('bamboohr_people').update({ bamboo_id: null }).eq('org_id', orgId).eq('person_key', old[0].person_key);
-      bambooId = String(old[0].bamboo_id);
-      await done({ bamboo_id: bambooId, matched_by: old[0].matched_by || 'hand' });
+      must(await sb.from('bamboohr_people').update({ bamboo_id: null }).eq('org_id', orgId).eq('person_key', old[0].person_key), 'earlier matches');
+      bambooId = String(old[0].bamboo_id); matchedBy = old[0].matched_by || 'hand';
+      must(await sb.from('bamboohr_people').update({ bamboo_id: bambooId, matched_by: matchedBy }).eq('org_id', orgId).eq('person_key', prow.person_key), 'the match');
     } else {
       st.employees ||= await readEmployees(c);
-      const { data: takenRows } = await sb.from('bamboohr_people').select('bamboo_id').eq('org_id', orgId).not('bamboo_id', 'is', null);
-      const taken = new Set((takenRows || []).map((r: any) => String(r.bamboo_id)));
+      const takenRows = await allRows((a, b) => sb.from('bamboohr_people').select('bamboo_id').eq('org_id', orgId).not('bamboo_id', 'is', null).order('bamboo_id').range(a, b));
+      const taken = new Set(takenRows.map((r: any) => String(r.bamboo_id)));
       const m = suggestMatch(person, st.employees, taken);
-      if (m) { bambooId = m.id; await done({ bamboo_id: m.id, matched_by: m.by }); }
+      if (m) {
+        const r = await sb.from('bamboohr_people').update({ bamboo_id: m.id, matched_by: m.by }).eq('org_id', orgId).eq('person_key', prow.person_key);
+        if (r.error) throw new Error(`Could not save the match: ${r.error.message}`);
+        bambooId = m.id; matchedBy = m.by;
+      }
     }
   }
   if (!bambooId) return done({ status: 'unmatched', dirty: false, note: 'No BambooHR employee with this email or name. Pick one, or add them to BambooHR.' });
@@ -238,50 +312,64 @@ async function runPerson(conn: any, c: any, ctx: any, prow: any, st: RunState, b
   if (Array.isArray(sites)) sites.forEach((o: any) => ops.push({ ...o, table: table!.alias })); else add(sites);
 
   const recordIds = person.records.map((r: any) => String(r.id));
-  const [{ data: leave }, { data: onbs }, { data: sentRows }] = await Promise.all([
-    sb.from('wf_time_off').select('id, staff_id, type, start_date, end_date, days, deducted_hours, status, decided_at, updated_at, created_at').in('staff_id', recordIds).limit(1000),
-    sb.from('wf_onboarding').select('id, location_id, meta').in('staff_id', recordIds).limit(50),
-    sb.from('bamboohr_sent').select('kind, ref_id, bamboo_id, state, detail').eq('org_id', orgId).eq('person_key', prow.person_key).limit(2000),
-  ]);
+  const leave = await allRows((a, b) => sb.from('wf_time_off').select('id, staff_id, type, start_date, end_date, days, deducted_hours, status, decided_at, created_at').in('staff_id', recordIds).order('id').range(a, b));
+  const onbs = must(await sb.from('wf_onboarding').select('id, location_id, staff_id, meta').in('staff_id', recordIds).limit(200), 'onboarding');
+  const refs = [...leave.map((r: any) => String(r.id)), ...(onbs || []).flatMap((o: any) => [`${o.id}:offer`, `${o.id}:contract`])];
+  const sentRows = await sentFor(orgId, [...new Set([prow.person_key, ...recordIds])], refs);
   const sentTime: Record<string, any> = {}, sentDocs: Record<string, any> = {};
-  (sentRows || []).forEach((r: any) => { (r.kind === 'time_off' ? sentTime : sentDocs)[r.ref_id] = r; });
-  const t = timeOffPlan(leave || [], sentTime, mapping.timeOff || {}, conn.go_live_date || today);
+  sentRows.forEach((r: any) => { (r.kind === 'time_off' ? sentTime : sentDocs)[r.ref_id] = r; });
+  const goLive = conn.go_live_at || new Date().toISOString();
+  const t = timeOffPlan(leave, sentTime, mapping.timeOff || {}, goLive);
   ops.push(...t.ops); blocked.push(...t.blocked);
   const d = documentsPlan(onbs || [], sentDocs, mapping.fileCategory || null, person);
   ops.push(...d.ops); if (d.blocked) blocked.push(d.blocked);
+  for (const r of sentRows) if (r.kind === 'document' && r.state === 'sending') blocked.push('A signed document may already be in BambooHR (the last send was cut off). Check BambooHR, then press Send again');
+  if (matchedBy === 'name') blocked.unshift('Matched by name only: check it is the right BambooHR person, then press Confirm');
 
   const print = planPrint(ops, blocked);
   const fresh = print !== prow.plan_print;
-  if (mode !== 'on') {
+  if (mode !== 'on' || matchedBy === 'name') {
     if (fresh) {
       for (const o of ops) await log(orgId, prow.person_key, 'plan', 'preview', `${person.name}: ${o.summary}`, { date: o.date || null }, byUser);
       for (const b of blocked) await log(orgId, prow.person_key, 'plan', 'blocked', `${person.name}: ${b}`, null, byUser);
     }
-    return done({ status: blocked.length ? 'blocked' : 'preview', plan_print: print, dirty: false, attempts: 0, note: blocked[0] || (ops.length ? `${ops.length} change${ops.length === 1 ? '' : 's'} to send when On` : 'BambooHR already matches') });
+    const status = matchedBy === 'name' ? 'confirm' : blocked.length ? 'blocked' : 'preview';
+    return done({ status, plan_print: print, dirty: false, attempts: 0, note: blocked[0] || (ops.length ? `${ops.length} change${ops.length === 1 ? '' : 's'} to send when On` : 'BambooHR already matches') });
   }
 
   // ON: send each change. One failure does not stop the others; the person is tried again later.
   let failed: string | null = null;
   for (const o of ops) {
+    const kind = o.create || o.cancel ? 'time_off' : o.upload ? 'document' : null;
+    const ref = o.create || o.cancel || o.upload || null;
+    const was = kind === 'time_off' ? sentTime[ref] : kind === 'document' ? sentDocs[ref] : null;
+    let claimed = false;
     try {
       if ((o.table === 'jobInfo' || o.table === 'compensation') && o.change) await changeRow(c, bambooId, o.table, o.change, o.row);
       else if (o.table === 'jobInfo' || o.table === 'compensation') await addRow(c, bambooId, o.table, o.row);
       else if (o.add) await addRow(c, bambooId, o.table, o.add);
       else if (o.end) await changeRow(c, bambooId, o.table, o.end, o.row);
       else if (o.create) {
+        if (!(claimed = await claimSent(orgId, 'time_off', o.create, prow.person_key, was))) continue;   // another run has it
         const id = await addTimeOff(c, bambooId, o.body);
-        await sb.from('bamboohr_sent').upsert({ org_id: orgId, kind: 'time_off', ref_id: o.create, person_key: prow.person_key, bamboo_id: id, state: 'sent', detail: { print: o.print, words: o.summary.replace(/^Time off( changed)?: /, '') }, updated_at: new Date().toISOString() }, { onConflict: 'org_id,kind,ref_id' });
+        claimed = false;
+        await recordSent(orgId, 'time_off', o.create, { person_key: prow.person_key, bamboo_id: id, state: 'sent', detail: { print: o.print, words: o.summary.replace(/^Time off( changed)?: /, '') } });
       } else if (o.cancel) {
         await cancelTimeOff(c, o.bambooId);
-        await sb.from('bamboohr_sent').update({ state: 'cancelled', updated_at: new Date().toISOString() }).eq('org_id', orgId).eq('kind', 'time_off').eq('ref_id', o.cancel);
+        await recordSent(orgId, 'time_off', o.cancel, { state: 'cancelled' });
       } else if (o.upload) {
         const onb = (onbs || []).find((x: any) => String(x.id) === o.onboardingId);
-        const bytes = await documentPdf(onb, o.kind, person, ctx.siteNames[onb?.location_id] || '');
+        const bytes = await documentPdf(onb, o.kind, person, ctx);
+        if (!(claimed = await claimSent(orgId, 'document', o.upload, prow.person_key, was))) continue;
         const id = await uploadFile(c, bambooId, { bytes, fileName: o.fileName, category: mapping.fileCategory });
-        await sb.from('bamboohr_sent').upsert({ org_id: orgId, kind: 'document', ref_id: o.upload, person_key: prow.person_key, bamboo_id: id, state: 'sent', detail: { fileName: o.fileName }, updated_at: new Date().toISOString() }, { onConflict: 'org_id,kind,ref_id' });
+        claimed = false;
+        await recordSent(orgId, 'document', o.upload, { person_key: prow.person_key, bamboo_id: id, state: 'sent', detail: { fileName: o.fileName } });
       }
       await log(orgId, prow.person_key, 'send', 'sent', `${person.name}: ${o.summary}`, { date: o.date || null }, byUser);
     } catch (e) {
+      // BambooHR answered no: nothing was made there, so put it back. No answer at all (the line
+      // dropped): it may have been made, so it stays marked and the card asks HR to check.
+      if (claimed && e instanceof BambooError && e.status > 0) await unclaimSent(orgId, kind!, ref, was);
       failed = words(e);
       await log(orgId, prow.person_key, 'send', 'failed', `${person.name}: ${o.summary}. ${failed}`, { status: (e as any)?.status ?? null, date: o.date || null }, byUser);
     }
@@ -294,17 +382,16 @@ async function runPerson(conn: any, c: any, ctx: any, prow: any, st: RunState, b
   return done({ status: blocked.length ? 'blocked' : 'ok', note: blocked[0] || null, plan_print: print, dirty: false, attempts: 0, ...(ops.length ? { last_sent_at: new Date().toISOString() } : {}) });
 }
 
-/** Check a company's waiting people (or just one). Claims each person first so two runs never send twice. */
+/** Check a company's waiting people (or just one). Each person is held first so two runs never send twice. */
 async function runCompany(orgId: string, byUser: string | null, onlyKey: string | null = null, started = Date.now(), forceOn = false) {
   const conn = await connectionOf(orgId);
   if (!conn || conn.mode === 'off') return { checked: 0 };
   // Send now (one person, while in Preview): that person is sent as if On, to try the link safely.
   if (forceOn && onlyKey) conn.mode = 'on';
   const now = new Date().toISOString();
-  let q = sb.from('bamboohr_people').select('*').eq('org_id', orgId).eq('dirty', true).lte('next_try_at', now).order('next_try_at').limit(MAX_PEOPLE_PER_RUN);
+  let q = sb.from('bamboohr_people').select('person_key, attempts').eq('org_id', orgId).eq('dirty', true).lte('next_try_at', now).order('next_try_at').limit(MAX_PEOPLE_PER_RUN);
   if (onlyKey) q = q.eq('person_key', onlyKey);
-  const { data: due, error } = await q;
-  if (error) throw new Error(`Could not read who is waiting: ${error.message}`);
+  const due = must(await q, 'who is waiting');
   if (!due?.length) { await sb.from('bamboohr_connections').update({ last_run_at: now }).eq('org_id', orgId); return { checked: 0 }; }
   let c: any;
   try { c = await clientFor(conn); }
@@ -314,14 +401,13 @@ async function runCompany(orgId: string, byUser: string | null, onlyKey: string 
   let checked = 0;
   for (const p of due) {
     if (Date.now() - started > RUN_BUDGET_MS) break;
-    const hold = new Date(Date.now() + 10 * 60_000).toISOString();
-    const { data: claimed } = await sb.from('bamboohr_people').update({ next_try_at: hold }).eq('org_id', orgId).eq('person_key', p.person_key).eq('dirty', true).lte('next_try_at', now).select('*');
-    if (!claimed?.length) continue;
-    try { await runPerson(conn, c, ctx, claimed[0], st, byUser); checked++; }
+    const claimed = await claimPerson(orgId, p.person_key);
+    if (!claimed) continue;   // another run is working on this person
+    try { await runPerson(conn, c, ctx, claimed, st, byUser); checked++; }
     catch (e) {
       const msg = words(e);
       const attempts = Number(p.attempts || 0) + 1;
-      await sb.from('bamboohr_people').update({ status: 'failed', note: msg, attempts, next_try_at: new Date(Date.now() + retryDelayMinutes(attempts) * 60_000).toISOString(), updated_at: new Date().toISOString() }).eq('org_id', orgId).eq('person_key', p.person_key);
+      await sb.from('bamboohr_people').update({ status: 'failed', note: msg, attempts, locked_until: EPOCH, next_try_at: new Date(Date.now() + retryDelayMinutes(attempts) * 60_000).toISOString(), updated_at: new Date().toISOString() }).eq('org_id', orgId).eq('person_key', p.person_key);
       await log(orgId, p.person_key, 'check', 'failed', `${ctx.byKey.get(p.person_key)?.name || 'Someone'}: could not check. ${msg}`, { status: (e as any)?.status ?? null }, byUser);
       if (e instanceof BambooError && e.status === 401) {
         await sb.from('bamboohr_connections').update({ last_error: msg, last_error_at: new Date().toISOString() }).eq('org_id', orgId);
@@ -337,9 +423,9 @@ async function runCompany(orgId: string, byUser: string | null, onlyKey: string 
 async function status(orgId: string) {
   const conn = await connectionOf(orgId);
   if (!conn) return { connected: false };
-  const [ctx, { data: rows }, { data: logRows }] = await Promise.all([
+  const [ctx, rows, { data: logRows }] = await Promise.all([
     companyContext(orgId),
-    sb.from('bamboohr_people').select('person_key, bamboo_id, matched_by, status, note, dirty, last_sent_at').eq('org_id', orgId).limit(5000),
+    allRows((a, b) => sb.from('bamboohr_people').select('person_key, bamboo_id, matched_by, status, note, dirty, last_sent_at').eq('org_id', orgId).order('person_key').range(a, b)),
     sb.from('bamboohr_log').select('id, person_key, kind, status, summary, detail, created_at').eq('org_id', orgId).order('created_at', { ascending: false }).limit(60),
   ]);
   const rowBy = new Map((rows || []).map((r: any) => [r.person_key, r]));
@@ -415,8 +501,9 @@ Deno.serve(async (req) => {
     const access = cronAccess({ service, key: cronKey, check: check ? { data: check.data, error: check.error } : null });
     if (!access.ok) return json({ error: access.reason }, access.status);
     const started = Date.now();
-    const { data: due } = await sb.from('bamboohr_people').select('org_id').eq('dirty', true).lte('next_try_at', new Date().toISOString()).limit(1000);
-    const orgs = [...new Set((due || []).map((r: any) => String(r.org_id)))];
+    const { data: conns, error: cErr } = await sb.from('bamboohr_connections').select('org_id, mode, last_run_at').neq('mode', 'off').limit(1000);
+    if (cErr) return json({ error: cErr.message }, 500);
+    const orgs = (conns || []).sort((a: any, b: any) => String(a.last_run_at || '').localeCompare(String(b.last_run_at || ''))).map((r: any) => String(r.org_id));
     const results: any[] = [];
     for (const orgId of orgs) {
       if (Date.now() - started > RUN_BUDGET_MS) break;
@@ -446,12 +533,20 @@ Deno.serve(async (req) => {
       const { error: kErr } = await sb.rpc('bamboohr_key_put', { p_org: orgId, p_key: key });
       if (kErr) return json({ error: `Could not keep the key: ${kErr.message}` }, 500);
       const before = await connectionOf(orgId);
+      const same = before?.company_domain === domain;   // the same BambooHR with a new key keeps everything
+      if (before && !same) {
+        // A different BambooHR company: its employee and request numbers mean other people there.
+        const r1 = await sb.from('bamboohr_people').update({ bamboo_id: null, matched_by: null, plan_print: null, status: 'new', note: null }).eq('org_id', orgId);
+        const r2 = await sb.from('bamboohr_sent').delete().eq('org_id', orgId);
+        if (r1.error || r2.error) return json({ error: `Could not clear the old BambooHR matches: ${(r1.error || r2.error)!.message}` }, 500);
+      }
       const { error } = await sb.from('bamboohr_connections').upsert({
-        org_id: orgId, company_domain: domain, mode: before?.mode === 'on' ? 'on' : 'preview', mapping: before?.mapping || {},
+        org_id: orgId, company_domain: domain, mode: same && before?.mode === 'on' ? 'on' : 'preview', mapping: same ? (before?.mapping || {}) : {},
+        ...(same ? {} : { go_live_date: null, go_live_at: null }),
         connected_by: userId, connected_at: new Date().toISOString(), last_error: null, last_error_at: null, updated_at: new Date().toISOString(),
       }, { onConflict: 'org_id' });
       if (error) return json({ error: `Could not save the connection: ${error.message}` }, 500);
-      await log(orgId, null, 'connect', 'info', `Connected to ${domain}.bamboohr.com (${before?.mode === 'on' ? 'On' : 'Preview: nothing is sent yet'})`, null, userId);
+      await log(orgId, null, 'connect', 'info', `Connected to ${domain}.bamboohr.com (${same && before?.mode === 'on' ? 'On' : 'Preview: nothing is sent yet'})`, null, userId);
       await markEveryone(orgId);
       return json({ ok: true, ...(await status(orgId)) });
     }
@@ -476,7 +571,7 @@ Deno.serve(async (req) => {
       if (!MODES.includes(mode)) return json({ error: 'mode must be off, preview or on' }, 400);
       const today = new Date().toISOString().slice(0, 10);
       const patch: any = { mode, updated_at: new Date().toISOString() };
-      if (mode === 'on' && !conn.go_live_date) patch.go_live_date = today;
+      if (mode === 'on' && !conn.go_live_at) { patch.go_live_date = today; patch.go_live_at = new Date().toISOString(); }
       const { error } = await sb.from('bamboohr_connections').update(patch).eq('org_id', orgId);
       if (error) return json({ error: `Could not save: ${error.message}` }, 500);
       const word = mode === 'on' ? 'On: changes are sent to BambooHR' : mode === 'preview' ? 'Preview: nothing is sent' : 'Off';
@@ -493,8 +588,9 @@ Deno.serve(async (req) => {
         const { data: other } = await sb.from('bamboohr_people').select('person_key').eq('org_id', orgId).eq('bamboo_id', bambooId).neq('person_key', personKey).maybeSingle();
         if (other) return json({ error: 'That BambooHR employee is already matched to someone else. Change that match first.' }, 409);
       }
+      const { data: was } = await sb.from('bamboohr_people').select('dirty_seq').eq('org_id', orgId).eq('person_key', personKey).maybeSingle();
       const { error } = await sb.from('bamboohr_people').upsert({
-        org_id: orgId, person_key: personKey, bamboo_id: bambooId, matched_by: 'hand', status: bambooId ? 'new' : 'unmatched',
+        org_id: orgId, person_key: personKey, bamboo_id: bambooId, matched_by: 'hand', status: bambooId ? 'new' : 'unmatched', dirty_seq: Number(was?.dirty_seq || 0) + 1,
         note: bambooId ? null : 'Not in BambooHR (chosen by hand)', plan_print: null, dirty: !!bambooId, attempts: 0, next_try_at: new Date().toISOString(), updated_at: new Date().toISOString(),
       }, { onConflict: 'org_id,person_key' });
       if (error) return json({ error: `Could not save the match: ${error.message}` }, 500);
@@ -508,12 +604,27 @@ Deno.serve(async (req) => {
       const ctx = await companyContext(orgId);
       const person = ctx.byKey.get(personKey);
       if (!person) return json({ error: 'Person not found' }, 404);
-      const { data: row } = await sb.from('bamboohr_people').select('bamboo_id').eq('org_id', orgId).eq('person_key', personKey).maybeSingle();
-      if (row?.bamboo_id) return json({ error: 'Already matched to a BambooHR employee' }, 409);
-      const c = await clientFor(conn);
-      const { firstName, lastName } = splitName(person.name);
-      const id = await createEmployee(c, { firstName, lastName, ...(person.email ? { workEmail: person.email } : {}), ...(person.startDate ? { hireDate: person.startDate } : {}) });
-      await sb.from('bamboohr_people').upsert({ org_id: orgId, person_key: personKey, bamboo_id: id, matched_by: 'created', status: 'new', note: null, plan_print: null, dirty: true, attempts: 0, next_try_at: new Date().toISOString(), updated_at: new Date().toISOString() }, { onConflict: 'org_id,person_key' });
+      if (!person.active) return json({ error: 'This person has left: leavers are not added to BambooHR' }, 400);
+      // Hold the person first, so a second press (or a run) cannot add them twice.
+      const ensure = await sb.from('bamboohr_people').upsert({ org_id: orgId, person_key: personKey, dirty: false }, { onConflict: 'org_id,person_key', ignoreDuplicates: true });
+      if (ensure.error) return json({ error: ensure.error.message }, 500);
+      const held = await claimPerson(orgId, personKey);
+      if (!held) return json({ error: 'This person is being checked right now. Try again in a minute.' }, 409);
+      if (held.bamboo_id) { await sb.from('bamboohr_people').update({ locked_until: EPOCH }).eq('org_id', orgId).eq('person_key', personKey); return json({ error: 'Already matched to a BambooHR employee' }, 409); }
+      let id: string;
+      try {
+        const c = await clientFor(conn);
+        const { firstName, lastName } = splitName(person.name);
+        id = await createEmployee(c, { firstName, lastName, ...(person.email ? { workEmail: person.email } : {}), ...(person.startDate ? { hireDate: person.startDate } : {}) });
+      } catch (e) {
+        await sb.from('bamboohr_people').update({ locked_until: EPOCH }).eq('org_id', orgId).eq('person_key', personKey);
+        throw e;
+      }
+      const saved = await sb.from('bamboohr_people').update({ bamboo_id: id, matched_by: 'created', status: 'new', note: null, plan_print: null, dirty: true, dirty_seq: Number(held.dirty_seq || 0) + 1, attempts: 0, locked_until: EPOCH, next_try_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq('org_id', orgId).eq('person_key', personKey);
+      if (saved.error) {
+        await log(orgId, personKey, 'send', 'failed', `${person.name}: added to BambooHR as employee ${id}, but ServOS could not save the match. Pick them in the list.`, { bambooId: id }, userId);
+        return json({ error: `Added to BambooHR (employee ${id}) but the match was not saved. Pick them in the list.` }, 500);
+      }
       await log(orgId, personKey, 'send', 'sent', `${person.name}: added to BambooHR`, { bambooId: id }, userId);
       await runCompany(orgId, userId, personKey);
       return json({ ok: true, ...(await status(orgId)) });
@@ -522,7 +633,14 @@ Deno.serve(async (req) => {
     if (action === 'run' || action === 'resend' || action === 'send_one') {
       if (action === 'resend' || action === 'send_one') {
         const personKey = String(body.personKey || '');
-        await sb.from('bamboohr_people').update({ dirty: true, plan_print: null, attempts: 0, next_try_at: new Date().toISOString() }).eq('org_id', orgId).eq('person_key', personKey);
+        const { data: pr } = await sb.from('bamboohr_people').select('dirty_seq').eq('org_id', orgId).eq('person_key', personKey).maybeSingle();
+        if (!pr) return json({ error: 'Person not found' }, 404);
+        if (action === 'resend') {
+          // Send again after HR checked BambooHR: anything left marked as sending is tried again.
+          await sb.from('bamboohr_sent').update({ state: 'sent' }).eq('org_id', orgId).eq('person_key', personKey).eq('state', 'sending').not('bamboo_id', 'is', null);
+          await sb.from('bamboohr_sent').delete().eq('org_id', orgId).eq('person_key', personKey).eq('state', 'sending');
+        }
+        await sb.from('bamboohr_people').update({ dirty: true, dirty_seq: Number(pr.dirty_seq || 0) + 1, plan_print: null, attempts: 0, next_try_at: new Date().toISOString() }).eq('org_id', orgId).eq('person_key', personKey);
         await runCompany(orgId, userId, personKey, Date.now(), action === 'send_one');
       } else {
         await runCompany(orgId, userId);

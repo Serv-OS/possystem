@@ -16,7 +16,8 @@ export const HOURS_PER_DAY = 8;
 
 export const norm = (s) => String(s ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
 const money2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
-const ymd = (s) => (typeof s === 'string' && /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(0, 10) : null);
+// BambooHR shows an empty date as 0000-00-00: that is no date.
+const ymd = (s) => (typeof s === 'string' && /^\d{4}-\d{2}-\d{2}/.test(s) && !s.startsWith('0000') ? s.slice(0, 10) : null);
 
 /** "mozz", "mozz.bamboohr.com" or "https://mozz.bamboohr.com/home" -> "mozz". Null if not a BambooHR name. */
 export function companyDomain(input) {
@@ -72,7 +73,8 @@ export function suggestMatch(person, employees = [], taken = new Set()) {
   }
   const name = norm(person?.name);
   if (!name) return null;
-  const hit = free.filter((e) => norm(e.displayName) === name || norm(`${e.firstName || ''} ${e.lastName || ''}`) === name);
+  const emailsDiffer = (e) => email && (e.workEmail || e.homeEmail) && norm(e.workEmail) !== email && norm(e.homeEmail) !== email;
+  const hit = free.filter((e) => !emailsDiffer(e) && (norm(e.displayName) === name || norm(`${e.firstName || ''} ${e.lastName || ''}`) === name));
   return hit.length === 1 ? { id: String(hit[0].id), by: 'name' } : null;
 }
 
@@ -118,6 +120,9 @@ export function payEffectiveDate(job, changes = [], today) {
     if (!d || d > today) continue;
     const mine = (c.target_kind === 'staff' && String(c.staff_id) === String(job.recordId))
       || (c.target_kind === 'role' && c.role_key === job.roleKey && String(c.location_id) === String(job.locationId));
+    // Only a change that set the pay the person has now dates it (a later hand edit is dated today).
+    const amt = job.kind === 'salary' ? c.new_salary_annual : c.new_rate;
+    if (amt != null && job.amount != null && money2(amt) !== money2(job.amount)) continue;
     if (mine && (!best || d > best)) best = d;
   }
   return best;
@@ -128,6 +133,20 @@ export function currentRow(rows = [], dateKey, today) {
   const dated = rows.filter((r) => ymd(r?.[dateKey]) && ymd(r[dateKey]) <= today);
   if (!dated.length) return null;
   return dated.sort((a, b) => ymd(b[dateKey]).localeCompare(ymd(a[dateKey])) || (Number(b.id) || 0) - (Number(a.id) || 0))[0];
+}
+
+// Fields HR keeps in BambooHR that ServOS does not hold: carried onto each new dated row, so a
+// new row never blanks them. Reports to only when BambooHR gives it as an employee number.
+const CARRY = { jobInfo: ['department', 'division', 'reportsTo'], compensation: ['paySchedule', 'exempt', 'overtimeStatus'] };
+function carry(table, cur) {
+  const out = {};
+  for (const k of CARRY[table]) {
+    const v = cur?.[k];
+    if (v == null || v === '' || typeof v === 'object') continue;
+    if (k === 'reportsTo' && !/^\d+$/.test(String(v))) continue;
+    out[k] = String(v);
+  }
+  return out;
 }
 
 /** Date for a new row: the wanted date, unless BambooHR's current row is as new or newer (then today). */
@@ -168,7 +187,7 @@ export function jobInfoPlan(main, rows = [], ctx) {
   if (cur && norm(cur.location) === norm(location) && norm(cur.jobTitle) === norm(jobTitle)) return null;
   const wanted = rows.length ? ctx.today : (ctx.startDate && ctx.startDate <= ctx.today ? ctx.startDate : ctx.today);
   const date = rowDate(wanted, cur, 'date', ctx.today);
-  const row = { date: date || ymd(cur.date), location, jobTitle };
+  const row = { ...carry('jobInfo', cur), date: date || ymd(cur.date), location, jobTitle };
   // BambooHR's current row is already dated today (a second change the same day): correct that row.
   if (!date) return cur?.id ? { table: 'jobInfo', change: String(cur.id), row, summary: `Job information: ${jobTitle} at ${location} (today's row corrected)`, date: row.date } : { blocked: 'BambooHR already has a job information row dated today; check it there' };
   return { table: 'jobInfo', row, summary: `Job information: ${jobTitle} at ${location}`, date };
@@ -187,7 +206,7 @@ export function compensationPlan(main, rows = [], ctx) {
     : (ctx.effective && ctx.effective <= ctx.today ? ctx.effective : ctx.today);
   const date = rowDate(wanted, cur, 'startDate', ctx.today);
   const amount = money2(main.amount).toFixed(2);
-  const row = { startDate: date || ymd(cur.startDate), rate: { value: amount, currency: ctx.currency || 'USD' }, type, paidPer: type === 'Salary' ? 'Year' : 'Hour' };
+  const row = { ...carry('compensation', cur), startDate: date || ymd(cur.startDate), rate: { value: amount, currency: ctx.currency || 'USD' }, type, paidPer: type === 'Salary' ? 'Year' : 'Hour' };
   const summary = `Pay: ${amount} ${ctx.currency || ''} ${type === 'Salary' ? 'a year' : 'an hour'}`.replace(/\s+/g, ' ').trim();
   // BambooHR's current pay row is already dated today (a second change the same day): correct that row.
   if (!date) return cur?.id ? { table: 'compensation', change: String(cur.id), row, summary: `${summary} (today's row corrected)`, date: row.startDate } : { blocked: 'BambooHR already has a pay row dated today; check it there' };
@@ -266,7 +285,7 @@ const timeOffPrint = (req, typeId, amount) => `${typeId}|${ymd(req.start_date)}|
  * Approved time off decided on or after the day sending went live goes to BambooHR, approved.
  * A change (dates, type, amount) replaces the BambooHR request; no longer approved cancels it.
  *   requests: the person's wf_time_off rows; sent: { [timeOffId]: { bamboo_id, state, detail: { print } } }
- *   typeMap: { holiday: { id, units }, ... } from the card; goLive: 'YYYY-MM-DD'
+ *   typeMap: { holiday: { id, units }, ... } from the card; goLive: when sending was switched On (ISO time)
  * Returns [{ create | replace | cancel, ... }] and blocked lines.
  */
 export function timeOffPlan(requests = [], sent = {}, typeMap = {}, goLive) {
@@ -274,9 +293,10 @@ export function timeOffPlan(requests = [], sent = {}, typeMap = {}, goLive) {
   const byId = new Map(requests.map((r) => [String(r.id), r]));
   for (const r of requests) {
     if (r.status !== 'approved') continue;
-    const decided = ymd(r.decided_at) || ymd(r.updated_at) || ymd(r.created_at);
+    const decided = r.decided_at || r.created_at || null;   // never updated_at: any later edit moves it
     const was = sent[String(r.id)];
-    if (!was && (!goLive || !decided || decided < goLive)) continue;
+    if (!was && (!goLive || !decided || String(decided) < String(goLive))) continue;
+    if (was?.state === 'sending') { blocked.push(`Time off ${ymd(r.start_date)} may already be in BambooHR (the last send was cut off). Check BambooHR, then press Send again`); continue; }
     const t = typeMap[r.type];
     if (!t?.id) { if (!was) blocked.push(`Pick the BambooHR time off type for ${r.type}`); continue; }
     const amount = timeOffAmount(r, t.units);

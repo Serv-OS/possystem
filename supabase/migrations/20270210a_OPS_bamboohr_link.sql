@@ -44,6 +44,7 @@ create table if not exists public.bamboohr_connections (
   mode            text not null default 'preview' check (mode in ('off', 'preview', 'on')),
   mapping         jsonb not null default '{}'::jsonb,
   go_live_date    date,
+  go_live_at      timestamptz,   -- the moment sending was first switched On: time off decided after it is sent
   connected_by    uuid,
   connected_at    timestamptz not null default now(),
   last_run_at     timestamptz,
@@ -58,10 +59,12 @@ create table if not exists public.bamboohr_people (
   person_key    text not null,
   bamboo_id     text,
   matched_by    text check (matched_by is null or matched_by in ('email', 'name', 'hand', 'created')),
-  status        text not null default 'new' check (status in ('new', 'ok', 'unmatched', 'blocked', 'failed', 'preview', 'leaver')),
+  status        text not null default 'new' check (status in ('new', 'ok', 'unmatched', 'confirm', 'blocked', 'failed', 'preview', 'leaver')),
   note          text,
   plan_print    text,
   dirty         boolean not null default true,
+  dirty_seq     bigint not null default 0,   -- raised by every change; a run clears dirty only if no change came in meanwhile
+  locked_until  timestamptz not null default 'epoch',   -- a run's hold on this person; the change markers never touch it
   attempts      integer not null default 0,
   next_try_at   timestamptz not null default now(),
   last_sent_at  timestamptz,
@@ -78,7 +81,7 @@ create table if not exists public.bamboohr_sent (
   ref_id      text not null,
   person_key  text,
   bamboo_id   text,
-  state       text not null default 'sent' check (state in ('sent', 'cancelled')),
+  state       text not null default 'sent' check (state in ('sending', 'sent', 'cancelled')),   -- sending: claimed before the call, so never sent twice
   detail      jsonb not null default '{}'::jsonb,
   created_at  timestamptz not null default now(),
   updated_at  timestamptz not null default now(),
@@ -161,7 +164,7 @@ begin
     from public.wf_staff s
     join public.bamboohr_connections c on c.org_id = s.org_id and c.mode <> 'off'
    where s.id = p_staff
-  on conflict (org_id, person_key) do update set dirty = true, next_try_at = now(), attempts = 0, updated_at = now();
+  on conflict (org_id, person_key) do update set dirty = true, dirty_seq = p.dirty_seq + 1, next_try_at = now(), attempts = 0, updated_at = now();
 end
 $fn$;
 
@@ -172,10 +175,12 @@ security definer
 set search_path = ''
 as $fn$
 begin
+  -- The cheap check first, outside the error catcher: with no company sending, a save costs one
+  -- index read and no savepoint.
+  if not exists (select 1 from public.bamboohr_connections c where c.mode <> 'off') then
+    return null;
+  end if;
   begin
-    if not exists (select 1 from public.bamboohr_connections c where c.mode <> 'off') then
-      return null;
-    end if;
     if tg_table_name = 'wf_staff' then
       perform public.bamboohr__dirty_staff(new.id);
     elsif tg_table_name = 'wf_time_off' then
@@ -193,7 +198,7 @@ begin
         from public.wf_staff s
         join public.bamboohr_connections c on c.org_id = s.org_id and c.mode <> 'off'
        where s.location_id = new.location_id and s.role_key = new.key
-      on conflict (org_id, person_key) do update set dirty = true, next_try_at = now(), attempts = 0, updated_at = now();
+      on conflict (org_id, person_key) do update set dirty = true, dirty_seq = p.dirty_seq + 1, next_try_at = now(), attempts = 0, updated_at = now();
     end if;
   exception when others then
     raise warning 'bamboohr__on_change (%): %', tg_table_name, sqlerrm;
@@ -286,7 +291,7 @@ begin
     from public.wf_staff s
     join public.bamboohr_connections c on c.org_id = s.org_id and c.mode <> 'off'
    where coalesce(s.status, '') <> 'leaver'
-  on conflict (org_id, person_key) do update set dirty = true, next_try_at = now(), attempts = 0, updated_at = now();
+  on conflict (org_id, person_key) do update set dirty = true, dirty_seq = p.dirty_seq + 1, next_try_at = now(), attempts = 0, updated_at = now();
   get diagnostics n = row_count;
   return n;
 end

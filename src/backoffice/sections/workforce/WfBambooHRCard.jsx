@@ -29,7 +29,7 @@ const MODE_WORDS = {
 };
 const STATUS = {
   ok: ['green', 'Up to date'], preview: ['blue', 'Preview'], blocked: ['amber', 'Needs a match'], failed: ['red', 'Failed'],
-  unmatched: ['amber', 'Not matched'], new: ['blue', 'Waiting'], leaver: ['grey', 'Left'],
+  unmatched: ['amber', 'Not matched'], confirm: ['amber', 'Confirm match'], new: ['blue', 'Waiting'], leaver: ['grey', 'Left'],
 };
 const LOG_TONE = { sent: 'green', preview: 'blue', blocked: 'amber', failed: 'red', info: 'grey' };
 const norm = (s) => String(s ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
@@ -57,7 +57,7 @@ export default function WfBambooHRCard({ ctx, showToast }) {
     try { setLists(await bambooLists(loc)); }
     catch (e) { setListsErr(e.message); }
   }
-  useEffect(() => { if (loc) load(); }, [loc]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (loc) load(); else setSt({ error: 'Choose a site first.' }); }, [loc]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (st?.connected && !lists) loadLists(); }, [st?.connected]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   // The matches on screen: what was saved, with same-name suggestions filled in.
@@ -70,7 +70,7 @@ export default function WfBambooHRCard({ ctx, showToast }) {
     for (const j of lists.servosJobs) jobs[norm(j)] = saved.jobs?.[norm(j)] || byName(j, lists.jobTitles);
     for (const k of lists.leaveTypes) timeOff[k] = saved.timeOff?.[k]?.id || '';
     setMap({ sites, jobs, timeOff, fileCategory: saved.fileCategory || '' });
-  }, [lists, st?.connection?.mapping]);   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [lists, JSON.stringify(st?.connection?.mapping || null)]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   async function act(fn, done) {
     setBusy(true);
@@ -106,10 +106,10 @@ export default function WfBambooHRCard({ ctx, showToast }) {
   }, [lists]);
   const people = useMemo(() => {
     const list = st?.people || [];
-    const order = { failed: 0, unmatched: 1, blocked: 2, new: 3, preview: 4, ok: 5 };
+    const order = { failed: 0, confirm: 1, unmatched: 2, blocked: 3, new: 4, preview: 5, ok: 6 };
     return [...list].sort((a, b) => (order[a.status] ?? 9) - (order[b.status] ?? 9) || a.name.localeCompare(b.name));
   }, [st]);
-  const attention = people.filter((p) => ['failed', 'unmatched', 'blocked'].includes(p.status));
+  const attention = people.filter((p) => ['failed', 'confirm', 'unmatched', 'blocked'].includes(p.status));
   const shown = showAll ? people : people.slice(0, Math.max(12, attention.length));
   const taken = new Set(people.map((p) => p.bambooId).filter(Boolean));
 
@@ -241,15 +241,16 @@ export default function WfBambooHRCard({ ctx, showToast }) {
                         <td style={td}>{p.sites.join(', ')}</td>
                         <td style={td}>
                           {lists ? (
-                            <select style={{ ...inputStyle, minWidth: 200 }} disabled={busy} value={p.bambooId || ''} onChange={(e) => act(() => bambooPair(loc, p.key, e.target.value), 'Match saved')}>
+                            <select style={{ ...inputStyle, minWidth: 200 }} disabled={busy} value={p.bambooId || ''} onChange={(e) => { const v = e.target.value; if (st.connection.mode === 'on' && v && !window.confirm(`Match ${p.name} to ${empName(v)}?\n\nSending is On: their position, pay, time off and signed documents go to that BambooHR person now.`)) return; act(() => bambooPair(loc, p.key, v), 'Match saved'); }}>
                               <option value="">Not in BambooHR</option>
                               {lists.employees.filter((e) => e.id === p.bambooId || !taken.has(e.id)).map((e) => <option key={e.id} value={e.id}>{e.name}{e.email ? ` (${e.email})` : ''}</option>)}
                             </select>
                           ) : (p.bambooId ? empName(p.bambooId) : 'Not matched')}
-                          {p.matchedBy === 'name' && <div style={{ color: 'var(--amber)', marginTop: 4 }}>Matched by name: check it is the right person</div>}
+                          {p.matchedBy === 'name' && <div style={{ color: 'var(--amber)', marginTop: 4 }}>Matched by name only: nothing is sent until you confirm</div>}
                         </td>
                         <td style={td}><Badge tone={tone}>{word}</Badge>{p.note && <div style={{ color: 'var(--t3)', marginTop: 4, maxWidth: 320 }}>{p.note}</div>}</td>
                         <td style={{ ...td, whiteSpace: 'nowrap' }}>
+                          {p.bambooId && p.matchedBy === 'name' && <button className="btn btn-acc btn-sm" disabled={busy} onClick={() => window.confirm(`Is ${empName(p.bambooId)} in BambooHR the same person as ${p.name}?`) && act(() => bambooPair(loc, p.key, p.bambooId), 'Match confirmed')}>Confirm</button>}
                           {!p.bambooId && st.connection.mode === 'on' && <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => window.confirm(`Add ${p.name} to BambooHR as a new employee?`) && act(() => bambooCreateEmployee(loc, p.key), 'Added to BambooHR')}>Add to BambooHR</button>}
                           {p.bambooId && st.connection.mode === 'preview' && p.status === 'preview' && <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => window.confirm(`Send ${p.name}'s changes to BambooHR now?\n\nOnly this person is sent. Use it to try the link with one person before switching On.`) && act(() => bambooSendOne(loc, p.key), 'Sent')}>Send now</button>}
                           {p.bambooId && ['failed', 'blocked'].includes(p.status) && <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => act(() => bambooResend(loc, p.key), 'Checked again')}>Send again</button>}

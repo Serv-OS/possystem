@@ -245,3 +245,41 @@ test('a second change the same day corrects BambooHR\'s row dated today, never a
   assert.equal(later.change, undefined);
   assert.equal(later.row.startDate, today);
 });
+
+test('review fixes: name match needs agreeing emails; 0000-00-00 is no date; pay date only from the change that set it', () => {
+  const emps = [{ id: '51', firstName: 'Alex', lastName: 'Kim', workEmail: 'alex.kim@office.com' }];
+  assert.equal(suggestMatch({ email: 'alexk@gmail.com', name: 'Alex Kim' }, emps), null, 'emails differ: no name match');
+  assert.deepEqual(suggestMatch({ email: null, name: 'Alex Kim' }, emps), { id: '51', by: 'name' });
+  // a positions row BambooHR shows with an empty end date is still open
+  assert.equal(currentRow([{ id: '1', startDate: '0000-00-00' }], 'startDate', '2027-03-06'), null);
+  const job = { recordId: 'r1', roleKey: 'server', locationId: SANDY, kind: 'hourly', amount: 18 };
+  const changes = [{ status: 'applied', target_kind: 'staff', staff_id: 'r1', effective_from: '2026-06-15', new_rate: 16 }];
+  assert.equal(payEffectiveDate(job, changes, '2027-01-10'), null, '$18 set by hand later: not dated 15 Jun');
+  assert.equal(payEffectiveDate({ ...job, amount: 16 }, changes, '2027-01-10'), '2026-06-15');
+});
+
+test('review fixes: a new dated row keeps department, division and pay schedule from BambooHR', () => {
+  const today = '2027-03-10';
+  const { main } = personJobs([{ ...sandyRec, rate_override: 16 }], roles, names);
+  const job = jobInfoPlan(main, [{ id: '1', date: '2027-01-12', location: 'Provo', jobTitle: 'Server', department: 'Front of house', division: 'Utah', reportsTo: 'Smith, Pat' }], { ...ctxBase, today });
+  assert.equal(job.row.department, 'Front of house');
+  assert.equal(job.row.division, 'Utah');
+  assert.equal(job.row.reportsTo, undefined, 'a name, not an employee number: left alone');
+  const pay = compensationPlan(main, [{ id: '2', startDate: '2027-01-12', rate: { value: '15.00' }, type: 'Hourly', paySchedule: 'Bi-weekly', exempt: 'Non-exempt' }], { ...ctxBase, today });
+  assert.equal(pay.row.paySchedule, 'Bi-weekly');
+  assert.equal(pay.row.exempt, 'Non-exempt');
+});
+
+test('review fixes: time off goes by the moment it was decided, never a later edit; a cut off send is never sent again', () => {
+  const map = { holiday: { id: '78', units: 'hours' } };
+  const goLive = '2027-03-01T15:00:00.000Z';
+  const before = { id: 't1', type: 'holiday', status: 'approved', start_date: '2027-04-01', end_date: '2027-04-01', days: 1, created_at: '2027-02-01T10:00:00Z', updated_at: '2027-03-05T10:00:00Z' };
+  assert.equal(timeOffPlan([before], {}, map, goLive).ops.length, 0, 'edited after go live, decided before');
+  const sameDayEarlier = { ...before, id: 't2', decided_at: '2027-03-01T09:00:00Z' };
+  assert.equal(timeOffPlan([sameDayEarlier], {}, map, goLive).ops.length, 0, 'decided earlier the same day');
+  const after = { ...before, id: 't3', decided_at: '2027-03-01T16:00:00Z' };
+  assert.equal(timeOffPlan([after], {}, map, goLive).ops.length, 1);
+  const r = timeOffPlan([after], { t3: { state: 'sending', bamboo_id: null } }, map, goLive);
+  assert.equal(r.ops.length, 0);
+  assert.match(r.blocked[0], /may already be in BambooHR/);
+});
