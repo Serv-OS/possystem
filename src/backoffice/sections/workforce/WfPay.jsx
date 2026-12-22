@@ -324,7 +324,8 @@ function RoleEditor({ role, busy, pack = activeRegionPack(), poolOut = () => nul
       // Contract) can never trip the database's week > 0 check. A salaried position must say its week.
       contractedWeek: draft.payType === 'salaried' ? num(draft.contractedWeek) : 40,
       troncWeight: num(draft.troncWeight) ?? 1,
-      sectionId: draft.sectionId || null,
+      // a section deleted since this page loaded is not sent (it would be refused by the database)
+      sectionId: sections.some(x => x.id === draft.sectionId) ? draft.sectionId : null,
       isManager: !!draft.isManager,
     };
     if (next.contractedWeek == null || next.contractedWeek <= 0) { setWeekRefused(true); return; }

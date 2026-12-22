@@ -333,6 +333,7 @@ export default function WfSettings({ ctx, staff, roles, sections, settings, week
     try {
       await wf.deleteSection(sec.id);
       showToast('Section removed', 'success');
+      await reloadSections();   // 5.12.342: positions and the schedule drop it at once (review)
     } catch (e) {
       showToast(e.message || 'Could not remove section', 'error');
       await reloadSections();
