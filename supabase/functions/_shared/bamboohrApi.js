@@ -183,11 +183,12 @@ export async function uploadFile(c, employeeId, { bytes, fileName, category }) {
 
 /** The employee number of the person's manager (BambooHR's table rows give Reports to as a name). */
 export async function readSupervisorId(c, employeeId) {
-  try {
-    const r = await c.call('GET', `/v1/employees/${encodeURIComponent(employeeId)}?fields=supervisorEId`);
-    const v = r.data?.supervisorEId;
-    return v != null && /^\d+$/.test(String(v)) ? String(v) : null;
-  } catch { return null; }
+  // A failed read throws (the person is tried again), so a new row never goes without their manager.
+  let r;
+  try { r = await c.call('GET', `/v1/employees/${encodeURIComponent(employeeId)}?fields=supervisorEId`); }
+  catch (e) { if (answeredNo(e)) return null; throw e; }   // a key that may not read it: as before; a dropped line: try again
+  const v = r.data?.supervisorEId;
+  return v != null && /^\d+$/.test(String(v)) ? String(v) : null;
 }
 
 /** BambooHR answered, and said no: nothing was made there, so it is safe to try again. */

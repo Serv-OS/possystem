@@ -280,6 +280,11 @@ export function timeOffAmount(req, units) {
 }
 
 const timeOffPrint = (req, typeId, amount) => `${typeId}|${ymd(req.start_date)}|${ymd(req.end_date)}|${amount}`;
+/** What a request looks like to BambooHR now (null if its type is not matched): for HR's "done in BambooHR". */
+export function timeOffPrintFor(req, typeMap = {}) {
+  const t = typeMap[req?.type];
+  return t?.id ? timeOffPrint(req, t.id, timeOffAmount(req, t.units)) : null;
+}
 
 /**
  * Approved time off decided on or after the day sending went live goes to BambooHR, approved.

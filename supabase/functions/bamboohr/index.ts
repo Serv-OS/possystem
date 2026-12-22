@@ -40,7 +40,7 @@ import {
 import {
   LEAVE_TYPES, MODES, norm, companyDomain, groupPeople, splitName, suggestMatch, personJobs, payEffectiveDate,
   jobInfoPlan, compensationPlan, findPositionsTable, otherSitesPlan, timeOffPlan, documentsPlan,
-  htmlToParagraphs, pdfSafe, wrapText, signatureLines, planPrint, retryDelayMinutes,
+  htmlToParagraphs, pdfSafe, timeOffPrintFor, wrapText, signatureLines, planPrint, retryDelayMinutes,
 } from '../_shared/bamboohrPlan.js';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
@@ -214,11 +214,11 @@ async function claimPerson(orgId: string, personKey: string) {
 }
 
 /** Mark one item as being sent BEFORE the call: only one run can, so nothing goes to BambooHR twice. */
-async function claimSent(orgId: string, kind: string, ref: string, personKey: string, was: any) {
+async function claimSent(orgId: string, kind: string, ref: string, personKey: string, was: any, pending: any = null) {
   const stamp = new Date().toISOString();
   const r = was
-    ? await sb.from('bamboohr_sent').update({ state: 'sending', person_key: personKey, detail: { ...(was.detail || {}), was: { state: was.state } }, updated_at: stamp }).eq('org_id', orgId).eq('kind', kind).eq('ref_id', ref).eq('state', was.state).select('ref_id')
-    : await sb.from('bamboohr_sent').upsert({ org_id: orgId, kind, ref_id: ref, person_key: personKey, state: 'sending', updated_at: stamp }, { onConflict: 'org_id,kind,ref_id', ignoreDuplicates: true }).select('ref_id');
+    ? await sb.from('bamboohr_sent').update({ state: 'sending', person_key: personKey, detail: { ...(was.detail || {}), was: { state: was.state }, pending }, updated_at: stamp }).eq('org_id', orgId).eq('kind', kind).eq('ref_id', ref).eq('state', was.state).select('ref_id')
+    : await sb.from('bamboohr_sent').upsert({ org_id: orgId, kind, ref_id: ref, person_key: personKey, state: 'sending', detail: { pending }, updated_at: stamp }, { onConflict: 'org_id,kind,ref_id', ignoreDuplicates: true }).select('ref_id');
   if (r.error) throw new Error(`Could not mark it as sending: ${r.error.message}`);
   return (r.data || []).length === 1;
 }
@@ -361,7 +361,7 @@ async function runPerson(conn: any, c: any, ctx: any, prow: any, st: RunState, b
       else if (o.add) await addRow(c, bambooId, o.table, o.add);
       else if (o.end) await changeRow(c, bambooId, o.table, o.end, o.row);
       else if (o.create) {
-        if (!(claimed = await claimSent(orgId, 'time_off', o.create, prow.person_key, was))) { failed = 'Another check was sending this. It is checked again shortly.'; continue; }
+        if (!(claimed = await claimSent(orgId, 'time_off', o.create, prow.person_key, was, { print: o.print, words: o.summary.replace(/^Time off( changed)?: /, '') }))) { failed = 'Another check was sending this. It is checked again shortly.'; continue; }
         const id = await addTimeOff(c, bambooId, o.body);
         claimed = false;
         await recordSent(orgId, 'time_off', o.create, { person_key: prow.person_key, bamboo_id: id, state: 'sent', detail: { print: o.print, words: o.summary.replace(/^Time off( changed)?: /, '') } });
@@ -458,7 +458,7 @@ async function status(orgId: string) {
     return {
       key: p.key, name: p.name, email: p.email || null, mainSite: main?.site || '', job: main?.job || '',
       sites: [...new Set(p.records.filter((x: any) => x.status !== 'leaver').map((x: any) => ctx.siteNames[x.location_id]).filter(Boolean))],
-      cutOff: p.records.reduce((n: number, x: any) => n + (cutOff.get(String(x.id)) || 0), cutOff.get(p.key) || 0),
+      cutOff: [...new Set([p.key, ...p.records.map((x: any) => String(x.id))])].reduce((n: number, k: string) => n + (cutOff.get(k) || 0), 0),
       bambooId: r.bamboo_id || null, matchedBy: r.matched_by || null, status: r.status || 'new', note: r.note || null, waiting: !!r.dirty, lastSentAt: r.last_sent_at || null,
     };
   });
@@ -558,8 +558,14 @@ Deno.serve(async (req) => {
       const before = await connectionOf(orgId);
       const same = before?.company_domain === domain;   // the same BambooHR with a new key keeps everything
       if (before && !same) {
+        // Stop the old company first (every run re-reads this before each person), then wait for none to be held.
+        const stop = await sb.from('bamboohr_connections').update({ mode: 'off', disconnected_at: before.disconnected_at || new Date().toISOString() }).eq('org_id', orgId);
+        if (stop.error) return json({ error: stop.error.message }, 500);
         const busyNow = must(await sb.from('bamboohr_people').select('person_key').eq('org_id', orgId).gt('locked_until', new Date().toISOString()).limit(1), 'running checks');
-        if (busyNow?.length) return json({ error: 'A check is running right now. Try again in a minute.' }, 409);
+        if (busyNow?.length) {
+          await sb.from('bamboohr_connections').update({ mode: before.mode, disconnected_at: before.disconnected_at }).eq('org_id', orgId);
+          return json({ error: 'A check is running right now. Try again in a minute.' }, 409);
+        }
         // A different BambooHR company: its employee and request numbers mean other people there.
         const r1 = await sb.from('bamboohr_people').update({ bamboo_id: null, matched_by: null, plan_print: null, status: 'new', note: null }).eq('org_id', orgId);
         const r2 = await sb.from('bamboohr_sent').delete().eq('org_id', orgId);
@@ -680,14 +686,27 @@ Deno.serve(async (req) => {
           const leave = await allRows((a, b) => sb.from('wf_time_off').select('id').in('staff_id', recordIds).order('id').range(a, b));
           const onbs = must(await sb.from('wf_onboarding').select('id').in('staff_id', recordIds).limit(200), 'onboarding');
           const refs = [...leave.map((r: any) => String(r.id)), ...(onbs || []).flatMap((o: any) => [`${o.id}:offer`, `${o.id}:contract`])];
-          const rows = (await sentFor(orgId, [...new Set([personKey, ...recordIds])], refs)).filter((r: any) => r.state === 'sending');
+          const leaveRows = await allRows((a, b) => sb.from('wf_time_off').select('id, type, start_date, end_date, days, deducted_hours, status').in('staff_id', recordIds).order('id').range(a, b));
+          const reqBy = new Map(leaveRows.map((r: any) => [String(r.id), r]));
+          const all = await sentFor(orgId, [...new Set([personKey, ...recordIds])], refs);
+          // Send again settles cut off sends; "It is in BambooHR" also settles items HR fixed by hand.
+          const rows = all.filter((r: any) => r.state === 'sending' || (action === 'in_bamboo' && r.kind === 'time_off' && r.state === 'sent' && !r.bamboo_id));
           for (const r of rows) {
-            const { was, ...detail } = r.detail || {};
+            const { was, pending, ...detail } = r.detail || {};
+            const req = r.kind === 'time_off' ? reqBy.get(String(r.ref_id)) : null;
+            const gone = r.kind === 'time_off' && (!req || req.status !== 'approved');
             let q;
-            if (action === 'in_bamboo') q = sb.from('bamboohr_sent').update({ state: 'sent', detail: { ...detail, confirmedByHand: true } });   // HR found it in BambooHR
-            else if (was) q = sb.from('bamboohr_sent').update({ state: was.state, detail });   // exactly as it was before the cut off send
+            if (action === 'in_bamboo') {
+              // HR did it in BambooHR: ServOS records it as it is now. Its BambooHR number is not known,
+              // so a later change or cancel asks HR to do it by hand (never a call to an old number).
+              if (gone) q = sb.from('bamboohr_sent').update({ state: 'cancelled', bamboo_id: null, detail: { ...detail, confirmedByHand: true } });
+              else if (r.kind === 'time_off') {
+                const print = pending?.print || timeOffPrintFor(req, conn.mapping?.timeOff || {}) || detail.print || null;
+                q = sb.from('bamboohr_sent').update({ state: 'sent', bamboo_id: null, detail: { ...detail, print, words: pending?.words || detail.words, confirmedByHand: true } });
+              } else q = sb.from('bamboohr_sent').update({ state: 'sent', detail: { ...detail, confirmedByHand: true } });
+            } else if (was) q = sb.from('bamboohr_sent').update({ state: was.state, detail });   // exactly as it was before the cut off send
             else q = sb.from('bamboohr_sent').delete();                                       // it was new: send it again
-            const { error } = await q.eq('org_id', orgId).eq('kind', r.kind).eq('ref_id', r.ref_id).eq('state', 'sending');
+            const { error } = await q.eq('org_id', orgId).eq('kind', r.kind).eq('ref_id', r.ref_id).eq('state', r.state);
             if (error) throw new Error(`Could not settle a cut off send: ${error.message}`);
           }
           if (action === 'in_bamboo') await log(orgId, personKey, 'send', 'info', `${person.name}: ${rows.length} item${rows.length === 1 ? '' : 's'} marked as already in BambooHR`, null, userId);
