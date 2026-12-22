@@ -561,15 +561,16 @@ Deno.serve(async (req) => {
         // Stop the old company first (every run re-reads this before each person), then wait for none to be held.
         const stop = await sb.from('bamboohr_connections').update({ mode: 'off', disconnected_at: before.disconnected_at || new Date().toISOString() }).eq('org_id', orgId);
         if (stop.error) return json({ error: stop.error.message }, 500);
-        const busyNow = must(await sb.from('bamboohr_people').select('person_key').eq('org_id', orgId).gt('locked_until', new Date().toISOString()).limit(1), 'running checks');
-        if (busyNow?.length) {
-          await sb.from('bamboohr_connections').update({ mode: before.mode, disconnected_at: before.disconnected_at }).eq('org_id', orgId);
-          return json({ error: 'A check is running right now. Try again in a minute.' }, 409);
-        }
+        const putBack = () => sb.from('bamboohr_connections').update({ mode: before.mode, disconnected_at: before.disconnected_at }).eq('org_id', orgId);
+        let busyNow: any[] | null;
+        try { busyNow = must(await sb.from('bamboohr_people').select('person_key').eq('org_id', orgId).gt('locked_until', new Date().toISOString()).limit(1), 'running checks'); }
+        catch (e) { await putBack(); throw e; }
+        if (busyNow?.length) { await putBack(); return json({ error: 'A check is running right now. Try again in a minute.' }, 409); }
+        // From here the old company stays Off if anything fails (safe): connecting again finishes the switch.
         // A different BambooHR company: its employee and request numbers mean other people there.
         const r1 = await sb.from('bamboohr_people').update({ bamboo_id: null, matched_by: null, plan_print: null, status: 'new', note: null }).eq('org_id', orgId);
         const r2 = await sb.from('bamboohr_sent').delete().eq('org_id', orgId);
-        if (r1.error || r2.error) return json({ error: `Could not clear the old BambooHR matches: ${(r1.error || r2.error)!.message}` }, 500);
+        if (r1.error || r2.error) return json({ error: `Could not clear the old BambooHR matches, so sending is Off. Connect again. (${(r1.error || r2.error)!.message})` }, 500);
       }
       const { error: kErr } = await sb.rpc('bamboohr_key_put', { p_org: orgId, p_key: key });
       if (kErr) return json({ error: `Could not keep the key: ${kErr.message}` }, 500);
