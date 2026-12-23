@@ -454,8 +454,8 @@ const isEnded = (status, chosen = null) => /terminat/i.test(String(status || '')
 export function autoAddClash(person, everyone = [], others = []) {
   const email = norm(person?.email), name = norm(person?.name);
   for (const e of everyone) {
-    if (email && (norm(e.workEmail) === email || norm(e.homeEmail) === email)) return 'BambooHR already has someone with this email: pick them in the list';
-    if (name && (norm(e.displayName) === name || norm(`${e.firstName || ''} ${e.lastName || ''}`) === name)) return `BambooHR already has someone called ${person.name}: pick them, or press Add to BambooHR if this is a different person`;
+    if (email && (norm(e.workEmail) === email || norm(e.homeEmail) === email)) return 'BambooHR already has someone with this email. If they left before, rehire them in BambooHR, then pick them in the list. If this is a different person, switch sending On and press Add to BambooHR';
+    if (name && (norm(e.displayName) === name || norm(`${e.firstName || ''} ${e.lastName || ''}`) === name)) return `BambooHR already has someone called ${person.name}. If it is them, pick them in the list (rehire them in BambooHR first if they left). If not, press Add to BambooHR`;
   }
   for (const o of others) {
     if (o.key === person.key) continue;

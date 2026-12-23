@@ -150,7 +150,7 @@ async function markEveryone(orgId: string, freshPlan = false) {
   const keys = c.people.filter((p: any) => p.active).map((p: any) => p.key);
   // 5.12.343: and leavers whose end in BambooHR is still waiting (Preview, blocked or failed), so a
   // new match or switching On reaches them too. Leavers already ended are left alone.
-  const waiting = must(await sb.from('bamboohr_people').select('person_key').eq('org_id', orgId).not('bamboo_id', 'is', null).in('status', ['preview', 'blocked', 'failed']).limit(5000), 'who is waiting');
+  const waiting = must(await sb.from('bamboohr_people').select('person_key').eq('org_id', orgId).not('bamboo_id', 'is', null).in('status', ['preview', 'blocked', 'failed', 'confirm']).limit(5000), 'who is waiting');
   const gone = new Set(c.people.filter((p: any) => !p.active).map((p: any) => p.key));
   for (const r of waiting || []) if (gone.has(r.person_key)) keys.push(r.person_key);
   await mark(orgId, keys, freshPlan);
@@ -313,10 +313,10 @@ async function runPerson(conn: any, c: any, ctx: any, prow: any, st: RunState, b
     const ids = person.records.map((r: any) => String(r.id));
     const old = must(await sb.from('bamboohr_people').select('person_key, bamboo_id, matched_by').eq('org_id', orgId).in('person_key', ids).not('bamboo_id', 'is', null).limit(1), 'earlier matches');
     if (old?.[0]?.bamboo_id && old[0].person_key !== prow.person_key) {
-      must(await sb.from('bamboohr_people').update({ bamboo_id: null }).eq('org_id', orgId).eq('person_key', old[0].person_key), 'earlier matches');
+      must(await sb.from('bamboohr_people').update({ bamboo_id: null, matched_by: null }).eq('org_id', orgId).eq('person_key', old[0].person_key), 'earlier matches');
       bambooId = String(old[0].bamboo_id); matchedBy = old[0].matched_by || 'hand';
       must(await sb.from('bamboohr_people').update({ bamboo_id: bambooId, matched_by: matchedBy }).eq('org_id', orgId).eq('person_key', prow.person_key), 'the match');
-    } else if ((must(await sb.from('bamboohr_people').select('person_key').eq('org_id', orgId).in('person_key', ids).neq('person_key', prow.person_key).is('bamboo_id', null).eq('matched_by', 'hand').limit(1), 'earlier matches') || []).length) {
+    } else if ((must(await sb.from('bamboohr_people').select('person_key').eq('org_id', orgId).in('person_key', ids).neq('person_key', prow.person_key).is('bamboo_id', null).eq('matched_by', 'hand').eq('note', 'Not in BambooHR (chosen by hand)').limit(1), 'earlier matches') || []).length) {
       // 5.12.343: HR chose "Not in BambooHR" for one of their records before they were linked across sites: keep that choice.
       matchedBy = 'hand';
       must(await sb.from('bamboohr_people').update({ matched_by: 'hand' }).eq('org_id', orgId).eq('person_key', prow.person_key).is('bamboo_id', null), 'the match');
@@ -393,7 +393,11 @@ async function runPerson(conn: any, c: any, ctx: any, prow: any, st: RunState, b
   if (Array.isArray(sites)) sites.forEach((o: any) => ops.push({ ...o, table: table!.alias })); else add(sites);
   // 5.12.343: back at work after ServOS ended them in BambooHR (only then is their status read).
   // (read for everyone matched: a rehire must not be lost to a Preview run or a failed send in between)
-  add(rehirePlan(await readRows(c, bambooId, 'employmentStatus'), { today, leaverStatus: mapping.leaverStatus || null }));
+  // A failed read only skips the back at work check, unless this person was just ended (then it must run).
+  const justLeft = prow.status === 'leaver' || String(prow.plan_print || '').startsWith('left:');
+  let esRows: any[] | null = null;
+  try { esRows = await readRows(c, bambooId, 'employmentStatus'); } catch (e) { if (justLeft) throw e; }
+  if (esRows) add(rehirePlan(esRows, { today, leaverStatus: mapping.leaverStatus || null }));
 
   const recordIds = person.records.map((r: any) => String(r.id));
   const leave = await allRows((a, b) => sb.from('wf_time_off').select('id, staff_id, type, start_date, end_date, days, deducted_hours, status, decided_at, created_at').in('staff_id', recordIds).order('id').range(a, b));
@@ -571,7 +575,7 @@ async function status(orgId: string) {
   const cutOff = new Map<string, number>();
   for (const r of sending) cutOff.set(r.person_key, (cutOff.get(r.person_key) || 0) + 1);
   // 5.12.343: leavers show while their end in BambooHR waits, is blocked or failed.
-  const people = ctx.people.filter((p: any) => p.active || ['preview', 'blocked', 'failed'].includes((rowBy.get(p.key) as any)?.status)).map((p: any) => {
+  const people = ctx.people.filter((p: any) => p.active || ['preview', 'blocked', 'failed', 'confirm'].includes((rowBy.get(p.key) as any)?.status)).map((p: any) => {
     const r: any = rowBy.get(p.key) || {};
     const { main } = personJobs(p.records, ctx.rolesByLoc, ctx.siteNames);
     return {
@@ -743,17 +747,23 @@ Deno.serve(async (req) => {
       const personKey = String(body.personKey || '');
       const bambooId = body.bambooId ? String(body.bambooId) : null;
       if (!personKey) return json({ error: 'personKey needed' }, 400);
-      // 5.12.343: not while a check holds this person (an add to BambooHR may be on its way).
-      const busyRow = must(await sb.from('bamboohr_people').select('locked_until').eq('org_id', orgId).eq('person_key', personKey).maybeSingle(), 'the person');
-      if (busyRow && new Date(busyRow.locked_until).getTime() > Date.now()) return json({ error: 'This person is being checked right now. Try again in a minute.' }, 409);
       if (bambooId) {
         const other = must(await sb.from('bamboohr_people').select('person_key').eq('org_id', orgId).eq('bamboo_id', bambooId).neq('person_key', personKey).limit(1), 'matches');
         if (other?.length) return json({ error: 'That BambooHR employee is already matched to someone else. Change that match first.' }, 409);
       }
-      const { error } = await sb.from('bamboohr_people').upsert({
-        org_id: orgId, person_key: personKey, bamboo_id: bambooId, matched_by: 'hand', status: bambooId ? 'new' : 'unmatched',
+      // 5.12.343: written only when no check holds this person (an add to BambooHR may be on its way).
+      const fields = {
+        bamboo_id: bambooId, matched_by: 'hand', status: bambooId ? 'new' : 'unmatched',
         note: bambooId ? null : 'Not in BambooHR (chosen by hand)', updated_at: new Date().toISOString(),
-      }, { onConflict: 'org_id,person_key' });
+      };
+      const nowIso = new Date().toISOString();
+      const upd = await sb.from('bamboohr_people').update(fields).eq('org_id', orgId).eq('person_key', personKey).lt('locked_until', nowIso).select('person_key');
+      let error = upd.error;
+      if (!error && !upd.data?.length) {
+        const there = must(await sb.from('bamboohr_people').select('person_key').eq('org_id', orgId).eq('person_key', personKey).maybeSingle(), 'the person');
+        if (there) return json({ error: 'This person is being checked right now. Try again in a minute.' }, 409);
+        error = (await sb.from('bamboohr_people').insert({ org_id: orgId, person_key: personKey, ...fields })).error;
+      }
       if (error) return json({ error: `Could not save the match: ${error.message}` }, 500);
       if (bambooId) { await mark(orgId, [personKey], true); await runCompany(orgId, userId, personKey); }
       return json({ ok: true, ...(await status(orgId)) });
