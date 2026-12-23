@@ -341,3 +341,25 @@ test('5.12.343 back at work undoes only a ServOS end, never one HR typed', () =>
   assert.equal(rehirePlan([rows[0]], { today: '2027-04-01' }), null);
   assert.ok(rehirePlan([rows[1]], { today: '2027-04-01' }).blocked);
 });
+
+// ── 5.12.343 review fixes ──
+import { autoAddClash } from '../../supabase/functions/_shared/bamboohrPlan.js';
+
+test('5.12.343 a new starter who may already be in BambooHR (any status) or in ServOS is left to HR', () => {
+  const p = { key: 'n1', name: 'Riley Stone', email: 'riley@example.com' };
+  assert.match(autoAddClash(p, [{ id: '9', firstName: 'R', lastName: 'S', workEmail: 'RILEY@example.com' }], []), /this email/);
+  assert.match(autoAddClash(p, [{ id: '9', firstName: 'Riley', lastName: 'Stone' }], []), /called Riley Stone/);
+  assert.match(autoAddClash(p, [], [{ key: 'old', name: 'Riley Stone', email: null }]), /Another ServOS record/);
+  assert.equal(autoAddClash(p, [{ id: '9', firstName: 'Sam', lastName: 'Taylor', workEmail: 'sam@example.com' }], [p]), null);
+});
+
+test('5.12.343 staff imported after going On with an old start date are not new starters', () => {
+  const d = autoAddDecision({ name: 'Old Hand', active: true, createdAt: '2027-01-02T00:00:00.000Z', startDate: '2025-05-01' }, { goLiveAt: '2027-01-01T00:00:00.000Z', goLiveDate: '2027-01-01', now: '2027-01-03T00:00:00.000Z' });
+  assert.deepEqual(d, { no: 'before' });
+});
+
+test('5.12.343 a leaver status HR picked (not Terminated) is still undone, and never added twice', () => {
+  const rows = [{ date: '2026-06-01', employmentStatus: 'Full-Time' }, { date: '2027-03-01', employmentStatus: 'Inactive', comment: LEFT_NOTE }];
+  assert.equal(rehirePlan(rows, { today: '2027-04-01', leaverStatus: 'Inactive' }).row.employmentStatus, 'Full-Time');
+  assert.equal(leaverPlan({ leaverDate: '2027-03-01' }, rows, { today: '2027-03-05', goLiveDate: '2027-01-01', leaverStatus: 'Inactive', statusOptions: [] }), null);
+});

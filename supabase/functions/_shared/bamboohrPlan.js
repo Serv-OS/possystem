@@ -432,17 +432,37 @@ export const BACK_NOTE = 'Back at work in ServOS';
  * after sending was switched On (everyone there before is matched or added by hand), and only after
  * NEW_STARTER_WAIT_MIN minutes. Returns { add: true } | { wait: iso } | { no: reason }.
  */
-export function autoAddDecision(person, { autoAdd = true, goLiveAt = null, now = new Date().toISOString() } = {}) {
+export function autoAddDecision(person, { autoAdd = true, goLiveAt = null, goLiveDate = null, now = new Date().toISOString() } = {}) {
   if (autoAdd === false) return { no: 'off' };
   if (!person?.active) return { no: 'leaver' };
   if (norm(person.name).length < 2) return { no: 'name' };
   if (!goLiveAt || !person.createdAt) return { no: 'before' };
   if (new Date(person.createdAt).getTime() < new Date(goLiveAt).getTime()) return { no: 'before' };
+  // Staff brought in with an old start date (a new site's team imported after going On) are not new starters.
+  if (person.startDate && goLiveDate && person.startDate < goLiveDate) return { no: 'before' };
   const ready = new Date(new Date(person.createdAt).getTime() + NEW_STARTER_WAIT_MIN * 60_000).toISOString();
   return new Date(now).getTime() < new Date(ready).getTime() ? { wait: ready } : { add: true };
 }
 
-const isEnded = (status) => /terminat/i.test(String(status || ''));
+const isEnded = (status, chosen = null) => /terminat/i.test(String(status || '')) || (!!chosen && norm(status) === norm(chosen));
+
+/**
+ * Before a new starter is added by themselves: anyone in BambooHR (matched or not, active or not) or
+ * another ServOS record with the same email or full name means they may already be there, so HR
+ * decides. Returns the note for the card, or null when it is safe to add.
+ */
+export function autoAddClash(person, everyone = [], others = []) {
+  const email = norm(person?.email), name = norm(person?.name);
+  for (const e of everyone) {
+    if (email && (norm(e.workEmail) === email || norm(e.homeEmail) === email)) return 'BambooHR already has someone with this email: pick them in the list';
+    if (name && (norm(e.displayName) === name || norm(`${e.firstName || ''} ${e.lastName || ''}`) === name)) return `BambooHR already has someone called ${person.name}: pick them, or press Add to BambooHR if this is a different person`;
+  }
+  for (const o of others) {
+    if (o.key === person.key) continue;
+    if ((email && norm(o.email) === email) || (name && norm(o.name) === name)) return 'Another ServOS record has the same name or email: link them across sites, or press Add to BambooHR';
+  }
+  return null;
+}
 /** BambooHR employment status rows, latest last (by date, then the order BambooHR gave). */
 function byDate(rows = []) {
   return rows.map((r, i) => ({ r, i, d: ymd(r?.date) || '' })).sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : a.i - b.i)).map((x) => x.r);
@@ -456,7 +476,7 @@ function byDate(rows = []) {
 export function leaverPlan(person, rows = [], ctx = {}) {
   const list = byDate(rows);
   const last = list[list.length - 1];
-  if (last && isEnded(last.employmentStatus)) return null;
+  if (last && (isEnded(last.employmentStatus, ctx.leaverStatus) || String(last.comment || '').trim() === LEFT_NOTE)) return null;
   const date = person?.leaverDate || ctx.today;
   if (ctx.goLiveDate && date < ctx.goLiveDate) return { skip: 'Left before sending was On: not ended in BambooHR. End them there by hand if needed.' };
   const status = ctx.leaverStatus || (ctx.statusOptions || []).find(isEnded) || null;
@@ -474,8 +494,9 @@ export function leaverPlan(person, rows = [], ctx = {}) {
 export function rehirePlan(rows = [], ctx = {}) {
   const list = byDate(rows);
   const last = list[list.length - 1];
-  if (!last || !isEnded(last.employmentStatus) || String(last.comment || '').trim() !== LEFT_NOTE) return null;
-  const before = list.slice(0, -1).reverse().find((r) => r.employmentStatus && !isEnded(r.employmentStatus));
+  // Decided by ServOS's own note alone, so any leaver status HR picked is undone the same way.
+  if (!last || String(last.comment || '').trim() !== LEFT_NOTE) return null;
+  const before = list.slice(0, -1).reverse().find((r) => r.employmentStatus && String(r.comment || '').trim() !== LEFT_NOTE && !isEnded(r.employmentStatus, ctx.leaverStatus));
   if (!before) return { blocked: 'Back at work in ServOS but ended in BambooHR: rehire them in BambooHR' };
   return { table: 'employmentStatus', row: { date: ctx.today, employmentStatus: before.employmentStatus, comment: BACK_NOTE }, summary: `Back at work: ${before.employmentStatus} from ${ctx.today}`, date: ctx.today };
 }

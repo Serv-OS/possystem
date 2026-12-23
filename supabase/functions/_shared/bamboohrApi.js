@@ -83,6 +83,31 @@ const idFrom = (r) => {
   return m ? m[1] : null;
 };
 
+/**
+ * 5.12.343: every employee, active or not, for the new starter check (someone who left and comes back
+ * must not be added twice). Falls back to the current employees when the dataset cannot be read.
+ */
+export async function readEveryone(c) {
+  try {
+    const out = [];
+    for (let page = 1; page <= 20; page++) {
+      const r = await c.call('POST', '/v2/datasets/employee/data', { json: { fields: ['employeeId', 'firstName', 'lastName', 'email', 'homeEmail', 'status'], page, pageSize: 1000 } });
+      for (const row of r.data?.data || []) {
+        const f = row.fields || row;
+        const id = f.employeeId ?? f.eeid ?? f.id;
+        if (id == null) continue;
+        out.push({ id: String(id), firstName: f.firstName || '', lastName: f.lastName || '', displayName: `${f.firstName || ''} ${f.lastName || ''}`.trim(), workEmail: f.email || f.workEmail || null, homeEmail: f.homeEmail || null });
+      }
+      const meta = r.data?.meta || {};
+      if (!meta.totalPages || page >= Number(meta.totalPages)) break;
+    }
+    if (out.length) return out;
+  } catch (e) {
+    if (!(e instanceof BambooError) || ![400, 403, 404].includes(e.status)) throw e;
+  }
+  return readEmployees(c);
+}
+
 /** Every current employee: [{ id, firstName, lastName, displayName, workEmail, homeEmail }]. */
 export async function readEmployees(c) {
   try {
