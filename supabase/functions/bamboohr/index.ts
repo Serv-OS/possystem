@@ -41,6 +41,7 @@ import {
   LEAVE_TYPES, MODES, norm, companyDomain, groupPeople, splitName, suggestMatch, personJobs, payEffectiveDate,
   jobInfoPlan, compensationPlan, findPositionsTable, otherSitesPlan, timeOffPlan, documentsPlan,
   htmlToParagraphs, pdfSafe, timeOffPrintFor, wrapText, signatureLines, planPrint, retryDelayMinutes,
+  autoAddDecision, leaverPlan, rehirePlan, LEFT_NOTE,
 } from '../_shared/bamboohrPlan.js';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
@@ -57,9 +58,9 @@ const words = (e: any) => { const m = String(e?.message || e); return m.length >
 const RUN_BUDGET_MS = 100_000;
 const MAX_PEOPLE_PER_RUN = 40;
 
-function localToday(tz: string | null | undefined) {
-  try { return new Intl.DateTimeFormat('en-CA', { timeZone: tz || 'UTC', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()); }
-  catch { return new Date().toISOString().slice(0, 10); }
+function localToday(tz: string | null | undefined, at: Date = new Date()) {
+  try { return new Intl.DateTimeFormat('en-CA', { timeZone: tz || 'UTC', year: 'numeric', month: '2-digit', day: '2-digit' }).format(at); }
+  catch { return at.toISOString().slice(0, 10); }
 }
 
 // ── WHO IS ASKING ────────────────────────────────────────────────────────────────────────────
@@ -107,7 +108,7 @@ async function companyContext(orgId: string) {
   (locs || []).forEach((l: any) => { siteNames[l.id] = l.name || ''; tz[l.id] = l.timezone || 'UTC'; currency[l.id] = String(l.currency || 'USD').toUpperCase(); });
   if (!locIds.length) return { locs: [], siteNames, tz, currency, people: [] as any[], byKey: new Map(), rolesByLoc: {}, changes: [] as any[] };
   const [staff, roles, changes] = await Promise.all([
-    allRows((a, b) => sb.from('wf_staff').select('id, person_id, location_id, name, email, role_key, contract_type, rate_override, salary_annual, status, start_date, primary_venue_id').in('location_id', locIds).order('id').range(a, b)),
+    allRows((a, b) => sb.from('wf_staff').select('id, person_id, location_id, name, email, role_key, contract_type, rate_override, salary_annual, status, start_date, primary_venue_id, created_at, leaver_date').in('location_id', locIds).order('id').range(a, b)),
     allRows((a, b) => sb.from('wf_roles').select('location_id, key, label, base_rate, salary_annual').in('location_id', locIds).order('id').range(a, b)),
     allRows((a, b) => sb.from('wf_rate_changes').select('target_kind, staff_id, role_key, location_id, effective_from, status, new_rate, new_salary_annual').eq('status', 'applied').in('location_id', locIds).order('id').range(a, b)),
   ]);
@@ -147,6 +148,11 @@ async function mark(orgId: string, keys: string[], freshPlan = false) {
 async function markEveryone(orgId: string, freshPlan = false) {
   const c = await companyContext(orgId);
   const keys = c.people.filter((p: any) => p.active).map((p: any) => p.key);
+  // 5.12.343: and leavers whose end in BambooHR is still waiting (Preview, blocked or failed), so a
+  // new match or switching On reaches them too. Leavers already ended are left alone.
+  const waiting = must(await sb.from('bamboohr_people').select('person_key').eq('org_id', orgId).not('bamboo_id', 'is', null).in('status', ['preview', 'blocked', 'failed']).limit(5000), 'who is waiting');
+  const gone = new Set(c.people.filter((p: any) => !p.active).map((p: any) => p.key));
+  for (const r of waiting || []) if (gone.has(r.person_key)) keys.push(r.person_key);
   await mark(orgId, keys, freshPlan);
   return keys.length;
 }
@@ -204,6 +210,25 @@ async function documentPdf(onb: any, kind: 'offer' | 'contract', person: any, ct
   for (const line of signatureLines(kind, meta, person, siteName)) write(line);
   return await doc.save();
 }
+
+// ── ADD A PERSON TO BAMBOOHR (the Add button, and new starters by themselves: 5.12.343) ──────
+/** Makes the BambooHR employee. Returns its number; throws if BambooHR said no. When the line drops
+ * with no answer, looks for them by email first so they are never added twice; { unclear: true } if not found. */
+async function createInBamboo(c: any, person: any): Promise<{ id: string | null; unclear?: boolean; error?: any }> {
+  const { firstName, lastName } = splitName(person.name);
+  try {
+    return { id: await createEmployee(c, { firstName, lastName, ...(person.email ? { workEmail: person.email } : {}), ...(person.startDate ? { hireDate: person.startDate } : {}) }) };
+  } catch (e) {
+    if (answeredNo(e)) throw e;
+    try {
+      const emps = await readEmployees(c);
+      const m = person.email ? emps.filter((x: any) => norm(x.workEmail) === norm(person.email) || norm(x.homeEmail) === norm(person.email)) : [];
+      if (m.length === 1) return { id: String(m[0].id) };
+    } catch { /* fall through */ }
+    return { id: null, unclear: true, error: e };
+  }
+}
+const UNCLEAR_ADD = 'Adding to BambooHR got no clear answer. Check BambooHR: if they are there, pick them in the list; if not, press Add to BambooHR again.';
 
 // ── ONE PERSON ───────────────────────────────────────────────────────────────────────────────
 type RunState = { employees: any[] | null; lists: any | null; tables: any[] | null };
@@ -277,7 +302,8 @@ async function runPerson(conn: any, c: any, ctx: any, prow: any, st: RunState, b
     const r = await sb.from('bamboohr_people').update(base).eq('org_id', orgId).eq('person_key', prow.person_key);
     if (r.error) throw new Error(`Could not save the result: ${r.error.message}`);
   };
-  if (!person || !person.active) return done({ status: 'leaver', dirty: false, note: 'Not working here now: not sent (leavers are not sent)' });
+  if (!person) return done({ status: 'leaver', dirty: false, note: 'Not in ServOS now: not sent' });
+  if (!person.active) return runLeaver(conn, c, ctx, prow, st, byUser, person, done);
 
   // Which BambooHR employee? The saved match; else one carried over from before the person was
   // linked across sites; else by email, then by a unique full name (which must be confirmed).
@@ -301,6 +327,26 @@ async function runPerson(conn: any, c: any, ctx: any, prow: any, st: RunState, b
         if (!r.data?.length) throw new Error('The match was changed while checking. It is checked again shortly.');
         bambooId = m.id; matchedBy = m.by;
       }
+    }
+  }
+  if (!bambooId && !matchedBy) {
+    // 5.12.343: a new starter (first added to ServOS after sending went On) is added to BambooHR by
+    // themselves, after a short wait for a match. Everyone else is picked or added by hand.
+    const decide = mode === 'on' ? autoAddDecision(person, { autoAdd: mapping.autoAdd !== false, goLiveAt: conn.go_live_at }) : { no: 'mode' };
+    if ('wait' in decide) return done({ status: 'new', dirty: true, next_try_at: decide.wait, note: 'New starter: added to BambooHR shortly if no BambooHR match is found' });
+    if ('add' in decide) {
+      const made = await createInBamboo(c, person);
+      if (!made.id) {
+        await log(orgId, prow.person_key, 'send', 'failed', `${person.name}: ${UNCLEAR_ADD}`, null, byUser);
+        return done({ status: 'blocked', dirty: false, note: UNCLEAR_ADD });
+      }
+      const r = await sb.from('bamboohr_people').update({ bamboo_id: made.id, matched_by: 'created' }).eq('org_id', orgId).eq('person_key', prow.person_key).is('bamboo_id', null).select('person_key');
+      if (r.error || !r.data?.length) {
+        await log(orgId, prow.person_key, 'send', 'failed', `${person.name}: added to BambooHR as employee ${made.id}, but ServOS could not save the match. Pick them in the list.`, { bambooId: made.id }, byUser);
+        return done({ status: 'blocked', dirty: false, note: `Added to BambooHR (employee ${made.id}) but the match was not saved. Pick them in the list.` });
+      }
+      await log(orgId, prow.person_key, 'send', 'sent', `${person.name}: added to BambooHR as a new starter`, { bambooId: made.id }, byUser);
+      bambooId = made.id; matchedBy = 'created';
     }
   }
   if (!bambooId) return done({ status: 'unmatched', dirty: false, note: 'No BambooHR employee with this email or name. Pick one, or add them to BambooHR.' });
@@ -327,6 +373,8 @@ async function runPerson(conn: any, c: any, ctx: any, prow: any, st: RunState, b
   }
   const sites = otherSitesPlan(others, table, siteRows, { today, currency: cur });
   if (Array.isArray(sites)) sites.forEach((o: any) => ops.push({ ...o, table: table!.alias })); else add(sites);
+  // 5.12.343: back at work after ServOS ended them in BambooHR (only then is their status read).
+  if (prow.status === 'leaver' || String(prow.plan_print || '').startsWith('left:')) add(rehirePlan(await readRows(c, bambooId, 'employmentStatus'), { today }));
 
   const recordIds = person.records.map((r: any) => String(r.id));
   const leave = await allRows((a, b) => sb.from('wf_time_off').select('id, staff_id, type, start_date, end_date, days, deducted_hours, status, decided_at, created_at').in('staff_id', recordIds).order('id').range(a, b));
@@ -362,7 +410,8 @@ async function runPerson(conn: any, c: any, ctx: any, prow: any, st: RunState, b
     const was = kind === 'time_off' ? sentTime[ref] : kind === 'document' ? sentDocs[ref] : null;
     let claimed = false;
     try {
-      if ((o.table === 'jobInfo' || o.table === 'compensation') && o.change) await changeRow(c, bambooId, o.table, o.change, o.row);
+      if (o.table === 'employmentStatus') await addRow(c, bambooId, 'employmentStatus', o.row);
+      else if ((o.table === 'jobInfo' || o.table === 'compensation') && o.change) await changeRow(c, bambooId, o.table, o.change, o.row);
       else if (o.table === 'jobInfo' || o.table === 'compensation') await addRow(c, bambooId, o.table, o.row);
       else if (o.add) await addRow(c, bambooId, o.table, o.add);
       else if (o.end) await changeRow(c, bambooId, o.table, o.end, o.row);
@@ -399,6 +448,47 @@ async function runPerson(conn: any, c: any, ctx: any, prow: any, st: RunState, b
   }
   return done({ status: blocked.length ? 'blocked' : 'ok', note: blocked[0] || null, plan_print: print, dirty: false, attempts: 0, ...(ops.length ? { last_sent_at: new Date().toISOString() } : {}) });
 }
+
+/** 5.12.343: a leaver. Their employment is ended in BambooHR, dated their last day, once. */
+async function runLeaver(conn: any, c: any, ctx: any, prow: any, st: RunState, byUser: string | null, person: any, done: (f: Record<string, unknown>) => Promise<void>) {
+  const orgId = conn.org_id, mapping = conn.mapping || {};
+  if (mapping.endLeavers === false) return done({ status: 'leaver', dirty: false, note: 'Left: leavers are not sent (switched off)' });
+  const bambooId = prow.bamboo_id ? String(prow.bamboo_id) : null;
+  if (!bambooId) return done({ status: 'leaver', dirty: false, note: 'Left: not matched to BambooHR, so nothing was sent' });
+  const tzLoc = person.records.find((r: any) => ymdOf(r.leaver_date) === person.leaverDate)?.location_id || person.records[0]?.location_id;
+  const today = localToday(ctx.tz[tzLoc]);
+  const print = `left:${person.leaverDate || ''}`;
+  if (prow.plan_print === print && prow.status === 'leaver') return done({ status: 'leaver', dirty: false });
+  st.lists ||= await readLists(c);
+  const rows = await readRows(c, bambooId, 'employmentStatus');
+  const goLiveDate = conn.go_live_at ? localToday(ctx.tz[tzLoc], new Date(conn.go_live_at)) : null;
+  const plan: any = leaverPlan(person, rows, {
+    today, goLiveDate, statusOptions: st.lists.employmentStatuses || [], leaverStatus: mapping.leaverStatus || null,
+    terminationType: mapping.terminationType?.id || null, terminationReason: mapping.terminationReason?.id || null,
+  });
+  if (!plan) return done({ status: 'leaver', dirty: false, plan_print: print, note: 'Left: ended in BambooHR' });
+  if (plan.skip) return done({ status: 'leaver', dirty: false, plan_print: print, note: plan.skip });
+  const fresh = prow.plan_print !== `${print}|${plan.blocked || 'send'}`;
+  if (plan.blocked) {
+    if (fresh) await log(orgId, prow.person_key, 'plan', 'blocked', `${person.name}: ${plan.blocked}`, null, byUser);
+    return done({ status: 'blocked', dirty: false, plan_print: `${print}|${plan.blocked}`, note: plan.blocked });
+  }
+  if (conn.mode !== 'on') {
+    if (fresh) await log(orgId, prow.person_key, 'plan', 'preview', `${person.name}: ${plan.summary}`, { date: plan.date }, byUser);
+    return done({ status: 'preview', dirty: false, plan_print: `${print}|send`, note: '1 change to send when On' });
+  }
+  try {
+    await addRow(c, bambooId, 'employmentStatus', plan.row);
+  } catch (e) {
+    const failed = words(e);
+    await log(orgId, prow.person_key, 'send', 'failed', `${person.name}: ${plan.summary}. ${failed}`, { status: (e as any)?.status ?? null, date: plan.date }, byUser);
+    const attempts = Number(prow.attempts || 0) + 1;
+    return done({ status: 'failed', note: failed, plan_print: null, dirty: true, attempts, next_try_at: new Date(Date.now() + retryDelayMinutes(attempts) * 60_000).toISOString() });
+  }
+  await log(orgId, prow.person_key, 'send', 'sent', `${person.name}: ${plan.summary}`, { date: plan.date }, byUser);
+  return done({ status: 'leaver', dirty: false, plan_print: print, attempts: 0, note: `Left: ended in BambooHR, last day ${plan.date}`, last_sent_at: new Date().toISOString() });
+}
+const ymdOf = (s: any) => (typeof s === 'string' && /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(0, 10) : null);
 
 /** Check a company's waiting people (or just one). Each person is held first so two runs never send twice. */
 async function runCompany(orgId: string, byUser: string | null, onlyKey: string | null = null, started = Date.now(), forceOn = false) {
@@ -458,13 +548,15 @@ async function status(orgId: string) {
   const rowBy = new Map((rows || []).map((r: any) => [r.person_key, r]));
   const cutOff = new Map<string, number>();
   for (const r of sending) cutOff.set(r.person_key, (cutOff.get(r.person_key) || 0) + 1);
-  const people = ctx.people.filter((p: any) => p.active).map((p: any) => {
+  // 5.12.343: leavers show while their end in BambooHR waits, is blocked or failed.
+  const people = ctx.people.filter((p: any) => p.active || ['preview', 'blocked', 'failed'].includes((rowBy.get(p.key) as any)?.status)).map((p: any) => {
     const r: any = rowBy.get(p.key) || {};
     const { main } = personJobs(p.records, ctx.rolesByLoc, ctx.siteNames);
     return {
       key: p.key, name: p.name, email: p.email || null, mainSite: main?.site || '', job: main?.job || '',
       sites: [...new Set(p.records.filter((x: any) => x.status !== 'leaver').map((x: any) => ctx.siteNames[x.location_id]).filter(Boolean))],
       cutOff: [...new Set([p.key, ...p.records.map((x: any) => String(x.id))])].reduce((n: number, k: string) => n + (cutOff.get(k) || 0), 0),
+      left: !p.active, leaverDate: p.leaverDate || null,
       bambooId: r.bamboo_id || null, matchedBy: r.matched_by || null, status: r.status || 'new', note: r.note || null, waiting: !!r.dirty, lastSentAt: r.last_sent_at || null,
     };
   });
@@ -492,6 +584,7 @@ async function lists(orgId: string) {
   const table = findPositionsTable(tables);
   return {
     timeOffTypes: types, fileCategories: categories, locations: l.locations, jobTitles: l.jobTitles,
+    employmentStatuses: l.employmentStatuses || [], terminationTypes: l.terminationTypes || [], terminationReasons: l.terminationReasons || [],
     positionsTable: table ? { alias: table.alias, hasRate: !!table.fields.rate, hasEnd: !!table.fields.end } : null,
     employees: employees.map((e: any) => ({ id: e.id, name: e.displayName || `${e.firstName} ${e.lastName}`.trim(), email: e.workEmail || e.homeEmail || null }))
       .sort((a: any, b: any) => a.name.localeCompare(b.name)),
@@ -511,6 +604,11 @@ function cleanMapping(m: any) {
   if (m?.fileCategory) out.fileCategory = String(m.fileCategory).slice(0, 40);
   for (const [k, v] of Object.entries(m?.sites || {})) if (v) out.sites[String(k).slice(0, 60)] = String(v).slice(0, 200);
   for (const [k, v] of Object.entries(m?.jobs || {})) if (v) out.jobs[norm(k).slice(0, 200)] = String(v).slice(0, 200);
+  // 5.12.343: new starters and leavers (both On unless switched off).
+  if (m?.autoAdd === false) out.autoAdd = false;
+  if (m?.endLeavers === false) out.endLeavers = false;
+  if (m?.leaverStatus) out.leaverStatus = String(m.leaverStatus).slice(0, 120);
+  for (const k of ['terminationType', 'terminationReason']) if (m?.[k]?.id) out[k] = { id: String(m[k].id).slice(0, 40), name: String(m[k].name || '').slice(0, 120) };
   return out;
 }
 
@@ -651,23 +749,13 @@ Deno.serve(async (req) => {
       const release = () => sb.from('bamboohr_people').update({ locked_until: EPOCH }).eq('org_id', orgId).eq('person_key', personKey);
       if (held.bamboo_id) { await release(); return json({ error: 'Already matched to a BambooHR employee' }, 409); }
       const c = await clientFor(conn);
-      let id: string | null = null;
-      try {
-        const { firstName, lastName } = splitName(person.name);
-        id = await createEmployee(c, { firstName, lastName, ...(person.email ? { workEmail: person.email } : {}), ...(person.startDate ? { hireDate: person.startDate } : {}) });
-      } catch (e) {
-        if (answeredNo(e)) { await release(); throw e; }
-        // No clear answer: they may have been added. Look for them by email before letting a second press add them again.
-        try {
-          const emps = await readEmployees(c);
-          const m = person.email ? emps.filter((x: any) => norm(x.workEmail) === norm(person.email) || norm(x.homeEmail) === norm(person.email)) : [];
-          if (m.length === 1) id = String(m[0].id);
-        } catch { /* fall through */ }
-        if (!id) {
-          await sb.from('bamboohr_people').update({ locked_until: EPOCH, status: 'blocked', note: 'Adding to BambooHR got no clear answer. Check BambooHR: if they are there, pick them in the list; if not, press Add to BambooHR again.' }).eq('org_id', orgId).eq('person_key', personKey);
-          throw e;
-        }
+      let made: any;
+      try { made = await createInBamboo(c, person); } catch (e) { await release(); throw e; }
+      if (!made.id) {
+        await sb.from('bamboohr_people').update({ locked_until: EPOCH, status: 'blocked', note: UNCLEAR_ADD }).eq('org_id', orgId).eq('person_key', personKey);
+        throw made.error;
       }
+      const id = made.id;
       const saved = await sb.from('bamboohr_people').update({ bamboo_id: id, matched_by: 'created', status: 'new', note: null, locked_until: EPOCH, updated_at: new Date().toISOString() }).eq('org_id', orgId).eq('person_key', personKey);
       if (saved.error) {
         await log(orgId, personKey, 'send', 'failed', `${person.name}: added to BambooHR as employee ${id}, but ServOS could not save the match. Pick them in the list.`, { bambooId: id }, userId);

@@ -1,5 +1,14 @@
 export const CHANGELOG = [
   {
+    v: '5.12.343',
+    date: '23 Dec 2026',
+    items: [
+      'BambooHR link: new starters are added to BambooHR by themselves. Someone added in ServOS after sending is On, with no BambooHR match after 30 minutes, is added with their name, work email and hire date, then their position, pay and the rest follow.',
+      'BambooHR link: leavers are ended in BambooHR, dated their last day in ServOS, with the employment status, termination type and reason HR picks once. If they come back in ServOS, their status before comes back. An end HR typed in BambooHR is never undone.',
+      'Both can be switched off on the BambooHR card in Workforce settings.',
+    ],
+  },
+  {
     v: '5.12.342',
     date: '22 Dec 2026',
     items: [
