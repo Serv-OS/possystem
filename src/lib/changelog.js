@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    v: '5.12.344',
+    date: '23 Dec 2026',
+    items: [
+      'Back Office home: a long item name in Best sellers (or any Today so far card) no longer pushes the card into the one beside it. The name is cut short with "…", and the count, price and See report always show.',
+    ],
+  },
+  {
     v: '5.12.343',
     date: '23 Dec 2026',
     items: [
