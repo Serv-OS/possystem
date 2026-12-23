@@ -44,13 +44,13 @@ export const OV_CSS = `
 .ov-h2{font-size:21px;font-weight:700}
 .ov-snaps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 @media (max-width:760px){.ov-snaps{grid-template-columns:1fr}}
-.ov-card{background:var(--bg2);border:1px solid var(--bdr);border-radius:18px;padding:18px 20px;display:grid;gap:12px;align-content:start;min-width:0}
+.ov-card{background:var(--bg2);border:1px solid var(--bdr);border-radius:18px;padding:18px 20px;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-content:start;min-width:0}
 .ov-card-h{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:48px;margin:-6px 0 -4px}
 .ov-card-h h3{font-size:19px;font-weight:700}
 .ov-link{min-height:48px;padding:0 6px;background:none;border:none;font:inherit;font-size:16px;font-weight:700;color:var(--grn);cursor:pointer;text-decoration:underline;text-underline-offset:4px}
-.ov-row{display:grid;gap:5px}
-.ov-row-t{display:flex;justify-content:space-between;gap:10px;font-size:16px}
-.ov-row-t span{color:var(--t2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ov-row{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;min-width:0}
+.ov-row-t{display:flex;justify-content:space-between;gap:10px;font-size:16px;min-width:0}
+.ov-row-t span{color:var(--t2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .ov-row-t b{font-family:var(--font-mono);font-variant-numeric:tabular-nums;flex-shrink:0}
 .ov-bar{height:8px;border-radius:4px;background:var(--bg3);overflow:hidden}
 .ov-bar i{display:block;height:100%;border-radius:4px}
