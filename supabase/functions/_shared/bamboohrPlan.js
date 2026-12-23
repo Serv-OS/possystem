@@ -38,13 +38,18 @@ export function groupPeople(staff = []) {
   const by = new Map();
   for (const r of staff) {
     const key = String(r.person_id || r.id);
-    const p = by.get(key) || { key, name: r.name || '', email: null, records: [], active: false, startDate: null };
+    const p = by.get(key) || { key, name: r.name || '', email: null, records: [], active: false, startDate: null, createdAt: null, leaverDate: null };
     p.records.push(r);
     if (!p.email && r.email) p.email = String(r.email).trim();
     if (!p.name && r.name) p.name = r.name;
     if (r.status !== 'leaver') p.active = true;
     const sd = ymd(r.start_date);
     if (sd && (!p.startDate || sd < p.startDate)) p.startDate = sd;
+    // 5.12.343: when the person was first added to ServOS, and their last day (the latest of their sites).
+    const ca = r.created_at ? new Date(r.created_at).toISOString() : null;
+    if (ca && (!p.createdAt || ca < p.createdAt)) p.createdAt = ca;
+    const ld = r.status === 'leaver' ? ymd(r.leaver_date) : null;
+    if (ld && (!p.leaverDate || ld > p.leaverDate)) p.leaverDate = ld;
     by.set(key, p);
   }
   return [...by.values()].sort((a, b) => String(a.name).localeCompare(String(b.name)));
@@ -411,4 +416,87 @@ export function planPrint(ops = [], blocked = []) {
 /** Wait before trying a failed person again: 5 min, 30 min, 2 h, then the nightly check. */
 export function retryDelayMinutes(attempts) {
   return [5, 30, 120][Math.max(0, Number(attempts || 1) - 1)] ?? 24 * 60;
+}
+
+
+// ── NEW STARTERS AND LEAVERS (5.12.343) ──────────────────────────────────────────────────────
+
+/** Minutes a new starter waits for a BambooHR match (a hire made in BambooHR, a typo fixed) before being added. */
+export const NEW_STARTER_WAIT_MIN = 30;
+/** The note on employment status rows ServOS writes, so a rehire only ever undoes ServOS's own row. */
+export const LEFT_NOTE = 'Left in ServOS';
+export const BACK_NOTE = 'Back at work in ServOS';
+
+/**
+ * Should an unmatched person be added to BambooHR by themselves? Only people first added to ServOS
+ * after sending was switched On (everyone there before is matched or added by hand), and only after
+ * NEW_STARTER_WAIT_MIN minutes. Returns { add: true } | { wait: iso } | { no: reason }.
+ */
+export function autoAddDecision(person, { autoAdd = true, goLiveAt = null, goLiveDate = null, now = new Date().toISOString() } = {}) {
+  if (autoAdd === false) return { no: 'off' };
+  if (!person?.active) return { no: 'leaver' };
+  if (norm(person.name).length < 2) return { no: 'name' };
+  if (!goLiveAt || !person.createdAt) return { no: 'before' };
+  if (new Date(person.createdAt).getTime() < new Date(goLiveAt).getTime()) return { no: 'before' };
+  // Staff brought in with an old start date (a new site's team imported after going On) are not new starters.
+  if (person.startDate && goLiveDate && person.startDate < goLiveDate) return { no: 'before' };
+  const ready = new Date(new Date(person.createdAt).getTime() + NEW_STARTER_WAIT_MIN * 60_000).toISOString();
+  return new Date(now).getTime() < new Date(ready).getTime() ? { wait: ready } : { add: true };
+}
+
+const isEnded = (status, chosen = null) => /terminat/i.test(String(status || '')) || (!!chosen && norm(status) === norm(chosen));
+
+/**
+ * Before a new starter is added by themselves: anyone in BambooHR (matched or not, active or not) or
+ * another ServOS record with the same email or full name means they may already be there, so HR
+ * decides. Returns the note for the card, or null when it is safe to add.
+ */
+export function autoAddClash(person, everyone = [], others = []) {
+  const email = norm(person?.email), name = norm(person?.name);
+  for (const e of everyone) {
+    if (email && (norm(e.workEmail) === email || norm(e.homeEmail) === email)) return 'BambooHR already has someone with this email. If they left before, rehire them in BambooHR, then pick them in the list. If this is a different person, switch sending On and press Add to BambooHR';
+    if (name && (norm(e.displayName) === name || norm(`${e.firstName || ''} ${e.lastName || ''}`) === name)) return `BambooHR already has someone called ${person.name}. If it is them, pick them in the list (rehire them in BambooHR first if they left). If not, press Add to BambooHR`;
+  }
+  for (const o of others) {
+    if (o.key === person.key) continue;
+    if ((email && norm(o.email) === email) || (name && norm(o.name) === name)) return 'Another ServOS record has the same name or email: link them across sites, or press Add to BambooHR';
+  }
+  return null;
+}
+/** BambooHR employment status rows, latest last (by date, then the order BambooHR gave). */
+function byDate(rows = []) {
+  return rows.map((r, i) => ({ r, i, d: ymd(r?.date) || '' })).sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : a.i - b.i)).map((x) => x.r);
+}
+
+/**
+ * A leaver: end their employment in BambooHR, dated their last day in ServOS.
+ *   rows: the person's employmentStatus rows; ctx: { today, goLiveDate, statusOptions, leaverStatus, terminationType, terminationReason }
+ * Returns null (BambooHR already shows them ended) | { skip } | { blocked } | { table, row, summary, date }.
+ */
+export function leaverPlan(person, rows = [], ctx = {}) {
+  const list = byDate(rows);
+  const last = list[list.length - 1];
+  if (last && (isEnded(last.employmentStatus, ctx.leaverStatus) || String(last.comment || '').trim() === LEFT_NOTE)) return null;
+  const date = person?.leaverDate || ctx.today;
+  if (ctx.goLiveDate && date < ctx.goLiveDate) return { skip: 'Left before sending was On: not ended in BambooHR. End them there by hand if needed.' };
+  const status = ctx.leaverStatus || (ctx.statusOptions || []).find(isEnded) || null;
+  if (!status) return { blocked: 'Pick the BambooHR employment status for leavers' };
+  const row = { date, employmentStatus: status, comment: LEFT_NOTE };
+  if (ctx.terminationType) row.terminationTypeId = String(ctx.terminationType);
+  if (ctx.terminationReason) row.terminationReasonId = String(ctx.terminationReason);
+  return { table: 'employmentStatus', row, summary: `Ended in BambooHR: last day ${date}`, date };
+}
+
+/**
+ * Back at work in ServOS after ServOS ended them in BambooHR: their status before that row comes back,
+ * dated today. A row HR typed by hand is never undone. Returns null | { blocked } | { table, row, summary, date }.
+ */
+export function rehirePlan(rows = [], ctx = {}) {
+  const list = byDate(rows);
+  const last = list[list.length - 1];
+  // Decided by ServOS's own note alone, so any leaver status HR picked is undone the same way.
+  if (!last || String(last.comment || '').trim() !== LEFT_NOTE) return null;
+  const before = list.slice(0, -1).reverse().find((r) => r.employmentStatus && String(r.comment || '').trim() !== LEFT_NOTE && !isEnded(r.employmentStatus, ctx.leaverStatus));
+  if (!before) return { blocked: 'Back at work in ServOS but ended in BambooHR: rehire them in BambooHR' };
+  return { table: 'employmentStatus', row: { date: ctx.today, employmentStatus: before.employmentStatus, comment: BACK_NOTE }, summary: `Back at work: ${before.employmentStatus} from ${ctx.today}`, date: ctx.today };
 }

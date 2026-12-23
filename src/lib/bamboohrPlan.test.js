@@ -300,3 +300,66 @@ test('second review: no BambooHR number means a hand change; a cut off send whos
   const job = { recordId: 'r1', roleKey: 'server', locationId: SANDY, kind: 'hourly', amount: 16 };
   assert.equal(payEffectiveDate(job, [{ status: 'applied', target_kind: 'staff', staff_id: 'r1', effective_from: '2026-06-15', new_rate: null, new_salary_annual: 40000 }], '2027-01-10'), null);
 });
+
+// ── 5.12.343: new starters and leavers ──
+import { autoAddDecision, leaverPlan, rehirePlan, NEW_STARTER_WAIT_MIN, LEFT_NOTE, BACK_NOTE } from '../../supabase/functions/_shared/bamboohrPlan.js';
+
+test('5.12.343 a new starter is added only if first added after sending went On, after the wait', () => {
+  const live = '2027-01-01T10:00:00.000Z';
+  const p = (createdAt, extra = {}) => ({ name: 'Riley Stone', active: true, createdAt, ...extra });
+  assert.deepEqual(autoAddDecision(p('2026-12-01T10:00:00.000Z'), { goLiveAt: live, now: '2027-01-02T00:00:00.000Z' }), { no: 'before' }, 'there before going On: by hand');
+  assert.deepEqual(autoAddDecision(p('2027-01-01T11:00:00.000Z'), { goLiveAt: null }), { no: 'before' }, 'never On: nothing added');
+  assert.ok('wait' in autoAddDecision(p('2027-01-01T11:00:00.000Z'), { goLiveAt: live, now: '2027-01-01T11:10:00.000Z' }));
+  assert.equal(NEW_STARTER_WAIT_MIN, 30);
+  assert.deepEqual(autoAddDecision(p('2027-01-01T11:00:00.000Z'), { goLiveAt: live, now: '2027-01-01T11:31:00.000Z' }), { add: true });
+  assert.deepEqual(autoAddDecision(p('2027-01-01T11:00:00.000Z'), { autoAdd: false, goLiveAt: live, now: '2027-01-02T00:00:00.000Z' }), { no: 'off' });
+  assert.deepEqual(autoAddDecision(p('2027-01-01T11:00:00.000Z', { active: false }), { goLiveAt: live, now: '2027-01-02T00:00:00.000Z' }), { no: 'leaver' });
+});
+
+test('5.12.343 groupPeople keeps when a person was first added and their last day', () => {
+  const [p] = groupPeople([
+    { id: 'a', person_id: 'x', name: 'Jo', status: 'leaver', leaver_date: '2027-02-01', created_at: '2027-01-05T00:00:00Z' },
+    { id: 'b', person_id: 'x', name: 'Jo', status: 'leaver', leaver_date: '2027-03-01', created_at: '2027-01-02T00:00:00Z' },
+  ]);
+  assert.equal(p.active, false); assert.equal(p.leaverDate, '2027-03-01'); assert.equal(p.createdAt, '2027-01-02T00:00:00.000Z');
+});
+
+test('5.12.343 a leaver is ended once, dated their last day, with the type HR picked', () => {
+  const ctx = { today: '2027-03-05', goLiveDate: '2027-01-01', statusOptions: ['Full-Time', 'Terminated'], terminationType: '31' };
+  const op = leaverPlan({ leaverDate: '2027-03-01' }, [{ id: '1', date: '2026-06-01', employmentStatus: 'Full-Time' }], ctx);
+  assert.deepEqual(op.row, { date: '2027-03-01', employmentStatus: 'Terminated', comment: LEFT_NOTE, terminationTypeId: '31' });
+  assert.equal(leaverPlan({ leaverDate: '2027-03-01' }, [{ date: '2026-06-01', employmentStatus: 'Full-Time' }, { date: '2027-03-01', employmentStatus: 'Terminated' }], ctx), null, 'already ended');
+  assert.ok(leaverPlan({ leaverDate: '2026-12-01' }, [], ctx).skip, 'left before going On');
+  assert.ok(leaverPlan({ leaverDate: '2027-03-01' }, [], { ...ctx, statusOptions: ['Full-Time'] }).blocked, 'no Terminated status');
+  assert.equal(leaverPlan({ leaverDate: null }, [], ctx).row.date, '2027-03-05', 'no last day: today');
+});
+
+test('5.12.343 back at work undoes only a ServOS end, never one HR typed', () => {
+  const rows = [{ date: '2026-06-01', employmentStatus: 'Part-Time' }, { date: '2027-03-01', employmentStatus: 'Terminated', comment: LEFT_NOTE }];
+  assert.deepEqual(rehirePlan(rows, { today: '2027-04-01' }).row, { date: '2027-04-01', employmentStatus: 'Part-Time', comment: BACK_NOTE });
+  assert.equal(rehirePlan([rows[0], { ...rows[1], comment: 'HR' }], { today: '2027-04-01' }), null);
+  assert.equal(rehirePlan([rows[0]], { today: '2027-04-01' }), null);
+  assert.ok(rehirePlan([rows[1]], { today: '2027-04-01' }).blocked);
+});
+
+// ── 5.12.343 review fixes ──
+import { autoAddClash } from '../../supabase/functions/_shared/bamboohrPlan.js';
+
+test('5.12.343 a new starter who may already be in BambooHR (any status) or in ServOS is left to HR', () => {
+  const p = { key: 'n1', name: 'Riley Stone', email: 'riley@example.com' };
+  assert.match(autoAddClash(p, [{ id: '9', firstName: 'R', lastName: 'S', workEmail: 'RILEY@example.com' }], []), /this email/);
+  assert.match(autoAddClash(p, [{ id: '9', firstName: 'Riley', lastName: 'Stone' }], []), /called Riley Stone/);
+  assert.match(autoAddClash(p, [], [{ key: 'old', name: 'Riley Stone', email: null }]), /Another ServOS record/);
+  assert.equal(autoAddClash(p, [{ id: '9', firstName: 'Sam', lastName: 'Taylor', workEmail: 'sam@example.com' }], [p]), null);
+});
+
+test('5.12.343 staff imported after going On with an old start date are not new starters', () => {
+  const d = autoAddDecision({ name: 'Old Hand', active: true, createdAt: '2027-01-02T00:00:00.000Z', startDate: '2025-05-01' }, { goLiveAt: '2027-01-01T00:00:00.000Z', goLiveDate: '2027-01-01', now: '2027-01-03T00:00:00.000Z' });
+  assert.deepEqual(d, { no: 'before' });
+});
+
+test('5.12.343 a leaver status HR picked (not Terminated) is still undone, and never added twice', () => {
+  const rows = [{ date: '2026-06-01', employmentStatus: 'Full-Time' }, { date: '2027-03-01', employmentStatus: 'Inactive', comment: LEFT_NOTE }];
+  assert.equal(rehirePlan(rows, { today: '2027-04-01', leaverStatus: 'Inactive' }).row.employmentStatus, 'Full-Time');
+  assert.equal(leaverPlan({ leaverDate: '2027-03-01' }, rows, { today: '2027-03-05', goLiveDate: '2027-01-01', leaverStatus: 'Inactive', statusOptions: [] }), null);
+});
