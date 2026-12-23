@@ -103,7 +103,7 @@ export default function WfBambooHRCard({ ctx, showToast }) {
     }), 'Matches saved. Everyone will be checked again.');
   }
   function setMode(mode) {
-    if (mode === 'on' && !window.confirm('Switch sending On?\n\nFrom now on ServOS writes to your BambooHR: position, location and pay changes, other sites, time off approved from today, signed documents, new starters and leavers.\n\nCheck the Preview lines below first.')) return;
+    if (mode === 'on' && !window.confirm('Switch sending On?\n\nFrom now on ServOS writes to your BambooHR: position, location and pay changes, other sites, time off approved from today, signed documents, new hires and people who leave.\n\nCheck the Preview lines below first.')) return;
     act(() => bambooSetMode(loc, mode), mode === 'on' ? 'Sending is On.' : mode === 'preview' ? 'Preview: nothing is sent.' : 'BambooHR link is Off.');
   }
   function disconnect() {
@@ -128,7 +128,7 @@ export default function WfBambooHRCard({ ctx, showToast }) {
     <Card>
       <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 4 }}>BambooHR</div>
       <div style={{ ...help, marginBottom: 12 }}>
-        Keeps BambooHR up to date from ServOS: each person&apos;s position, location and pay, their other sites, approved time off, signed documents, new starters and leavers.
+        Keeps BambooHR up to date from ServOS: each person&apos;s position, location and pay, their other sites, approved time off, signed documents, new hires and people who leave.
         Make these changes in ServOS from now on, not in BambooHR. This is for the whole company, every site.
       </div>
 
@@ -227,20 +227,20 @@ export default function WfBambooHRCard({ ctx, showToast }) {
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: 12, marginBottom: 14 }}>
                   <div>
                     <label style={{ ...labelStyle, display: 'flex', gap: 8, alignItems: 'center' }}>
-                      <input type="checkbox" checked={!!map.autoAdd} onChange={(e) => setMap({ ...map, autoAdd: e.target.checked })} /> Add new starters to BambooHR
+                      <input type="checkbox" checked={!!map.autoAdd} onChange={(e) => setMap({ ...map, autoAdd: e.target.checked })} /> Add new hires to BambooHR
                     </label>
                     <div style={help}>Someone added in ServOS after sending is On, with no BambooHR match after 30 minutes, is added with their name, work email and hire date.</div>
                   </div>
                   <div>
                     <label style={{ ...labelStyle, display: 'flex', gap: 8, alignItems: 'center' }}>
-                      <input type="checkbox" checked={!!map.endLeavers} onChange={(e) => setMap({ ...map, endLeavers: e.target.checked })} /> End leavers in BambooHR
+                      <input type="checkbox" checked={!!map.endLeavers} onChange={(e) => setMap({ ...map, endLeavers: e.target.checked })} /> End people who leave in BambooHR
                     </label>
                     <div style={help}>Someone who leaves in ServOS is ended in BambooHR, dated their last day. If they come back, their status before comes back.</div>
                   </div>
                   {map.endLeavers && (
                     <>
                       <div>
-                        <label style={labelStyle}>Leavers get the employment status</label>
+                        <label style={labelStyle}>People who leave get the employment status</label>
                         <select style={inputStyle} value={map.leaverStatus || ''} onChange={(e) => setMap({ ...map, leaverStatus: e.target.value })}>
                           <option value="">Choose…</option>
                           {(lists.employmentStatuses || []).map((o) => <option key={o} value={o}>{o}</option>)}
