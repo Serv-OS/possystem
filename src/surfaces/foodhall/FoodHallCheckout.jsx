@@ -28,6 +28,7 @@ import { giftCodeDigits } from '../../lib/online/promoEntry';
 const FUNCTIONS_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1`;
 import { venuesInBasket } from '../../lib/foodHall/hallBasket';
 import { venueOpenInfo } from '../../lib/foodHall/hallOpen';
+import { readOrderingClosed, closedUntilFor } from '../../lib/orderingClosed';   // 5.12.345 Close ordering early
 import { readFoodHall } from '../../lib/foodHall/foodHallPublic';
 import { publicCheckTaxFields } from '../../lib/publicCheckTax';
 import { prepMinutes, prepRuleFromLocation, liveOrderCount } from '../../lib/prepTime';
@@ -39,7 +40,7 @@ const wideId = () => (typeof crypto !== 'undefined' && crypto.randomUUID ? crypt
 
 const s_name = (s) => s?.venue?.name || 'A counter';
 
-export default function FoodHallCheckout({ hallLocation, venues, parts, how, table, ways, onHow, onTable, onClose, onAddMore, onEdit, onPlaced }) {
+export default function FoodHallCheckout({ hallLocation, channel = 'online', venues, parts, how, table, ways, onHow, onTable, onClose, onAddMore, onEdit, onPlaced }) {
   const [rules, setRules] = useState(null);   // opsId -> auto offer rules (null while loading)
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -118,6 +119,10 @@ export default function FoodHallCheckout({ hallLocation, venues, parts, how, tab
     // hall still switched on, and every share's tax record can be made, as OnlineCheckout does.
     const shut = shares.find((s) => venueOpenInfo(s.venue.row));
     if (shut) { setError(`${s_name(shut)} has just closed. Please take its items out of your basket.`); return; }
+    // 5.12.345 Close ordering early: a kitchen's manager may have closed it from the POS since the page loaded.
+    const closedNow = await Promise.all(shares.map((s) => readOrderingClosed(supabase, s.venue.opsId)));
+    const early = shares.find((s, i) => closedUntilFor(closedNow[i], channel));
+    if (early) { setError(`${s_name(early)} has stopped taking orders for today. Please take its items out of your basket.`); return; }
     for (const s of shares) {
       try { publicCheckTaxFields(s.money.chargedTaxBreakdown, { hasTaxConfig: s.money.hasTaxConfig, goods: s.money.subtotal }); }
       catch { setError(`${s_name(s)} cannot take orders right now. Please take its items out of your basket.`); return; }

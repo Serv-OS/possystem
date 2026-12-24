@@ -16,6 +16,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase';
+import { readOrderingClosed, closedUntilFor } from '../../lib/orderingClosed';   // 5.12.345 Close ordering early
 import { logOrderActivity, logActivity } from '../../lib/activity';
 import { requestPaymentProof, placePublicOrder, publicRead } from '../../lib/publicOrderClient';
 import { tabRoundJoinCode, publicOrderRefusalMessage, tabHoldFor, chooseTrackKey, afterPlaced, qrTableLabel, qrRowOnFloor } from '../../lib/publicOrder';
@@ -314,6 +315,13 @@ export default function QrCheckout({ cart, theme, location, tableId, tableLabel,
     if (working) return;
     if (!cart.length) { setError('Cart is empty.'); return; }
     setWorking(true); setError('');
+    // 5.12.345 Close ordering early: no new round on an open tab once QR orders are closed.
+    // Asked after setWorking, so a second tap while it is asked cannot send the round twice.
+    if (closedUntilFor(await readOrderingClosed(supabase, opsLocationId), 'qr')) {
+      setError("Sorry, we've stopped taking orders for today. You can still close and pay your tab.");
+      setWorking(false);
+      return;
+    }
     try {
       const { ref, customer, items } = orderShape;
       const roundCustomer = {
@@ -395,6 +403,12 @@ export default function QrCheckout({ cart, theme, location, tableId, tableLabel,
   };
 
   const continueToPayment = async () => {
+    // 5.12.345 Close ordering early: a manager may have closed QR orders from the POS after this
+    // page loaded. No card and no tab hold then. A failed read means open.
+    if (closedUntilFor(await readOrderingClosed(supabase, opsLocationId), 'qr')) {
+      setError("Sorry, we've stopped taking orders for today. Please order with a member of staff.");
+      return;
+    }
     if (!valid) {
       setError('Please enter your name and a valid phone number (we use the last 4 digits to reconnect you with your tab).');
       return;

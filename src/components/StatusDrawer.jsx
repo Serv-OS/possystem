@@ -10,6 +10,7 @@ import { printerErrorGuidance, printerViewingDevice } from '../lib/printerErrorW
 import { resolvePrinterSpec } from '../lib/printerDialects';
 import StatusDrawerCardReaders from './StatusDrawerCardReaders';
 import StatusDrawerDeviceDoctor from './StatusDrawerDeviceDoctor';   // 5.12.227
+import StatusDrawerOrderingClosed from './StatusDrawerOrderingClosed';   // 5.12.345 Close ordering early
 import PrinterErrorHelp from './PrinterErrorHelp';
 import { Icon } from './ServOSIcons';
 import { venueBusinessDayStart } from '../lib/kds/kdsTicket';
@@ -393,6 +394,11 @@ export default function StatusDrawer({ onClose }) {
         </div>
 
         <div style={{ flex:1, overflowY:'auto', padding:'14px 18px' }}>
+
+          {/* 5.12.345: close kiosks, online or QR orders for the rest of today, with a manager PIN */}
+          <Section label="Close ordering early">
+            <StatusDrawerOrderingClosed/>
+          </Section>
 
           {/* Device profile */}
           <Section label="Device profile">

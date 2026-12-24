@@ -36,6 +36,8 @@ import { venueDisplayName } from '../lib/venueDisplayName';
 import { Icon } from '../components/ServOSIcons';
 import { activeText, activeWord } from '../lib/venueWords';   // 5.12.310: UK and US words
 import { opensWords } from '../lib/venueDates';
+import { channelForMode, readOrderingClosed, closedUntilFor, withClosedUntil } from '../lib/orderingClosed';   // 5.12.345
+import { getStashedTab } from '../lib/qrTabStorage';
 
 export default function CustomerBoot({ slug, mode, tableId }) {
   // 5.12.81: marks the page as a customer page for globals.css (16px inputs on a touch screen,
@@ -61,9 +63,18 @@ export default function CustomerBoot({ slug, mode, tableId }) {
         setActiveCurrency(loc.currency || 'GBP');
         // 5.12.327: is this site a food hall? Asked only for the ordering links; a hall that is
         // switched off (or a database without the food hall file) reads as not a hall.
-        const hall = FOOD_HALL_MODES.includes(mode) ? await readFoodHall(opsSupabase, loc.ops_location_id) : null;
+        // 5.12.345 Close ordering early: a manager may have closed this channel from the POS until the
+        // next trading day. Folded into a COPY of the hours (the slug cache keeps the plain row), so the
+        // closed screen, "Opens at" and the order ahead times all follow it. A failed read means open.
+        const channel = channelForMode(mode);
+        const [hall, closedState] = await Promise.all([
+          FOOD_HALL_MODES.includes(mode) ? readFoodHall(opsSupabase, loc.ops_location_id) : null,
+          channel ? readOrderingClosed(opsSupabase, loc.ops_location_id || loc.id) : {},
+        ]);
         if (cancelled) return;
-        setState({ loading: false, location: loc, error: null, hall });
+        const until = channel ? closedUntilFor(closedState, channel) : null;
+        const shown = until ? { ...loc, opening_hours: withClosedUntil(loc.opening_hours, until) } : loc;
+        setState({ loading: false, location: shown, error: null, hall });
       } catch (e) {
         if (!cancelled) setState({ loading: false, location: null, error: e?.message || 'load_failed' });
       }
@@ -156,9 +167,15 @@ export default function CustomerBoot({ slug, mode, tableId }) {
       return <ClosedScreen location={loc} nextOpens={next} canOrderAhead={canOrderAhead}
         onEnter={() => setBrowseClosed(true)}/>;
     }
-    return <CustomerShell location={loc}>
+    const banner = <CustomerShell location={loc}>
       <ClosedBanner location={loc} nextOpensAt={next}/>
     </CustomerShell>;
+    // 5.12.345: a phone with an open QR tab at this table can still Close & pay it (never add to it),
+    // so a tab opened before the venue closed is never stuck on the phone.
+    if (mode === 'qr' && tableId && !state.hall && getStashedTab(loc.online_slug, tableId)) {
+      return <OnlineSurface location={loc} mode="qr" tableId={tableId} tableLabel={tableId} settleOnly={banner}/>;
+    }
+    return banner;
   }
 
   // v5.5.145: Online and QR table-side both run through OnlineSurface,
@@ -169,7 +186,7 @@ export default function CustomerBoot({ slug, mode, tableId }) {
   // gain open-tab pre-auth in commit 2).
   // 5.12.327 FOOD HALL: the hall site's ordering link opens the hall (every venue, one basket),
   // after the hall site's own ordering switches and opening hours above.
-  if (state.hall && FOOD_HALL_MODES.includes(mode)) return <FoodHallSurface hallLocation={loc} hall={state.hall} tableId={mode === 'qr' ? tableId : null}/>;
+  if (state.hall && FOOD_HALL_MODES.includes(mode)) return <FoodHallSurface hallLocation={loc} hall={state.hall} tableId={mode === 'qr' ? tableId : null} channel={channelForMode(mode)}/>;
   if (mode === 'online') return <OnlineSurface location={loc}/>;
   if (mode === 'qr')     return <OnlineSurface location={loc} mode="qr" tableId={tableId} tableLabel={tableId}/>;
   // v5.11.95 Counter collect: collected at the counter, no table. While closed it falls to the

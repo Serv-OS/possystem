@@ -64,10 +64,20 @@ function parseHHMM(s) {
   return h * 60 + m;
 }
 
+// 5.12.345: the closed until time folded in by lib/orderingClosed.js, in ms, when still running.
+export function closedUntilMsOf(hours, now = new Date()) {
+  const t = Date.parse(hours?.closedUntil);
+  return Number.isFinite(t) && t > now.getTime() ? t : 0;
+}
+
 // Is `now` (a Date) inside any open window for the location's hours / tz?
 // Returns { open, currentWindow, closesAt } so callers can show "Closes in 45 min".
 export function isOpenNow(hours, timeZone = 'Europe/London', now = new Date()) {
   if (!hours?.weekly) return { open: false };
+  // 5.12.345 Close ordering early: a manager closed this channel from the POS until the next
+  // trading day starts (lib/orderingClosed.js withClosedUntil). Closed until then, whatever the hours.
+  const closedUntilMs = closedUntilMsOf(hours, now);
+  if (closedUntilMs) return { open: false, reason: 'closed_early', closedUntil: new Date(closedUntilMs) };
   const today = partsInTZ(now, timeZone);
   // Closed-date override — closed all day regardless of weekly schedule.
   if (Array.isArray(hours.closedDates) && hours.closedDates.includes(today.isoDate)) {
@@ -109,6 +119,15 @@ export function isOpenNow(hours, timeZone = 'Europe/London', now = new Date()) {
 // null if the schedule is entirely empty for the lookahead window.
 export function nextOpensAt(hours, timeZone = 'Europe/London', now = new Date(), lookaheadDays = 14) {
   if (!hours?.weekly) return null;
+  // 5.12.345 Close ordering early: nothing opens before the closed time ends. If the hours are
+  // open at that moment, it opens right then; otherwise at the next window after it.
+  const closedUntilMs = closedUntilMsOf(hours, now);
+  if (closedUntilMs) {
+    const plain = { ...hours, closedUntil: undefined };
+    const at = new Date(closedUntilMs);
+    if (isOpenNow(plain, timeZone, at).open) return at;
+    return nextOpensAt(plain, timeZone, at, lookaheadDays);
+  }
   // Walk day by day from "now" up to lookahead days. For each day, check
   // every window — return the first window-open that's strictly after now.
   for (let i = 0; i < lookaheadDays; i++) {

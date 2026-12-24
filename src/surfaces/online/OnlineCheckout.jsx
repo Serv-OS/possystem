@@ -21,6 +21,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { prepMinutes, prepRuleFromLocation, liveOrderCount } from '../../lib/prepTime';
 import { tipRuleFor, tipChips, tipInitialKey, tipAmount as calcTip } from '../../lib/tipping';
 import { supabase } from '../../lib/supabase';
+import { readOrderingClosed, closedUntilFor } from '../../lib/orderingClosed';   // 5.12.345 Close ordering early
 import { decrementStockRPC, fetchActiveDiscountRules } from '../../lib/db';
 import { logOrderActivity, logActivity } from '../../lib/activity';
 import { evaluateAutoDiscounts, toAppliedDiscount } from '../../lib/discountEngine';
@@ -555,7 +556,22 @@ export default function OnlineCheckout({ cart, theme, location, orderType, loyal
   // v5.5.249: If the phone matches a loyalty member and they haven't signed in,
   // show a gate prompt instead of proceeding. If they've already signed in,
   // dismissed the hint, or the phone isn't a member — proceed straight through.
+  // 5.12.345 Close ordering early: asked again before any payment, because a manager may have
+  // closed online orders from the POS after this page loaded. An order ahead for a time after
+  // the site opens again still goes through. A failed read means open.
+  const closedEarlyWords = async () => {
+    const until = closedUntilFor(await readOrderingClosed(supabase, opsLocationId), counter ? 'qr' : 'online');
+    if (!until) return null;
+    if (!counter && timeMode === 'scheduled' && slot && Date.parse(slot.iso) >= until.getTime()) return null;
+    const later = !counter && slots.some((x) => Date.parse(x.iso) >= until.getTime());
+    return later
+      ? "Sorry, we've stopped taking orders for today. You can still order ahead for tomorrow or later."
+      : "Sorry, we've stopped taking orders for today.";
+  };
+
   const continueToGift = async () => {
+    const shut = await closedEarlyWords();
+    if (shut) { setError(shut); return; }
     if (!valid) {
       const block = isDelivery ? deliveryBlockWords(deliveryQuote, { fmt: fmtMinor, location }) : null;
       if (block) { setError(block); return; }
@@ -881,6 +897,8 @@ export default function OnlineCheckout({ cart, theme, location, orderType, loyal
   };
 
   const startPayment = async () => {
+    const shut = await closedEarlyWords();
+    if (shut) { setError(shut); setStep('details'); return; }
     // 8 Oct 2026 (VAT audit): no payment while this venue's tax rates are not loaded, and never a
     // card charged for a sale the page cannot book with its VAT (publicCheckTaxFields throws).
     if (vatGate) { setError(taxText(vatGate.message, location)); setStep('details'); return; }
@@ -1136,6 +1154,8 @@ export default function OnlineCheckout({ cart, theme, location, orderType, loyal
 
   // ── Gift-only payment (no card) ───────────────────────────────────────
   const onGiftOnlyPayment = async () => {
+    const shut = await closedEarlyWords();
+    if (shut) { setError(shut); setStep('details'); return; }
     // 8 Oct 2026: this path books a check too (paid by gift card or reward): same gate as a card.
     if (vatGate) { setError(taxText(vatGate.message, location)); setStep('details'); return; }
     try { publicCheckTaxFields(chargedTaxBreakdown, { hasTaxConfig, goods: subtotal }); }
