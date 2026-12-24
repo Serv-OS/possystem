@@ -287,17 +287,18 @@ function KioskHoursGate({ kiosk, onUnpair }) {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const id = await getLocationId().catch(() => null);
+      // A paired kiosk has no rpos-device, so getLocationId() is null there: its own device row says the site.
+      const id = kiosk?.location_id || await getLocationId().catch(() => null);
       if (!id || cancelled) return;
       const st = await fetchOrderingClosed(supabase, id);
       if (!cancelled && st) setClosedState(st);
     })();
     return () => { cancelled = true; };
-  }, [tick]);
+  }, [tick, kiosk?.location_id]);
 
   useEffect(() => {
     let cancelled = false;
-    getLocationConfig().then(c => { if (!cancelled) setConfig(c); }).catch(() => {});
+    getLocationConfig(kiosk?.location_id || null).then(c => { if (!cancelled) setConfig(c); }).catch(() => {});   // 5.12.345: the kiosk's own site
     // Re-check status every 30s so the closed screen flips to open without
     // a manual refresh, and the opening_hours stays fresh if changed in BO.
     const id = setInterval(() => setTick(t => t + 1), 30_000);

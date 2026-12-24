@@ -248,6 +248,8 @@ export default function TabResumeScreen({
 
         {/* Actions */}
         <div style={{ marginTop: 22, display: 'flex', flexDirection: 'column', gap: 10 }}>
+          {/* 5.12.345: no Add more while the venue has stopped taking QR orders (settle only) */}
+          {onAddMore && (
           <button onClick={onAddMore} disabled={closing} className="op-btn-primary" style={{
             padding: '18px 22px', borderRadius: 14,
             background: theme.accent, color: contrastFg(theme.accent),
@@ -257,6 +259,7 @@ export default function TabResumeScreen({
           }}>
             <Icon name="utensils" size={18} />Add more to this tab
           </button>
+          )}
           <button onClick={handleClose} disabled={closing} className="op-btn" style={{
             padding: '16px 22px', borderRadius: 14,
             background: 'transparent', color: theme.fg,

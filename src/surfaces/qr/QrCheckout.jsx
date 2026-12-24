@@ -314,6 +314,11 @@ export default function QrCheckout({ cart, theme, location, tableId, tableLabel,
   const addToExistingTab = async () => {
     if (working) return;
     if (!cart.length) { setError('Cart is empty.'); return; }
+    // 5.12.345 Close ordering early: no new round on an open tab once QR orders are closed.
+    if (closedUntilFor(await readOrderingClosed(supabase, location?.ops_location_id), 'qr')) {
+      setError("Sorry, we've stopped taking orders for today. You can still close and pay your tab.");
+      return;
+    }
     setWorking(true); setError('');
     try {
       const { ref, customer, items } = orderShape;

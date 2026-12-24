@@ -36,15 +36,23 @@ export function cleanClosedState(raw, now = new Date()) {
   return out;
 }
 
-/** What is closed now at a site, or null when the read failed. Never throws. */
-export async function fetchOrderingClosed(client, opsLocationId, now = new Date()) {
+// A read that hangs on a weak phone signal must not hold the page or a Pay button: after this
+// long it counts as failed (open), as the food hall read does.
+export const ORDERING_CLOSED_READ_MS = 4000;
+
+/** What is closed now at a site, or null when the read failed or took too long. Never throws. */
+export async function fetchOrderingClosed(client, opsLocationId, now = new Date(), timeoutMs = ORDERING_CLOSED_READ_MS) {
   if (!client || !opsLocationId) return null;
+  let timer;
   try {
-    const { data, error } = await client.rpc('ordering_closed_state', { p_location_id: opsLocationId });
+    const late = new Promise((resolve) => { timer = setTimeout(() => resolve({ data: null, error: { message: 'timeout' } }), timeoutMs); });
+    const { data, error } = await Promise.race([client.rpc('ordering_closed_state', { p_location_id: opsLocationId }), late]);
     if (error) return null;
     return cleanClosedState(data, now);
   } catch {
     return null;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -52,8 +60,8 @@ export async function fetchOrderingClosed(client, opsLocationId, now = new Date(
  * What is closed now at a site. Never throws: a failed read means open, so a slow network can
  * never close a site by itself (the same as opening hours that fail to load).
  */
-export async function readOrderingClosed(client, opsLocationId, now = new Date()) {
-  return (await fetchOrderingClosed(client, opsLocationId, now)) || {};
+export async function readOrderingClosed(client, opsLocationId, now = new Date(), timeoutMs = ORDERING_CLOSED_READ_MS) {
+  return (await fetchOrderingClosed(client, opsLocationId, now, timeoutMs)) || {};
 }
 
 /** The closed until time of one channel, as a Date, or null when it is open. */

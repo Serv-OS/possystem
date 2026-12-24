@@ -46,7 +46,9 @@ function readTrack(hallId) {
   } catch { return null; }
 }
 
-export default function FoodHallSurface({ hallLocation, hall, tableId = null }) {
+export default function FoodHallSurface({ hallLocation, hall, tableId = null, channel: channelProp = null }) {
+  // 5.12.345: the way this hall link orders (online, or QR for a table or counter link).
+  const channel = channelProp || (tableId ? 'qr' : 'online');
   const hallOpsId = hallLocation?.ops_location_id || hallLocation?.id;
   const ways = useMemo(() => ({ table: hall?.tableService !== false, collect: hall?.counterCollect !== false || hall?.tableService === false }), [hall]);
   const showClosed = hall?.showClosed !== false;
@@ -91,7 +93,6 @@ export default function FoodHallSurface({ hallLocation, hall, tableId = null }) 
         // 5.12.345 Close ordering early: a kitchen whose manager closed its online orders (QR orders
         // when the hall link is a table QR) shows as closed until its next trading day. Read once here
         // and again by the checkout before the card. A failed read means open.
-        const channel = tableId ? 'qr' : 'online';
         const [got, closed] = await Promise.all([
           Promise.all(ids.map((id) => (slugOf[id] ? lookupLocationBySlug(slugOf[id], platformSupabase) : null))),
           Promise.all(ids.map((id) => readOrderingClosed(supabase, id))),
@@ -115,7 +116,7 @@ export default function FoodHallSurface({ hallLocation, hall, tableId = null }) 
       }
     })();
     return () => { live = false; };
-  }, [hall, tableId]);
+  }, [hall, channel]);
 
   // Open or closed now, from each kitchen's own opening hours (read again every minute).
   const venues = useMemo(() => (base || []).map((v) => ({ ...v, closedInfo: venueOpenInfo(v.row) })),
@@ -301,7 +302,7 @@ export default function FoodHallSurface({ hallLocation, hall, tableId = null }) 
       ))}
 
       {view === 'order' && (
-        <FoodHallCheckout hallLocation={hallLocation} channel={tableId ? 'qr' : 'online'} venues={venues} parts={parts}
+        <FoodHallCheckout hallLocation={hallLocation} channel={channel} venues={venues} parts={parts}
           how={how} table={table} ways={ways} onHow={setHow} onTable={() => setTableSheet(true)}
           onClose={() => (active ? setView('kitchen') : goHome())} onAddMore={goHome} onEdit={edit}
           onPlaced={onPlaced} />

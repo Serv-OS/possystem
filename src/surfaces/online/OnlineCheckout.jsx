@@ -565,7 +565,7 @@ export default function OnlineCheckout({ cart, theme, location, orderType, loyal
     if (!counter && timeMode === 'scheduled' && slot && Date.parse(slot.iso) >= until.getTime()) return null;
     const later = !counter && slots.some((x) => Date.parse(x.iso) >= until.getTime());
     return later
-      ? "Sorry, we've stopped taking orders for today. Pick a later time to order ahead."
+      ? "Sorry, we've stopped taking orders for today. You can still order ahead for tomorrow or later."
       : "Sorry, we've stopped taking orders for today.";
   };
 

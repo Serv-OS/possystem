@@ -121,3 +121,11 @@ test('setOrderingClosed sends the right call and reads the answer', async () => 
 
   assert.equal((await setOrderingClosed(ok, { opsLocationId: null, channels: ['qr'], close: true, pin: '1' })).ok, false);
 });
+
+test('a read that hangs counts as open after the time limit', async () => {
+  const hangs = { rpc: () => new Promise(() => {}) };
+  const t0 = Date.now();
+  assert.equal(await fetchOrderingClosed(hangs, 'x', now, 50), null);
+  assert.deepEqual(await readOrderingClosed(hangs, 'x', now, 50), {});
+  assert.ok(Date.now() - t0 < 1000);
+});

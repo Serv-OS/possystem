@@ -91,7 +91,7 @@ import { opensWords, localeString } from '../../lib/venueDates';
 // Shows a persistent closed banner, swaps the "Open now" pill, and gates checkout:
 // canOrderAhead → checkout forced to a scheduled slot (no ASAP); otherwise the
 // cart stays browsable but pay is disabled with the reason.
-export default function OnlineSurface({ location, mode = 'online', tableId = null, tableLabel = null, closedInfo = null, counter = false, hall = null, hallShown = true }) {
+export default function OnlineSurface({ location, mode = 'online', tableId = null, tableLabel = null, closedInfo = null, counter = false, hall = null, hallShown = true, settleOnly = null }) {
   // v5.5.145: same surface drives both /?surface=online (collection/delivery)
   // and /?surface=qr&t=T5 (table-side). Mode flips a few small pieces:
   // welcome screen, sticky header chip, hero pills, checkout component,
@@ -1167,6 +1167,10 @@ export default function OnlineSurface({ location, mode = 'online', tableId = nul
   // only thing on screen. After Add more, the menu loads and a small
   // "Adding to Table 4.1 · £23.50 so far" badge surfaces in the header
   // (built next).
+  // 5.12.345: the venue is closed to QR orders, but this phone has an open tab. It may settle the
+  // tab (Close & pay); it may not add to it. With no open tab after the check, the closed page shows.
+  if (settleOnly && !resumeChecked) return null;
+  if (settleOnly && !resumeTab) return settleOnly;
   if (isQr && resumeChecked && resumeTab && !existingTab) {
     const runningTotal = (resumeRounds || []).reduce((s, r) => s + Number(r.total || 0), 0);
     return (
@@ -1185,7 +1189,7 @@ export default function OnlineSurface({ location, mode = 'online', tableId = nul
           taxRates={taxRates}
           vatGate={vatGate} /* 8 Oct 2026: no close (no capture) while the rates are not loaded */
           onRetryRates={retryRates}
-          onAddMore={() => setExistingTab({ ...resumeTab, runningTotal, rounds: resumeRounds })}
+          onAddMore={settleOnly ? null : () => setExistingTab({ ...resumeTab, runningTotal, rounds: resumeRounds })}
           onClosed={() => {
             setResumeTab(null); setResumeRounds([]); setExistingTab(null);
             setTrackKey(chooseTrackKey({ paymentIntentId: resumeTab.payment_intent_id }));   // fence stage 1 (C3)
