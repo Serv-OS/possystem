@@ -124,6 +124,7 @@ export default function CustomerPortal({ location }) {
       });
     } catch (e) {
       console.warn('[wallet]', e?.message || e);
+      window.alert(e?.message || 'Could not make your card. Please try again.');
     } finally {
       setWalletLoading(false);
     }

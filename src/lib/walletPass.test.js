@@ -110,7 +110,11 @@ test('the function reads the real tables and the shared token check', () => {
   assert.doesNotMatch(src, /from\('loyalty_members'\)/);
   assert.match(src, /verifySessionToken\(body\.token, OTP_SECRET\)/);
   assert.match(src, /verifyWalletCode\(code, OTP_SECRET\)/);
-  assert.match(src, /from\('tenant_app_config'\)\.select\('payload'\)\.eq\('org_id', companyId\)/);
+  assert.match(src, /from\('tenant_app_config'\)\.select\('payload'\)/);
+  assert.match(src, /from\('locations'\)\.select\('ops_location_id'\)/, 'org found the loginOrg way when ids differ');
+  assert.match(src, /customer\.deleted_at/);
+  assert.match(src, /deno\.land\/x\/imagescript/);
+  assert.doesNotMatch(src, /npm:imagescript/);
   assert.match(src, /logo\?\.dark/);
 });
 

@@ -25,7 +25,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import forge from 'https://esm.sh/node-forge@1.3.1';
 import * as fflate from 'https://esm.sh/fflate@0.8.2';
-import { Image } from 'npm:imagescript@1.3.0';
+import { Image } from 'https://deno.land/x/imagescript@1.3.0/mod.ts';
 import { verifySessionToken, createWalletCode, verifyWalletCode } from '../_shared/loyalty-session.ts';
 import { buildApplePassJson, passColours, passFileName, passBarcodeMessage } from '../_shared/walletPass.js';
 import { passImages, packApplePass } from '../_shared/walletPassPack.js';
@@ -81,19 +81,44 @@ async function fetchBytes(url: unknown): Promise<Uint8Array | null> {
   }
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// The company's app brand. tenant_app_config is keyed by the Ops org; the token carries the
+// Platform company id. Today they are the same id, so that is tried first; otherwise the org is
+// found the way loyalty-otp's loginOrg does (a Platform venue of the company -> its Ops venue ->
+// that venue's org). No brand row: the pass uses the company name and default colours.
+async function brandFor(companyId: string): Promise<any | null> {
+  const byOrg = async (orgId: string) => {
+    const { data } = await opsDb.from('tenant_app_config').select('payload')
+      .eq('org_id', orgId).order('updated_at', { ascending: false }).limit(1);
+    return data?.[0]?.payload || null;
+  };
+  const direct = await byOrg(companyId);
+  if (direct) return direct;
+  const { data: platLoc } = await platformDb!.from('locations').select('ops_location_id')
+    .eq('company_id', companyId).not('ops_location_id', 'is', null).limit(1).maybeSingle();
+  if (!platLoc?.ops_location_id) return null;
+  const { data: opsLoc } = await opsDb.from('locations').select('org_id')
+    .eq('id', platLoc.ops_location_id).maybeSingle();
+  return opsLoc?.org_id && opsLoc.org_id !== companyId ? byOrg(opsLoc.org_id) : null;
+}
+
 async function passData(customerId: string, companyId: string) {
-  const [{ data: customer }, { data: brandRow }, membershipRes, configRes, companyRes] = await Promise.all([
-    opsDb.from('customers').select('id, name').eq('id', customerId).maybeSingle(),
-    opsDb.from('tenant_app_config').select('payload').eq('org_id', companyId).maybeSingle(),
+  if (!UUID.test(customerId) || !UUID.test(companyId)) {
+    throw Object.assign(new Error('Customer not found'), { status: 404 });
+  }
+  const [{ data: customer }, theme, membershipRes, configRes, companyRes] = await Promise.all([
+    opsDb.from('customers').select('id, name, deleted_at').eq('id', customerId).maybeSingle(),
+    brandFor(companyId).catch(() => null),
     platformDb!.from('customer_loyalty').select('member_code')
       .eq('customer_id', customerId).eq('company_id', companyId).maybeSingle(),
     platformDb!.from('loyalty_config').select('enabled, points_enabled, stamps_enabled')
       .eq('company_id', companyId).maybeSingle(),
     platformDb!.from('companies').select('name').eq('id', companyId).maybeSingle(),
   ]);
-  if (!customer) throw Object.assign(new Error('Customer not found'), { status: 404 });
+  // A deleted account (customer-app delete_account) gets no card.
+  if (!customer || customer.deleted_at) throw Object.assign(new Error('Customer not found'), { status: 404 });
 
-  const theme = brandRow?.payload || null;
   const name = String(theme?.displayName || companyRes.data?.name || '').trim() || 'Loyalty card';
   const cfg = configRes.data;
   const flags = cfg?.enabled
@@ -225,6 +250,6 @@ Deno.serve(async (req) => {
     return json({ url: await googleSaveUrl(auth.customerId, auth.companyId) });
   } catch (e: any) {
     console.error('[wallet-pass] failed:', e?.message || e);
-    return json({ error: e?.status === 404 ? 'Customer not found' : 'Could not make the card' }, e?.status || 500);
+    return json({ error: e?.status === 404 ? 'Please sign in again' : 'Could not make the card' }, e?.status || 500);
   }
 });

@@ -2058,11 +2058,17 @@ function WalletButton({ type, theme, cardBdr, token }) {
       await openWalletPass({ type, fnUrl: walletUrl, token });
     } catch (e) {
       console.warn(`[WalletButton] ${type} failed:`, e?.message);
+      window.alert(e?.message || 'Could not make your card. Please try again.');
     } finally {
       setBusy(false);
     }
   };
 
+  // Same rule as the loyalty page: Apple on iPhone and desktop, Google on Android and desktop.
+  const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+  const isIOS = /iPhone|iPad|iPod/.test(ua);
+  const isAndroid = /Android/.test(ua);
+  if (isApple ? isAndroid : isIOS) return null;
   if (!available || !token) return null;
   return (
     <button onClick={handleClick} disabled={busy} style={{
