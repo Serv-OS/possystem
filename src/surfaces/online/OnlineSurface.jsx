@@ -85,6 +85,7 @@ import { activeCountry, activeRegionPack } from '../../lib/regionPack';   // 5.1
 import { handoffCodeFrom, hashWithoutHandoff, claimHandoff } from '../../lib/online/appHandoff.js';
 import { activeText, activeWord, venueText, venueWord } from '../../lib/venueWords';   // 5.12.310: UK and US words
 import { opensWords, localeString } from '../../lib/venueDates';
+import { walletAvailability, openWalletPass } from '../../lib/walletLink';   // 5.12.346: Apple Wallet pass link
 
 // closedInfo (v5.5.802) — set by CustomerBoot when the venue is CLOSED but the
 // customer tapped through to browse: { reopenAt: Date|null, canOrderAhead: bool }.
@@ -1954,9 +1955,9 @@ function LoyaltyModal({ theme, cardBdr, muted, companyId, locationId, onClose, o
                 {loyaltyData?.loyalty?.member_code && (
                   <div style={{ marginTop: 16, display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
                     <WalletButton type="apple" theme={theme} cardBdr={cardBdr}
-                      token={loyaltyData.token} companyId={companyId}/>
+                      token={loyaltyData.token}/>
                     <WalletButton type="google" theme={theme} cardBdr={cardBdr}
-                      token={loyaltyData.token} companyId={companyId}/>
+                      token={loyaltyData.token}/>
                   </div>
                 )}
               </div>
@@ -2038,42 +2039,37 @@ function LoyaltyModal({ theme, cardBdr, muted, companyId, locationId, onClose, o
 // ─────────────────────────────────────────────────────────────────────────────
 // WalletButton — "Add to Apple Wallet" / "Add to Google Wallet" buttons.
 // Calls the wallet-pass edge function to generate a .pkpass or Google save URL.
-function WalletButton({ type, theme, cardBdr, token, companyId }) {
+function WalletButton({ type, theme, cardBdr, token }) {
   const [busy, setBusy] = useState(false);
+  const [available, setAvailable] = useState(false);
   const walletUrl = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/wallet-pass`;
   const isApple = type === 'apple';
+
+  // 5.12.346: only shown when that wallet is switched on (it never was, so the buttons did nothing).
+  useEffect(() => {
+    let live = true;
+    walletAvailability(walletUrl).then(a => { if (live) setAvailable(!!a[type]); });
+    return () => { live = false; };
+  }, [walletUrl, type]);
 
   const handleClick = async () => {
     setBusy(true);
     try {
-      const res = await fetch(walletUrl, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          action: isApple ? 'apple' : 'google',
-          token,
-          company_id: companyId,
-        }),
-      });
-      if (isApple) {
-        if (!res.ok) { const j = await res.json().catch(() => ({})); throw new Error(j.error || `HTTP ${res.status}`); }
-        const blob = await res.blob();
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url; a.download = 'loyalty.pkpass'; a.click();
-        URL.revokeObjectURL(url);
-      } else {
-        const j = await res.json();
-        if (!res.ok || j.error) throw new Error(j.error || `HTTP ${res.status}`);
-        if (j.url) window.open(j.url, '_blank');
-      }
+      await openWalletPass({ type, fnUrl: walletUrl, token });
     } catch (e) {
       console.warn(`[WalletButton] ${type} failed:`, e?.message);
+      window.alert(e?.message || 'Could not make your card. Please try again.');
     } finally {
       setBusy(false);
     }
   };
 
+  // Same rule as the loyalty page: Apple on iPhone and desktop, Google on Android and desktop.
+  const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+  const isIOS = /iPhone|iPad|iPod/.test(ua);
+  const isAndroid = /Android/.test(ua);
+  if (isApple ? isAndroid : isIOS) return null;
+  if (!available || !token) return null;
   return (
     <button onClick={handleClick} disabled={busy} style={{
       padding: '8px 16px', borderRadius: 8,
