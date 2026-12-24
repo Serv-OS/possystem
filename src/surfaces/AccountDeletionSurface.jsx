@@ -11,15 +11,7 @@
 // scrolling, like the exit survey and contract signing pages.
 
 import { useEffect } from 'react';
-
-const EMAIL_RE = /^[^\s@<>"'()]+@[^\s@<>"'()]+\.[A-Za-z]{2,}$/;
-
-export function readDeletionParams(search) {
-  const q = new URLSearchParams(search || '');
-  const rawApp = (q.get('app') || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 60);
-  const rawEmail = (q.get('email') || '').trim().slice(0, 120);
-  return { app: rawApp, email: EMAIL_RE.test(rawEmail) ? rawEmail : '' };
-}
+import { readDeletionParams } from '../lib/accountDeletion.js';
 
 const h2 = { fontSize: 17, fontWeight: 700, color: 'var(--t1)', margin: '26px 0 10px' };
 const p = { fontSize: 16, lineHeight: 1.55, color: 'var(--t2)', margin: '0 0 10px' };
