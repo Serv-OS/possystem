@@ -75,13 +75,13 @@ export default function AccountDeletionSurface() {
         <ul style={{ paddingLeft: 22, margin: 0 }}>
           <li style={li}>Your name, email address, mobile number and birthday.</li>
           <li style={li}>Your loyalty membership, points and stamps.</li>
-          <li style={li}>Your marketing choices and saved cards.</li>
+          <li style={li}>Your marketing choices, and the link to any card you saved, so it can no longer be used from your account.</li>
           <li style={li}>Every sign in to the app.</li>
         </ul>
 
         <h2 style={h2}>What is kept</h2>
         <ul style={{ paddingLeft: 22, margin: 0 }}>
-          <li style={li}>Records of past orders and payments, with your name replaced by "Deleted customer". The business must keep these for as long as tax and accounting law requires.</li>
+          <li style={li}>Records of past orders and payments. These can still show the name and mobile number given at the time of each order. The business must keep them for as long as tax and accounting law requires.</li>
           <li style={li}>Gift card balances stay with the gift card itself, so a card you gave someone still works.</li>
         </ul>
 
