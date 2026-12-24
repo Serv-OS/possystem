@@ -1170,7 +1170,7 @@ export default function OnlineSurface({ location, mode = 'online', tableId = nul
   // 5.12.345: the venue is closed to QR orders, but this phone has an open tab. It may settle the
   // tab (Close & pay); it may not add to it. With no open tab after the check, the closed page shows.
   if (settleOnly && !resumeChecked) return null;
-  if (settleOnly && !resumeTab) return settleOnly;
+  if (settleOnly && !resumeTab && !trackerRef) return settleOnly;   // after Close & pay, the receipt shows
   if (isQr && resumeChecked && resumeTab && !existingTab) {
     const runningTotal = (resumeRounds || []).reduce((s, r) => s + Number(r.total || 0), 0);
     return (

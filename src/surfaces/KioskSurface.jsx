@@ -19,7 +19,7 @@ import { checkDeviceLink } from '../lib/deviceLink';
 import DeviceLinkBanner from '../components/DeviceLinkBanner';
 import KioskApp from './KioskApp';
 import { Icon } from '../components/ServOSIcons';
-import { getLocationConfig } from '../lib/locationTime';
+import { getLocationConfig, clearLocationConfigCache } from '../lib/locationTime';
 import { fetchOrderingClosed, closedUntilFor, withClosedUntil } from '../lib/orderingClosed';   // 5.12.345 Close ordering early
 import { isOpenNow, nextOpensAt, formatHoursPreview } from '../lib/openingHours';
 import KioskV2Preview from './kiosk/preview/KioskV2Preview';
@@ -296,15 +296,27 @@ function KioskHoursGate({ kiosk, onUnpair }) {
     return () => { cancelled = true; };
   }, [tick, kiosk?.location_id]);
 
+  // Re-check status every 30s so the closed screen flips to open without a manual refresh.
+  useEffect(() => {
+    const id = setInterval(() => setTick(t => t + 1), 30_000);
+    return () => clearInterval(id);
+  }, []);
+  // 5.12.345: the kiosk's own site (a paired kiosk has no rpos-device, so before this it read the
+  // fallback config and its opening hours never applied). Read again every 5 minutes so hours
+  // changed in Back Office reach it. A read that takes longer than 5 seconds counts as no hours
+  // (open), so the kiosk is never left blank.
+  const configRound = Math.floor(tick / 10);
   useEffect(() => {
     let cancelled = false;
-    getLocationConfig(kiosk?.location_id || null).then(c => { if (!cancelled) setConfig(c); }).catch(() => {});   // 5.12.345: the kiosk's own site
-    // Re-check status every 30s so the closed screen flips to open without
-    // a manual refresh, and the opening_hours stays fresh if changed in BO.
-    const id = setInterval(() => setTick(t => t + 1), 30_000);
-    return () => { cancelled = true; clearInterval(id); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    let timer;
+    if (configRound > 0) clearLocationConfigCache();
+    const late = new Promise((resolve) => { timer = setTimeout(() => resolve(null), 5000); });
+    Promise.race([getLocationConfig(kiosk?.location_id || null), late])
+      .then((c) => { if (!cancelled) setConfig((prev) => c || prev || {}); })
+      .catch(() => { if (!cancelled) setConfig((prev) => prev || {}); })
+      .finally(() => clearTimeout(timer));
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [configRound, kiosk?.location_id]);
 
   if (!config) return null; // brief flash while config loads — KioskApp loads its own data anyway
 
@@ -316,14 +328,15 @@ function KioskHoursGate({ kiosk, onUnpair }) {
     && Object.values(config.opening_hours.weekly).some(arr => Array.isArray(arr) && arr.length > 0);
   const app = <KioskApp kioskId={kiosk.id} onUnpair={onUnpair} onScreenChange={setKioskScreen}/>;
   const closedUntil = closedUntilFor(closedState, 'kiosk');
-  // Closed early: the customer on screen finishes first (the kiosk goes back to its start screen
-  // when they pay, or after its idle time).
-  if (closedUntil && kioskScreen !== 'attract') return app;
   if (!hoursSet && !closedUntil) return app;
   const hours = withClosedUntil(config.opening_hours, closedUntil);
 
   const status = isOpenNow(hours, config.timezone);
   if (status.open) return app;
+  // 5.12.345: closed (by the hours or closed early), but a customer part way through an order,
+  // or paying on the card reader, finishes first. The kiosk goes back to its start screen when
+  // they pay, or after its idle time, and then closes.
+  if (kioskScreen !== 'attract') return app;
 
   // Closed — show a friendly screen with next-open time
   void tick; // re-render trigger

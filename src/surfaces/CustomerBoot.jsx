@@ -69,7 +69,7 @@ export default function CustomerBoot({ slug, mode, tableId }) {
         const channel = channelForMode(mode);
         const [hall, closedState] = await Promise.all([
           FOOD_HALL_MODES.includes(mode) ? readFoodHall(opsSupabase, loc.ops_location_id) : null,
-          channel ? readOrderingClosed(opsSupabase, loc.ops_location_id) : {},
+          channel ? readOrderingClosed(opsSupabase, loc.ops_location_id || loc.id) : {},
         ]);
         if (cancelled) return;
         const until = channel ? closedUntilFor(closedState, channel) : null;

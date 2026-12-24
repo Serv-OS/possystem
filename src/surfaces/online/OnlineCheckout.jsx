@@ -560,7 +560,7 @@ export default function OnlineCheckout({ cart, theme, location, orderType, loyal
   // closed online orders from the POS after this page loaded. An order ahead for a time after
   // the site opens again still goes through. A failed read means open.
   const closedEarlyWords = async () => {
-    const until = closedUntilFor(await readOrderingClosed(supabase, location?.ops_location_id), counter ? 'qr' : 'online');
+    const until = closedUntilFor(await readOrderingClosed(supabase, opsLocationId), counter ? 'qr' : 'online');
     if (!until) return null;
     if (!counter && timeMode === 'scheduled' && slot && Date.parse(slot.iso) >= until.getTime()) return null;
     const later = !counter && slots.some((x) => Date.parse(x.iso) >= until.getTime());
