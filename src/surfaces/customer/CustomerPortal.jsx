@@ -20,6 +20,7 @@ import { activeCountry, activeRegionPack } from '../../lib/regionPack';   // 5.1
 import { activeText } from '../../lib/venueWords';   // 5.12.310: UK and US words
 import { localeDateString, localeTimeString } from '../../lib/venueDates';
 import { qrSvgDataUrl } from '../../lib/qrSvg';   // 5.12.321: the gift card as a QR code
+import { walletAvailability, openWalletPass } from '../../lib/walletLink';   // 5.12.346
 
 const OPS_URL = import.meta.env.VITE_SUPABASE_URL;
 const OPS_ANON = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -106,48 +107,27 @@ export default function CustomerPortal({ location }) {
   const [walletAvail, setWalletAvail] = useState({ apple: false, google: false });
   const [walletLoading, setWalletLoading] = useState(false);
   useEffect(() => {
-    fetch(`${OPS_URL}/functions/v1/wallet-pass`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${OPS_ANON}`, 'apikey': OPS_ANON },
-      body: JSON.stringify({ action: 'check' }),
-    })
-      .then(r => r.json()).then(j => { if (j.apple || j.google) setWalletAvail(j); })
-      .catch(() => {});
+    walletAvailability(`${OPS_URL}/functions/v1/wallet-pass`, { 'Authorization': `Bearer ${OPS_ANON}`, 'apikey': OPS_ANON })
+      .then(j => { if (j.apple || j.google) setWalletAvail(j); });
   }, []);
 
+  // 5.12.346: Apple opens a short lived pass link (Safari shows the Add pass sheet); the old
+  // in page file download did nothing on many iPhones.
   const addToWallet = useCallback(async (type) => {
     if (!token) return;
     setWalletLoading(true);
     try {
-      const locId = location.ops_location_id || location.id;
-      const res = await fetch(`${OPS_URL}/functions/v1/wallet-pass`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${OPS_ANON}`, 'apikey': OPS_ANON },
-        body: JSON.stringify({ action: type, token, location_id: locId }),
+      await openWalletPass({
+        type, token,
+        fnUrl: `${OPS_URL}/functions/v1/wallet-pass`,
+        headers: { 'Authorization': `Bearer ${OPS_ANON}`, 'apikey': OPS_ANON },
       });
-      if (type === 'apple') {
-        if (!res.ok) { const j = await res.json().catch(() => ({})); throw new Error(j.error || 'Failed'); }
-        const blob = new Blob([await res.arrayBuffer()], { type: 'application/vnd.apple.pkpass' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        // On iOS, omit download attr so Safari opens Wallet dialog; elsewhere set filename
-        if (!/iPhone|iPad|iPod/.test(navigator.userAgent)) a.download = 'loyalty.pkpass';
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        setTimeout(() => URL.revokeObjectURL(url), 5000);
-      } else {
-        const j = await res.json();
-        if (!res.ok) throw new Error(j.error || 'Failed');
-        if (j.url) window.open(j.url, '_blank');
-      }
     } catch (e) {
       console.warn('[wallet]', e?.message || e);
     } finally {
       setWalletLoading(false);
     }
-  }, [token, location]);
+  }, [token]);
 
   // Dashboard tab
   const [tab, setTab] = useState('home'); // home | rewards | history | stamps | cards | profile
