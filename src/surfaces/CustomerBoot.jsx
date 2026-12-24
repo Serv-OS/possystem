@@ -36,6 +36,7 @@ import { venueDisplayName } from '../lib/venueDisplayName';
 import { Icon } from '../components/ServOSIcons';
 import { activeText, activeWord } from '../lib/venueWords';   // 5.12.310: UK and US words
 import { opensWords } from '../lib/venueDates';
+import { channelForMode, readOrderingClosed, closedUntilFor, withClosedUntil } from '../lib/orderingClosed';   // 5.12.345
 
 export default function CustomerBoot({ slug, mode, tableId }) {
   // 5.12.81: marks the page as a customer page for globals.css (16px inputs on a touch screen,
@@ -61,9 +62,18 @@ export default function CustomerBoot({ slug, mode, tableId }) {
         setActiveCurrency(loc.currency || 'GBP');
         // 5.12.327: is this site a food hall? Asked only for the ordering links; a hall that is
         // switched off (or a database without the food hall file) reads as not a hall.
-        const hall = FOOD_HALL_MODES.includes(mode) ? await readFoodHall(opsSupabase, loc.ops_location_id) : null;
+        // 5.12.345 Close ordering early: a manager may have closed this channel from the POS until the
+        // next trading day. Folded into a COPY of the hours (the slug cache keeps the plain row), so the
+        // closed screen, "Opens at" and the order ahead times all follow it. A failed read means open.
+        const channel = channelForMode(mode);
+        const [hall, closedState] = await Promise.all([
+          FOOD_HALL_MODES.includes(mode) ? readFoodHall(opsSupabase, loc.ops_location_id) : null,
+          channel ? readOrderingClosed(opsSupabase, loc.ops_location_id) : {},
+        ]);
         if (cancelled) return;
-        setState({ loading: false, location: loc, error: null, hall });
+        const until = channel ? closedUntilFor(closedState, channel) : null;
+        const shown = until ? { ...loc, opening_hours: withClosedUntil(loc.opening_hours, until) } : loc;
+        setState({ loading: false, location: shown, error: null, hall });
       } catch (e) {
         if (!cancelled) setState({ loading: false, location: null, error: e?.message || 'load_failed' });
       }

@@ -430,7 +430,7 @@ function resolvePrice(item, orderType, menuId) {
 // MAIN ORCHESTRATOR
 // ============================================================
 
-export default function KioskApp({ kioskId, onUnpair }) {
+export default function KioskApp({ kioskId, onUnpair, onScreenChange = null }) {
   // Profile + menu data
   const { device, profile, loading: profLoading, error: profError } = useKioskProfile(kioskId);
   const [locationId, setLocationId] = useState(null);
@@ -517,6 +517,9 @@ export default function KioskApp({ kioskId, onUnpair }) {
 
   // ─── Cart + flow state ───
   const [screen, setScreen] = useState('attract');
+  // 5.12.345 Close ordering early: the gate waits for the customer to finish before it closes the
+  // kiosk, so it is told which screen is up ('attract' = nobody ordering).
+  useEffect(() => { onScreenChange?.(screen); }, [screen, onScreenChange]);
   const [orderType, setOrderType] = useState(null); // 'dineIn' | 'takeaway'
   // v5.4.0: allergen filter
   const [allergenFilter, setAllergenFilter] = useState(new Set());

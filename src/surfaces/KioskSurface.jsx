@@ -13,13 +13,14 @@
 */
 
 import { useState, useEffect, useCallback } from 'react';
-import { supabase, ensureAuthToken, linkDevice, sendDeviceHeartbeat, KIOSK_SECRET_KEY } from '../lib/supabase';
+import { supabase, getLocationId, ensureAuthToken, linkDevice, sendDeviceHeartbeat, KIOSK_SECRET_KEY } from '../lib/supabase';
 import { normalizePairingCode, isMissingRpc, claimRefusalMessage, classifyDeviceRead, pairingCodeHint, claimDeviceWithRetry } from '../lib/deviceFence';
 import { checkDeviceLink } from '../lib/deviceLink';
 import DeviceLinkBanner from '../components/DeviceLinkBanner';
 import KioskApp from './KioskApp';
 import { Icon } from '../components/ServOSIcons';
 import { getLocationConfig } from '../lib/locationTime';
+import { fetchOrderingClosed, closedUntilFor, withClosedUntil } from '../lib/orderingClosed';   // 5.12.345 Close ordering early
 import { isOpenNow, nextOpensAt, formatHoursPreview } from '../lib/openingHours';
 import KioskV2Preview from './kiosk/preview/KioskV2Preview';
 import { VERSION } from '../lib/version';
@@ -278,6 +279,21 @@ function pageStyle() {
 function KioskHoursGate({ kiosk, onUnpair }) {
   const [config, setConfig]   = useState(null);
   const [tick, setTick]       = useState(0);
+  // 5.12.345 Close ordering early: what a manager closed from the POS, read again every 30 seconds.
+  // A failed read keeps the last answer, and the first failed read means open.
+  const [closedState, setClosedState] = useState({});
+  // The screen KioskApp shows. A customer part way through an order finishes it before the kiosk closes.
+  const [kioskScreen, setKioskScreen] = useState('attract');
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const id = await getLocationId().catch(() => null);
+      if (!id || cancelled) return;
+      const st = await fetchOrderingClosed(supabase, id);
+      if (!cancelled && st) setClosedState(st);
+    })();
+    return () => { cancelled = true; };
+  }, [tick]);
 
   useEffect(() => {
     let cancelled = false;
@@ -297,14 +313,20 @@ function KioskHoursGate({ kiosk, onUnpair }) {
   const hoursSet = config.opening_hours
     && config.opening_hours.weekly
     && Object.values(config.opening_hours.weekly).some(arr => Array.isArray(arr) && arr.length > 0);
-  if (!hoursSet) return <KioskApp kioskId={kiosk.id} onUnpair={onUnpair}/>;
+  const app = <KioskApp kioskId={kiosk.id} onUnpair={onUnpair} onScreenChange={setKioskScreen}/>;
+  const closedUntil = closedUntilFor(closedState, 'kiosk');
+  // Closed early: the customer on screen finishes first (the kiosk goes back to its start screen
+  // when they pay, or after its idle time).
+  if (closedUntil && kioskScreen !== 'attract') return app;
+  if (!hoursSet && !closedUntil) return app;
+  const hours = withClosedUntil(config.opening_hours, closedUntil);
 
-  const status = isOpenNow(config.opening_hours, config.timezone);
-  if (status.open) return <KioskApp kioskId={kiosk.id} onUnpair={onUnpair}/>;
+  const status = isOpenNow(hours, config.timezone);
+  if (status.open) return app;
 
   // Closed — show a friendly screen with next-open time
   void tick; // re-render trigger
-  const next = nextOpensAt(config.opening_hours, config.timezone);
+  const next = hoursSet ? nextOpensAt(hours, config.timezone) : closedUntil;
   const fmt = next
     ? opensWords(next, config.timezone)
     : null;
@@ -316,9 +338,11 @@ function KioskHoursGate({ kiosk, onUnpair }) {
         <div style={{ fontSize:15, color:'#aaa', marginBottom:18 }}>
           {fmt ? <>Opens <b style={{ color:'#fff' }}>{fmt}</b></> : 'Please come back later.'}
         </div>
-        <div style={{ fontSize:12, color:'#666', marginTop:24 }}>
-          {formatHoursPreview(config.opening_hours, getActiveCurrencyCode())}
-        </div>
+        {hoursSet && (
+          <div style={{ fontSize:12, color:'#666', marginTop:24 }}>
+            {formatHoursPreview(config.opening_hours, getActiveCurrencyCode())}
+          </div>
+        )}
         <div style={{ fontSize:10, color:'#444', marginTop:36 }}>
           Kiosk auto-opens at the next service window. No need to refresh.
         </div>
