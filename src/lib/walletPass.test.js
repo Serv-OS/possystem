@@ -115,6 +115,9 @@ test('the function reads the real tables and the shared token check', () => {
   assert.match(src, /customer\.deleted_at/);
   assert.match(src, /deno\.land\/x\/imagescript/);
   assert.doesNotMatch(src, /npm:imagescript/);
+  // The Platform key has one name on every function (loyalty-otp, customer-app); 5.12.347.
+  assert.match(src, /Deno\.env\.get\('PLATFORM_SUPABASE_SERVICE_ROLE_KEY'\)/);
+  assert.doesNotMatch(src, /'PLATFORM_SERVICE_KEY'/);
   assert.match(src, /logo\?\.dark/);
 });
 
