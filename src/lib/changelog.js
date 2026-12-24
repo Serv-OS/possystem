@@ -1,5 +1,14 @@
 export const CHANGELOG = [
   {
+    v: '5.12.346',
+    date: '24 Dec 2026',
+    items: [
+      'Apple Wallet: customers can add their loyalty card to Apple Wallet. It shows the brand\'s logo and colours, their name and the same QR code as the app, so the POS scanner checks them in from Wallet.',
+      'In the customer app the button is on the Card tab, under the QR code (iPhone only, in the next app update). The loyalty page and the online ordering welcome have the same button.',
+      'The card shows no points or stamp counts, so it never goes out of date. The Wallet buttons only show once Apple Wallet is switched on; before this they showed but did nothing.',
+    ],
+  },
+  {
     v: '5.12.345',
     date: '23 Dec 2026',
     items: [

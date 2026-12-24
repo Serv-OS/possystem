@@ -140,3 +140,48 @@ export async function verifyHandoffCode(
     return null;
   }
 }
+
+// ── Wallet pass links (24 Dec 2026) ──────────────────────────────────────
+// "Add to Apple Wallet" must OPEN a link: Safari (and the app, through Safari) shows Apple's
+// Add pass sheet only for a page load that answers with a .pkpass, never for a file built in the
+// page. So wallet-pass turns the member token into a short lived LINK CODE (apple_link) and
+// answers a GET with that code with the pass. The code is marked 'wallet', so it can never be used
+// as a session token or a handoff code, and neither of those can be used as one.
+const WALLET_CODE_MAX_AGE_MS = 10 * 60 * 1000;
+
+export async function createWalletCode(
+  customerId: string,
+  companyId: string,
+  secret: string,
+  now: number = Date.now(),
+): Promise<string> {
+  const payload = `wallet:${customerId}:${companyId}:${now}`;
+  const sig = await crypto.subtle.sign('HMAC', await hmacKey(secret, 'sign'), enc.encode(payload));
+  const hex = Array.from(new Uint8Array(sig)).map((b) => b.toString(16).padStart(2, '0')).join('');
+  // URL safe: the code travels in a query string.
+  return btoa(payload).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') + '.' + hex;
+}
+
+export async function verifyWalletCode(
+  code: unknown,
+  secret: string,
+  now: number = Date.now(),
+): Promise<{ customerId: string; companyId: string } | null> {
+  try {
+    if (typeof code !== 'string' || code.length > 400) return null;
+    const [b64, sig] = code.split('.');
+    if (!b64 || !sig || !/^[0-9a-f]+$/i.test(sig) || sig.length % 2) return null;
+    let std = b64.replace(/-/g, '+').replace(/_/g, '/');
+    while (std.length % 4) std += '=';
+    const payload = atob(std);
+    const [kind, customerId, companyId, timestampStr] = payload.split(':');
+    if (kind !== 'wallet' || !customerId || !companyId || !timestampStr) return null;
+    const age = now - Number(timestampStr);
+    if (!Number.isFinite(age) || age < -CLOCK_SKEW_MS || age > WALLET_CODE_MAX_AGE_MS) return null;
+    const sigBytes = new Uint8Array(sig.match(/.{2}/g)!.map((h) => parseInt(h, 16)));
+    const valid = await crypto.subtle.verify('HMAC', await hmacKey(secret, 'verify'), sigBytes, enc.encode(payload));
+    return valid ? { customerId, companyId } : null;
+  } catch {
+    return null;
+  }
+}
