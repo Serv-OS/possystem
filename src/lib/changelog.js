@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    v: '5.12.347',
+    date: '24 Dec 2026',
+    items: [
+      'Apple Wallet: switched on. The Add to Apple Wallet button now shows on the loyalty page on iPhone.',
+    ],
+  },
+  {
     v: '5.12.346',
     date: '24 Dec 2026',
     items: [
