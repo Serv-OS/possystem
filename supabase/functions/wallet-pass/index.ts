@@ -20,7 +20,7 @@
 // Secrets (Apple): APPLE_PASS_TYPE_ID, APPLE_TEAM_ID, APPLE_PASS_CERT_P12_BASE64,
 // APPLE_PASS_CERT_PASSWORD, APPLE_WWDR_CERT_PEM (PEM text or base64 of the DER file).
 // Secrets (Google): GOOGLE_WALLET_ISSUER_ID, GOOGLE_WALLET_SERVICE_ACCOUNT_JSON.
-// Common: OTP_HMAC_SECRET (as loyalty-otp), PLATFORM_SUPABASE_URL, PLATFORM_SERVICE_KEY.
+// Common: OTP_HMAC_SECRET (as loyalty-otp), PLATFORM_SUPABASE_URL, PLATFORM_SUPABASE_SERVICE_ROLE_KEY.
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import forge from 'https://esm.sh/node-forge@1.3.1';
@@ -33,7 +33,7 @@ import { passImages, packApplePass } from '../_shared/walletPassPack.js';
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
 const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
 const PLATFORM_URL = Deno.env.get('PLATFORM_SUPABASE_URL') ?? '';
-const PLATFORM_KEY = Deno.env.get('PLATFORM_SERVICE_KEY') ?? '';
+const PLATFORM_KEY = Deno.env.get('PLATFORM_SUPABASE_SERVICE_ROLE_KEY') ?? '';
 const OTP_SECRET = Deno.env.get('OTP_HMAC_SECRET') ?? SERVICE_ROLE;
 
 const APPLE_PASS_TYPE = Deno.env.get('APPLE_PASS_TYPE_ID') ?? '';
