@@ -41,6 +41,7 @@ import ChangeDueOverlay from './components/ChangeDueOverlay';
 import MenuDiag from './components/MenuDiag';
 import OnboardingSignSurface from './surfaces/OnboardingSignSurface';
 import ExitSurveySurface from './surfaces/ExitSurveySurface';
+import AccountDeletionSurface from './surfaces/AccountDeletionSurface';
 import ReaderDemoSurface from './surfaces/ReaderDemoSurface';
 // v5.5.889: customer web routes are LAZY — they were riding in the one 5.1MB bundle every
 // till and kiosk downloaded. Customer sessions are short + fresh-loaded, so a split chunk is
@@ -220,6 +221,8 @@ export default function App() {
   // 5.12.220: a leaver's exit survey (public, the link is the access).
   const exitMatch = window.location.pathname.match(/^\/exit\/([a-f0-9]{64})\/?$/);
   if (exitMatch) return <ExitSurveySurface token={exitMatch[1]} />;
+  // 5.12.348: public "Delete your account" page for the native customer app (Google Play asks for one).
+  if (/^\/delete-account\/?$/.test(window.location.pathname)) return <AccountDeletionSurface />;
   if (!urlMode) {
     const customerCtx = parseCustomerUrlForBoot();
     // v5.12.0 website builder: <slug>.sites.serv-os.app, a venue's own domain, or ?site=<slug> on

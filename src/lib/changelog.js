@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    v: '5.12.348',
+    date: '24 Dec 2026',
+    items: [
+      'Customer app: a public "Delete your account" page at /delete-account, for the Google Play store listing. It shows the steps in the app, what is deleted, what is kept, and an email to ask instead. Add ?app=<app name>&email=<contact email> to show the brand name and its email. Nothing on the POS or in Back Office changes.',
+    ],
+  },
+  {
     v: '5.12.347',
     date: '24 Dec 2026',
     items: [
