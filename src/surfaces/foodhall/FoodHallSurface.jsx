@@ -22,6 +22,7 @@ import { lookupLocationBySlug } from '../../lib/customerUrl';
 import { venueDisplayName } from '../../lib/venueDisplayName';
 import { money } from '../../lib/currency';
 import { venueOpenInfo } from '../../lib/foodHall/hallOpen';
+import { readOrderingClosed, closedUntilFor, withClosedUntil } from '../../lib/orderingClosed';   // 5.12.345 Close ordering early
 import { hallBasketSummary } from '../../lib/foodHall/hallBasket';
 import { hallTiles, hallCuisines, hallSearch, hallCountWords, inkOn } from '../../lib/foodHall/hallHome';
 import { hallTableNumber } from '../../lib/foodHall/hallOrder';
@@ -45,7 +46,9 @@ function readTrack(hallId) {
   } catch { return null; }
 }
 
-export default function FoodHallSurface({ hallLocation, hall, tableId = null }) {
+export default function FoodHallSurface({ hallLocation, hall, tableId = null, channel: channelProp = null }) {
+  // 5.12.345: the way this hall link orders (online, or QR for a table or counter link).
+  const channel = channelProp || (tableId ? 'qr' : 'online');
   const hallOpsId = hallLocation?.ops_location_id || hallLocation?.id;
   const ways = useMemo(() => ({ table: hall?.tableService !== false, collect: hall?.counterCollect !== false || hall?.tableService === false }), [hall]);
   const showClosed = hall?.showClosed !== false;
@@ -87,10 +90,17 @@ export default function FoodHallSurface({ hallLocation, hall, tableId = null }) 
         const { data, error } = await platformSupabase.from('locations').select('online_slug, ops_location_id').in('ops_location_id', ids);
         if (error) throw error;
         const slugOf = Object.fromEntries((data || []).map((r) => [r.ops_location_id, r.online_slug]));
-        const got = await Promise.all(ids.map((id) => (slugOf[id] ? lookupLocationBySlug(slugOf[id], platformSupabase) : null)));
+        // 5.12.345 Close ordering early: a kitchen whose manager closed its online orders (QR orders
+        // when the hall link is a table QR) shows as closed until its next trading day. Read once here
+        // and again by the checkout before the card. A failed read means open.
+        const [got, closed] = await Promise.all([
+          Promise.all(ids.map((id) => (slugOf[id] ? lookupLocationBySlug(slugOf[id], platformSupabase) : null))),
+          Promise.all(ids.map((id) => readOrderingClosed(supabase, id))),
+        ]);
         if (!live) return;
         const out = list.map((v, i) => {
-          const row = got[i];
+          const until = closedUntilFor(closed[i], channel);
+          const row = got[i] && until ? { ...got[i], opening_hours: withClosedUntil(got[i].opening_hours, until) } : got[i];
           if (!row) return null;
           const th = sheetThemeFrom(row.online_branding || {}, venueDisplayName(row));
           return { opsId: v.location_id, name: venueDisplayName(row) || v.name, row, tagline: v.tagline || '', cuisine: v.cuisine || '', logo: th.logo, hero: th.hero, brand: th.accent };
@@ -106,7 +116,7 @@ export default function FoodHallSurface({ hallLocation, hall, tableId = null }) 
       }
     })();
     return () => { live = false; };
-  }, [hall]);
+  }, [hall, channel]);
 
   // Open or closed now, from each kitchen's own opening hours (read again every minute).
   const venues = useMemo(() => (base || []).map((v) => ({ ...v, closedInfo: venueOpenInfo(v.row) })),
@@ -292,7 +302,7 @@ export default function FoodHallSurface({ hallLocation, hall, tableId = null }) 
       ))}
 
       {view === 'order' && (
-        <FoodHallCheckout hallLocation={hallLocation} venues={venues} parts={parts}
+        <FoodHallCheckout hallLocation={hallLocation} channel={channel} venues={venues} parts={parts}
           how={how} table={table} ways={ways} onHow={setHow} onTable={() => setTableSheet(true)}
           onClose={() => (active ? setView('kitchen') : goHome())} onAddMore={goHome} onEdit={edit}
           onPlaced={onPlaced} />

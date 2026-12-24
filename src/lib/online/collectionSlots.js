@@ -7,7 +7,7 @@
 // Slots are 15 minute steps inside the venue's opening windows, starting at the earliest step at
 // or after now plus the lead, snapped to :00 / :15 / :30 / :45, for today plus maxDaysAhead days.
 
-import { getDayWindows, resolveLocalDateTime } from '../openingHours.js';
+import { getDayWindows, resolveLocalDateTime, closedUntilMsOf } from '../openingHours.js';
 import { dayShort, clockShort } from '../../../supabase/functions/_shared/venueDates.js';   // 5.12.310: a US guest reads 'Thu Sep 4' and '11:00 AM'
 
 // Advance a YYYY-MM-DD by one calendar day without touching real time, so DST
@@ -32,6 +32,9 @@ export function buildCollectionSlots(location, tz, leadMin, maxDaysAhead = 7, no
   if (!hours?.weekly) return [];
   const out = [];
   const earliest = new Date(now.getTime() + (Number(leadMin) || 0) * 60_000);
+  // 5.12.345 Close ordering early: no time before the closed time ends (lib/orderingClosed.js).
+  const closedUntilMs = closedUntilMsOf(hours, now);
+  if (closedUntilMs > earliest.getTime()) earliest.setTime(closedUntilMs);
   // Round up to next 15-min boundary
   const m = earliest.getMinutes();
   const ceil = Math.ceil(m / 15) * 15;

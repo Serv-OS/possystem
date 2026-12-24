@@ -1,5 +1,14 @@
 export const CHANGELOG = [
   {
+    v: '5.12.345',
+    date: '23 Dec 2026',
+    items: [
+      'Close ordering early: on a quiet day a manager can stop the kiosks, online orders or QR orders for the rest of the day from the POS (Status, Close ordering early), with their manager PIN. Opening hours do not change.',
+      'Each one opens again by itself when the next trading day starts, or a manager opens it again with the same button. The kiosk stays switched on, so the card reader keeps charging and overnight updates still run.',
+      'A closed kiosk lets a customer who is part way through finish their order first. Online customers can still order ahead for a later day. Food hall kitchens that close drop out of the hall basket.',
+    ],
+  },
+  {
     v: '5.12.344',
     date: '23 Dec 2026',
     items: [
