@@ -91,7 +91,7 @@ export default function OnboardingSignSurface({ token }) {
           <div style={{ textAlign: 'center', padding: 20 }}>
             <div style={{ width: 72, height: 72, borderRadius: '50%', margin: '0 auto 18px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--grn-d)', border: '1px solid var(--grn-b)', color: 'var(--grn)' }}><Icon name="check" size={34} stroke={2} /></div>
             <div style={{ fontSize: 20, fontWeight: 700 }}>Contract signed</div>
-            <div style={{ fontSize: 13.5, color: 'var(--t3)', marginTop: 8, lineHeight: 1.6 }}>Thank you{done.name ? `, ${String(done.name).split(' ')[0]}` : ''}. Your signed contract has been recorded{done.signedAt ? ` on ${localeString(new Date(done.signedAt), undefined, info?.currency || 'GBP')}` : ''}. Your manager has been notified — welcome aboard!</div>
+            <div style={{ fontSize: 13.5, color: 'var(--t3)', marginTop: 8, lineHeight: 1.6 }}>Thank you{done.name ? `, ${String(done.name).split(' ')[0]}` : ''}. Your signed contract has been recorded{done.signedAt ? ` on ${localeString(new Date(done.signedAt), undefined, info?.currency || 'GBP')}` : ''}. A copy is kept on your staff file, and your manager can see it in ServOS. Welcome aboard!</div>
             {info?.contractUrl && <a href={info.contractUrl} target="_blank" rel="noreferrer" className="btn btn-ghost" style={{ marginTop: 18, display: 'inline-flex' }}><Icon name="tag" size={14} /> View your contract</a>}
           </div>
         ) : (

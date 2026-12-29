@@ -400,6 +400,8 @@ export function wrapText(text, maxWidth, widthOf) {
 export function signatureLines(kind, meta = {}, person = {}, siteName = '') {
   if (kind === 'offer') {
     const a = meta.offerAccepted || {};
+    // 5.12.350: an offer a manager marked as accepted was not accepted online, so the record says so.
+    if (a.via === 'manual') return ['Offer marked as accepted by a manager in ServOS', `Name: ${person.name || ''}`, `Marked: ${a.acceptedAt || ''} (UTC)`, ...(siteName ? [`Site: ${siteName}`] : [])];
     return ['Offer accepted online through ServOS', `Name: ${person.name || ''}`, `Accepted: ${a.acceptedAt || ''} (UTC)`, ...(a.ip ? [`From IP address: ${a.ip}`] : []), ...(siteName ? [`Site: ${siteName}`] : [])];
   }
   const s = meta.signature || {};

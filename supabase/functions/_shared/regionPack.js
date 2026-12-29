@@ -49,6 +49,10 @@ export const DOC_INFO = {
   allergenTraining: { label: 'Allergen Training', group: 'training' },
   firstAid: { label: 'First Aid', group: 'training' },
   other: { label: 'Other', group: 'other' },
+  // 5.12.350: kept by ServOS when someone accepts an offer or signs a contract (workforce-onboarding).
+  // Every region; never picked by hand, so they are in no region's documentTypes.
+  signedOffer: { label: 'Signed offer letter', group: 'signed' },
+  signedContract: { label: 'Signed contract', group: 'signed' },
 };
 
 const PACKS = {

@@ -48,8 +48,8 @@ export const DOC_LABEL = Object.fromEntries(Object.entries(DOC_INFO).map(([k, v]
 // what the document IS: legal-to-employ vs evidence-of-training. 'other' gets
 // its own tail group rather than polluting either.
 export const DOC_GROUP = Object.fromEntries(Object.entries(DOC_INFO).map(([k, v]) => [k, v.group]));
-export const GROUP_ORDER = ['compliance', 'training', 'other'];
-export const GROUP_LABEL = { compliance: 'Compliance', training: 'Training', other: 'Other' };
+export const GROUP_ORDER = ['compliance', 'signed', 'training', 'other'];
+export const GROUP_LABEL = { compliance: 'Compliance', signed: 'Signed documents', training: 'Training', other: 'Other' };
 const EXPIRING_DAYS = 30;
 
 const todayIso = () => new Date().toISOString().slice(0, 10);
@@ -336,6 +336,8 @@ export default function WfCompliance({ ctx, staff, leavers = [], roles, sections
                           {d.fileUrl ? <ViewDocLink path={d.fileUrl} /> : <span style={{ color: 'var(--t4)' }}>—</span>}
                         </td>
                         <td style={{ ...td, textAlign: 'right', whiteSpace: 'nowrap' }}>
+                          {/* 5.12.350: a signed copy is the record of what they signed: open it, nothing else. */}
+                          {DOC_GROUP[d.type] === 'signed' ? <span style={{ fontSize: 15, color: 'var(--t4)' }}>Kept by ServOS</span> : <>
                           {/* 5.12.89: ask for it again. Not while an upload is waiting for review. */}
                           {CAN_ASK_AGAIN.has(st) && (
                             <button className="btn btn-ghost btn-xs" style={{ marginRight: 6 }} disabled={asking === d.id}
@@ -350,6 +352,7 @@ export default function WfCompliance({ ctx, staff, leavers = [], roles, sections
                               : <button className="btn btn-ghost btn-xs" onClick={() => setReviewing({ doc: d, member })}>Edit dates</button>}
                             <button className="btn btn-ghost btn-xs" style={{ marginLeft: 6, color: 'var(--t4)' }} title="Remove this document record" onClick={() => handleDelete(d)}><Icon name="close" size={12} /></button>
                           </>)}
+                          </>}
                         </td>
                       </tr>
                       </Fragment>
@@ -552,7 +555,8 @@ function AddDocModal({ staff, ctx, onClose, onSave }) {
         <div style={{ marginBottom: 12 }}>
           <label style={labelStyle}>Document type</label>
           <select style={inputStyle} value={form.type} disabled={uploading} onChange={e => pickBefore('type', e.target.value)}>
-            {GROUP_ORDER.map(g => (
+            {/* 5.12.350: a group with nothing to pick (Signed documents are made by ServOS) shows no heading. */}
+            {GROUP_ORDER.filter(g => activeRegionPack().documentTypes.some(t => (DOC_GROUP[t] || 'other') === g)).map(g => (
               <optgroup key={g} label={GROUP_LABEL[g]}>
                 {activeRegionPack().documentTypes.filter(t => (DOC_GROUP[t] || 'other') === g).map(t => <option key={t} value={t}>{DOC_LABEL[t]}</option>)}
               </optgroup>
