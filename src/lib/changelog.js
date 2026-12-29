@@ -1,5 +1,14 @@
 export const CHANGELOG = [
   {
+    v: '5.12.351',
+    date: '29 Dec 2026',
+    items: [
+      'Workforce (US): Utah is now in State break rules (Workforce settings). Utah has no break rule for adults, but staff under 18 must get a 30 minute meal break on shifts of more than 5 hours, taken no later than 5 hours in. Timesheets, the Manager app and the clock out auto break now check this for anyone whose date of birth makes them under 18.',
+      'The paid 10 minute rest break for under 18s (every 4 hours, never more than 3 hours in a row without one) is shown in Workforce settings as a reminder; it is paid and not clocked.',
+      'Workforce (US): Alcohol server permit is a new document type in Compliance and the staff app, with its own expiry date.',
+    ],
+  },
+  {
     v: '5.12.350',
     date: '29 Dec 2026',
     items: [

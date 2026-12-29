@@ -26,7 +26,8 @@
 // people who came over under TUPE or when a business keeps earlier employment records. Both hold pay
 // and the NI number, so they are stored as identity papers (private, same rule as Right to Work).
 const UK_DOCS = ['RTW', 'shareCode', 'visaCheck', 'termDates', 'prevContract', 'p45', 'foodHygieneL2', 'allergenTraining', 'SIA', 'firstAid', 'other'];
-const US_DOCS = ['I9', 'W4', 'foodHandler', 'allergenTraining', 'firstAid', 'other'];
+// 5.12.351: the alcohol server permit (Utah: alcohol server training for anyone who serves or sells alcohol).
+const US_DOCS = ['I9', 'W4', 'foodHandler', 'alcoholPermit', 'allergenTraining', 'firstAid', 'other'];
 const IE_DOCS = ['RTW', 'prevContract', 'foodHygieneL2', 'allergenTraining', 'firstAid', 'other'];
 
 /** Every document type any region uses, with its label and its group (compliance or training). */
@@ -46,6 +47,7 @@ export const DOC_INFO = {
   W4: { label: 'Form W-4 (tax withholding)', group: 'compliance' },
   foodHygieneL2: { label: 'Food Hygiene L2', group: 'training' },
   foodHandler: { label: 'Food handler permit', group: 'training' },
+  alcoholPermit: { label: 'Alcohol server permit', group: 'training' },
   allergenTraining: { label: 'Allergen Training', group: 'training' },
   firstAid: { label: 'First Aid', group: 'training' },
   other: { label: 'Other', group: 'other' },

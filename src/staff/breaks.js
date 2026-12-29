@@ -19,7 +19,7 @@
 // rules; supabase/functions/_shared/usBreaks.js), never the UK Working Time Regulations. A UK venue
 // is exactly as before.
 
-import { usBreakRule, usMealBreakMins } from '../../supabase/functions/_shared/usBreaks.js';
+import { usBreakRule, usMealBreakMinsFor, isUnder18 } from '../../supabase/functions/_shared/usBreaks.js';
 
 /**
  * UK statutory rest break due for a worked stretch (Working Time Regulations
@@ -91,7 +91,8 @@ export function breakShortfall({
   const gross = Number(grossHours) || 0;
   const taken = Math.max(0, Number(breakMins) || 0);
   const law = policy?.law;
-  const statutory = law && law !== 'uk' ? usMealBreakMins(gross, law) : statutoryBreakMins(gross, dob);
+  // 5.12.351: a US state's under 18 rule (Utah) applies when their date of birth makes them under 18.
+  const statutory = law && law !== 'uk' ? usMealBreakMinsFor(gross, law, isUnder18(dob)) : statutoryBreakMins(gross, dob);
 
   // What this shift was meant to get: the roster's own number wins, because a
   // manager set it deliberately for this shift. Otherwise the venue default,
