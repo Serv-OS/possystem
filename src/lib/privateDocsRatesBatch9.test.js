@@ -48,4 +48,16 @@ describe('private documents and rates (5.12.59)', () => {
     assert.ok(!/[\u2013\u2014]/.test(sql));
     assert.ok(/[^\x00-\x7F]/.test(sql) === false, 'ASCII only');
   });
+
+  it('5.12.349 a W-4 file is private like an I-9 (20270213a)', async () => {
+    const sql = read('supabase/migrations/20270213a_OPS_w4_private.sql');
+    const re = new RegExp(sql.match(/~ '([^']+)'/)[1]);
+    assert.ok(re.test('loc/staff/W4-1786118689324.pdf'));
+    assert.ok(re.test('loc/staff/I9-1786118689325.jpg'));
+    assert.ok(re.test('loc/staff/RTW-1786118689321.jpeg'));
+    assert.ok(!re.test('loc/staff/foodHandler-1786118689326.pdf'));
+    const { docFilePrefix } = await import('../../supabase/functions/_shared/regionPack.js');
+    assert.equal(docFilePrefix('W4'), 'W4', 'uploads name a W-4 W4-<stamp>, which the rule covers');
+    assert.equal(docFilePrefix('I9'), 'I9');
+  });
 });

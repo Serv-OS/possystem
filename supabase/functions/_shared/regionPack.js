@@ -34,7 +34,7 @@ export const DOC_INFO = {
   RTW: { label: 'Right to Work', group: 'compliance' },
   // file: the stored file's name prefix. Identity papers open only for owners, admins and logins with
   // Can see payroll details, and that rule reads the file NAME (20261121a: RTW-, I9-, passport-,
-  // visa-, id-). A share code and a visa check are identity papers, so they are stored under a
+  // visa-, id-; 20270213a adds W4-). A share code and a visa check are identity papers, so they are stored under a
   // prefix the rule already knows. No database change is needed for the new types.
   shareCode: { label: 'Share Code', group: 'compliance', file: 'id' },
   visaCheck: { label: 'Home Office / Visa check', group: 'compliance', file: 'visa' },

@@ -33,6 +33,7 @@ import { PDFDocument, StandardFonts } from 'https://esm.sh/pdf-lib@1.17.1';
 import { secondStepRefusal } from '../_shared/second-step.ts';
 import { CRON_KEY_HEADER, isServiceRoleBearer } from '../_shared/cronKey.js';
 import { cronAccess } from '../_shared/stockNotifyRules.js';
+import { contractPathFor } from '../_shared/docPaths.js';
 import {
   BambooError, bambooClient, readEmployees, readLists, readTables, readTimeOffTypes, readFileCategories,
   readRows, addRow, changeRow, addTimeOff, cancelTimeOff, uploadFile, createEmployee, readSupervisorId, answeredNo, readEveryone,
@@ -177,9 +178,10 @@ async function documentPdf(onb: any, kind: 'offer' | 'contract', person: any, ct
   };
   let usedUpload = false;
   if (kind === 'contract' && meta.contractPath && !meta.contractHtml) {
-    // Stored as locationId/staffId/...: only a file under one of this company's own sites is read.
-    const path = String(meta.contractPath);
-    if (!ctx.siteNames[path.split('/')[0]] || path.includes('..')) throw new Error('The uploaded contract is not stored under this company');
+    // Stored as locationId/staffId/contract-<stamp>: 5.12.349 only this case's own uploaded contract is read,
+    // under one of this company's own sites, never another file (an I-9 or W-4) the path was pointed at.
+    const path = contractPathFor(meta.contractPath, onb.location_id, onb.staff_id);
+    if (!path || !ctx.siteNames[onb.location_id]) throw new Error('The uploaded contract is not this person\'s contract under this company');
     const { data: blob } = await sb.storage.from('wf-documents').download(path);
     if (blob) {
       const bytes = new Uint8Array(await blob.arrayBuffer());

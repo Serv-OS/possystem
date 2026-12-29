@@ -1,5 +1,14 @@
 export const CHANGELOG = [
   {
+    v: '5.12.349',
+    date: '29 Dec 2026',
+    items: [
+      'Workforce (US): a Form W-4 file is now private, like an I-9. A W-4 shows the full Social Security number, so only owners, admins and logins with Can see payroll details can open it. Other managers still see the row; pressing View says Hidden.',
+      'Workforce: the contract signing page, the staff app\'s training files and the BambooHR copy now only open the file they are for (the person\'s own uploaded contract, or the site\'s training material). Before, a changed link could open another person\'s private papers.',
+      'Workforce, Compliance, Add document: changing the person or the document type after picking a file now clears the file, so it is picked again and saved under the right name.',
+    ],
+  },
+  {
     v: '5.12.348',
     date: '24 Dec 2026',
     items: [

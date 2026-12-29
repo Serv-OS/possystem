@@ -113,7 +113,8 @@ export async function invokeCompute(action, payload = {}) {
 const DOCS_BUCKET = 'wf-documents';
 export async function uploadWfDocument(file, locationId, staffId, type) {
   if (isMock || !supabase || !locationId) return { path: null, name: file?.name || null };
-  const ext = (String(file.name).split('.').pop() || 'pdf').toLowerCase().replace(/[^a-z0-9]/g, '');
+  // 5.12.349: never an empty ending ("W4-123."), which the private file rule would not match.
+  const ext = String(file.name).split('.').pop().toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 5) || 'pdf';
   // 5.12.91: the file name prefix comes from the region pack, so a share code or visa check is stored
   // under a name the identity file rule (20261121a) already keeps private.
   const safeType = docFilePrefix(type);
@@ -121,6 +122,11 @@ export async function uploadWfDocument(file, locationId, staffId, type) {
   const { error } = await supabase.storage.from(DOCS_BUCKET).upload(path, file, { upsert: false, contentType: file.type });
   if (error) throw new Error(error.message);
   return { path, name: file.name };
+}
+/** 5.12.349: remove a picked file that will not be saved (best effort; a failure leaves it, never throws). */
+export async function removeWfDocument(path) {
+  if (isMock || !supabase || !path || /^https?:\/\//.test(path)) return;
+  try { await supabase.storage.from(DOCS_BUCKET).remove([path]); } catch { /* left in place */ }
 }
 /** Resolve a short-lived signed URL for a stored document path (or pass through a legacy full URL). */
 export async function signedDocUrl(pathOrUrl, expiresIn = 120) {

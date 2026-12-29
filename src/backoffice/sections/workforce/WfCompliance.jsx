@@ -25,7 +25,7 @@ function ViewDocLink({ path }) {
   const [refused, setRefused] = useState(false);
   const open = async () => {
     setBusy(true);
-    // 5.12.59 (Peter's decision 2.4): identity files (right to work: passports, visas, I-9 papers) open
+    // 5.12.59 (Peter's decision 2.4): identity files (right to work: passports, visas, I-9 papers; and W-4s from 5.12.349) open
     // only for owners, admins and logins with Can see payroll details (20261121a). The row stays, the
     // file says Hidden.
     try { const url = await wf.signedDocUrl(path, 120); if (url) window.open(url, '_blank', 'noopener'); else setRefused(true); }
@@ -507,6 +507,19 @@ function AddDocModal({ staff, ctx, onClose, onSave }) {
   const [uploading, setUploading] = useState(false);
   const [upErr, setUpErr] = useState('');
   const fileRef = useRef(null);
+  // 5.12.349: the file is named for the person and type chosen when it was picked (a W-4 is stored as
+  // W4-..., which keeps it private). Changing either afterwards clears the file, so it is picked again.
+  // The picked file is also removed from storage (best effort), so no misnamed copy is left behind.
+  const [mustRepick, setMustRepick] = useState(false);
+  const pickBefore = (k, v) => {
+    if (uploading) return;   // the selects are disabled while a file uploads
+    if (form.fileUrl && v !== form[k]) {
+      wf.removeWfDocument(form.fileUrl);
+      setForm(f => ({ ...f, [k]: v, fileUrl: null, fileName: null }));
+      setUpErr('Pick the file again, so it is saved for this person and document type.');
+      setMustRepick(true);
+    } else set(k, v);
+  };
   const onPickFile = async (e) => {
     const file = e.target.files?.[0]; e.target.value = '';
     if (!file) return;
@@ -516,6 +529,7 @@ function AddDocModal({ staff, ctx, onClose, onSave }) {
     try {
       const { path, name } = await wf.uploadWfDocument(file, ctx.locationId, form.staffId, form.type);
       setForm(f => ({ ...f, fileUrl: path, fileName: name }));
+      setMustRepick(false);
     } catch (err) { setUpErr((err && err.message) || 'Upload failed'); }
     finally { setUploading(false); }
   };
@@ -530,14 +544,14 @@ function AddDocModal({ staff, ctx, onClose, onSave }) {
 
         <div style={{ marginBottom: 12 }}>
           <label style={labelStyle}>Staff member</label>
-          <select style={inputStyle} value={form.staffId} onChange={e => set('staffId', e.target.value)}>
+          <select style={inputStyle} value={form.staffId} disabled={uploading} onChange={e => pickBefore('staffId', e.target.value)}>
             {staff.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
           </select>
         </div>
 
         <div style={{ marginBottom: 12 }}>
           <label style={labelStyle}>Document type</label>
-          <select style={inputStyle} value={form.type} onChange={e => set('type', e.target.value)}>
+          <select style={inputStyle} value={form.type} disabled={uploading} onChange={e => pickBefore('type', e.target.value)}>
             {GROUP_ORDER.map(g => (
               <optgroup key={g} label={GROUP_LABEL[g]}>
                 {activeRegionPack().documentTypes.filter(t => (DOC_GROUP[t] || 'other') === g).map(t => <option key={t} value={t}>{DOC_LABEL[t]}</option>)}
@@ -572,7 +586,7 @@ function AddDocModal({ staff, ctx, onClose, onSave }) {
 
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
           <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
-          <button className="btn btn-acc" disabled={!valid} onClick={() => onSave(form)}>
+          <button className="btn btn-acc" disabled={!valid || uploading || mustRepick} onClick={() => onSave(form)}>
             <Icon name="check" size={14} /> Save document
           </button>
         </div>
