@@ -129,6 +129,21 @@ P -c "alter table public.wf_staff add column later_col2 text; select public.wf_s
 if AS "$MGR" "select rate_override from public.wf_staff" >/dev/null 2>&1; then echo "FAIL 36: the re grant opened rate_override"; exit 1; fi
 again=$(P -f "$MIG/20261121a_OPS_wf_private_docs_rates.sql" | tail -1)
 [ "$again" = "f|t|t" ] || { echo "FAIL 37 second run: $again"; exit 1; }
+# ---- 20270213a: a W-4 file is private too (5.12.349) ----
+P -c "insert into storage.objects (bucket_id, name) values ('wf-documents', '$L1/$S1/W4-1786118689324.pdf');" >/dev/null
+[ "$(files $MGR)" = "W4-1786118689324.pdf,foodHygieneL2-1786118689322.pdf,1786118689323-handbook.pdf" ] || { echo "FAIL 40 setup: a manager opens the W-4 before: $(files $MGR)"; exit 1; }
+w4=$(P -f "$MIG/20270213a_OPS_w4_private.sql" | tail -1)
+[ "$w4" = "t|t|f" ] || { echo "FAIL 41 visible check: $w4"; exit 1; }
+[ "$(files $MGR)" = "foodHygieneL2-1786118689322.pdf,1786118689323-handbook.pdf" ] || { echo "FAIL 42: a manager must not open the W-4: $(files $MGR)"; exit 1; }
+[ "$(files $OWNER)" = "RTW-1786118689321.jpeg,W4-1786118689324.pdf,foodHygieneL2-1786118689322.pdf,1786118689323-handbook.pdf" ] || { echo "FAIL 43: the owner opens the W-4: $(files $OWNER)"; exit 1; }
+AS "$OWNER" "select public.set_payroll_details('$MGR', true)" >/dev/null
+[ "$(files $MGR)" = "RTW-1786118689321.jpeg,W4-1786118689324.pdf,foodHygieneL2-1786118689322.pdf,1786118689323-handbook.pdf" ] || { echo "FAIL 44: a ticked manager opens the W-4"; exit 1; }
+AS "$OWNER" "select public.set_payroll_details('$MGR', false)" >/dev/null
+[ "$(P -f "$MIG/20270213a_OPS_w4_private.sql" | tail -1)" = "t|t|f" ] || { echo "FAIL 45 second run"; exit 1; }
+P -f "$MIG/20270213a_OPS_w4_private_ROLLBACK.sql" >/dev/null
+[ "$(files $MGR)" = "W4-1786118689324.pdf,foodHygieneL2-1786118689322.pdf,1786118689323-handbook.pdf" ] || { echo "FAIL 46 rollback: the W-4 opens again, the right to work file stays private: $(files $MGR)"; exit 1; }
+P -c "delete from storage.objects where name like '%/W4-%';" >/dev/null
+
 P -f "$MIG/20261121a_OPS_wf_private_docs_rates_ROLLBACK.sql" >/dev/null
 [ "$(files $MGR)" = "RTW-1786118689321.jpeg,foodHygieneL2-1786118689322.pdf,1786118689323-handbook.pdf" ] || { echo "FAIL 38 rollback files"; exit 1; }
 [ "$(AS "$MGR" "select rate_override from public.wf_staff where id = '$S2'")" = "14" ] || { echo "FAIL 39 rollback rates"; exit 1; }
@@ -136,4 +151,4 @@ P -f "$MIG/20261121a_OPS_wf_private_docs_rates_ROLLBACK.sql" >/dev/null
 P -f "$MIG/20261120a_OPS_wf_staff_private_details_ROLLBACK.sql" >/dev/null
 back=$(AS "$MGR" "select ni_number from public.wf_staff where id = '$S1'")
 [ "$back" = "QQ123456C" ] || { echo "FAIL 18 rollback: $back"; exit 1; }
-echo "private_details: 39 checks pass"
+echo "private_details: 46 checks pass"

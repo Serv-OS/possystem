@@ -76,7 +76,7 @@ export function requestEmail({ first, label, reason, note, url, venueName }) {
 }
 
 /** The stored file's name for a document type, so identity files keep their private rule (20261121a
- *  reads the name: RTW-, I9-, passport-, visa-, id-). */
+ *  reads the name: RTW-, I9-, passport-, visa-, id-; 20270213a adds W4-). */
 export function docFileName(type, stamp, ext) {
   const safeType = docFilePrefix(type);   // 5.12.91: a share code or visa check is stored under an identity prefix
   const safeExt = String(ext || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 5) || 'jpg';

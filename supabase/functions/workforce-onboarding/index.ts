@@ -12,6 +12,7 @@
 //                  (timestamp + IP; idempotent)
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { contractPathFor } from '../_shared/docPaths.js';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -52,8 +53,10 @@ Deno.serve(async (req) => {
         admin.from('locations').select('name, currency').eq('id', onb.location_id).maybeSingle(),
       ]);
       let contractUrl: string | null = null;
-      if (meta.contractPath) {
-        const { data: signed } = await admin.storage.from('wf-documents').createSignedUrl(meta.contractPath, 600);
+      // 5.12.349: only this case's own uploaded contract, never another file the path was pointed at.
+      const contractPath = contractPathFor(meta.contractPath, onb.location_id, onb.staff_id);
+      if (contractPath) {
+        const { data: signed } = await admin.storage.from('wf-documents').createSignedUrl(contractPath, 600);
         contractUrl = signed?.signedUrl ?? null;
       }
       return json({
