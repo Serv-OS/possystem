@@ -29,11 +29,10 @@
 // Deploy with --no-verify-jwt (pg_cron posts with its key; Back Office calls are checked here).
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { PDFDocument, StandardFonts } from 'https://esm.sh/pdf-lib@1.17.1';
 import { secondStepRefusal } from '../_shared/second-step.ts';
 import { CRON_KEY_HEADER, isServiceRoleBearer } from '../_shared/cronKey.js';
 import { cronAccess } from '../_shared/stockNotifyRules.js';
-import { contractPathFor } from '../_shared/docPaths.js';
+import { buildSignedPdf } from '../_shared/signedCopy.ts';
 import {
   BambooError, bambooClient, readEmployees, readLists, readTables, readTimeOffTypes, readFileCategories,
   readRows, addRow, changeRow, addTimeOff, cancelTimeOff, uploadFile, createEmployee, readSupervisorId, answeredNo, readEveryone,
@@ -41,7 +40,7 @@ import {
 import {
   LEAVE_TYPES, MODES, norm, companyDomain, groupPeople, splitName, suggestMatch, personJobs, payEffectiveDate,
   jobInfoPlan, compensationPlan, findPositionsTable, otherSitesPlan, timeOffPlan, documentsPlan,
-  htmlToParagraphs, pdfSafe, timeOffPrintFor, wrapText, signatureLines, planPrint, retryDelayMinutes,
+  timeOffPrintFor, planPrint, retryDelayMinutes,
   autoAddDecision, autoAddClash, leaverPlan, rehirePlan, LEFT_NOTE,
 } from '../_shared/bamboohrPlan.js';
 
@@ -161,56 +160,9 @@ async function markEveryone(orgId: string, freshPlan = false) {
 // ── SIGNED DOCUMENTS AS PDF ──────────────────────────────────────────────────────────────────
 async function documentPdf(onb: any, kind: 'offer' | 'contract', person: any, ctx: any) {
   if (!onb) throw new Error('The onboarding record is gone');
-  const meta = onb.meta || {};
-  const siteName = ctx.siteNames[onb.location_id] || '';
-  const doc = await PDFDocument.create();
-  const font = await doc.embedFont(StandardFonts.Helvetica);
-  const bold = await doc.embedFont(StandardFonts.HelveticaBold);
-  const W = 612, H = 792, M = 54, SIZE = 10.5, LINE = 15;
-  let page: any = null, y = 0;
-  const newPage = () => { page = doc.addPage([W, H]); y = H - M; };
-  const write = (text: string, f = font, size = SIZE) => {
-    for (const line of wrapText(pdfSafe(text), W - 2 * M, (s: string) => f.widthOfTextAtSize(s, size))) {
-      if (!page || y < M + LINE) newPage();
-      page.drawText(line, { x: M, y, size, font: f });
-      y -= LINE;
-    }
-  };
-  let usedUpload = false;
-  if (kind === 'contract' && meta.contractPath && !meta.contractHtml) {
-    // Stored as locationId/staffId/contract-<stamp>: 5.12.349 only this case's own uploaded contract is read,
-    // under one of this company's own sites, never another file (an I-9 or W-4) the path was pointed at.
-    const path = contractPathFor(meta.contractPath, onb.location_id, onb.staff_id);
-    if (!path || !ctx.siteNames[onb.location_id]) throw new Error('The uploaded contract is not this person\'s contract under this company');
-    const { data: blob } = await sb.storage.from('wf-documents').download(path);
-    if (blob) {
-      const bytes = new Uint8Array(await blob.arrayBuffer());
-      const head = new TextDecoder().decode(bytes.slice(0, 5));
-      if (head.startsWith('%PDF')) {
-        const src = await PDFDocument.load(bytes, { ignoreEncryption: true });
-        const pages = await doc.copyPages(src, src.getPageIndices());
-        pages.forEach((p: any) => doc.addPage(p));
-        usedUpload = true;
-      } else if (bytes[0] === 0x89 || (bytes[0] === 0xff && bytes[1] === 0xd8)) {
-        const img = bytes[0] === 0x89 ? await doc.embedPng(bytes) : await doc.embedJpg(bytes);
-        const scale = Math.min((W - 2 * M) / img.width, (H - 2 * M) / img.height, 1);
-        const p = doc.addPage([W, H]);
-        p.drawImage(img, { x: M, y: H - M - img.height * scale, width: img.width * scale, height: img.height * scale });
-        usedUpload = true;
-      }
-    }
-    if (!usedUpload) throw new Error('The uploaded contract could not be read as a PDF or picture');
-  }
-  if (!usedUpload) {
-    const html = kind === 'offer' ? meta.offerHtml : meta.contractHtml;
-    newPage();
-    write(kind === 'offer' ? 'Offer letter' : 'Contract', bold, 14); y -= 6;
-    for (const para of htmlToParagraphs(html)) { write(para); y -= 6; }
-  }
-  newPage();
-  write('Signature record', bold, 14); y -= 6;
-  for (const line of signatureLines(kind, meta, person, siteName)) write(line);
-  return await doc.save();
+  // Only a case under one of this company's own sites (the builder reads only that case's own contract file).
+  if (!ctx.siteNames[onb.location_id]) throw new Error('The onboarding record is not under this company');
+  return await buildSignedPdf(sb, onb, kind, person?.name || '', ctx.siteNames[onb.location_id] || '');
 }
 
 // ── ADD A PERSON TO BAMBOOHR (the Add button, and new starters by themselves: 5.12.343) ──────

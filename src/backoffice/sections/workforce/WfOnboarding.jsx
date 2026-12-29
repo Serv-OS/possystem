@@ -20,6 +20,7 @@ import { inviteState } from '../../../lib/staffInvite';
 import { searchAndSort, noMatchWords } from '../../../staff/staffSearch';
 // 5.12.57: what onboarding says when a venue has no contract of its own to offer.
 import { noTemplateWords } from '../../../staff/docTemplates';
+import { signedCopyPath } from '../../../../supabase/functions/_shared/docPaths.js';
 import { activeUsWords, activeWord } from '../../../lib/venueWords.js';   // 5.12.311: UK and US words
 
 export const STEPS = [
@@ -329,7 +330,10 @@ function OnboardingCard({ c, member, rolesMap, ctx, showToast, markStep, patchCa
           meta.offerAccepted ? `Accepted ${localeDateString(new Date(meta.offerAccepted.acceptedAt))}${meta.offerAccepted.via === 'manual' ? ' (marked by manager)' : ''}`
             : meta.offerSentAt ? `Sent ${localeDateString(new Date(meta.offerSentAt))} — awaiting acceptance`
               : (member.email ? 'Email the offer to the candidate' : 'No email on file — add one in Staff')}>
-          <OfferAction c={c} member={member} role={rolesMap[member.role]} ctx={ctx} showToast={showToast} markStep={markStep} done={stepStatus('offer') === 'complete'} />
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <SignedCopyButton c={c} kind="offer" locationId={ctx.locationId} showToast={showToast} />
+            <OfferAction c={c} member={member} role={rolesMap[member.role]} ctx={ctx} showToast={showToast} markStep={markStep} done={stepStatus('offer') === 'complete'} />
+          </span>
         </StepRow>
 
         {/* v5.11.101: the work document follows the venue (Right to Work in the UK, Form I-9 in the US). */}
@@ -338,7 +342,10 @@ function OnboardingCard({ c, member, rolesMap, ctx, showToast, markStep, patchCa
         </StepRow>
 
         <StepRow done={stepStatus('contract') === 'complete'} label="Contract" hint={meta.signature ? `Signed by ${meta.signature.name} · ${localeDateString(new Date(meta.signature.signedAt))}` : (meta.contractHtml || meta.contractPath) ? (meta.contractSentAt ? 'Emailed — awaiting signature (or Sign now)' : 'Ready — Sign now on device, or email it') : 'Generate from a template or upload a PDF'}>
-          <ContractAction c={c} member={member} role={rolesMap[member.role]} ctx={ctx} showToast={showToast} patchCase={patchCase} />
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <SignedCopyButton c={c} kind="contract" locationId={ctx.locationId} showToast={showToast} />
+            <ContractAction c={c} member={member} role={rolesMap[member.role]} ctx={ctx} showToast={showToast} patchCase={patchCase} />
+          </span>
         </StepRow>
 
         {activeRegionPack().bankDetails ? <StepRow done={stepStatus('bank') === 'complete'} label="Bank details" hint={meta.bankMasked ? `On file · ${meta.bankMasked}` : 'Capture for payroll (stored masked)'}>
@@ -356,6 +363,28 @@ function OnboardingCard({ c, member, rolesMap, ctx, showToast, markStep, patchCa
       </div>
     </Card>
   );
+}
+
+/** 5.12.350: the signed offer letter or contract, kept as a PDF on the person's file (also under Signed
+ *  documents in Compliance). Shows once it is accepted or signed; makes the copy first if it is not there. */
+function SignedCopyButton({ c, kind, locationId, showToast }) {
+  const [busy, setBusy] = useState(false);
+  if (!signedCopyPath(kind, c.meta, locationId, c.staffId) || String(c.id).startsWith('tmp-')) return null;
+  const open = async () => {
+    setBusy(true);
+    const win = window.open('', '_blank');   // opened on the click, so Safari does not block it
+    try {
+      const path = await wf.ensureSignedCopy(c.id, kind);
+      const url = path ? await wf.signedDocUrl(path, 120) : null;
+      if (!url) throw new Error('Could not open the signed copy');
+      if (win) { win.opener = null; win.location.href = url; }
+      else if (!window.open(url, '_blank', 'noopener')) showToast('Your browser blocked the new tab. Allow pop ups for this site, then press Signed copy again.', 'error');
+    } catch (e) {
+      if (win) win.close();
+      showToast(e.message || 'Could not open the signed copy', 'error');
+    } finally { setBusy(false); }
+  };
+  return <button className="btn btn-ghost btn-sm" disabled={busy} onClick={open}><Icon name="tag" size={13} /> {busy ? 'Opening…' : 'Signed copy'}</button>;
 }
 
 function StepRow({ done, label, hint, children }) {

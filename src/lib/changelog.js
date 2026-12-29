@@ -1,5 +1,24 @@
 export const CHANGELOG = [
   {
+    v: '5.12.351',
+    date: '29 Dec 2026',
+    items: [
+      'Workforce (US): Utah is now in State break rules (Workforce settings). Utah has no break rule for adults, but staff under 18 must get a 30 minute meal break on shifts of more than 5 hours, taken no later than 5 hours in. Timesheets and the Manager app now flag a missing one for anyone whose date of birth makes them under 18 on the day of the shift, and the clock out auto break (when switched on) never deducts less. A Utah site that left State break rules on No state rule must pick Utah to get this.',
+      'The paid 10 minute rest break for under 18s (every 4 hours, never more than 3 hours in a row without one) is shown in Workforce settings as a reminder; it is paid and not clocked.',
+      'Workforce (US): Alcohol server permit is a new document type in Compliance and the staff app, with its own expiry date.',
+    ],
+  },
+  {
+    v: '5.12.350',
+    date: '29 Dec 2026',
+    items: [
+      'Workforce onboarding: when someone accepts an offer letter or signs a contract, ServOS keeps a PDF copy on their file: the letter or contract they saw, then their name, the time and the IP address. It is in Compliance under Signed documents, and on the onboarding step with a Signed copy button. It can be opened any time, even after onboarding is closed.',
+      'For people who signed before today, and for an offer a manager marked as accepted, press Signed copy on their onboarding step and the copy is made then (a marked offer\'s copy says it was marked by a manager). A contract uploaded as a Word file has no copy: upload it as a PDF.',
+      'Signed copies cannot be rejected, re-requested or removed in Compliance. They still go to BambooHR when the link is on.',
+      'The signing page no longer says "Your manager has been notified" (nobody was told). It now says a copy is kept on their staff file and their manager can see it in ServOS.',
+    ],
+  },
+  {
     v: '5.12.349',
     date: '29 Dec 2026',
     items: [

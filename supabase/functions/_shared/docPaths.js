@@ -19,6 +19,24 @@ export function contractPathFor(path, locationId, staffId) {
   return new RegExp(`^${loc}/${staff}/contract-[0-9]+\\.[A-Za-z0-9]+$`).test(p) ? p : null;
 }
 
+/** 5.12.350: the document type of a kept signed copy. */
+export const SIGNED_COPY_TYPE = { offer: 'signedOffer', contract: 'signedContract' };
+
+/**
+ * Where the signed copy of this case's offer letter or contract is kept, or null when nothing is signed
+ * (or there is no letter to copy: an offer marked accepted without one being sent).
+ * <location>/<staff>/signedOffer-<signing time in ms>.pdf: the same every time, so it is made once.
+ */
+export function signedCopyPath(kind, meta, locationId, staffId) {
+  const loc = String(locationId || ''), staff = String(staffId || ''), m = meta || {};
+  if (!SAFE_ID.test(loc) || !SAFE_ID.test(staff)) return null;
+  const at = kind === 'offer' ? (m.offerHtml ? m.offerAccepted?.acceptedAt : null)
+    : kind === 'contract' ? ((m.contractHtml || /\.(pdf|png|jpe?g)$/i.test(String(m.contractPath || ''))) ? m.signature?.signedAt : null) : null;
+  const ms = Date.parse(at || '');
+  if (!Number.isFinite(ms)) return null;
+  return `${loc}/${staff}/${SIGNED_COPY_TYPE[kind]}-${ms}.pdf`;
+}
+
 /** A training material of this site, or null: only <location>/training/<one file name>, never a staff paper. */
 export function trainingPathFor(path, locationId) {
   const p = String(path || ''), loc = String(locationId || '');

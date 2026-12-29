@@ -67,6 +67,7 @@ export function breaksDue(punches, opts = {}, nowMs = Date.now()) {
         breakMins: p.breakMins,
         dob: p.dob || null,
         policy: opts.policy || null,
+        atMs: nowMs,
       });
       return {
         staffId: p.staffId,

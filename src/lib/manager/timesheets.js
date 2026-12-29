@@ -48,6 +48,7 @@ export function timesheetAnomalies(ts, opts = {}, nowMs = Date.now()) {
     dob: ts.dob || null,
     plannedBreakMins: ts.plannedBreakMins ?? null,
     policy: o.policy || null,
+    atMs: ts.inMs ?? null,   // 5.12.351: their age on the day of the shift
   });
   if (sf.level !== 'none') flags.push('short_break');
   if (ts.scheduledMins != null && worked > ts.scheduledMins + o.overtimeBufferMin) flags.push('overtime');
@@ -65,5 +66,6 @@ export function timesheetBreakShortfall(ts, opts = {}, nowMs = Date.now()) {
     dob: ts.dob || null,
     plannedBreakMins: ts.plannedBreakMins ?? null,
     policy: opts.policy || null,
+    atMs: ts.inMs ?? null,
   });
 }

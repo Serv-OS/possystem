@@ -11,6 +11,12 @@
 // clocked, so a timesheet cannot show them. Custom lets a venue type its own numbers. Check the current
 // law for your state; this is not legal advice.
 //
+// 5.12.351: rules for staff UNDER 18 (minor), where a state has them. Utah has no adult rule but does have
+// one for minors (Utah Admin. Code R610-2-3): a 30 minute meal break no later than 5 hours into the shift,
+// and a paid 10 minute rest break for every 4 hours (never more than 3 hours in a row without one). The
+// meal break is checked on timesheets and at clock out for anyone whose date of birth makes them under 18;
+// the rest break is paid and not clocked, so it is shown as a reminder only.
+//
 // PURE: no imports; runs under node --test and in Deno.
 
 // meal: minutes due once the shift (time on shift, break included) passes `after` hours;
@@ -32,7 +38,21 @@ export const US_STATE_BREAKS = {
   TN: { label: 'Tennessee', meal: { after: 6, mins: 30, atLeast: true } },
   WA: { label: 'Washington', meal: { after: 5, mins: 30 }, rest: { every: 4, mins: 10 } },
   WV: { label: 'West Virginia', meal: { after: 6, mins: 20, atLeast: true } },
+  // 5.12.351: no adult rule; the under 18 rule below.
+  UT: { label: 'Utah', meal: null, minor: { meal: { after: 5, mins: 30 }, rest: { every: 4, mins: 10, within: 3 } } },
 };
+
+/** Under 18 on the day `atMs` (a date of birth 'YYYY-MM-DD'). No date of birth: not known, so false. */
+export function isUnder18(dob, atMs = Date.now()) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(dob || ''));
+  if (!m) return false;
+  const d = new Date(atMs);
+  if (isNaN(d.getTime())) return false;
+  const [y, mo, da] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  let age = d.getUTCFullYear() - y;
+  if (d.getUTCMonth() + 1 < mo || (d.getUTCMonth() + 1 === mo && d.getUTCDate() < da)) age -= 1;
+  return age < 18;
+}
 
 /**
  * The venue's rule from Workforce settings: settings.usBreaks = { state, mealAfter, mealMins }.
@@ -48,8 +68,8 @@ export function usBreakRule(settings = null) {
     return { state: 'custom', label: 'Your own rule', meal: ok ? { after, mins } : null, rest: null };
   }
   const s = US_STATE_BREAKS[st];
-  if (!s) return { state: '', label: 'No state rule (federal)', meal: null, rest: null };
-  return { state: st, label: s.label, meal: s.meal, rest: s.rest || null };
+  if (!s) return { state: '', label: 'No state rule (federal)', meal: null, rest: null, minor: null };
+  return { state: st, label: s.label, meal: s.meal || null, rest: s.rest || null, minor: s.minor || null };
 }
 
 /** Meal break minutes due for a stretch on shift of `grossHours` under `rule` (0 when none is due). */
@@ -62,14 +82,31 @@ export function usMealBreakMins(grossHours, rule) {
   return m.second && h > m.second ? m.mins * 2 : m.mins;
 }
 
+/** 5.12.351: the meal break due for this person: the under 18 rule too when they are under 18. */
+export function usMealBreakMinsFor(grossHours, rule, minor = false) {
+  const adult = usMealBreakMins(grossHours, rule);
+  if (!minor || !rule || !rule.minor || !rule.minor.meal) return adult;
+  return Math.max(adult, usMealBreakMins(grossHours, { meal: rule.minor.meal }));
+}
+
 /** One line for screens: what the rule asks, in words. */
 export function usBreakWords(rule) {
-  if (!rule || !rule.meal) return 'No state meal break rule for adults (federal law has none). Your own default break still applies.';
+  const minor = rule && rule.minor ? ` ${usMinorBreakWords(rule.minor)}` : '';
+  if (!rule || !rule.meal) return `No state meal break rule for adults (federal law has none). Your own default break still applies.${minor}`;
   const m = rule.meal;
   const when = `${m.atLeast ? 'at least' : 'more than'} ${m.after} hours`;
   let s = `A ${m.mins} minute meal break on shifts of ${when}`;
   if (m.second) s += `, and a second one past ${m.second} hours`;
   s += '.';
   if (rule.rest) s += ` Plus a paid ${rule.rest.mins} minute rest break for every ${rule.rest.every} hours (not clocked).`;
-  return s;
+  return s + minor;
+}
+
+/** The under 18 rule in words (needs their date of birth on their staff profile). */
+export function usMinorBreakWords(minor) {
+  if (!minor) return '';
+  const parts = [];
+  if (minor.meal) parts.push(`a ${minor.meal.mins} minute meal break on shifts of more than ${minor.meal.after} hours, taken no later than ${minor.meal.after} hours in`);
+  if (minor.rest) parts.push(`a paid ${minor.rest.mins} minute rest break for every ${minor.rest.every} hours${minor.rest.within ? `, never more than ${minor.rest.within} hours in a row without one` : ''} (not clocked)`);
+  return parts.length ? `Under 18s: ${parts.join('; and ')}. This needs their date of birth on their staff profile.` : '';
 }
