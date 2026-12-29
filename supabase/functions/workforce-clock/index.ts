@@ -34,7 +34,7 @@ import { regionPack } from '../_shared/regionPack.js';
 import { namedSheetId, openSheetFor } from '../_shared/clockSheet.js';
 // 5.12.49: declared cash tips at clock out (US venues, Workforce settings, Ask for cash tips at clock out).
 import { asksCashTips, parseCashTips } from '../_shared/cashTips.js';
-import { usBreakRule, usMealBreakMins } from '../_shared/usBreaks.js';
+import { usBreakRule, usMealBreakMinsFor, isUnder18 } from '../_shared/usBreaks.js';
 import { isHeadOffice, HEAD_OFFICE_CLOCK_WORDS } from '../_shared/headOffice.js';
 
 const cors = {
@@ -315,7 +315,8 @@ Deno.serve(async (req) => {
           // rules; none for Utah), never the UK Working Time Regulations. UK venues are as before.
           const usVenue = regionPack({ currency: await currencyOf(location_id) }).country === 'US';
           if (usVenue) {
-            statutory = usMealBreakMins(grossHrs, usBreakRule(vs));
+            // 5.12.351: and the state's under 18 rule (Utah) when their date of birth makes them under 18.
+            statutory = usMealBreakMinsFor(grossHrs, usBreakRule(vs), isUnder18(staff?.dob, now.getTime()));
           } else {
             statutory = grossHrs > 6 ? 20 : 0;
             const dob = staff?.dob ? new Date(staff.dob) : null;

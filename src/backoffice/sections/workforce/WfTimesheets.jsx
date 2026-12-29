@@ -474,7 +474,7 @@ export default function WfTimesheets({ ctx, staff, roles, sections, settings, we
             {breakFlags.statutory > 0 && (
               breakPolicy.law === 'uk'
                 ? <><b>{breakFlags.statutory} short of the legal break</b> (UK Working Time Regs: 20 minutes over 6 hours, 30 for under-18s over 4.5). </>
-                : <><b>{breakFlags.statutory} short of the state meal break</b> ({usBreakWords(breakPolicy.law)}) </>
+                : <><b>{breakFlags.statutory} short of the {breakPolicy.law?.meal ? 'state' : 'under 18'} meal break</b> ({usBreakWords(breakPolicy.law)}) </>
             )}
             {breakFlags.policy > 0 && (
               <><b>{breakFlags.policy} short of the break {breakFlags.statutory ? 'they were ' : ''}{activeWord('rostered')} or expected.</b> </>
@@ -671,6 +671,7 @@ function breakFor(r, staffMap, policy) {
     // against itself would never flag. Only the legal test applies there.
     plannedBreakMins: r.ts ? r.plannedBreakMins : null,
     policy,
+    atMs: r.ts?.clockIn ? Date.parse(r.ts.clockIn) : null,   // 5.12.351: their age on the day of the shift
   });
 }
 

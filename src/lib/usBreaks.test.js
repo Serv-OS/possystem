@@ -40,7 +40,10 @@ test('a venue can type its own rule; a bad one checks nothing', () => {
 test('every state in the table has sane numbers', () => {
   for (const [k, v] of Object.entries(US_STATE_BREAKS)) {
     assert.match(k, /^[A-Z]{2}$/);
-    assert.ok(v.meal.after >= 4 && v.meal.after <= 8 && v.meal.mins >= 20 && v.meal.mins <= 30, k);
+    // 5.12.351: Utah has no adult rule, only the under 18 one.
+    const meal = v.meal || v.minor?.meal;
+    assert.ok(meal, k);
+    assert.ok(meal.after >= 4 && meal.after <= 8 && meal.mins >= 20 && meal.mins <= 30, k);
   }
 });
 
@@ -60,7 +63,7 @@ test('US only: the setting, the save and the clock out are gated on the country'
   assert.match(s, /\{pack\.country === 'US' && \(\s+<div[^>]*>\s+<div>\s+<label style=\{labelStyle\}>State break rules<\/label>/);
   assert.match(s, /\.\.\.\(pack\.country === 'US' \? \{ usBreaks: \{ state: usBreakState \|\| ''/);
   const fn = read('supabase/functions/workforce-clock/index.ts');
-  assert.match(fn, /if \(usVenue\) \{\s+statutory = usMealBreakMins\(grossHrs, usBreakRule\(vs\)\);\s+\} else \{\s+statutory = grossHrs > 6 \? 20 : 0;/);
+  assert.match(fn, /if \(usVenue\) \{\s+(\/\/[^\n]*\n\s+)*statutory = usMealBreakMinsFor\(grossHrs, usBreakRule\(vs\), isUnder18\(staff\?\.dob, now\.getTime\(\)\)\);\s+\} else \{\s+statutory = grossHrs > 6 \? 20 : 0;/);
   for (const f of ['src/backoffice/sections/workforce/WfTimesheets.jsx', 'src/backoffice/sections/workforce/WfRota.jsx']) {
     assert.match(read(f), /venueBreakPolicy\(settings\?\.settings, activeCountry\(\)\)/, f);
   }
