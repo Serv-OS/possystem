@@ -54,6 +54,9 @@ test('Compliance clears a picked file when the person or type changes; uploads n
   assert.ok(c.includes("onChange={e => pickBefore('staffId', e.target.value)}"));
   assert.ok(c.includes("onChange={e => pickBefore('type', e.target.value)}"));
   assert.ok(c.includes('fileUrl: null, fileName: null'));
+  assert.ok(c.includes('wf.removeWfDocument(form.fileUrl);'), 'the misnamed copy is removed');
+  assert.ok(c.includes("value={form.type} disabled={uploading}"), 'no type change while a file uploads');
+  assert.ok(c.includes('disabled={!valid || uploading || mustRepick}'), 'no save until the file is picked again');
   const d = read('src/staff/wfData.js');
   assert.ok(d.includes(".replace(/[^a-z0-9]/g, '').slice(0, 5) || 'pdf';"));
 });

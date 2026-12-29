@@ -123,6 +123,11 @@ export async function uploadWfDocument(file, locationId, staffId, type) {
   if (error) throw new Error(error.message);
   return { path, name: file.name };
 }
+/** 5.12.349: remove a picked file that will not be saved (best effort; a failure leaves it, never throws). */
+export async function removeWfDocument(path) {
+  if (isMock || !supabase || !path || /^https?:\/\//.test(path)) return;
+  try { await supabase.storage.from(DOCS_BUCKET).remove([path]); } catch { /* left in place */ }
+}
 /** Resolve a short-lived signed URL for a stored document path (or pass through a legacy full URL). */
 export async function signedDocUrl(pathOrUrl, expiresIn = 120) {
   if (!pathOrUrl) return null;
