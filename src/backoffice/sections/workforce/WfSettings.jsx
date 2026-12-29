@@ -709,7 +709,7 @@ export default function WfSettings({ ctx, staff, roles, sections, settings, week
             <div>
               <label style={labelStyle}>State break rules</label>
               <select style={{ ...inputStyle, width: '100%', maxWidth: 420 }} value={usBreakState} onChange={e => setUsBreakState(e.target.value)} disabled={savingVenue}>
-                <option value="">No state rule (federal, for example Utah)</option>
+                <option value="">No state rule (federal)</option>
                 {Object.entries(US_STATE_BREAKS).sort((a, b) => a[1].label.localeCompare(b[1].label)).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
                 <option value="custom">Your own rule</option>
               </select>
@@ -731,7 +731,7 @@ export default function WfSettings({ ctx, staff, roles, sections, settings, week
               </div>
             )}
             <div style={{ flexBasis: '100%', fontSize:15, color: 'var(--t3)' }}>
-              The common adult rule for the state, simplified: minors, some industries and agreed waivers differ. Check the current law for your state.
+              The common adult rule for the state, simplified (Utah: the rule for under 18s only). Rules for minors in other states, some industries and agreed waivers differ. Check the current law for your state.
             </div>
           </div>
         )}

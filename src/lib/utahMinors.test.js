@@ -39,13 +39,28 @@ test('another state keeps its adult rule for everyone; no state picked means not
 
 test('timesheets and the Manager app flag a 16 year old in Utah with no meal break on a 6 hour shift', () => {
   const policy = venueBreakPolicy({ usBreaks: { state: 'UT' } }, 'US');
-  const teen = breakShortfall({ grossHours: 6, breakMins: 0, dob: '2010-03-03', policy });
+  const teen = breakShortfall({ grossHours: 6, breakMins: 0, dob: '2010-03-03', policy, atMs: AT });
   assert.equal(teen.statutory, 30);
   assert.equal(teen.level, 'statutory');
-  const adult = breakShortfall({ grossHours: 6, breakMins: 0, dob: '1995-03-03', policy });
+  const adult = breakShortfall({ grossHours: 6, breakMins: 0, dob: '1995-03-03', policy, atMs: AT });
   assert.equal(adult.statutory, 0);
-  const taken = breakShortfall({ grossHours: 6, breakMins: 30, dob: '2010-03-03', policy });
+  const taken = breakShortfall({ grossHours: 6, breakMins: 30, dob: '2010-03-03', policy, atMs: AT });
   assert.equal(taken.shortStatutory, 0);
+  // A past shift is judged by their age that day: 17 then, 18 now.
+  const past = breakShortfall({ grossHours: 6, breakMins: 0, dob: '2009-02-01', policy, atMs: AT });
+  assert.equal(past.statutory, 30);
+  assert.equal(breakShortfall({ grossHours: 6, breakMins: 0, dob: '2009-02-01', policy, atMs: Date.parse('2027-03-01T18:00:00Z') }).statutory, 0);
+});
+
+test('the Manager app: a teen\'s open shift and a finished timesheet in Utah are flagged; the screens pass the shift time', async () => {
+  const { timesheetBreakShortfall } = await import('./manager/timesheets.js');
+  const policy = venueBreakPolicy({ usBreaks: { state: 'UT' } }, 'US');
+  const inMs = AT - 6 * 3600000;
+  const sf = timesheetBreakShortfall({ inMs, outMs: AT, breakMins: 0, dob: '2010-03-03' }, { policy }, AT);
+  assert.equal(sf.statutory, 30);
+  assert.ok(read('src/lib/manager/team.js').includes('atMs: nowMs,'));
+  assert.ok(read('src/backoffice/sections/workforce/WfTimesheets.jsx').includes('atMs: r.ts?.clockIn ? Date.parse(r.ts.clockIn) : null'));
+  assert.ok(read('src/backoffice/sections/workforce/WfSettings.jsx').includes('<option value="">No state rule (federal)</option>'));
 });
 
 test('the words on Workforce settings say the under 18 rule and that it needs a date of birth', () => {

@@ -87,12 +87,13 @@ export function breakShortfall({
   dob = null,
   plannedBreakMins = null,
   policy = null,
+  atMs = null,   // 5.12.351: when the shift was, so a past shift is judged by their age that day
 } = {}) {
   const gross = Number(grossHours) || 0;
   const taken = Math.max(0, Number(breakMins) || 0);
   const law = policy?.law;
   // 5.12.351: a US state's under 18 rule (Utah) applies when their date of birth makes them under 18.
-  const statutory = law && law !== 'uk' ? usMealBreakMinsFor(gross, law, isUnder18(dob)) : statutoryBreakMins(gross, dob);
+  const statutory = law && law !== 'uk' ? usMealBreakMinsFor(gross, law, isUnder18(dob, Number.isFinite(atMs) ? atMs : Date.now())) : statutoryBreakMins(gross, dob);
 
   // What this shift was meant to get: the roster's own number wins, because a
   // manager set it deliberately for this shift. Otherwise the venue default,
