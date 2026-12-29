@@ -482,6 +482,8 @@ Deno.serve(async (req) => {
         doc = data;
         if (!doc) return json({ error: 'document not found' }, 404);
       }
+      // 5.12.350: a signed copy is the record of what they signed; it is never asked for again or replaced.
+      if (/^signed(Offer|Contract)$/.test(String(doc ? doc.type : body.type || ''))) return json({ error: 'A signed copy is kept by ServOS and cannot be asked for again' }, 400);
       const staffId = doc ? doc.staff_id : String(body.staff_id || '');
       const { data: staffRow } = await admin.from('wf_staff').select('*').eq('id', staffId).maybeSingle();
       if (!staffRow) return json({ error: 'staff member not found' }, 404);
@@ -1165,6 +1167,7 @@ Deno.serve(async (req) => {
       const mine = new Set(sctxDoc.records.map((r) => r.id));
       const { data: doc } = await admin.from('wf_documents').select('*').eq('id', String(body.doc_id || '')).maybeSingle();
       if (!doc || !mine.has(doc.staff_id)) return json({ error: 'document not found' }, 404);
+      if (/^signed(Offer|Contract)$/.test(String(doc.type))) return json({ error: 'A signed copy is kept by ServOS and cannot be replaced' }, 400);   // 5.12.350
       // Only a document that is being asked for (rejected, expired, or a manager pressed Resend). An
       // approved, in date document cannot be swapped or sent back to review from the phone.
       const docVenue = await venueFacts(admin, doc.location_id);

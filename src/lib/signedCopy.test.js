@@ -21,6 +21,7 @@ test('nothing to keep until it is accepted or signed, or when there is no letter
   assert.equal(signedCopyPath('offer', { offerAccepted: { acceptedAt: at, via: 'manual' } }, L, S), null, 'marked accepted, no letter sent');
   assert.equal(signedCopyPath('contract', { contractHtml: '<p>T</p>' }, L, S), null);
   assert.equal(signedCopyPath('contract', { signature: { signedAt: at } }, L, S), null);
+  assert.equal(signedCopyPath('contract', { contractPath: `${L}/${S}/contract-1.docx`, signature: { signedAt: at } }, L, S), null, 'a Word file cannot be copied into a PDF');
   assert.equal(signedCopyPath('offer', { offerHtml: 'x', offerAccepted: { acceptedAt: 'not a date' } }, L, S), null);
   assert.equal(signedCopyPath('offer', { offerHtml: 'x', offerAccepted: { acceptedAt: at } }, 'a/b', S), null);
   assert.equal(signedCopyPath('handbook', { offerHtml: 'x', offerAccepted: { acceptedAt: at } }, L, S), null);
@@ -52,13 +53,19 @@ test('an offer a manager marked as accepted says so on the copy', () => {
 
 test('the signing function keeps the copy when they sign, and Back Office can ask for it with its own login', () => {
   const fn = read('supabase/functions/workforce-onboarding/index.ts');
-  assert.ok(fn.includes("await keepCopy({ ...onb, meta: { ...meta, offerAccepted } }, 'offer');"));
-  assert.ok(fn.includes("await keepCopy({ ...onb, meta: { ...meta, signature } }, 'contract');"));
+  assert.ok(fn.includes("keepCopy({ ...onb, meta: { ...meta, offerAccepted } }, 'offer');"));
+  assert.ok(fn.includes("keepCopy({ ...onb, meta: { ...meta, signature } }, 'contract');"));
+  assert.ok(!fn.includes('await keepCopy('), 'the copy is made after the answer, never holding up the signing page');
+  assert.ok(fn.includes('rt.waitUntil(p)'));
+  assert.ok(fn.includes('const secondStepBlock = await secondStepRefusal(req)'));
+  const portal = read('supabase/functions/staff-portal/index.ts');
+  assert.equal((portal.match(/\/\^signed\(Offer\|Contract\)\$\//g) || []).length, 2, 'never asked for again or replaced from the phone');
   assert.ok(fn.includes("if (action === 'copy.save')"));
   assert.ok(fn.includes("asUser.from('wf_onboarding').select('id')"), 'the case is found with the caller\'s own login');
   assert.ok(fn.indexOf("if (action === 'copy.save')") < fn.indexOf('const onb = await findByToken'), 'before the signing link check');
   const shared = read('supabase/functions/_shared/signedCopy.ts');
   assert.ok(shared.includes(".eq('file_url', path)"), 'a second call adds no second row');
+  assert.ok(shared.includes("if (extra.length) await sb.from('wf_documents').delete().in('id', extra);"), 'two at once: the extra row is removed');
 });
 
 test('Back Office: a Signed copy button on the steps; view only under Signed documents; the signing page tells the truth', () => {

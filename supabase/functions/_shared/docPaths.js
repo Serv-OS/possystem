@@ -31,7 +31,7 @@ export function signedCopyPath(kind, meta, locationId, staffId) {
   const loc = String(locationId || ''), staff = String(staffId || ''), m = meta || {};
   if (!SAFE_ID.test(loc) || !SAFE_ID.test(staff)) return null;
   const at = kind === 'offer' ? (m.offerHtml ? m.offerAccepted?.acceptedAt : null)
-    : kind === 'contract' ? ((m.contractHtml || m.contractPath) ? m.signature?.signedAt : null) : null;
+    : kind === 'contract' ? ((m.contractHtml || /\.(pdf|png|jpe?g)$/i.test(String(m.contractPath || ''))) ? m.signature?.signedAt : null) : null;
   const ms = Date.parse(at || '');
   if (!Number.isFinite(ms)) return null;
   return `${loc}/${staff}/${SIGNED_COPY_TYPE[kind]}-${ms}.pdf`;

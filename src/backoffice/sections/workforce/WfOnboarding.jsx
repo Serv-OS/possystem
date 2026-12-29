@@ -377,7 +377,8 @@ function SignedCopyButton({ c, kind, locationId, showToast }) {
       const path = await wf.ensureSignedCopy(c.id, kind);
       const url = path ? await wf.signedDocUrl(path, 120) : null;
       if (!url) throw new Error('Could not open the signed copy');
-      if (win) win.location.href = url; else window.open(url, '_blank', 'noopener');
+      if (win) { win.opener = null; win.location.href = url; }
+      else if (!window.open(url, '_blank', 'noopener')) showToast('Your browser blocked the new tab. Allow pop ups for this site, then press Signed copy again.', 'error');
     } catch (e) {
       if (win) win.close();
       showToast(e.message || 'Could not open the signed copy', 'error');
@@ -475,8 +476,6 @@ function OfferAction({ c, member, role, ctx, showToast, markStep, done }) {
     try {
       await markStep(c, 'offer', 'complete', { offerAccepted: { acceptedAt: new Date().toISOString(), via: 'manual' } });
       showToast('Offer marked as accepted', 'success');
-      // 5.12.350: keep the signed copy on their file now (best effort; Signed copy makes it later if this fails).
-      if (c.meta?.offerHtml) wf.ensureSignedCopy(c.id, 'offer').catch(() => {});
     } catch (e) { showToast(e.message || 'Could not save', 'error'); }
     finally { setBusy(false); }
   };

@@ -86,5 +86,10 @@ export async function saveSignedCopy(sb: any, onb: any, kind: Kind) {
   const row = { location_id: onb.location_id, org_id: onb.org_id, staff_id: onb.staff_id, type, file_url: path, status: 'valid', issued_on: String(at || new Date().toISOString()).slice(0, 10) };
   const ins = await sb.from('wf_documents').insert(row);
   if (ins.error) throw new Error(`Stored the signed copy, but could not add it to their documents: ${ins.error.message}`);
+  // Two calls at the same moment (signing and the Back Office button) can both add a row for the one file.
+  // Keep the first and remove the rest, so the person's documents show it once.
+  const same = await sb.from('wf_documents').select('id, created_at').eq('staff_id', onb.staff_id).eq('location_id', onb.location_id).eq('file_url', path).order('created_at', { ascending: true }).order('id', { ascending: true });
+  const extra = (same.data || []).slice(1).map((r: any) => r.id);
+  if (extra.length) await sb.from('wf_documents').delete().in('id', extra);
   return { path };
 }

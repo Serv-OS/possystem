@@ -132,8 +132,7 @@ export async function removeWfDocument(path) {
  *  (cases signed before copies were kept, or an offer a manager marked as accepted). Returns its path. */
 export async function ensureSignedCopy(onboardingId, kind) {
   if (isMock || !supabase) return null;
-  const { data, error } = await supabase.functions.invoke('workforce-onboarding', { body: { action: 'copy.save', onboarding_id: onboardingId, kind } });
-  if (error) throw new Error(error.message || 'Could not make the signed copy');
+  const data = await invokeFn('workforce-onboarding', { action: 'copy.save', onboarding_id: onboardingId, kind });
   if (!data?.ok) throw new Error(data?.error || 'Could not make the signed copy');
   return data.path;
 }

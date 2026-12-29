@@ -18,6 +18,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { contractPathFor } from '../_shared/docPaths.js';
 import { saveSignedCopy } from '../_shared/signedCopy.ts';
+import { secondStepRefusal } from '../_shared/second-step.ts';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -38,11 +39,14 @@ async function findByToken(token: string) {
   return data;
 }
 
-/** The signed copy, kept when they sign. Never stops the signing: a failure is logged, and Back Office
- *  makes the copy when the manager opens it. */
-async function keepCopy(onb: any, kind: 'offer' | 'contract') {
-  try { await saveSignedCopy(admin, onb, kind); }
-  catch (e) { console.warn('[workforce-onboarding] signed copy', kind, onb?.id, String((e as Error)?.message || e)); }
+/** The signed copy, kept when they sign. Made AFTER the answer goes back (EdgeRuntime.waitUntil), so a big
+ *  uploaded contract can never make the signing page show an error. A failure is logged, and Back Office
+ *  makes the copy when the manager presses Signed copy. */
+function keepCopy(onb: any, kind: 'offer' | 'contract'): void {
+  const p = saveSignedCopy(admin, onb, kind).then(() => undefined)
+    .catch((e) => console.warn('[workforce-onboarding] signed copy', kind, onb?.id, String((e as Error)?.message || e)));
+  const rt = (globalThis as any).EdgeRuntime;
+  if (rt && typeof rt.waitUntil === 'function') rt.waitUntil(p);
 }
 
 Deno.serve(async (req) => {
@@ -60,6 +64,7 @@ Deno.serve(async (req) => {
     const kind = body.kind === 'offer' ? 'offer' : body.kind === 'contract' ? 'contract' : null;
     const auth = req.headers.get('Authorization') || '';
     if (!kind || !body.onboarding_id) return json({ ok: false, error: 'onboarding_id and kind required' }, 400);
+    const secondStepBlock = await secondStepRefusal(req); if (secondStepBlock) return secondStepBlock;   // docs/SECOND_STEP.md
     if (!/^Bearer\s+\S+/.test(auth)) return json({ ok: false, error: 'Sign in again' }, 401);
     const asUser = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_ANON_KEY') ?? '',
       { global: { headers: { Authorization: auth } }, auth: { autoRefreshToken: false, persistSession: false } });
@@ -118,7 +123,7 @@ Deno.serve(async (req) => {
       const { error } = await admin.from('wf_onboarding')
         .update({ meta: { ...meta, offerAccepted }, steps }).eq('id', onb.id);
       if (error) return json({ error: error.message }, 500);
-      await keepCopy({ ...onb, meta: { ...meta, offerAccepted } }, 'offer');
+      keepCopy({ ...onb, meta: { ...meta, offerAccepted } }, 'offer');
       return json({ ok: true, offerAccepted });
     }
 
@@ -132,7 +137,7 @@ Deno.serve(async (req) => {
       const { error } = await admin.from('wf_onboarding')
         .update({ meta: { ...meta, signature }, steps }).eq('id', onb.id);
       if (error) return json({ error: error.message }, 500);
-      await keepCopy({ ...onb, meta: { ...meta, signature } }, 'contract');
+      keepCopy({ ...onb, meta: { ...meta, signature } }, 'contract');
       return json({ ok: true, signature });
     }
 

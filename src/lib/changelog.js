@@ -4,7 +4,7 @@ export const CHANGELOG = [
     date: '29 Dec 2026',
     items: [
       'Workforce onboarding: when someone accepts an offer letter or signs a contract, ServOS keeps a PDF copy on their file: the letter or contract they saw, then their name, the time and the IP address. It is in Compliance under Signed documents, and on the onboarding step with a Signed copy button. It can be opened any time, even after onboarding is closed.',
-      'For people who signed before today, press Signed copy on their onboarding step and the copy is made then. An offer a manager marks as accepted is kept too, and its copy says it was marked by a manager.',
+      'For people who signed before today, and for an offer a manager marked as accepted, press Signed copy on their onboarding step and the copy is made then (a marked offer\'s copy says it was marked by a manager). A contract uploaded as a Word file has no copy: upload it as a PDF.',
       'Signed copies cannot be rejected, re-requested or removed in Compliance. They still go to BambooHR when the link is on.',
       'The signing page no longer says "Your manager has been notified" (nobody was told). It now says a copy is kept on their staff file and their manager can see it in ServOS.',
     ],
