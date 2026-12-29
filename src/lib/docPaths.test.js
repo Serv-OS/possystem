@@ -45,8 +45,10 @@ test('each function that signs a file with the service role uses the rule', () =
   assert.ok(portal.includes('trainingPathFor(file?.path, a.wf_training_modules?.location_id)'));
   assert.ok(portal.includes('wf_training_modules(attachments, location_id)'));
   assert.ok(!portal.includes('createSignedUrl(file.path'));
-  const bamboo = read('supabase/functions/bamboohr/index.ts');
-  assert.ok(bamboo.includes('contractPathFor(meta.contractPath, onb.location_id, onb.staff_id)'));
+  // 5.12.350: the BambooHR copy and the kept copy share one builder, which reads only this case's own contract.
+  const builder = read('supabase/functions/_shared/signedCopy.ts');
+  assert.ok(builder.includes('contractPathFor(meta.contractPath, onb.location_id, onb.staff_id)'));
+  assert.ok(read('supabase/functions/bamboohr/index.ts').includes('buildSignedPdf(sb, onb, kind'));
 });
 
 test('Compliance clears a picked file when the person or type changes; uploads never end in a bare dot', () => {

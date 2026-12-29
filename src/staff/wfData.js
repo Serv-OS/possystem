@@ -128,6 +128,15 @@ export async function removeWfDocument(path) {
   if (isMock || !supabase || !path || /^https?:\/\//.test(path)) return;
   try { await supabase.storage.from(DOCS_BUCKET).remove([path]); } catch { /* left in place */ }
 }
+/** 5.12.350: the kept signed copy of an offer letter or contract, made now if it is not there yet
+ *  (cases signed before copies were kept, or an offer a manager marked as accepted). Returns its path. */
+export async function ensureSignedCopy(onboardingId, kind) {
+  if (isMock || !supabase) return null;
+  const { data, error } = await supabase.functions.invoke('workforce-onboarding', { body: { action: 'copy.save', onboarding_id: onboardingId, kind } });
+  if (error) throw new Error(error.message || 'Could not make the signed copy');
+  if (!data?.ok) throw new Error(data?.error || 'Could not make the signed copy');
+  return data.path;
+}
 /** Resolve a short-lived signed URL for a stored document path (or pass through a legacy full URL). */
 export async function signedDocUrl(pathOrUrl, expiresIn = 120) {
   if (!pathOrUrl) return null;

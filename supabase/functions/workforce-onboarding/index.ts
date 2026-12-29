@@ -10,9 +10,14 @@
 //                  mark the contract onboarding step complete (idempotent)
 //   offer.accept → record the candidate's acceptance of the offer letter
 //                  (timestamp + IP; idempotent)
+//
+// 5.12.350: when they accept or sign, a PDF copy is kept on their file (Signed offer letter / Signed
+// contract in their documents), openable any time. A Back Office login can also ask for the copy:
+//   copy.save { onboarding_id, kind } with the login's own token: only for a case their login can see.
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { contractPathFor } from '../_shared/docPaths.js';
+import { saveSignedCopy } from '../_shared/signedCopy.ts';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -33,6 +38,13 @@ async function findByToken(token: string) {
   return data;
 }
 
+/** The signed copy, kept when they sign. Never stops the signing: a failure is logged, and Back Office
+ *  makes the copy when the manager opens it. */
+async function keepCopy(onb: any, kind: 'offer' | 'contract') {
+  try { await saveSignedCopy(admin, onb, kind); }
+  catch (e) { console.warn('[workforce-onboarding] signed copy', kind, onb?.id, String((e as Error)?.message || e)); }
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return json({ error: 'method not allowed' }, 405);
@@ -40,6 +52,30 @@ Deno.serve(async (req) => {
   let body: Record<string, any>;
   try { body = await req.json(); } catch { return json({ error: 'invalid json' }, 400); }
   const { action, token } = body;
+
+  // 5.12.350: Back Office asks for the signed copy (cases signed before copies were kept, or an offer a
+  // manager marked as accepted). The case is read with the caller's own login, so only a case at a site
+  // they can open is found.
+  if (action === 'copy.save') {
+    const kind = body.kind === 'offer' ? 'offer' : body.kind === 'contract' ? 'contract' : null;
+    const auth = req.headers.get('Authorization') || '';
+    if (!kind || !body.onboarding_id) return json({ ok: false, error: 'onboarding_id and kind required' }, 400);
+    if (!/^Bearer\s+\S+/.test(auth)) return json({ ok: false, error: 'Sign in again' }, 401);
+    const asUser = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_ANON_KEY') ?? '',
+      { global: { headers: { Authorization: auth } }, auth: { autoRefreshToken: false, persistSession: false } });
+    const { data: who } = await asUser.auth.getUser();
+    if (!who?.user) return json({ ok: false, error: 'Sign in again' }, 401);
+    const { data: seen } = await asUser.from('wf_onboarding').select('id').eq('id', String(body.onboarding_id)).maybeSingle();
+    if (!seen) return json({ ok: false, error: 'Onboarding not found' }, 404);
+    const { data: c } = await admin.from('wf_onboarding').select('*').eq('id', seen.id).maybeSingle();
+    if (!c) return json({ ok: false, error: 'Onboarding not found' }, 404);
+    try {
+      const r = await saveSignedCopy(admin, c, kind);
+      if (!r.path) return json({ ok: false, error: kind === 'offer' ? 'There is no accepted offer letter to keep.' : 'There is no signed contract to keep.' });
+      return json({ ok: true, path: r.path });
+    } catch (e) { return json({ ok: false, error: String((e as Error)?.message || e) }, 500); }
+  }
+
   if (!action || !token) return json({ error: 'action and token required' }, 400);
 
   const onb = await findByToken(String(token));
@@ -82,6 +118,7 @@ Deno.serve(async (req) => {
       const { error } = await admin.from('wf_onboarding')
         .update({ meta: { ...meta, offerAccepted }, steps }).eq('id', onb.id);
       if (error) return json({ error: error.message }, 500);
+      await keepCopy({ ...onb, meta: { ...meta, offerAccepted } }, 'offer');
       return json({ ok: true, offerAccepted });
     }
 
@@ -95,6 +132,7 @@ Deno.serve(async (req) => {
       const { error } = await admin.from('wf_onboarding')
         .update({ meta: { ...meta, signature }, steps }).eq('id', onb.id);
       if (error) return json({ error: error.message }, 500);
+      await keepCopy({ ...onb, meta: { ...meta, signature } }, 'contract');
       return json({ ok: true, signature });
     }
 
