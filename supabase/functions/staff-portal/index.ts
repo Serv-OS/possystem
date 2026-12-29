@@ -66,6 +66,7 @@ import { docRequestsFor, requestReason, requestWords, requestEmail, rejectNotePr
 import { addressChangeProblem } from '../_shared/staffAddress.js';
 import { docLabel } from '../_shared/regionPack.js';
 import { fenceReason } from '../_shared/venueDistance.js';
+import { trainingPathFor } from '../_shared/docPaths.js';
 
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type' };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, 'Content-Type': 'application/json' } });
@@ -1038,12 +1039,14 @@ Deno.serve(async (req) => {
     //    signed URL AND records the open — the evidence the attestation needs. ──
     if (action === 'training_file_url') {
       const { data: a } = await admin.from('wf_training_assignments')
-        .select('id, opened_files, wf_training_modules(attachments)')
+        .select('id, opened_files, wf_training_modules(attachments, location_id)')
         .eq('id', body.assignment_id).eq('staff_id', staff.id).maybeSingle();
       if (!a) return json({ error: 'assignment not found' }, 404);
       const file = (Array.isArray(a.wf_training_modules?.attachments) ? a.wf_training_modules.attachments : []).find((f: any) => f.id === body.file_id);
-      if (!file?.path) return json({ error: 'file not found' }, 404);
-      const { data: signed, error } = await admin.storage.from('wf-documents').createSignedUrl(file.path, 300);
+      // 5.12.349: only a training file of the module's own site, never a staff paper the path was pointed at.
+      const trainingPath = trainingPathFor(file?.path, a.wf_training_modules?.location_id);
+      if (!trainingPath) return json({ error: 'file not found' }, 404);
+      const { data: signed, error } = await admin.storage.from('wf-documents').createSignedUrl(trainingPath, 300);
       if (error) return json({ error: error.message }, 500);
       const opened = (Array.isArray(a.opened_files) ? a.opened_files : []).filter((f: any) => f.fileId !== file.id);
       opened.push({ fileId: file.id, at: new Date().toISOString() });
