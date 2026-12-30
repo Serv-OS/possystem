@@ -48,6 +48,7 @@
 import { familyOf, normName, toPence, fromPence, CHANNELS, KEPT_COLUMNS, STAGE_FIELDS, sameValue, samePrice, has, NO_PRICE } from './msmModel.js';
 import { planSite, touchedFromChanges } from './msmPlan.js';
 import { importTaxByType, sizeKeptTax } from './msmTax.js';
+import { deepChains, centralGroups, NESTED_WORDS, chainWords } from './nestedGroups.js';
 
 const listOf = (v) => (Array.isArray(v) ? v : []);
 const keyOf = (loc, id) => `${loc}|${id}`;
@@ -785,7 +786,15 @@ export function buildCentral(proposal, sites, decisions = {}) {
     products, productSites,
   };
   central.optionSites = finalizeOptionSites(central, proposal.optionEntries || []);
-  const check = settleKept(central, sites);
+  let check = settleKept(central, sites);
+  // 30 Dec 2026: a group nested inside a nested group ("Then ask" two levels deep) never shows on
+  // any ordering screen, so the Multi site menu cannot hold one: the import is refused until the
+  // site sets the deeper one to None.
+  const deep = deepChains(centralGroups(central));
+  if (deep.length) {
+    const siteOf = (gid) => listOf(central.groupSites).find((gs) => gs.group_id === gid)?.location_id || null;
+    check = { ...check, ok: false, problems: [...listOf(check.problems), ...deep.map((c) => ({ location_id: siteOf(c.childId), words: `${chainWords(c)} ${NESTED_WORDS.refused} Set the nested group on "${c.childName}" to None at the site, then import again.` }))] };
+  }
   return { central, check, dropped: [...dropped] };
 }
 

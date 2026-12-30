@@ -90,6 +90,8 @@ import {
   suggestItemCode, takenItemCodes,
 } from '../../lib/itemCode';
 import { compareMenuItems } from '../../lib/menuItemOrder.js';
+// 30 Dec 2026: one level of nested groups, never two (every ordering screen shows one level only).
+import { nestedChoices, deepChains, wouldNestTooDeep, NESTED_WORDS, chainWords } from '../../../supabase/functions/_shared/nestedGroups.js';
 import { activeText, activeWord } from '../../lib/venueWords.js';   // 5.12.313: UK and US words
 import { localeString } from '../../lib/venueDates.js';   // 5.12.313: the venue's way
 
@@ -4249,6 +4251,11 @@ function ModifiersTab() {
 
   const sel = groups?.find(g=>g.id===selId);
   const upd = patch => { updateModifierGroupDef(selId,patch); markBOChange(); };
+  // Groups set up two levels deep before 30 Dec 2026: warned, never changed for the site.
+  const deep = useMemo(() => deepChains(groups||[]), [groups]);
+  const deepIds = useMemo(() => new Set(deep.flatMap(c => [c.childId, c.grandId])), [deep]);
+  const selDeep = sel ? deep.filter(c => c.parentId===sel.id || c.childId===sel.id || c.grandId===sel.id) : [];
+  const nest = sel ? nestedChoices(groups||[], sel.id) : { blocked:false, choices:[] };
   // Multi site menu (design 3.2 and the design review): a group head office manages shows read
   // only (the store refuses it too), cannot be deleted here, and offers the site a way out: a copy
   // of its own, with this site's own products moved onto it. null = not managed.
@@ -4340,6 +4347,8 @@ function ModifiersTab() {
 
   const delOpt  = oid => upd({ options:(sel.options||[]).filter(o=>o.id!==oid) });
   const updOpt  = (oid,patch) => {
+    // A nested group inside a nested group never shows on any ordering screen: refuse it.
+    if (patch && patch.subGroupId && wouldNestTooDeep(groups||[], selId, oid, patch.subGroupId)) { showToast?.(NESTED_WORDS.refused, 'error'); return; }
     updateModifierGroupOption(selId, oid, patch);
     markBOChange();
   };
@@ -4399,6 +4408,7 @@ function ModifiersTab() {
               <span style={{ fontSize:15, color:'var(--t4)', cursor:'grab', flexShrink:0 }}>⠿</span>
               <div style={{ flex:1, minWidth:0 }}>
                 <div style={{ fontSize:15, fontWeight:700, color:selId===g.id?'var(--acc)':'var(--t1)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{g.name}</div>
+                {deepIds.has(g.id) && <div style={{ fontSize:15, fontWeight:700, color:'var(--red)', marginTop:1 }}>Nested too deep</div>}
                 <div style={{ fontSize:15, color:'var(--t4)', marginTop:1 }}>{(g.options||[]).length} opts · {g.min>0?'required':'optional'}{groupLock(msmLockSt, g.id) ? <>{' · '}<Icon name="lock" size={9} style={{ display:'inline-block', verticalAlign:'-1px', marginRight:2 }} />head office</> : ''}</div>
               </div>
               {groupLock(msmLockSt, g.id)
@@ -4418,6 +4428,13 @@ function ModifiersTab() {
           {/* Header */}
           <div style={{ padding:'12px 16px', borderBottom:'1px solid var(--bdr)', background:'var(--bg1)', flexShrink:0 }}>
             {glock && <MsmLockBanner kind="group" kept={glock.kept} onOpen={openMsm} action={{ label:"Make a copy for this site's own products", onClick:copyForOwn }} />}
+            {selDeep.length > 0 && (
+              <div role="alert" style={{ marginBottom:10, padding:'10px 12px', borderRadius:10, border:'1.5px solid var(--red-b)', background:'var(--red-d)', color:'var(--red)', fontSize:15, lineHeight:1.5 }}>
+                <div style={{ fontWeight:800 }}>{NESTED_WORDS.hidden}</div>
+                {selDeep.map(c => <div key={`${c.parentId}|${c.childId}|${c.grandId}`}>{chainWords(c)}</div>)}
+                <div>Set the nested group to None on the option that opens it.</div>
+              </div>
+            )}
             <fieldset disabled={!!glock} style={{ border:'none', padding:0, margin:0, minWidth:0, opacity: glock ? 0.62 : 1 }}>
             <input style={{ ...inp, fontSize:16, fontWeight:800, border:'none', background:'transparent', padding:'0 0 10px', color:'var(--t1)' }} value={sel.name} onChange={e=>upd({name:e.target.value})} placeholder="Group name"/>
 
@@ -4565,11 +4582,16 @@ function ModifiersTab() {
                 {/* Nested sub-group selector */}
                 <div style={{ marginTop:7, paddingTop:7, borderTop:'1px solid var(--bdr)', display:'flex', alignItems:'center', gap:7 }}>
                   <span style={{ fontSize:15, fontWeight:700, color:'var(--t4)', flexShrink:0 }}>↳ Nested group:</span>
-                  <select value={opt.subGroupId||''} onChange={e=>updOpt(opt.id,{subGroupId:e.target.value||undefined})}
+                  {nest.blocked && !opt.subGroupId
+                    ? <span style={{ fontSize:15, color:'var(--t4)', flex:1 }}>{NESTED_WORDS.cantOpen}</span>
+                    : <select value={opt.subGroupId||''} onChange={e=>updOpt(opt.id,{subGroupId:e.target.value||undefined})}
                     style={{ ...inp, fontSize:15, padding:'3px 7px', flex:1, color:opt.subGroupId?'var(--acc)':'var(--t4)' }}>
                     <option value="">None, no sub-options</option>
-                    {(groups||[]).filter(g=>g.id!==sel.id).map(g=><option key={g.id} value={g.id}>{g.name}</option>)}
-                  </select>
+                    {/* Never a group that opens a group of its own (one level only). One set up before the rule stays shown so it can be set to None. */}
+                    {nest.choices.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}
+                    {opt.subGroupId && !nest.choices.some(g=>g.id===opt.subGroupId) && (groups||[]).some(g=>g.id===opt.subGroupId) &&
+                      <option value={opt.subGroupId}>{(groups||[]).find(g=>g.id===opt.subGroupId)?.name} (too deep)</option>}
+                  </select>}
                   {opt.subGroupId && <span style={{ fontSize:15, color:'var(--acc)', fontWeight:700, flexShrink:0 }}>▼ shows when selected</span>}
                 </div>
               </div>

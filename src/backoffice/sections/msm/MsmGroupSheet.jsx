@@ -32,6 +32,8 @@ import { taxChoices, productUpdate } from '../../../lib/msm/msmEdit';
 import { SHOWN_ON_KEYS, SHOWN_ON_WORDS, notShownOn, toggleShownOn, shownOnSummary } from '../../../lib/soldAs';
 import { siteRateChoices, choiceToRate } from '../../../lib/msm/msmOrderTypes';
 import { isOptionOnlyItem } from '../../../lib/menuRules';
+// 30 Dec 2026: one level of nested groups (Then ask), never two: no ordering screen shows a second level.
+import { nestedChoices, deepChains, centralGroups, NESTED_WORDS, chainWords } from '../../../../supabase/functions/_shared/nestedGroups.js';
 import { Btn, Pill, Switch, Field, Notice, SummaryBox, ConfirmTicks, Popover, MenuButton, Modal } from './msmUi';
 import { ui, money } from './msmStyle';
 import { useConfirm } from './useConfirm';
@@ -78,7 +80,15 @@ export default function MsmGroupSheet({ ctx, eff, ix, sites, stage, editable, ca
   // Where it lands when the draft is published (a product sold there asks it).
   const pending = useMemo(() => groupPendingSiteIds(eff, groupId), [eff, groupId]);
   const siteName = useMemo(() => new Map(sites.map((s) => [s.id, s.name])), [sites]);
-  const otherGroups = (eff?.groups || []).filter((g) => !g.archived && g.id !== groupId);
+  // Then ask offers only groups that ask nothing next, and nothing at all when this group is itself
+  // asked next by another group. The draft's own picks count, so two rows cannot build two levels.
+  const nest = useMemo(() => {
+    const live = centralGroups(eff).filter((g) => g.id !== groupId);
+    const mine = { id: groupId, name: draft?.name || '', options: (draft?.options || []).map((o) => ({ id: o.id, sub_group_id: o.sub_group_id || null })) };
+    return nestedChoices([...live, mine], groupId);
+  }, [eff, groupId, draft]);
+  const activeIds = new Set((eff?.groups || []).filter((g) => !g.archived).map((g) => g.id));
+  const otherGroups = nest.choices.filter((g) => activeIds.has(g.id));
   const users = useMemo(() => (eff?.products || []).filter((p) => !p.archived && (p.modifier_groups || []).some((a) => gidOf(a) === groupId)), [eff, groupId]);
 
   // The draft's changes, worked out from the form as it is now.
@@ -91,6 +101,11 @@ export default function MsmGroupSheet({ ctx, eff, ix, sites, stage, editable, ca
       const ctxAfter = { live: ctx.live, eff: applyChanges(eff, changes).central };
       changes = [...changes, ...addGroupWithSites(ctxAfter, groupId, draft.addTo, edit), ...edit.removeGroupFromProducts(ctxAfter, groupId, draft.takeOff)];
     }
+    // A new chain two levels deep is refused (one already there never blocks another edit).
+    const key = (c) => `${c.parentId}|${c.childId}|${c.grandId}`;
+    const before = new Set(deepChains(centralGroups(eff)).map(key));
+    const made = changes.length ? deepChains(centralGroups(applyChanges(eff, changes).central)).filter((c) => !before.has(key(c))) : [];
+    if (made.length) return { changes: [], words: `${NESTED_WORDS.refused} ${chainWords(made[0])}` };
     return { changes, words: '' };
   }, [ctx, draft, eff, groupId]);
   const effAfter = useMemo(() => (result.changes.length ? applyChanges(eff, result.changes).central : eff), [eff, result.changes]);
@@ -399,7 +414,9 @@ export default function MsmGroupSheet({ ctx, eff, ix, sites, stage, editable, ca
                         <select aria-label="Then ask" disabled={lock} style={{ ...ui.input, padding: '6px 8px', fontSize:16 }} value={o.sub_group_id || ''} onChange={(e) => setOpt(i, { sub_group_id: e.target.value || null })}>
                           <option value="">Nothing else</option>
                           {otherGroups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+                          {o.sub_group_id && !otherGroups.some((g) => g.id === o.sub_group_id) && <option value={o.sub_group_id}>{(eff?.groups || []).find((g) => g.id === o.sub_group_id)?.name || 'Options'} (too deep)</option>}
                         </select>
+                        {nest.blocked && !o.sub_group_id && <div style={{ fontSize: 15, color: 'var(--t3)', marginTop: 4 }}>{NESTED_WORDS.cantOpen}</div>}
                       </td>
                       <td style={td}>
                         {editable && !legacy && <button type="button" aria-label={`Remove ${o.name || 'option'}`} title="Take this option out of the group (at every site, when published)" onClick={() => removeOpt(i)} style={{ background: 'none', border: 'none', color: 'var(--t3)', cursor: 'pointer', fontSize: 16 }}>×</button>}
