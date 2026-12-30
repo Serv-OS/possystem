@@ -30,6 +30,7 @@
 
 import { planSite, touchedFromChanges, groupOptionRows } from '../../../supabase/functions/_shared/msmPlan.js';
 import { applyChanges } from '../../../supabase/functions/_shared/msmDiff.js';
+import { deepChains, centralGroups, NESTED_WORDS, chainWords } from '../../../supabase/functions/_shared/nestedGroups.js';
 import { MAIN_MENU, extraMenus, extraMenuAt, menuKeysValue } from '../../../supabase/functions/_shared/msmMenus.js';
 import { touchEverything, comboWithSteps } from '../../../supabase/functions/_shared/msmImport.js';
 // 5.12.124: a site's Combo comes in WITH its steps (the same rules as everywhere: src/lib/combo.js).
@@ -76,6 +77,16 @@ function categoriesInMenu(raw, venueMenuId, alsoMenuIds = []) {
  * products on sale first, then by name. Sizes come with their product; option only sub items come
  * with the options that use them (never listed alone).
  */
+
+// 30 Dec 2026: what is brought in may not make a group nested inside a nested group ("Then ask"
+// two levels deep): no ordering screen shows the second level. Words when it would, else null.
+function tooDeepWords(central, changes) {
+  const key = (c) => `${c.parentId}|${c.childId}|${c.grandId}`;
+  const before = new Set(deepChains(centralGroups(central)).map(key));
+  const made = deepChains(centralGroups(applyChanges(central, changes).central)).filter((c) => !before.has(key(c)));
+  return made.length ? `${chainWords(made[0])} ${NESTED_WORDS.refused} At the site, set the nested group on "${made[0].parentName}" or on "${made[0].childName}" to None first. Nothing was added to the draft.` : null;
+}
+
 export function ownProducts(central, locationId, raw) {
   const managed = new Set(listOf(central?.productSites).filter((ps) => ps.location_id === locationId).map((ps) => ps.venue_item_id));
   const site = listOf(central?.sites).find((s) => s.location_id === locationId);
@@ -349,6 +360,8 @@ export function bringInChanges(central, locationId, raw, venueItemId, opts = {})
   } else {
     words.push(`Nothing changes at ${siteName}: the POS keeps selling it exactly as it does now.`);
   }
+  const deepWords = tooDeepWords(central, changes);
+  if (deepWords) return fail(deepWords);
   return { ok: true, changes: orderForGuard(changes), words, problems: [], productId: mainId };
 }
 
@@ -942,6 +955,8 @@ export function bringInGroupChanges(central, locationId, raw, venueGroupId, opts
   }
   words.push(`Nothing changes at ${siteName}: the POS keeps asking it exactly as it does now.`);
   if (!link) words.push('Put it on products from Option groups (Add to products), then publish.');
+  const deepWords = tooDeepWords(central, changes);
+  if (deepWords) return fail(deepWords);
   return { ok: true, changes: orderForGuard(changes), words, problems: [], groupId: gid };
 }
 
