@@ -48,6 +48,7 @@
 import { familyOf, normName, toPence, fromPence, CHANNELS, KEPT_COLUMNS, STAGE_FIELDS, sameValue, samePrice, has, NO_PRICE } from './msmModel.js';
 import { planSite, touchedFromChanges } from './msmPlan.js';
 import { importTaxByType, sizeKeptTax } from './msmTax.js';
+import { deepChains, NESTED_WORDS, chainWords } from './nestedGroups.js';
 
 const listOf = (v) => (Array.isArray(v) ? v : []);
 const keyOf = (loc, id) => `${loc}|${id}`;
@@ -721,6 +722,24 @@ export function touchRefresh(central) {
  * goes, with its sizes.
  * Returns { central, check: { ok, writes, problems: [words] }, dropped }.
  */
+// 30 Dec 2026: the chains two deep at each site that the Multi site menu would take part in
+// (judged on the site's own groups: what its customers are really asked). A chain the menu
+// takes part in always has its middle group in the menu (an option's group brings in the group it
+// asks next); a site's own chain that merely ends on a group that comes in is the site's, not
+// the menu's, and is left alone.
+function siteDeepProblems(sites, groupSites) {
+  const out = [];
+  for (const s of listOf(sites)) {
+    const mine = new Set(listOf(groupSites).filter((gs) => gs.location_id === s.location_id).map((gs) => gs.venue_group_id));
+    if (!mine.size) continue;
+    for (const c of deepChains(listOf(s.raw?.groups).filter(Boolean))) {
+      if (!mine.has(c.childId)) continue;
+      out.push({ location_id: s.location_id, words: `${chainWords(c)} ${NESTED_WORDS.refused} Set the nested group on "${c.childName}" to None at this site, then try again.` });
+    }
+  }
+  return out;
+}
+
 export function buildCentral(proposal, sites, decisions = {}) {
   const parentOfP = new Map(listOf(proposal.products).map((p) => [p.id, p.parent_product_id || null]));
   // Every product under one of `ids` (its sizes, and theirs), closed.
@@ -785,7 +804,12 @@ export function buildCentral(proposal, sites, decisions = {}) {
     products, productSites,
   };
   central.optionSites = finalizeOptionSites(central, proposal.optionEntries || []);
-  const check = settleKept(central, sites);
+  let check = settleKept(central, sites);
+  // 30 Dec 2026: a group nested inside a nested group ("Then ask" two levels deep) never shows on
+  // any ordering screen, so the Multi site menu cannot hold one: the import is refused until the
+  // site sets the deeper one to None.
+  const deepProblems = siteDeepProblems(sites, central.groupSites);
+  if (deepProblems.length) check = { ...check, ok: false, problems: [...listOf(check.problems), ...deepProblems] };
   return { central, check, dropped: [...dropped] };
 }
 
@@ -957,6 +981,8 @@ export function refreshGroupsPayload(central, sites, opts = {}) {
     for (const l of plan.lines.slice(0, 10)) problems.push({ location_id: st.location_id, words: `${st.name}: ${l.table === 'groups' ? 'an option group' : 'a product'} would change (${String(l.column).replace(/[()]/g, '')}).` });
   }
   const counts = { groups: groups.length, newGroups: ig.groups.filter((g) => !listOf(central.groups).some((x) => x.id === g.id)).length, options: ig.options.length };
+  const deep = siteDeepProblems(S, next.groupSites);
+  if (deep.length) return { ok: false, check: { ok: false, writes, problems: deep }, counts, words: `Nothing was saved. ${deep[0].words}` };
   if (writes) return { ok: false, check: { ok: false, writes, problems }, counts, words: `The refresh would change ${writes} thing${writes === 1 ? '' : 's'} at the sites, so nothing was saved. ${problems[0]?.words || ''}`.trim() };
   const sitesOf = (rows, key, id) => rows.filter((r) => r[key] === id);
   const payload = {

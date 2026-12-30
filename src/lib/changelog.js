@@ -1,5 +1,14 @@
 export const CHANGELOG = [
   {
+    v: '5.12.352',
+    date: '30 Dec 2026',
+    items: [
+      'Menu, Option groups: a nested group can only open one level down. The POS, handheld, kiosk, online ordering and QR only ever show one level, so a group nested inside a nested group was never asked. Back Office now stops it being set up: the Nested group list only offers groups that open nothing themselves, and a group that opens inside another group says it cannot open one too.',
+      'Groups already set up two levels deep are not changed. They show "Nested too deep" in the group list, and a red warning in the group saying which group customers cannot see. Set the nested group on that option to None, or use variants instead (for example "On its own" and "Make it a meal", each with its own option groups).',
+      'Multi site menu: Then ask follows the same rule, and importing a site or bringing in a product or group that is two levels deep is refused with the same words.',
+    ],
+  },
+  {
     v: '5.12.351',
     date: '29 Dec 2026',
     items: [

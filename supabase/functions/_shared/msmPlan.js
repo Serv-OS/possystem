@@ -72,6 +72,7 @@ import {
   newItemId, freeId, money2, toPence, KEPT_COLUMNS, pctText, NO_PRICE, keepsNoPrice, pricedBySizes, normName,
   fullProductName, realName,
 } from './msmModel.js';
+import { newChains, chainWords, NESTED_WORDS } from './nestedGroups.js';
 import { MAIN_MENU, MAIN_MENU_WORDS, allExtraMenus, menuKeysOf, extraMenuAt, extraVenueMenuId, longExtraVenueMenuId } from './msmMenus.js';
 import { mapRateDescriptor, effectiveTaxByType, venueProfileIsMirror, TAX_KEY_LABEL } from './msmTax.js';
 import { notSoldAs, withNotSoldAs, sameSoldAs, soldAsSummary, notShownOn, withNotShownOn, applyNotShownOn, holdsNotShownOn, shownOnSummary } from './soldAs.js';
@@ -1666,6 +1667,14 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
   return finish(false);
 
   function finish(noSite) {
+    // 30 Dec 2026: no ordering screen shows a nested group inside a nested group. A publish that
+    // would give this site one (a site's own Then ask it kept, or its own group opening a group
+    // head office now nests further) is stopped here, at this site, in words.
+    if (!noSite) {
+      for (const c of newChains(listOf(V.groups), applied.groups)) {
+        problem('nested_too_deep', 'block', `${chainWords(c)} ${NESTED_WORDS.refused} Set "Then ask" (or the site's own nested group) on "${c.parentName}" or on "${c.childName}" to nothing, then publish again.`);
+      }
+    }
     for (const [table, map] of Object.entries(upd)) for (const u of map.values()) W[table].update.push(u);
     for (const u of groupUpd.values()) if (Object.keys(u.set).length || u.options.length) W.groups.update.push(u);
     const counts = countLines(lines, W);
