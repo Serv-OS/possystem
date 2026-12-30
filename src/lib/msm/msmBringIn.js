@@ -84,7 +84,7 @@ function tooDeepWords(central, changes) {
   const key = (c) => `${c.parentId}|${c.childId}|${c.grandId}`;
   const before = new Set(deepChains(centralGroups(central)).map(key));
   const made = deepChains(centralGroups(applyChanges(central, changes).central)).filter((c) => !before.has(key(c)));
-  return made.length ? `${chainWords(made[0])} ${NESTED_WORDS.refused} Set the nested group on "${made[0].childName}" to None at the site first. Nothing was added to the draft.` : null;
+  return made.length ? `${chainWords(made[0])} ${NESTED_WORDS.refused} At the site, set the nested group on "${made[0].parentName}" or on "${made[0].childName}" to None first. Nothing was added to the draft.` : null;
 }
 
 export function ownProducts(central, locationId, raw) {

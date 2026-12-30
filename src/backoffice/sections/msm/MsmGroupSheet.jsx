@@ -414,7 +414,7 @@ export default function MsmGroupSheet({ ctx, eff, ix, sites, stage, editable, ca
                         <select aria-label="Then ask" disabled={lock} style={{ ...ui.input, padding: '6px 8px', fontSize:16 }} value={o.sub_group_id || ''} onChange={(e) => setOpt(i, { sub_group_id: e.target.value || null })}>
                           <option value="">Nothing else</option>
                           {otherGroups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-                          {o.sub_group_id && !otherGroups.some((g) => g.id === o.sub_group_id) && <option value={o.sub_group_id}>{(eff?.groups || []).find((g) => g.id === o.sub_group_id)?.name || 'Options'} (too deep)</option>}
+                          {o.sub_group_id && !otherGroups.some((g) => g.id === o.sub_group_id) && <option value={o.sub_group_id}>{(eff?.groups || []).find((g) => g.id === o.sub_group_id)?.name || 'Options'} ({activeIds.has(o.sub_group_id) ? 'too deep' : 'removed'})</option>}
                         </select>
                         {nest.blocked && !o.sub_group_id && <div style={{ fontSize: 15, color: 'var(--t3)', marginTop: 4 }}>{NESTED_WORDS.cantOpen}</div>}
                       </td>

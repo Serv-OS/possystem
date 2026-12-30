@@ -118,7 +118,9 @@ test('the Multi site menu sheet offers only allowed groups and refuses a second 
 
 test('the Multi site menu import and bring in refuse a second level', () => {
   const imp = readFileSync(new URL('../../supabase/functions/_shared/msmImport.js', import.meta.url), 'utf8');
-  assert.match(imp, /deepChains\(centralGroups\(central\)\)/);
+  assert.match(imp, /deepChains\(listOf\(s\.raw\?\.groups\)/, 'judged on each site\'s own groups');
+  const planner = readFileSync(new URL('../../supabase/functions/_shared/msmPlan.js', import.meta.url), 'utf8');
+  assert.match(planner, /problem\('nested_too_deep', 'block'/, 'publish blocks it at the site');
   const bring = readFileSync(new URL('./msm/msmBringIn.js', import.meta.url), 'utf8');
   assert.equal((bring.match(/= tooDeepWords\(central, changes\)/g) || []).length, 2);
 });

@@ -101,15 +101,26 @@ export function wouldNestTooDeep(groups, groupId, optionId, toId) {
   return deepChains(after).some((c) => !before.has(`${c.parentId}|${c.childId}|${c.grandId}`));
 }
 
-/** The Multi site menu keeps options apart from groups: put them back together for the checks above. */
+/** The Multi site menu keeps options apart from groups: put them back together for the checks above.
+ *  A removed option or group (archived) asks nothing at any site, so it never counts. */
 export function centralGroups(central) {
   const byGroup = new Map();
   for (const o of listOf(central && central.options)) {
-    if (!o) continue;
+    if (!o || o.archived) continue;
     if (!byGroup.has(o.group_id)) byGroup.set(o.group_id, []);
     byGroup.get(o.group_id).push(o);
   }
-  return listOf(central && central.groups).filter(Boolean).map((g) => ({ id: g.id, name: g.name, options: byGroup.get(g.id) || [] }));
+  return listOf(central && central.groups).filter((g) => g && !g.archived).map((g) => ({ id: g.id, name: g.name, options: byGroup.get(g.id) || [] }));
+}
+
+/**
+ * The chains two deep a change ADDS, judged on a site's own groups (Back Office shape) before and
+ * after: what customers at that site would really be asked. Returns the new chains.
+ */
+export function newChains(beforeGroups, afterGroups) {
+  const key = (c) => `${c.parentId}|${c.childId}|${c.grandId}`;
+  const before = new Set(deepChains(beforeGroups).map(key));
+  return deepChains(afterGroups).filter((c) => !before.has(key(c)));
 }
 
 /** Words for each chain, for a refusal or a warning list. */
