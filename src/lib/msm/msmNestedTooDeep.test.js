@@ -36,6 +36,7 @@ test('publish: a second level is blocked at the site, in words', () => {
   const b = h.blocking.find((x) => x.code === 'nested_too_deep');
   assert.ok(b, JSON.stringify(h.blocking));
   assert.match(b.words, /"Tea choice" opens inside "Which syrup", which already opens inside "Milk"/);
+  assert.match(b.words, /on "Milk" or on "Which syrup" to nothing/, 'names both links, so the right one can be cut');
   assert.equal(h.ok, false);
 });
 
@@ -73,4 +74,14 @@ test('a removed option or group never counts (no false blocks)', () => {
   assert.equal(nestedChoices(centralGroups(after), G('Which syrup').id).blocked, true, 'Which syrup is still asked by Milk');
   const archivedGroup = { ...after, groups: after.groups.map((g) => (g.id === G('Milk').id ? { ...g, archived: true } : g)) };
   assert.equal(nestedChoices(centralGroups(archivedGroup), G('Which syrup').id).blocked, false, 'a removed group asks nothing next');
+});
+
+test('import: a site\'s own chain that only ends on a group that comes in is left alone', () => {
+  const { built } = setup((v) => {
+    v[A].groups.push(
+      { id: 'own-p', location_id: A, name: 'Own P', min: 0, max: 1, selection_type: 'single', sort_order: 9, options: [{ id: 'op1', name: 'Go', price: 0, subGroupId: 'own-c' }] },
+      { id: 'own-c', location_id: A, name: 'Own C', min: 0, max: 1, selection_type: 'single', sort_order: 10, options: [{ id: 'oc1', name: 'Then', price: 0, subGroupId: 'mgd-tea' }] },
+    );
+  });
+  assert.equal(built.check.ok, true, JSON.stringify(built.check.problems));
 });

@@ -1672,7 +1672,7 @@ export function planSite({ central, touched, locationId: loc, orgId = null, venu
     // head office now nests further) is stopped here, at this site, in words.
     if (!noSite) {
       for (const c of newChains(listOf(V.groups), applied.groups)) {
-        problem('nested_too_deep', 'block', `${chainWords(c)} ${NESTED_WORDS.refused} Set "Then ask" (or the site's own nested group) on "${c.childName}" to nothing, then publish again.`);
+        problem('nested_too_deep', 'block', `${chainWords(c)} ${NESTED_WORDS.refused} Set "Then ask" (or the site's own nested group) on "${c.parentName}" or on "${c.childName}" to nothing, then publish again.`);
       }
     }
     for (const [table, map] of Object.entries(upd)) for (const u of map.values()) W[table].update.push(u);
