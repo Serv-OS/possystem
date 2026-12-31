@@ -30,6 +30,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { secondStepRefusal } from '../_shared/second-step.ts';
 import { pagedRows } from '../_shared/pagedRows.js';
 import { SALES_CHECK_COLS, emptySales, addCheckSales, addRefundSales, refundMadeAt } from '../_shared/snapshotSales.js';
+import { fetchOfficeRent, addRentInto, rentOnDay } from '../_shared/hallRentTakings.js';
 // v5.11.64: the pack rule, pack content and net pack price are the Order pad's own (one copy).
 import { pickSupplierProduct, packContent, packContentInBase, netPackPrice, nextDelivery, rulesFromDeliveryDays, receiptKey, bookedPacksByLine, bookedPricesByLine, needsBookedPrice, partBookedOrderIds } from '../_shared/purchasingRules.js';
 // v5.11.84: the two reach rules (everything / stock only), and archived rows left out of choices.
@@ -197,6 +198,12 @@ Deno.serve(async (req) => {
         if (at != null && dayOf(at) === bizDay) addRefundSales(sales, e, c);
       }
     }
+    // 5.12.355: a food hall office site's takings are its kitchens' rent (_shared/hallRentTakings.js),
+    // added to today's net and gross. Any other site: the database answers {} and nothing changes.
+    const rentRead = await fetchOfficeRent(sb, [loc], bizDay, bizDay);
+    if (rentRead.error) console.warn('[manager snapshot] food hall rent left out:', rentRead.error);
+    const hallOffice = !!rentRead.offices[loc];
+    if (hallOffice) addRentInto(sales, rentOnDay(rentRead.offices[loc], bizDay));
     const { net, vat, gross, orders, tips } = sales;
     // v5.11.99: the P&L labour rule (_shared/tradingSales.js timesheetDays): approved and paid
     // timesheets, each on the business day most of its shift falls in (timesheetDayMs).
@@ -232,6 +239,8 @@ Deno.serve(async (req) => {
       // v5.11.118 (Drop C): gift cards sold today, money in that is outside net, vat and gross
       // (the one sales rule, _shared/tradingSales.js checkSalesParts giftCardsSold).
       giftCardsSold: r2(sales.gift_sold || 0),
+      // 5.12.355: present at a food hall office site only: today's rent from the kitchens, inside net and gross.
+      ...(hallOffice ? { hallOffice: true, rent: r2((sales as any).rent || 0) } : {}),
     };
 
     // ── Floor (active_sessions.session jsonb → floor.js input shape) ──

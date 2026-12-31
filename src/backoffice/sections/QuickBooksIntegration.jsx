@@ -820,7 +820,7 @@ export default function QuickBooksIntegration() {
                       <div style={{ fontSize: 11.5, color: 'var(--t3)', lineHeight: 1.35 }}>{r.why}</div>
                     </div>
                     <AccountSelect value={mapping.accounts[r.key]} onChange={(id) => setAcc(r.key, id)} accounts={opts.accounts} allow={r.allow}
-                      suggestName={r.make === false ? null : r.name} emptyText={r.make === false ? 'Not chosen (choose your bank account)' : null} />
+                      suggestName={r.make === false ? null : r.name} emptyText={r.optional ? 'Not chosen (food hall office site only)' : r.make === false ? 'Not chosen (choose your bank account)' : null} />
                   </div>
                 ))}
                 <div style={{ ...S.h2, fontSize: 13.5, margin: '18px 0 8px' }}>Payments taken at this site</div>

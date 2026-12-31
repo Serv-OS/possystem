@@ -16,6 +16,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { CRON_KEY_HEADER, isServiceRoleBearer } from '../_shared/cronKey.js';
 import { aiCallerTools } from '../_shared/aiCaller.ts';
+import { fetchOfficeRent } from '../_shared/hallRentTakings.js';
 import { SHIFT_AGENT, shiftFindings, shiftLevelOf, sendHomeFinding, rotaGapFindings, swapFindings, SEND_HOME_WINDOW_MS, SEND_HOME_MIN_ON } from '../_shared/shiftManager.js';
 
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-cron-key' };
@@ -109,6 +110,9 @@ Deno.serve(async (req) => {
     const offBy = groupBy(timeOff ?? []);
     const asked = new Set((recent ?? []).map((r: any) => `${r.location_id}|${r.target_key}`));
     const allStaff = [...(venueStaff ?? []), ...(namedStaff ?? [])];
+    // 5.12.355: a food hall office site sells nothing (its takings are its kitchens' rent, a day's
+    // figure), so "quiet right now, send someone home" is never asked there. {} anywhere else.
+    const hallOffices = (await fetchOfficeRent(ops, ids, day(nowMs), day(nowMs))).offices;
     let proposed = 0;
     for (const id of ids) {
       const v = (venues as any)[id];
@@ -128,7 +132,7 @@ Deno.serve(async (req) => {
       }
       // Send home: only where 3 or more are clocked in now (one read of 5 short windows of sales).
       const onNow = (stsheets[id] || []).filter((t: any) => !t.clock_out && t.clock_in);
-      if (onNow.length >= SEND_HOME_MIN_ON && !asked.has(`${id}|sendhome:${new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(new Date(nowMs))}`)) {
+      if (onNow.length >= SEND_HOME_MIN_ON && !hallOffices[id] && !asked.has(`${id}|sendhome:${new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(new Date(nowMs))}`)) {
         const sums = await Promise.all([0, 1, 2, 3, 4].map(async (w) => {
           const to = nowMs - w * 7 * DAY, from = to - SEND_HOME_WINDOW_MS;
           const { data, error } = await ops.from('closed_checks').select('total, voided').eq('location_id', id)

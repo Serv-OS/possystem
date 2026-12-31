@@ -94,6 +94,7 @@ import { officeReachesVenue } from './stockOfficeReach.js';
 import { withoutDemoRows, isDemoCheck } from './demoHistory.js';
 import { headOfficeOn, headOfficeCost } from './headOffice.js';
 import { fillForecast } from './oneForecast.js';
+import { fetchOfficeRent, addRentToDays } from './hallRentTakings.js';
 
 /** Requests in flight at once, for the whole snapshot. */
 export const MAX_READS = 8;
@@ -324,6 +325,7 @@ const withGiftLines = (map, rows) => (map.size ? rows.map((c) => (c && map.has(c
 const addInto = (a, v) => {
   a.net += v.net; a.vat += v.vat; a.gross += v.gross; a.orders += v.orders; a.tips += v.tips;
   a.gift_sold = (a.gift_sold || 0) + (v.gift_sold || 0);
+  if (v.rent) a.rent = (a.rent || 0) + v.rent;   // 5.12.355: a food hall office site's rent, inside net and gross
   a.refunds = (a.refunds || 0) + (v.refunds || 0); a.refund_vat = (a.refund_vat || 0) + (v.refund_vat || 0);
   a.vat_missing = (a.vat_missing || 0) + (v.vat_missing || 0);
   if (Array.isArray(v.vat_missing_refs) && v.vat_missing_refs.length) a.vat_missing_refs = [...(a.vat_missing_refs || []), ...v.vat_missing_refs].slice(0, 25);
@@ -479,7 +481,11 @@ export async function buildOwnerSnapshot({ ops, opsIds, meta, now = new Date(), 
   const fcFrom = least(all.map((p) => p.range.from)), fcTo = most(all.map((p) => p.today));
   const tsFrom = new Date(least(all.map((p) => p.startMs)) - DAY_MS).toISOString(), tsTo = new Date(most(all.map((p) => p.endMs)) + DAY_MS).toISOString();
 
-  const [, , , , firstDays, fcRows, ts, oq, sess, stockBy] = await Promise.all([
+  // 5.12.355: a food hall office site's takings are its kitchens' rent (hallRentTakings.js). One
+  // cheap read for every venue: a company with no food hall gets {} and nothing changes.
+  const rentFrom = least(opsIds.flatMap((id) => plan[id].salesDays.map((d) => d.from)));
+  const rentTo = most(opsIds.map((id) => plan[id].today));
+  const [, , , , firstDays, fcRows, ts, oq, sess, stockBy, rent] = await Promise.all([
     Promise.all(opsIds.map(salesOf)),
     Promise.all(opsIds.map(itemsOf)),
     Promise.all(opsIds.map(cmpItemsOf)),
@@ -493,7 +499,12 @@ export async function buildOwnerSnapshot({ ops, opsIds, meta, now = new Date(), 
     // the service role, over the period's business days. Never throws: a venue without a true
     // figure carries stock null and the reason.
     stockBlocks({ ops, opsIds, meta, plan, gate }),
+    gate(() => fetchOfficeRent(ops, opsIds, rentFrom, rentTo)),
   ]);
+  // The rent goes onto each office site's whole business days (net and gross, named `rent`). The
+  // comparison cut "up to the same time" keeps the office's own sales only: the rent is a day's figure.
+  if (rent.error) console.warn('[owner snapshot] food hall rent left out:', rent.error);
+  for (const id of opsIds) if (rent.offices[id]) addRentToDays(byDay[id], rent.offices[id], { make: emptySales });
   const firstDay = Object.fromEntries(opsIds.map((id, i) => [id, firstDays[i]]));
   // 5.12.56: head office salaries per venue (never part of the venue's labour), for the company line.
   const headOffice = await headOfficeOf({ ops, opsIds, plan, gate });
@@ -587,6 +598,8 @@ export async function buildOwnerSnapshot({ ops, opsIds, meta, now = new Date(), 
         // 29 Oct 2026 (Drop C): gift cards sold today, money in that is outside net_sales, vat and
         // gross_sales (the one sales rule, tradingSales.checkSalesParts giftCardsSold). Sent when any were sold.
         ...(t.gift_sold ? { gift_cards_sold: r2(t.gift_sold) } : {}),
+        // 5.12.355: a food hall office site: today's rent from the kitchens, already inside net_sales and gross_sales.
+        ...(rent.offices[id] ? { rent: r2(t.rent || 0) } : {}),
       },
       wtd: {
         net_sales: week.net_sales, last_week_net_sales: week.cmp_net_sales, vs_last_week_pct: week.pct,
@@ -617,6 +630,8 @@ export async function buildOwnerSnapshot({ ops, opsIds, meta, now = new Date(), 
       stock_reason: stockBy[id]?.stock_reason ?? null,
       // v5.11.99: true when demo checks were left out of this venue's figures.
       demo_left_out: !!demoLeft[id],
+      // 5.12.355: a food hall office site (its takings are the kitchens' rent) and the period's rent.
+      ...(rent.offices[id] ? { hall_office: true, period_rent: r2(periodSales.rent || 0) } : {}),
     };
   }).sort((a, b) => b.period_totals.net_sales - a.period_totals.net_sales);
 
@@ -991,7 +1006,7 @@ export async function buildOwnerDetail({ ops, opsIds, meta, target, currency = n
 
   const all = ids.map((id) => plan[id]);
   const tsFrom = new Date(Math.min(...all.map((p) => p.startMs)) - DAY_MS).toISOString(), tsTo = new Date(Math.max(...all.map((p) => p.endMs)) + DAY_MS).toISOString();
-  const [, , , , firstDays, ts, vs, stockOut] = await Promise.all([
+  const [, , , , firstDays, ts, vs, stockOut, rent] = await Promise.all([
     Promise.all(ids.map(periodOf)),
     Promise.all(ids.map(cmpOf)),
     Promise.all(ids.map(otherOf)),
@@ -1003,7 +1018,25 @@ export async function buildOwnerDetail({ ops, opsIds, meta, target, currency = n
     // attention rows from stock_report_dashboard). The group has no stock card: currencies and
     // companies are never added together here.
     scope.kind === 'venue' ? stockDetailOf({ ops, id: ids[0], meta, plan, gate }) : Promise.resolve({ stock: null, stock_reason: null }),
+    // 5.12.355: a food hall office site's rent from its kitchens (hallRentTakings.js); {} elsewhere.
+    gate(() => fetchOfficeRent(ops, ids, all.map((p) => p.salesDays.map((d) => d.from)).flat().reduce((a, b) => (b < a ? b : a)), all.map((p) => p.today).reduce((a, b) => (b > a ? b : a)))),
   ]);
+  // The rent is takings on whole business days: the period's days, the comparison's whole days
+  // (the day cut at the same time as now keeps the office's own sales only), and the week rows.
+  if (rent.error) console.warn('[owner detail] food hall rent left out:', rent.error);
+  for (const id of ids) {
+    const office = rent.offices[id];
+    if (!office) continue;
+    const p = plan[id];
+    for (const [d, v] of Object.entries(office.days)) {
+      const r = v.rentPence / 100;
+      if (!r) continue;
+      if (inDays(d, p.wkStart, p.today)) { const w = week[dayCount(p.wkStart, d) - 1]; w.net += r; w.gross += r; }
+      else if (inDays(d, p.lwStart, addDays(p.wkStart, -1))) { const w = week[dayCount(p.lwStart, d) - 1]; w.last_net += r; w.last_gross += r; }
+      if (inDays(d, p.range.from, p.range.to)) { sales.net += r; sales.gross += r; sales.rent = (sales.rent || 0) + r; per[id].net += r; per[id].gross += r; }
+      else if (inDays(d, p.range.cmpFrom, p.range.cmpTo) && (!p.cut || d !== p.cut.day)) { per[id].cmpNet += r; per[id].cmpGross += r; }
+    }
+  }
 
   // Labour: approved and paid timesheets on the business day of the shift (as Daily trading).
   const lab = { cost: 0, hours: 0, shifts: 0 };
@@ -1053,6 +1086,8 @@ export async function buildOwnerDetail({ ops, opsIds, meta, target, currency = n
         refunds: r2(sales.refunds || 0), refund_vat: r2(sales.refund_vat || 0), vat_missing: sales.vat_missing || 0, vat_missing_refs: sales.vat_missing_refs || [],
         // 29 Oct 2026 (Drop C): gift cards sold in the period, money in outside every sales figure above. Sent when any were sold.
         ...(sales.gift_sold ? { gift_cards_sold: r2(sales.gift_sold) } : {}),
+        // 5.12.355: a food hall office site's rent from its kitchens, already inside net_sales and gross_sales.
+        ...(ids.some((id) => rent.offices[id]) ? { rent: r2(sales.rent || 0) } : {}),
       },
       compare: scope.kind === 'venue' ? { period, ...compares[0] } : { period, ...groupCompare(compares) },
       hours: used.length ? hourRows.slice(used[0], used[used.length - 1] + 1) : [],

@@ -507,6 +507,19 @@ export default function XeroIntegration() {
                 ))}
               </div>
             )}
+            {syncResult?.hallRent && (() => {
+              // 5.12.355: the food hall office site's takings, the rent from its kitchens, as Rent income.
+              const h = syncResult.hallRent;
+              const amt = Number(h.rent || 0).toFixed(2);
+              const words = h.error ? h.error
+                : h.code === 'rent_not_mapped' || h.busy ? h.message
+                  : h.dryRun ? `Rent from the food hall kitchens: ${amt}. Sent as one manual journal, Rent income against Rent due from kitchens, once the day is pushed.`
+                    : h.sent ? `Rent from the food hall kitchens, ${amt}, sent to Xero as Rent income.`
+                      : h.already ? `Rent from the food hall kitchens, ${amt}, is already in Xero.${h.warning ? ` ${h.warning}` : ''}`
+                        : h.message || '';
+              if (!words) return null;
+              return <div style={{ ...S.banner(h.ok !== false), marginTop: 10 }}>{words}</div>;
+            })()}
             <div style={{ ...S.note, marginTop: 10 }}>Safe to click more than once. A day already sent won’t be duplicated, and a day that stopped halfway finishes without sending the first half again.</div>
             {lapsed && (
               <div style={{ marginTop: 14, padding: '10px 12px', borderRadius: 10, background: 'rgba(200,150,40,.12)', border: '1px solid rgba(200,150,40,.3)', display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>

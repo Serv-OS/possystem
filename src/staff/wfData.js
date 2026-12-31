@@ -24,6 +24,7 @@ import { reportSave } from '../lib/saveHealth';
 import { ROLES as SEED_ROLES } from './seed';
 import { templatesForVenue } from './docTemplates';
 import { loadSiteRates } from './privateDetails';
+import { officeRentFor } from '../lib/foodHall/officeRent';
 import { pinMessage } from './pinRules';
 import { personKey, payrollNumberPlan } from '../../supabase/functions/_shared/payrollEmployers.js';
 import { activeText, activeWord } from '../lib/venueWords.js';
@@ -1502,6 +1503,21 @@ export async function saveForecast(dateIso, amount, locationId, orgId) {
  * Daily sales totals over a long range (the learned forecast reads 8 weeks). Paged: one
  * request returns at most 1000 checks, and a busy venue closes far more than that in 8 weeks.
  */
+// 5.12.355: a food hall office site sells nothing; its takings are the rent from its kitchens
+// (src/lib/foodHall/officeRent.js, the database's food_hall_office_rent), so its rota and labour %
+// are measured against the rent. Added onto each business day here; any other site: nothing added
+// (one cheap look, remembered). A rent read that fails adds nothing and is logged.
+async function withOfficeRent(m, locationId, fromIso, toIso) {
+  try {
+    const r = await officeRentFor(supabase, [String(locationId)], String(fromIso).slice(0, 10), String(toIso).slice(0, 10));
+    if (r.error) console.warn('[wf] food hall rent left out:', r.error);
+    for (const [day, v] of Object.entries(r.offices?.[String(locationId)]?.days || {})) {
+      if (v.rentPence) m[day] = Math.round(((m[day] || 0) + v.rentPence / 100) * 100) / 100;
+    }
+  } catch (e) { console.warn('[wf] food hall rent left out:', e?.message); }
+  return m;
+}
+
 export async function loadSalesHistory(locationId, fromIso, toIso) {
   if (isMock || !supabase || !locationId) return {};
   const m = {}; const PAGE = 1000;
@@ -1519,7 +1535,7 @@ export async function loadSalesHistory(locationId, fromIso, toIso) {
     });
     if (!data || data.length < PAGE) break;
   }
-  return m;
+  return withOfficeRent(m, locationId, fromIso, toIso);
 }
 
 export async function loadActualSales(locationId, fromIso, toIso) {
@@ -1536,7 +1552,7 @@ export async function loadActualSales(locationId, fromIso, toIso) {
     const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     m[iso] = (m[iso] || 0) + (Number(c.total) || 0);
   });
-  return m;
+  return withOfficeRent(m, locationId, fromIso, toIso);
 }
 
 /**

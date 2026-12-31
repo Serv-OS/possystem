@@ -58,6 +58,31 @@ export function rentProblem(text) {
   return '';
 }
 
+/**
+ * 5.12.355: the day each kitchen's rent % counts from (food_hall_rent_rates, dated). For each kitchen,
+ * the rate in force on `today` (the latest from date on or before it), else its earliest one.
+ * @param {Array<{ location_id: string, valid_from: string, rent_percent: number|null }>} rates
+ * @returns {Record<string, { from: string, percent: number|null }>}
+ */
+export function rentFromDates(rates, today) {
+  const by = {};
+  const sorted = (Array.isArray(rates) ? rates : []).filter((r) => r?.location_id && r?.valid_from)
+    .map((r) => ({ id: String(r.location_id), from: String(r.valid_from).slice(0, 10), percent: r.rent_percent == null ? null : Number(r.rent_percent) }))
+    .sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0));
+  for (const r of sorted) {
+    if (!by[r.id] || r.from <= today) by[r.id] = { from: r.from, percent: r.percent };
+  }
+  return by;
+}
+
+/** '2026-12-31' as '31 Dec 2026' (the admin card's from date). */
+export function rentFromWords(ymd) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd || ''));
+  if (!m) return '';
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return `${Number(m[3])} ${months[Number(m[2]) - 1]} ${m[1]}`;
+}
+
 export function createFoodHallAdmin(client) {
   const call = async (name, args) => {
     if (!client) return foodHallStatusFrom({ error: new Error('No database') });
@@ -85,6 +110,15 @@ export function createFoodHallAdmin(client) {
         ...(t && Object.prototype.hasOwnProperty.call(t, 'rent') ? { rent_percent: String(t.rent ?? '').trim() } : {}),
       })),
     }),
+    // 5.12.355: each kitchen's dated rent rates, for "from <date>". { ok, rates } or { ok: false, missing }.
+    rentRates: async (orgId) => {
+      if (!client) return { ok: false, error: 'No database' };
+      try {
+        const { data, error } = await client.rpc('food_hall_rent_rates_admin', { p_org: orgId });
+        if (error) return { ok: false, missing: ['PGRST202', '42883'].includes(String(error.code || '')) || /food_hall_rent_rates_admin/.test(error.message || ''), error: error.message };
+        return { ok: true, rates: Array.isArray(data) ? data : [] };
+      } catch (e) { return { ok: false, error: e?.message || 'Could not load' }; }
+    },
     saveReportSites: (orgId, siteIds) => call('food_hall_admin_rent_sites', {
       p_org: orgId, p_sites: [...new Set((siteIds || []).filter(Boolean).map(String))],
     }),

@@ -36,6 +36,7 @@ import { loadCardFees, cardFeesWait } from '../_shared/xeroCardFees.ts';
 import { setupGaps, resolverMapping, mayPostDate, closeDateOf, sandboxCurrencyNote, newMethods, previewTenders, tenderDefault, validAccountName } from '../_shared/qboPlan.js';
 import { planJournalDay, autoDay, shortHash, dayWords } from '../_shared/qboDailyPlan.js';
 import { loadOnlineGiftDay } from '../_shared/onlineGiftDay.ts';
+import { fetchOfficeRent } from '../_shared/hallRentTakings.js';
 import { accessFor, qboApi, qboQueryAll, companyFacts, QboError } from '../_shared/qbo.ts';
 
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type' };
@@ -133,7 +134,13 @@ async function planDay(locationId: string, date: string, link: any, opts: { nowM
     cardFees = await loadCardFees(platform, locationId, { day: loaded.day, rows, clearing: { card: 'card' }, platformId: site.platformId || null });
     wait = cardFeesWait(cardFees, { dayEndMs: loaded.day.toMs, nowMs: opts.nowMs, timezone: venue.timezone });
   }
-  const plan = planJournalDay(grouped, { mapping, date, siteName: site.name || '', locationId, qboLocationId: link.qbo_location_id || null, cardFees });
+  // 5.12.355: a food hall office site's takings are the rent from its kitchens that day, sent as
+  // Rent income (_shared/hallRentTakings.js; {} for any other site, and before the SQL runs).
+  const rentRead = await fetchOfficeRent(sb, [locationId], date, date);
+  const rentDay = rentRead.offices[locationId]?.days?.[date] || null;
+  const rent = rentDay ? { pence: rentDay.rentPence, kitchens: rentDay.kitchens } : null;
+  const plan = planJournalDay(grouped, { mapping, date, siteName: site.name || '', locationId, qboLocationId: link.qbo_location_id || null, cardFees, rent });
+  if (rentRead.error) plan.warnings.push({ code: 'rent_unread', message: `If this is the food hall office site, its rent could not be read (${rentRead.error}), so it is not in this entry. Send the day again later.` });
   const note = sandboxCurrencyNote(ctx);
   if (note) plan.warnings.unshift({ code: 'sandbox_currency', message: note });
   if (Object.keys(madeNames).length) plan.warnings.push({ code: 'new_methods', message: `New payment methods on this day: ${missing.map((m) => m.method.replace(/_/g, ' ')).join(', ')}. ServOS makes their clearing accounts in QuickBooks when the day is sent, and adds them to Setup.` });

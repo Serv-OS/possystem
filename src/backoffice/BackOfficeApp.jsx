@@ -137,6 +137,7 @@ import { BO_OPEN_WHILE_PAUSED } from '../lib/billingNotice';
 import { money, currencySymbol } from '../lib/currency';
 import { adoptVenueRegion } from '../lib/locationTime';
 import { dayText, venueToday, zoneOr } from '../lib/venueDates';
+import { officeRentFor, rentOnDay } from '../lib/foodHall/officeRent';
 import { venueHour, dayPart } from '../lib/aiClock.js';
 import { OV_CSS, posTone, salesWords } from '../lib/overviewView.js';   // 5.12.239
 import { firstName } from '../lib/aiManagerView.js';
@@ -1901,7 +1902,21 @@ function BOOverview({ setSection, canOpen = () => true, orgCtx, aiItems = null, 
     .reduce((sum, s) => sum + s.session.items.reduce((t, i) => t + (i.price || 0) * (i.qty || 1), 0), 0);
   const openOrdersCount = activeSessions.length;
 
-  const revenue     = todayChecks.reduce((s, c) => s + c.total, 0);
+  // 5.12.355: a food hall office site sells nothing; its takings are today's rent from its kitchens
+  // (src/lib/foodHall/officeRent.js). Any other site: nothing added (one cheap look, remembered).
+  const [rentRead, setRentRead] = useState({ loc: null, value: null });
+  useEffect(() => {
+    if (!locId || isMock || !supabase) return undefined;
+    let live = true;
+    const day = venueToday();
+    officeRentFor(supabase, [locId], day, day).then((r) => {
+      if (live) setRentRead({ loc: locId, value: r.offices?.[locId] ? rentOnDay(r.offices[locId], day) : null });
+    }).catch(() => {});
+    return () => { live = false; };
+  }, [locId]);
+  const rentToday = rentRead.loc === locId ? rentRead.value : null;
+  const salesOnly   = todayChecks.reduce((s, c) => s + c.total, 0);
+  const revenue     = salesOnly + (rentToday || 0);
   const covers      = todayChecks.reduce((s, c) => s + (c.covers || 1), 0);
   const onlineDevs  = liveDevices.filter(d => d.status === 'active').length;
   const totalTables = tables.filter(t => !t.parentId).length;
@@ -1910,8 +1925,8 @@ function BOOverview({ setSection, canOpen = () => true, orgCtx, aiItems = null, 
   const pos = posTone(onlineDevs, liveDevices.length);
   const hi = firstName(userName || currentStaff?.name);
   const stats = [
-    { label:'Sales today',  value:money(revenue), sub:salesWords(todayChecks.length) },
-    { label:'Guests today', value:covers,         sub:`${money(covers > 0 ? revenue / covers : 0)} each` },
+    { label:'Sales today',  value:money(revenue), sub:rentToday != null ? `${money(rentToday)} rent from the kitchens` : salesWords(todayChecks.length) },
+    { label:'Guests today', value:covers,         sub:`${money(covers > 0 ? salesOnly / covers : 0)} each` },
     { label:'Tables in use', value:activeTbls,    sub:totalTables ? `of ${totalTables} tables` : 'No tables set up' },
     { label:'POS on',       value:liveDevices.length ? `${onlineDevs} of ${liveDevices.length}` : 'None', sub:pos.words, tone:pos.tone },
   ];

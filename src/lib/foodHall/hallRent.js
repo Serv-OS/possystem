@@ -15,9 +15,17 @@
 // ADDED on top (US sales tax: USD and CAD) the sales goods never held it. A gift card sold is money
 // in, not sales: the day sums already leave it out.
 //
-// Money is added up in pence (integers) and each kitchen's rent is rounded to the penny once, on
-// its period total, so the column adds up to the total shown. Currencies are never added together.
+// Money is added up in pence (integers). Currencies are never added together.
 // Pure: no database here; the screen hands in the rules and the day rows.
+//
+// 31 Dec 2026 (5.12.355): the rent is now also the hall OFFICE SITE's takings, everywhere, and is
+// posted to Xero and QuickBooks day by day. So it is worked out ONE way, in the database
+// (20270215a, food_hall_rent_days): each kitchen's rent is worked out DAY BY DAY (that day's net x
+// the % that day, rounded to the penny, never below 0) and a period's rent is the sum of its days,
+// so the report, the office site's takings and the accounts agree to the penny. The rent % is
+// dated (food_hall_rent_rates): changing it never reprices a day already gone. The report reads
+// the database's days (buildRentReportFromDays); before that SQL runs it works out the same days
+// here from the day sums with the one % on the admin card (buildRentReport), the same rule.
 
 const TAX_ADDED_ON_TOP = new Set(['USD', 'CAD']);
 
@@ -45,6 +53,13 @@ export function rentPercentOf(v) {
   return Number.isFinite(n) && n >= 0 && n <= 100 ? n : null;
 }
 
+/** One day's rent in pence: net x percent, rounded to the penny, never below 0 (the database's rule). */
+export function dayRentPence(netPence, percent) {
+  const p = rentPercentOf(percent);
+  if (p === null) return 0;
+  return Math.max(0, Math.round((Number(netPence) * p) / 100));
+}
+
 /**
  * The report.
  * @param {{ kitchens: Array<{ location_id: string, name?: string, rent_percent?: number|string|null, readable?: boolean }>,
@@ -62,12 +77,15 @@ export function buildRentReport({ kitchens = [], rows = [], currencyOf = {} } = 
     return c ? String(c).toUpperCase() : null;
   };
   const byId = new Map();
+  const pctOf = new Map((Array.isArray(kitchens) ? kitchens : []).map((k) => [String(k?.location_id || ''), rentPercentOf(k?.rent_percent)]));
   for (const r of Array.isArray(rows) ? rows : []) {
     const id = String(r?.locationId || '');
     if (!id) continue;
     const cur = curOf(id, r?.currency);
-    const a = byId.get(id) || { netPence: 0, checks: 0, days: 0, currency: null };
-    a.netPence += dayNetPence(r, cur);
+    const a = byId.get(id) || { netPence: 0, rentPence: 0, checks: 0, days: 0, currency: null };
+    const net = dayNetPence(r, cur);
+    a.netPence += net;
+    a.rentPence += dayRentPence(net, pctOf.get(id));   // day by day, as the database works it out
     a.checks += Number(r?.stats?.count) || 0;
     a.days += 1;
     a.currency = a.currency || cur;
@@ -85,10 +103,10 @@ export function buildRentReport({ kitchens = [], rows = [], currencyOf = {} } = 
       lines.push({ id, name: k.name || 'Kitchen', currency: curOf(id, null), checks: 0, days: 0, netPence: 0, percent, rentPence: 0, keepsPence: 0, blocked: true });
       continue;
     }
-    const a = byId.get(id) || { netPence: 0, checks: 0, days: 0, currency: curOf(id, null) };
+    const a = byId.get(id) || { netPence: 0, rentPence: 0, checks: 0, days: 0, currency: curOf(id, null) };
     if (percent === null) unset += 1;
-    // Rent on a period with more refunds than sales is nil, never negative.
-    const rentPence = percent === null ? 0 : Math.max(0, Math.round((a.netPence * percent) / 100));
+    // Each day's rent is never negative: a day with more refunds than sales pays none.
+    const rentPence = percent === null ? 0 : a.rentPence;
     lines.push({
       id, name: k.name || 'Kitchen', currency: a.currency, checks: a.checks, days: a.days,
       netPence: a.netPence, percent, rentPence, keepsPence: a.netPence - rentPence, blocked: false,
@@ -104,6 +122,61 @@ export function buildRentReport({ kitchens = [], rows = [], currencyOf = {} } = 
   return { lines, totals: [...totalsBy.values()], unset, blocked };
 }
 
+/**
+ * The report from the database's rent days (food_hall_rent_days, 20270215a): one row per kitchen per
+ * business day with its net (null where this login cannot open the kitchen), the % that day and the
+ * rent. The kitchen list (names, and the % on the admin card for a kitchen with no sales) comes
+ * from food_hall_rent_rules as before.
+ *   percent         the % on the last day with sales in the dates (else the admin card's)
+ *   percentChanged  true when the % was not the same on every day
+ * A kitchen this login cannot open shows its rent (the office site's takings) but not its sales;
+ * its rent is in the rent total, its sales in no total (blocked counts them).
+ */
+export function buildRentReportFromDays({ kitchens = [], days = [], currencyOf = {} } = {}) {
+  const byId = new Map();
+  for (const d of Array.isArray(days) ? days : []) {
+    const id = String(d?.location_id || '');
+    if (!id) continue;
+    const a = byId.get(id) || { netPence: 0, rentPence: 0, checks: 0, days: 0, currency: null, readable: true, lastDay: '', percent: null, percents: new Set() };
+    if (d.readable === false) a.readable = false;
+    a.netPence += Number(d.net_pence) || 0;
+    a.rentPence += Number(d.rent_pence) || 0;
+    a.checks += Number(d.checks) || 0;
+    a.days += 1;
+    a.currency = a.currency || (d.currency ? String(d.currency).toUpperCase() : null);
+    const pct = rentPercentOf(d.rent_percent);
+    a.percents.add(pct);
+    if (String(d.business_day) >= a.lastDay) { a.lastDay = String(d.business_day); a.percent = pct; }
+    byId.set(id, a);
+  }
+  const lines = [];
+  let unset = 0, blocked = 0;
+  for (const k of Array.isArray(kitchens) ? kitchens : []) {
+    if (!k?.location_id) continue;
+    const id = String(k.location_id);
+    const a = byId.get(id);
+    const currency = a?.currency || (currencyOf?.[id] ? String(currencyOf[id]).toUpperCase() : null);
+    const percent = a ? a.percent : rentPercentOf(k.rent_percent);
+    const isBlocked = k.readable === false || (a && !a.readable);
+    if (isBlocked) blocked += 1;
+    if (percent === null && !isBlocked) unset += 1;
+    lines.push({
+      id, name: k.name || 'Kitchen', currency, checks: isBlocked ? 0 : (a?.checks || 0), days: a?.days || 0,
+      netPence: isBlocked ? 0 : (a?.netPence || 0), percent, percentChanged: !!a && a.percents.size > 1,
+      rentPence: a?.rentPence || 0, keepsPence: isBlocked ? 0 : (a?.netPence || 0) - (a?.rentPence || 0), blocked: !!isBlocked,
+    });
+  }
+  const totalsBy = new Map();
+  for (const l of lines) {
+    if (!l.currency || !l.days) continue;
+    const t = totalsBy.get(l.currency) || { currency: l.currency, netPence: 0, rentPence: 0, keepsPence: 0, checks: 0 };
+    t.rentPence += l.rentPence;
+    if (!l.blocked) { t.netPence += l.netPence; t.keepsPence += l.keepsPence; t.checks += l.checks; }
+    totalsBy.set(l.currency, t);
+  }
+  return { lines, totals: [...totalsBy.values()], unset, blocked, fromDays: true };
+}
+
 const csvCell = (v) => {
   const s = String(v ?? '');
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
@@ -114,7 +187,7 @@ const money = (p) => (p / 100).toFixed(2);
 export function rentReportCsv(report, { from = '', to = '' } = {}) {
   const out = [['Kitchen', 'From', 'To', 'Currency', 'Checks', 'Net sales', 'Rent %', 'Rent', 'Kitchen keeps']];
   for (const l of report?.lines || []) {
-    if (l.blocked) { out.push([l.name, from, to, l.currency || '', 'No access', '', l.percent === null ? '' : l.percent, '', '']); continue; }
+    if (l.blocked) { out.push([l.name, from, to, l.currency || '', 'No access', '', l.percent === null ? '' : l.percent, report?.fromDays && l.days ? money(l.rentPence) : '', '']); continue; }
     out.push([l.name, from, to, l.currency || '', l.checks, money(l.netPence), l.percent === null ? '' : l.percent, money(l.rentPence), money(l.keepsPence)]);
   }
   for (const t of report?.totals || []) {

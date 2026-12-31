@@ -6,12 +6,16 @@
 // A report only: no money moves. The maths is src/lib/foodHall/hallRent.js; the sales are the
 // server day sums (report_day_sums), each kitchen on its own clock. If they cannot be read the
 // screen says so: it never shows zeros for "could not ask".
+// 31 Dec 2026 (5.12.355): the rent is the office site's takings everywhere, so this report reads the
+// database's own rent days (food_hall_rent_days: day by day, with the dated %), the very figure the
+// Owner app, Daily trading and the accounts use. Before that SQL runs: the day sums, as before.
 
 import { useEffect, useMemo, useState } from 'react';
 import { supabase, isMock } from '../../lib/supabase';
 import { fetchSiteClocks } from '../../lib/reportSites';
 import { fetchReportDaySums } from '../../lib/reportDaySums';
-import { buildRentReport, rentReportCsv, rentRanges } from '../../lib/foodHall/hallRent';
+import { buildRentReport, buildRentReportFromDays, rentReportCsv, rentRanges } from '../../lib/foodHall/hallRent';
+import { RENT_DAYS_RPC, rentSqlMissing } from '../../../supabase/functions/_shared/hallRentTakings.js';
 import { signedMoney, getActiveCurrencyCode } from '../../lib/currency';
 import { taxWords } from '../../../supabase/functions/_shared/taxWords.js';
 const moneyMinor = (p, c) => signedMoney((Number(p) || 0) / 100, c);
@@ -39,7 +43,7 @@ export default function FoodHallRent({ hall }) {
   const [to, setTo] = useState(() => ranges.find((r) => r.id === 'last_month')?.to || today);
   // forKey: the kitchens and dates the rows are FOR. The table and the CSV show rows only while
   // they match what is picked, so a download never carries the last range's numbers.
-  const [state, setState] = useState({ loading: false, rows: null, error: '', forKey: '', currencyOf: {} });
+  const [state, setState] = useState({ loading: false, rows: null, days: null, error: '', forKey: '', currencyOf: {} });
 
   const kitchens = Array.isArray(hall?.kitchens) ? hall.kitchens : [];
   const rentReady = kitchens.length > 0 && kitchens.every((k) => Object.prototype.hasOwnProperty.call(k, 'rent_percent'));
@@ -50,32 +54,42 @@ export default function FoodHallRent({ hall }) {
 
   useEffect(() => {
     let live = true;
-    const blank = { rows: null, forKey: '', currencyOf: {} };
+    const blank = { rows: null, days: null, forKey: '', currencyOf: {} };
     if (!kitchens.length || !isYmd(from) || !isYmd(to) || to < from) { setState({ ...blank, loading: false, error: to < from ? 'The end date is before the start date.' : '' }); return undefined; }
-    if (isMock) { setState({ loading: false, rows: MOCK_REPORT_ROWS, error: '', forKey: wantKey, currencyOf: {} }); return undefined; }
+    if (isMock) { setState({ loading: false, rows: MOCK_REPORT_ROWS, days: null, error: '', forKey: wantKey, currencyOf: {} }); return undefined; }
     setState({ ...blank, loading: true, error: '' });
     (async () => {
       const ids = kitchens.map((k) => String(k.location_id));
       const clocks = await fetchSiteClocks(ids);
       const currencyOf = Object.fromEntries(ids.map((id) => [id, clocks[id]?.currency || null]));
+      // The database's rent days first (20270215a). Missing: the day sums below, as before.
+      if (hall?.org_id) {
+        const { data, error } = await supabase.rpc(RENT_DAYS_RPC, { p_org: hall.org_id, p_from: from, p_to: to });
+        if (!live) return;
+        if (!error && Array.isArray(data)) { setState({ loading: false, rows: null, days: data, error: '', forKey: wantKey, currencyOf }); return; }
+        if (error && !rentSqlMissing(error)) { setState({ ...blank, loading: false, error: `The rent could not be read. ${error.message || ''}`.trim() }); return; }
+      }
       // Only the kitchens this login may read (the database says which): the others show as such.
       const sites = kitchens.filter((k) => k.readable !== false)
         .map((k) => ({ id: String(k.location_id), name: k.name, timezone: clocks[k.location_id]?.timezone, businessDayStart: clocks[k.location_id]?.businessDayStart }));
-      const res = sites.length ? await fetchReportDaySums({ client: supabase, sites, fromDay: from, toDay: to }) : { available: true, rows: [] };
+      const res = sites.length ? await fetchReportDaySums({ client: supabase, sites, fromDay: from, toDay: to, withRent: false }) : { available: true, rows: [] };
       if (!live) return;
       if (!res.available) {
         setState({ ...blank, loading: false, error: res.reason === 'not_installed' ? 'The sales could not be read: this needs a ServOS database update.' : `The sales could not be read. ${res.message || ''}`.trim() });
         return;
       }
-      setState({ loading: false, rows: res.rows, error: '', forKey: wantKey, currencyOf });
+      setState({ loading: false, rows: res.rows, days: null, error: '', forKey: wantKey, currencyOf });
     })().catch((e) => { if (live) setState({ ...blank, loading: false, error: `The sales could not be read. ${e?.message || ''}`.trim() }); });
     return () => { live = false; };
     // kitchenKey stands for the kitchen list
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kitchenKey, from, to]);
 
-  const report = useMemo(() => (state.rows && state.forKey === wantKey && !state.loading
-    ? buildRentReport({ kitchens, rows: state.rows, currencyOf: state.currencyOf }) : null), [state, wantKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const report = useMemo(() => {
+    if (state.forKey !== wantKey || state.loading) return null;
+    if (state.days) return buildRentReportFromDays({ kitchens, days: state.days, currencyOf: state.currencyOf });
+    return state.rows ? buildRentReport({ kitchens, rows: state.rows, currencyOf: state.currencyOf }) : null;
+  }, [state, wantKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const download = () => {
     if (!report) return;
@@ -95,7 +109,7 @@ export default function FoodHallRent({ hall }) {
     <div style={{ padding: 24, maxWidth: 1100 }}>
       <h2 style={{ marginTop: 0, marginBottom: 4 }}>Food hall rent</h2>
       <div style={{ color: 'var(--t3)', fontSize: 16, marginBottom: 16 }}>
-        Each kitchen's net sales times its rent %. Net sales are after {taxWords(getActiveCurrencyCode()).sales}, discounts and refunds; tips and service charge are left out. Report only: no money is moved.
+        Each kitchen's net sales times its rent %, worked out day by day. Net sales are after {taxWords(getActiveCurrencyCode()).sales}, discounts and refunds; tips and service charge are left out. The rent total is the food hall office site's takings. Report only: no money is moved.
       </div>
 
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end', marginBottom: 16 }}>
@@ -123,7 +137,7 @@ export default function FoodHallRent({ hall }) {
       )}
       {report?.blocked > 0 && (
         <div style={{ padding: '12px 14px', borderRadius: 10, marginBottom: 14, background: 'var(--bg2)', border: '1px solid var(--bdr2)', fontSize: 16 }}>
-          Your login cannot open {report.blocked === 1 ? '1 kitchen' : `${report.blocked} kitchens`}, so {report.blocked === 1 ? 'its' : 'their'} sales are not shown or added in. Ask the owner to give this login those sites.
+          Your login cannot open {report.blocked === 1 ? '1 kitchen' : `${report.blocked} kitchens`}, so {report.blocked === 1 ? 'its' : 'their'} sales are not shown or added in{report.fromDays ? ' (the rent is, as it is the office site\'s takings)' : ''}. Ask the owner to give this login those sites.
         </div>
       )}
       {state.error && (
@@ -141,8 +155,8 @@ export default function FoodHallRent({ hall }) {
             <span style={{ fontWeight: 700 }}>{l.name}</span>
             <span style={{ textAlign: 'right' }}>{l.blocked ? '' : l.checks}</span>
             <span style={{ textAlign: 'right', color: l.blocked || !l.days ? 'var(--t4)' : 'var(--t1)' }}>{l.blocked ? 'No access' : (l.days && l.currency ? moneyMinor(l.netPence, l.currency) : 'No sales')}</span>
-            <span style={{ textAlign: 'right', color: l.percent === null ? 'var(--t4)' : 'var(--t1)' }}>{l.percent === null ? 'Not set' : `${l.percent}%`}</span>
-            <span style={{ textAlign: 'right', fontWeight: 700 }}>{!l.blocked && l.days && l.currency ? moneyMinor(l.rentPence, l.currency) : ''}</span>
+            <span style={{ textAlign: 'right', color: l.percent === null ? 'var(--t4)' : 'var(--t1)' }} title={l.percentChanged ? 'The rent % changed in these dates: each day used its own %.' : undefined}>{l.percent === null ? 'Not set' : `${l.percent}%${l.percentChanged ? ' (changed)' : ''}`}</span>
+            <span style={{ textAlign: 'right', fontWeight: 700 }}>{(!l.blocked || report.fromDays) && l.days && l.currency ? moneyMinor(l.rentPence, l.currency) : ''}</span>
             <span style={{ textAlign: 'right' }}>{!l.blocked && l.days && l.currency ? moneyMinor(l.keepsPence, l.currency) : ''}</span>
           </div>
         ))}

@@ -22,11 +22,11 @@ test('US: sales tax is added on top, so net already has none', () => {
   assert.equal(r.lines[0].rentPence, 1250);
 });
 
-test('days add up in pence and the rent is rounded once, on the period', () => {
+test('days add up in pence and the rent is rounded day by day (5.12.355, the database rule)', () => {
   const rows = [day('a', 'GBP', 10.01, 0), day('a', 'GBP', 10.01, 0), day('a', 'GBP', 10.01, 0)];
   const r = buildRentReport({ kitchens: [{ location_id: 'a', rent_percent: 10 }], rows });
   assert.equal(r.lines[0].netPence, 3003);
-  assert.equal(r.lines[0].rentPence, 300);   // 300.3 -> 300, not 3 x 100
+  assert.equal(r.lines[0].rentPence, 300);   // 3 x round(100.1) = 3 x 100
   assert.equal(r.lines[0].days, 3);
   assert.equal(r.lines[0].checks, 3);
 });
