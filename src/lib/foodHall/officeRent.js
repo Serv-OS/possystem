@@ -26,7 +26,10 @@ export async function officeRentFor(client, ids, fromDay, toDay, { nowMs = Date.
   if (!ask.length) return { offices: {}, missing: false, error: null };
   const res = await fetchOfficeRent(client, ask, fromDay, toDay);
   if (res.missing) { missingUntil = nowMs + MISSING_MS; return res; }
-  if (!res.error) for (const id of ask) if (!res.offices[id]) notOffice.set(id, nowMs + NOT_OFFICE_MS);
+  // Second review: the database answers EVERY site that is or was an office site (whatever the
+  // dates), so a site missing from a good answer is definitely not one. Never remembered from a
+  // failed or uncertain read.
+  if (!res.error && !res.unsure) for (const id of ask) if (!res.offices[id]) notOffice.set(id, nowMs + NOT_OFFICE_MS);
   return res;
 }
 

@@ -110,7 +110,8 @@ import { secondStepRefusal } from '../_shared/second-step.ts';
 import { replaceability, replaceAnswer, replaceInFlight, replaceDone, replacedWarning, pendingInvoiceError, previewView, progressMessage, replaceVerdict, bankPostings, interrupted, OLD_REMOVED, xeroErrorWords } from '../_shared/xeroReplacePlan.js';
 import { readOldTransactions, numbersTaken, takenMessage, removeOldDay, stopRun } from '../_shared/xeroReplaceRun.ts';
 import { scanXeroGaps, noticeXeroGaps } from '../_shared/xeroGapScan.ts';
-import { fetchOfficeRent, HALL_RENT_UNREAD, officeSharesBooks, rentBooksVerdict, SHARED_BOOKS_WORDS, BOOKS_UNKNOWN_WORDS, dayLetsRentGo } from '../_shared/hallRentTakings.js';
+import { fetchOfficeRent, HALL_RENT_UNREAD, officeSharesBooks, rentBooksVerdict, SHARED_BOOKS_WORDS, BOOKS_UNKNOWN_WORDS, dayLetsRentGo, RENT_NOT_FINAL_WORDS } from '../_shared/hallRentTakings.js';
+import { rentDayFinal, rentDaysDue, rentCatchUpFrom, rentGaps, noticeRentGaps, RENT_CATCHUP_DAYS, RENT_CATCHUP_PER_RUN } from '../_shared/hallRentCatchUp.js';
 import { planXeroRentJournal, planXeroRentAdjustment, rentSentPence, rentIdempotencyKey, RENT_KIND } from '../_shared/xeroRentJournal.js';
 
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type' };
@@ -1012,6 +1013,9 @@ Deno.serve(async (req) => {
 
   const answer = await postTheDay();
   const withRent = await withHallRent(answer, { locationId, date, dryRun, replacing, auto, now, venue });
+  // Second review: an office site's rent days missed, failed, not yet final or changed since are
+  // sent by the hourly run too (oldest first, a few a run), and old ones get a venue notice.
+  if (auto && !dryRun) await hallRentCatchUp({ locationId, now, venue, notice: gapScanDue(locationId, now) });
   if (auto && !dryRun && gapScanDue(locationId, now)) await scanForGaps();
   return withRent;
 });
@@ -1041,12 +1045,50 @@ async function withHallRent(answer: Response, o: { locationId: string; date: str
   return new Response(JSON.stringify({ ...body, hallRent }), { status: answer.status, headers: answer.headers });
 }
 
+// The hourly catch up of an office site's rent days (_shared/hallRentCatchUp.js). Never throws; any
+// other site costs the one cheap database answer. A day is sent only where the day's own post is in
+// Xero or never needed one (no row: a day with no sales), so a failed day's rent waits with it.
+async function hallRentCatchUp(o: { locationId: string; now: number; venue: any; notice: boolean }) {
+  try {
+    const { locationId, now, venue } = o;
+    const last = lastCompletedBusinessDay(now, venue.timezone, venue.dayStart);
+    const read = await fetchOfficeRent(sb, [locationId], addDays(last, -(RENT_CATCHUP_DAYS - 1)), last);
+    const office = read.offices[locationId];
+    if (!office) return;
+    if (rentBooksVerdict(await officeSharesBooks(sb, locationId, 'xero')) !== 'post') return;
+    const from = rentCatchUpFrom(office, last);
+    const [{ data: rows, error }, { data: dayRows, error: dayErr }] = await Promise.all([
+      sb.from(LOG).select('ref_date,status,detail,updated_at').eq('location_id', locationId).eq('kind', RENT_KIND).gte('ref_date', from).lte('ref_date', last),
+      sb.from(LOG).select('ref_date,status').eq('location_id', locationId).eq('kind', 'daily_sales').gte('ref_date', from).lte('ref_date', last),
+    ]);
+    if (error || dayErr) { console.warn('[xero-sales] hall rent catch up not read:', (error || dayErr)?.message); return; }
+    const dayStatus = new Map((dayRows || []).map((r: any) => [r.ref_date, r.status]));
+    const ownPostDone = (d: string) => !dayStatus.has(d) || dayStatus.get(d) === 'ok';
+    const due = rentDaysDue({ office, rows: rows || [], sentOf: (r: any) => rentSentPence(r?.detail?.postings), lastDay: last, nowMs: now, perRun: RENT_CATCHUP_PER_RUN + 3 })
+      .filter(ownPostDone).slice(0, RENT_CATCHUP_PER_RUN);
+    for (const date of due) {
+      const r = await hallRentStep({ locationId, date, dryRun: false, auto: true, now, venue });
+      if (r && r.ok === false && (r.code === 'rent_not_mapped' || r.code === 'books_unknown')) break;   // the same for every day
+    }
+    if (o.notice) {
+      const { name } = await siteNameFor(locationId, null, false);
+      await noticeRentGaps(sb, locationId, name || '', rentGaps({ office, rows: rows || [], lastDay: last }), { currency: office.currency || venue.currency || 'GBP', system: 'Xero' });
+    }
+  } catch (e) { console.warn('[xero-sales] hall rent catch up failed:', (e as Error)?.message); }
+}
+
 async function hallRentStep(o: { locationId: string; date: string; dryRun: boolean; auto: boolean; now: number; venue: any }): Promise<any> {
   const { locationId, date, dryRun } = o;
   const read = await fetchOfficeRent(sb, [locationId], date, date);
+  // Not known whether this is an office site at all (two reads failed): nothing is sent or said;
+  // the catch up comes back to the day. A known office whose rent cannot be read says so.
+  if (read.unsure) { console.warn('[xero-sales] hall rent check not made:', read.unsure); return null; }
   if (read.error) { console.warn('[xero-sales] hall rent not read:', read.error); return { ok: false, code: 'rent_unread', error: `${HALL_RENT_UNREAD}, so it was not sent. The next run tries again.` }; }
   const office = read.offices[locationId];
   if (!office) return null;   // not a food hall office site (or the SQL is not run yet)
+  // Second review: a kitchen whose business day ends after the office's is still adding rent: the
+  // day is sent once it is closed everywhere (the hourly catch up sends it), so the first journal is right.
+  if (!dryRun && !rentDayFinal(office, date)) return { ok: true, waiting: true, message: RENT_NOT_FINAL_WORDS };
   const day = office.days?.[date] || { rentPence: 0, kitchens: 0 };
   const { data: cfg } = await sb.from('xero_config').select('mapping,detail').eq('location_id', locationId).maybeSingle();
   const mapping = cfg?.mapping || {};

@@ -16,6 +16,9 @@ import {
   officeSharesBooks, rentBooksVerdict, SHARED_BOOKS_WORDS, BOOKS_UNKNOWN_WORDS, OFFICE_BOOKS_RPC, dayLetsRentGo, HALL_RENT_UNREAD, sharesBooksFrom,
 } from '../../../supabase/functions/_shared/hallRentTakings.js';
 import { planXeroRentAdjustment, rentSentPence, planXeroRentJournal } from '../../../supabase/functions/_shared/xeroRentJournal.js';
+import { fetchOfficeRent, isHallOffice, officeFromRow, RENT_NOT_FINAL_WORDS } from '../../../supabase/functions/_shared/hallRentTakings.js';
+import { rentDayFinal, rentDaysDue, rentGaps, rentGapNotice, rentGapNoticeId, rentCatchUpFrom, RENT_CATCHUP_DAYS } from '../../../supabase/functions/_shared/hallRentCatchUp.js';
+import { officeRentFor, forgetOfficeRent } from './officeRent.js';
 import { combineByCurrency, sumTrading } from '../../../supabase/functions/_shared/aiAssistantCore.js';
 import { sumTrading as sumTradingApp } from '../aiPeriod.js';
 import { shapeDaySums, siteWithoutRent, addRentToDaySumRows, daySumRow } from '../reportDaySums.js';
@@ -133,9 +136,17 @@ test('8. owner: at the office, last week is compared with rent in it too (like w
 test('7. owner: rent that cannot be read is said, on the company total too', async () => {
   seq = 0;
   const bad = (fn) => (fn === 'food_hall_office_rent' ? { data: null, error: { code: '57014', message: 'timeout' } } : rentRpc(fn));
-  const snap = await buildOwnerSnapshot({ ops: fakeOps(tables(), { rpc: bad }), opsIds: [OFFICE, PIZZA], meta: META, now: NOW, period: 'today' });
+  const snap = await buildOwnerSnapshot({ ops: fakeOps({ ...tables(), food_hall_office_periods: [{ office_location_id: OFFICE }] }, { rpc: bad }), opsIds: [OFFICE, PIZZA], meta: META, now: NOW, period: 'today' });
   assert.equal(snap.rollup.hall_rent_error, HALL_RENT_UNREAD);
   assert.equal(snap.rollup.by_currency[0].hall_rent_error, HALL_RENT_UNREAD);
+});
+
+test('second review 3: a company with no food hall is never warned when the rent read fails', async () => {
+  seq = 0;
+  const bad = (fn) => (fn === 'food_hall_office_rent' ? { data: null, error: { code: '57014', message: 'timeout' } } : rentRpc(fn));
+  const snap = await buildOwnerSnapshot({ ops: fakeOps({ ...tables(), food_hall_office_periods: [] }, { rpc: bad }), opsIds: [OFFICE, PIZZA], meta: META, now: NOW, period: 'today' });
+  assert.equal(snap.rollup.hall_rent_error, undefined);
+  assert.equal(snap.rollup.by_currency[0].hall_rent_error, undefined);
 });
 
 test('1. owner detail: the group leaves the rent out; the office on its own has a Rent from kitchens tender', async () => {
@@ -279,4 +290,96 @@ test('5-6. SQL: rates and the office site count from today; each day stays with 
   assert.match(sql, /count\(\*\) filter \(where d\.rent_pence > 0\)/, 'kitchens: only those paying rent that day');
   const rb = readFileSync(new URL('../../../supabase/migrations/20270215a_OPS_food_hall_rent_takings_ROLLBACK.sql', import.meta.url), 'utf8');
   for (const name of ['food_hall_office_periods', 'food_hall_office_books', '_food_hall_office_track', '_food_hall_can_open']) assert.match(rb, new RegExp(name));
+});
+
+// ── second review (after 7252744a) ──────────────────────────────────────────
+
+test('second review 1: deleting a kitchen site or a company never writes a rate for a row that is gone', () => {
+  const sql = readFileSync(new URL('../../../supabase/migrations/20270215a_OPS_food_hall_rent_takings.sql', import.meta.url), 'utf8');
+  assert.match(sql, /if not exists \(select 1 from public\.locations l where l\.id = v_loc\)\s+or not exists \(select 1 from public\.organisations o where o\.id = v_org\) then\s+return old;/);
+  assert.match(sql, /if tg_op = 'DELETE' and not exists \(select 1 from public\.organisations o where o\.id = v_org\) then\s+return old;/);
+});
+
+test('second review 2: an office site is in the answer whatever the dates, and is never remembered as not one', async () => {
+  const sql = readFileSync(new URL('../../../supabase/migrations/20270215a_OPS_food_hall_rent_takings.sql', import.meta.url), 'utf8');
+  assert.match(sql, /not exists \(select 1 from public\.food_hall_office_periods h where h\.office_location_id = any \(p_locations\)\) then/);
+  assert.match(sql, /where c\.overlaps and d\.office_location_id = c\.office/);
+  assert.match(sql, /'since', c\.since/);
+  // the answer for dates before the office history: the office, no days
+  forgetOfficeRent();
+  const calls = [];
+  const before = { [OFFICE]: { org_id: 'org', currency: 'GBP', since: '2026-12-31', kitchens_today: '2027-01-02', rent_pence: 0, days: {} } };
+  const c = { rpc: async (name, args) => { calls.push(args); return { data: args.p_from >= '2026-12-31' ? { [OFFICE]: { ...before[OFFICE], rent_pence: 100, days: { '2026-12-31': { rent_pence: 100, kitchens: 1 } } } } : before, error: null }; } };
+  const cmp = await officeRentFor(c, [OFFICE], '2026-12-01', '2026-12-07', { nowMs: 1000 });
+  assert.ok(cmp.offices[OFFICE], 'the comparison read keeps the office');
+  assert.equal(cmp.offices[OFFICE].since, '2026-12-31');
+  assert.equal(cmp.offices[OFFICE].kitchensToday, '2027-01-02');
+  const now = await officeRentFor(c, [OFFICE], '2026-12-31', '2026-12-31', { nowMs: 2000 });
+  assert.equal(now.offices[OFFICE].rentPence, 100, 'and the next read is asked, not answered from the cache');
+  assert.equal(calls.length, 2);
+  forgetOfficeRent();
+  assert.equal(officeFromRow({ since: 'bad' }).since, null);
+});
+
+test('second review 3: a failed read warns only a site that is or was a hall office', async () => {
+  const periods = (rows, error = null) => ({ from: () => ({ select: () => ({ in: () => ({ limit: async () => ({ data: error ? null : rows, error }) }) }) }) });
+  const fail = { rpc: async () => ({ data: null, error: { code: '57014', message: 'timeout' } }) };
+  assert.deepEqual(await fetchOfficeRent({ ...fail, ...periods([]) }, [PIZZA], '2026-12-30', '2026-12-30'), { offices: {}, missing: false, error: null }, 'no hall: quiet');
+  assert.equal((await fetchOfficeRent({ ...fail, ...periods([{ office_location_id: OFFICE }]) }, [OFFICE], '2026-12-30', '2026-12-30')).error, 'timeout');
+  const unsure = await fetchOfficeRent({ ...fail, ...periods(null, { code: '57014', message: 'down' }) }, [OFFICE], '2026-12-30', '2026-12-30');
+  assert.equal(unsure.error, null, 'cannot tell: screens stay quiet');
+  assert.equal(unsure.unsure, 'timeout');
+  assert.equal(await isHallOffice(periods(null, { code: '42P01', message: 'relation "public.food_hall_office_periods" does not exist' }), [OFFICE]), false, 'before the SQL runs: no hall');
+  const qs = readFileSync(new URL('../../../supabase/functions/qbo-sales/index.ts', import.meta.url), 'utf8');
+  assert.match(qs, /if \(rentRead\.unsure\) throw new Error/, 'QuickBooks: not known, the day fails like any failed read');
+  assert.match(qs, /if \(rentRead\.error\) return \{ rent: null, hold: `\$\{HALL_RENT_UNREAD\}/, 'held only when known to be an office');
+  assert.match(readFileSync(new URL('./officeRent.js', import.meta.url), 'utf8'), /if \(!res\.error && !res\.unsure\)/);
+});
+
+test('second review 4: missed, failed or changed rent days are caught up, oldest first, a few a run', () => {
+  const office = { since: '2026-12-20', kitchensToday: '2026-12-31', days: {
+    '2026-12-20': { rentPence: 1000 }, '2026-12-21': { rentPence: 0 }, '2026-12-22': { rentPence: 2000 }, '2026-12-23': { rentPence: 3000 },
+    '2026-12-24': { rentPence: 4000 }, '2026-12-25': { rentPence: 5000 } } };
+  const nowMs = Date.parse('2026-12-31T12:00:00Z');
+  const rows = [
+    { ref_date: '2026-12-20', status: 'ok', sent: 1000 },                                   // in, same amount
+    { ref_date: '2026-12-22', status: 'ok', sent: 1800 },                                   // in, rent changed since
+    { ref_date: '2026-12-23', status: 'error', updated_at: '2026-12-31T11:40:00Z' },        // failed 20 minutes ago
+    { ref_date: '2026-12-24', status: 'error', updated_at: '2026-12-30T11:40:00Z' },        // failed yesterday
+  ];
+  const due = rentDaysDue({ office, rows, sentOf: (r) => r.sent, lastDay: '2026-12-30', nowMs });
+  assert.deepEqual(due, ['2026-12-22', '2026-12-24', '2026-12-25']);
+  assert.deepEqual(rentDaysDue({ office, rows, sentOf: (r) => r.sent, lastDay: '2026-12-30', nowMs, perRun: 1 }), ['2026-12-22']);
+  // never before the office history, never more than 60 days back
+  assert.equal(rentCatchUpFrom({ since: '2026-12-20' }, '2026-12-30'), '2026-12-20');
+  assert.equal(rentCatchUpFrom({ since: '2025-01-01' }, '2026-12-30'), '2026-11-01');
+  assert.equal(RENT_CATCHUP_DAYS, 60);
+  // the gap notice: rent days not in the books, older than two days
+  const gaps = rentGaps({ office, rows, lastDay: '2026-12-30' });
+  assert.deepEqual(gaps.map((g) => [g.date, g.notice]), [['2026-12-23', true], ['2026-12-24', true], ['2026-12-25', true]], 'a day in the books (even for an old amount) is no gap');
+  const n = rentGapNotice({ siteName: 'Hall office', gap: gaps[0], currency: 'GBP', system: 'Xero' });
+  assert.match(n.body, /£30\.00, is not in Xero/);
+  assert.notEqual(rentGapNoticeId(OFFICE, '2026-12-22', 'xero'), rentGapNoticeId(OFFICE, '2026-12-22', 'quickbooks'));
+  const xs = readFileSync(new URL('../../../supabase/functions/xero-sales/index.ts', import.meta.url), 'utf8');
+  assert.match(xs, /if \(auto && !dryRun\) await hallRentCatchUp\(/);
+  assert.match(xs, /noticeRentGaps\(sb, locationId/);
+  const qs = readFileSync(new URL('../../../supabase/functions/qbo-sales/index.ts', import.meta.url), 'utf8');
+  assert.match(qs, /rentDaysDue\(\{ office, rows, sentOf: qboRentSent, lastDay: newest, nowMs, perRun: 1 \}\)/);
+  assert.match(qs, /noticeRentGaps\(sb, locationId, '', rentGaps/);
+});
+
+test('second review 5: rent is sent only once every kitchen has closed the day; QuickBooks corrects a changed day by itself', () => {
+  const office = { kitchensToday: '2026-12-31', days: { '2026-12-30': { rentPence: 100 }, '2026-12-31': { rentPence: 200 } } };
+  assert.equal(rentDayFinal(office, '2026-12-30'), true);
+  assert.equal(rentDayFinal(office, '2026-12-31'), false, 'a kitchen is still trading on the 31st');
+  assert.equal(rentDayFinal({ kitchensToday: null }, '2026-12-31'), true, 'no kitchens: final');
+  assert.deepEqual(rentDaysDue({ office, rows: [], lastDay: '2026-12-31', nowMs: 0 }), ['2026-12-30'], 'a day not final is never caught up yet');
+  assert.match(RENT_NOT_FINAL_WORDS, /every food hall kitchen/);
+  const xs = readFileSync(new URL('../../../supabase/functions/xero-sales/index.ts', import.meta.url), 'utf8');
+  assert.match(xs, /if \(!dryRun && !rentDayFinal\(office, date\)\) return \{ ok: true, waiting: true/);
+  const qs = readFileSync(new URL('../../../supabase/functions/qbo-sales/index.ts', import.meta.url), 'utf8');
+  assert.match(qs, /if \(!rentDayFinal\(office, date\)\) return \{ rent: null, hold: RENT_NOT_FINAL_WORDS/);
+  assert.match(qs, /if \(body\.auto && prior\?\.qbo_id && prior\.status === 'ok' && !rentFix\)/, 'a changed rent day is sent again by the hourly run');
+  const sql = readFileSync(new URL('../../../supabase/migrations/20270215a_OPS_food_hall_rent_takings.sql', import.meta.url), 'utf8');
+  assert.match(sql, /'kitchens_today', \(select min\(public\._food_hall_kitchen_today\(k\.location_id\)\)/);
 });

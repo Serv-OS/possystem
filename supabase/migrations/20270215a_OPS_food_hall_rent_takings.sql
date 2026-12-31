@@ -119,6 +119,12 @@ declare
 begin
   if tg_op = 'DELETE' then
     v_loc := old.location_id; v_org := old.org_id; v_pct := null;
+    -- Second review (31 Dec): the kitchen's site or the company itself is being deleted (the
+    -- venue row goes with it by cascade). Its rates go too; never write one for a row that is gone.
+    if not exists (select 1 from public.locations l where l.id = v_loc)
+       or not exists (select 1 from public.organisations o where o.id = v_org) then
+      return old;
+    end if;
   else
     v_loc := new.location_id; v_org := new.org_id; v_pct := new.rent_percent;
     if tg_op = 'UPDATE' and old.rent_percent is not distinct from new.rent_percent and old.org_id = new.org_id then
@@ -176,7 +182,8 @@ grant select on table public.food_hall_office_periods to authenticated;
 grant all on table public.food_hall_office_periods to service_role;
 drop policy if exists food_hall_office_periods_read on public.food_hall_office_periods;
 create policy food_hall_office_periods_read on public.food_hall_office_periods as permissive for select to authenticated
-  using ((select public.is_super_admin()));
+  using ((select public.is_super_admin())
+         or (not (select public.is_anon_session()) and office_location_id::text in (select public.user_accessible_locations())));
 
 -- Seed: a hall switched on with an office site, and no period yet, gets one from the office's
 -- business day today (the day this file runs). A later run adds nothing.
@@ -199,6 +206,9 @@ declare
   v_today  date;
 begin
   v_org := case when tg_op = 'DELETE' then old.org_id else new.org_id end;
+  if tg_op = 'DELETE' and not exists (select 1 from public.organisations o where o.id = v_org) then
+    return old;   -- the company itself is being deleted: its history goes with it
+  end if;
   v_old := case when tg_op = 'INSERT' then null when old.enabled then old.hall_location_id end;
   v_new := case when tg_op = 'DELETE' then null when new.enabled then new.hall_location_id end;
   if v_old is not distinct from v_new
@@ -368,16 +378,22 @@ declare
   v_out  jsonb := '{}'::jsonb;
   v_one  jsonb;
 begin
-  -- The cheap look: a list with no site that ever was an office site in these days answers {}.
+  -- The cheap look: a list with no site that ever was an office site answers {}.
   if p_locations is null or p_from is null or p_to is null or p_to < p_from
-     or not exists (select 1 from public.food_hall_office_periods h
-                     where h.office_location_id = any (p_locations) and h.valid_from <= p_to and (h.valid_to is null or h.valid_to >= p_from)) then
+     or not exists (select 1 from public.food_hall_office_periods h where h.office_location_id = any (p_locations)) then
     return v_out;
   end if;
-  for c in select h.org_id, h.office_location_id as office,
-                  greatest(p_from, min(h.valid_from)) as d_from, least(p_to, max(coalesce(h.valid_to, p_to))) as d_to
+  -- Second review (31 Dec): a site that is or was an office site is ALWAYS in the answer (rent 0 and
+  -- no days outside its office history), so "not in the answer" is a definite "not an office".
+  --   since           the first business day it was the office site
+  --   kitchens_today  the earliest business day still open at any kitchen of the hall: a day
+  --                   before it is closed everywhere, so its rent is final (null: no kitchens)
+  for c in select h.org_id, h.office_location_id as office, min(h.valid_from) as since,
+                  greatest(p_from, min(h.valid_from)) as d_from,
+                  least(p_to, max(coalesce(h.valid_to, p_to))) as d_to,
+                  bool_or(h.valid_from <= p_to and (h.valid_to is null or h.valid_to >= p_from)) as overlaps
              from public.food_hall_office_periods h
-            where h.office_location_id = any (p_locations) and h.valid_from <= p_to and (h.valid_to is null or h.valid_to >= p_from)
+            where h.office_location_id = any (p_locations)
             group by h.org_id, h.office_location_id loop
     if not public._food_hall_can_open(c.office) then
       continue;   -- never a figure for a site this login cannot open
@@ -385,13 +401,17 @@ begin
     select jsonb_build_object(
              'org_id', c.org_id,
              'currency', (select upper(l.currency) from public.locations l where l.id = c.office),
+             'since', c.since,
+             'kitchens_today', (select min(public._food_hall_kitchen_today(k.location_id))
+                                  from (select distinct r.location_id from public.food_hall_rent_rates r
+                                         where r.org_id = c.org_id and r.location_id <> c.office) k),
              'rent_pence', coalesce(sum(t.rent), 0),
              'days', coalesce(jsonb_object_agg(t.bday::text, jsonb_build_object('rent_pence', t.rent, 'kitchens', t.n))
                                 filter (where t.bday is not null), '{}'::jsonb))
       into v_one
       from (select d.business_day as bday, sum(d.rent_pence)::bigint as rent, count(*) filter (where d.rent_pence > 0)::integer as n
               from public._food_hall_rent_days(c.org_id, c.d_from, c.d_to) d
-             where d.office_location_id = c.office
+             where c.overlaps and d.office_location_id = c.office
              group by d.business_day) t;
     v_out := v_out || jsonb_build_object(c.office::text, v_one);
   end loop;

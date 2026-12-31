@@ -74,13 +74,19 @@ export function officeFromRow(row) {
     days[day] = { rentPence, kitchens: Math.round(num(v?.kitchens)) };
     total += rentPence;
   }
-  return { orgId: row?.org_id || null, currency: row?.currency ? String(row.currency).toUpperCase() : null, rentPence: total, days };
+  return {
+    orgId: row?.org_id || null, currency: row?.currency ? String(row.currency).toUpperCase() : null, rentPence: total, days,
+    // second review: the office's first day, and the earliest day still open at any kitchen (a day
+    // before it is final everywhere); null when the database does not say.
+    since: YMD.test(String(row?.since || '')) ? String(row.since) : null,
+    kitchensToday: YMD.test(String(row?.kitchens_today || '')) ? String(row.kitchens_today) : null,
+  };
 }
 
 /** Merge two answers for the same office (a long range asked in parts). */
 function mergeOffice(a, b) {
   if (!a) return b;
-  return { orgId: a.orgId || b.orgId, currency: a.currency || b.currency, rentPence: a.rentPence + b.rentPence, days: { ...a.days, ...b.days } };
+  return { ...a, orgId: a.orgId || b.orgId, currency: a.currency || b.currency, rentPence: a.rentPence + b.rentPence, days: { ...a.days, ...b.days }, since: a.since || b.since, kitchensToday: a.kitchensToday || b.kitchensToday };
 }
 
 /**
@@ -103,7 +109,7 @@ export async function fetchOfficeRent(client, locationIds, fromDay, toDay) {
       const { data, error } = await client.rpc(OFFICE_RENT_RPC, { p_locations: ids, p_from: from, p_to: to });
       if (error) {
         if (rentSqlMissing(error)) return { offices: {}, missing: true, error: null };
-        return { offices: {}, missing: false, error: error.message || 'Could not read the food hall rent.' };
+        return failedRead(client, ids, error.message || 'Could not read the food hall rent.');
       }
       for (const [id, row] of Object.entries(data && typeof data === 'object' && !Array.isArray(data) ? data : {})) {
         if (!ids.includes(id)) continue;   // never a site nobody asked about
@@ -111,9 +117,39 @@ export async function fetchOfficeRent(client, locationIds, fromDay, toDay) {
       }
     }
   } catch (e) {
-    return { offices: {}, missing: false, error: e?.message || 'Could not read the food hall rent.' };
+    return failedRead(client, ids, e?.message || 'Could not read the food hall rent.');
   }
   return { offices, missing: false, error: null };
+}
+
+/**
+ * Second review (31 Dec 2026): is any of these sites, or was it ever, a food hall office site?
+ * One light read of food_hall_office_periods (the service role, or a login that can open the site).
+ * true / false, or null when it could not be read. A table that is not there yet is false.
+ */
+export async function isHallOffice(client, locationIds) {
+  const ids = [...new Set((Array.isArray(locationIds) ? locationIds : []).map((x) => String(x || '').trim()).filter((x) => UUID.test(x)))];
+  if (!ids.length) return false;
+  if (!client || typeof client.from !== 'function') return null;
+  try {
+    const { data, error } = await client.from('food_hall_office_periods').select('office_location_id').in('office_location_id', ids).limit(1);
+    if (error) {
+      const code = String(error.code || '');
+      if (code === '42P01' || code === 'PGRST205' || /food_hall_office_periods/.test(String(error.message || '')) && /does not exist|could not find/i.test(String(error.message || ''))) return false;
+      return null;
+    }
+    return Array.isArray(data) && data.length > 0;
+  } catch { return null; }
+}
+
+// The rent read failed. Said ("error") only for a site that is or was a hall office: a company with
+// no food hall is never warned or held. When even that cannot be told, `unsure` carries the words:
+// screens stay quiet, and the accounts treat it as a failed read of the day (tried again).
+async function failedRead(client, ids, message) {
+  const office = await isHallOffice(client, ids);
+  if (office === false) return { offices: {}, missing: false, error: null };
+  if (office === true) return { offices: {}, missing: false, error: message };
+  return { offices: {}, missing: false, error: null, unsure: message };
 }
 
 /** An office's rent on one business day, major units (0 when none or not an office). */
@@ -172,6 +208,7 @@ export function labourPct(labour, takings) {
 // { xero_shared, qbo_shared } (true: shares the books with at least one kitchen).
 export const OFFICE_BOOKS_RPC = 'food_hall_office_books';
 export const SHARED_BOOKS_WORDS = 'Rent is not posted: the hall and its kitchens share these books, so the rent is inside one company.';
+export const RENT_NOT_FINAL_WORDS = 'This day waits until every food hall kitchen\'s business day for it has ended, so the rent sent is the whole day\'s. The next run sends it.';
 export const BOOKS_UNKNOWN_WORDS = 'Rent is not posted yet: ServOS could not check whether the hall and its kitchens share these books. It tries again on the next run.';
 
 /**

@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   fetchOfficeRent, rentSqlMissing, officeFromRow, rentOnDay, rentPenceBetween, addRentInto, addRentToDays, labourPct, OFFICE_RENT_RPC,
-  HALL_RENT_UNREAD, officeSharesBooks, rentBooksVerdict, SHARED_BOOKS_WORDS, qboRentHold, dayLetsRentGo,
+  HALL_RENT_UNREAD, SHARED_BOOKS_WORDS, qboRentHold,
 } from '../../../supabase/functions/_shared/hallRentTakings.js';
 import { officeRentFor, forgetOfficeRent } from './officeRent.js';
 import { buildRentReport, buildRentReportFromDays, dayRentPence, rentReportCsv } from './hallRent.js';
@@ -16,7 +16,7 @@ import { rentFromDates, rentFromWords } from './foodHallAdmin.js';
 import { addRentToDaySumRows, daySumRow } from '../reportDaySums.js';
 import { planJournalDay, rentJournalLines } from '../../../supabase/functions/_shared/qboDailyPlan.js';
 import { ACCOUNT_ROLES, setupGaps } from '../../../supabase/functions/_shared/qboPlan.js';
-import { planXeroRentJournal, planXeroRentAdjustment, rentSentPence, rentIdempotencyKey, RENT_KIND } from '../../../supabase/functions/_shared/xeroRentJournal.js';
+import { planXeroRentJournal, rentIdempotencyKey, RENT_KIND } from '../../../supabase/functions/_shared/xeroRentJournal.js';
 
 const OFFICE = '11111111-1111-4111-8111-111111111111';
 const KITCHEN = '22222222-2222-4222-8222-222222222222';
@@ -79,15 +79,19 @@ test('review: a missing table or another function inside them is a failure, said
     assert.equal(rentSqlMissing(error), false, error.message);
     const r = await fetchOfficeRent(client({ data: null, error }), [OFFICE], DAY, DAY);
     assert.equal(r.missing, false);
-    assert.ok(r.error, error.message);
+    assert.ok(r.error || r.unsure, error.message);
   }
   assert.equal(HALL_RENT_UNREAD, 'Hall rent could not be read');
 });
 
-test('any other failure is an error, never rent of nought', async () => {
-  const r = await fetchOfficeRent(client({ data: null, error: { code: '57014', message: 'timeout' } }), [OFFICE], DAY, DAY);
+// A table stand in for the second review's office check (food_hall_office_periods).
+const periods = (rows, error = null) => ({ from: () => ({ select: () => ({ in: () => ({ limit: async () => ({ data: error ? null : rows, error }) }) }) }) });
+
+test('any other failure at an office site is an error, never rent of nought', async () => {
+  const office = periods([{ office_location_id: OFFICE }]);
+  const r = await fetchOfficeRent({ ...client({ data: null, error: { code: '57014', message: 'timeout' } }), ...office }, [OFFICE], DAY, DAY);
   assert.equal(r.error, 'timeout');
-  const thrown = await fetchOfficeRent({ rpc: async () => { throw new Error('offline'); } }, [OFFICE], DAY, DAY);
+  const thrown = await fetchOfficeRent({ rpc: async () => { throw new Error('offline'); }, ...office }, [OFFICE], DAY, DAY);
   assert.equal(thrown.error, 'offline');
 });
 
@@ -117,7 +121,7 @@ test('the browser asks once per site: a site that is not an office is remembered
   assert.deepEqual(again.offices, {});
   // A failed read is not remembered.
   forgetOfficeRent();
-  const bad = client({ data: null, error: { code: '57014', message: 'timeout' } }, calls);
+  const bad = { ...client({ data: null, error: { code: '57014', message: 'timeout' } }, calls), ...periods([{ office_location_id: KITCHEN }]) };
   await officeRentFor(bad, [KITCHEN], DAY, DAY, { nowMs: 1000 });
   await officeRentFor(bad, [KITCHEN], DAY, DAY, { nowMs: 2000 });
   assert.equal(calls.length, 3);
