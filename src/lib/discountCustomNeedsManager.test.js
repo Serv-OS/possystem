@@ -32,3 +32,16 @@ test('the POS and bar discount screen uses the rule for custom discounts', () =>
   assert.match(src, /if \(needPin\) \{ setStep\('pin'\); return; \}/);
   assert.match(src, /isCustom \? 'A custom discount' : preset\?\.label/);
 });
+
+test('the assistant never adds a typed discount itself', async () => {
+  const src = readFileSync(new URL('./aiTools.js', import.meta.url), 'utf8');
+  const at = src.indexOf('needs a manager PIN. Use the Discount button'); const body = src.slice(at - 400, at + 200);
+  assert.ok(at > 0);
+  assert.match(body, /case 'apply_order_discount': \{[\s\S]*return \{ ok: false, error: 'A custom discount needs a manager PIN/);
+  assert.doesNotMatch(body, /applyDiscount\(/);
+});
+
+test('a discount on chosen items keeps the approving manager', () => {
+  const src = readFileSync(new URL('../surfaces/POSSurface.jsx', import.meta.url), 'utf8');
+  assert.ok(src.includes('kind:disc.kind ?? null, manager:disc.manager ?? null });'));
+});

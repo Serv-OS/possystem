@@ -209,7 +209,7 @@ test('DiscountModal: a preset discount carries presetId and kind; a custom one c
 
 test('the till item path, both MPOS paths and the bar tab carry presetId and kind', () => {
   const pos = read('../surfaces/POSSurface.jsx');
-  assert.ok(pos.includes("if (item) addItemDiscount(activeTableId, uid, { id:`disc-${uid}`, label:disc.label, type:disc.type, value:disc.value, presetId:disc.presetId ?? null, kind:disc.kind ?? null });"));
+  assert.ok(pos.includes("if (item) addItemDiscount(activeTableId, uid, { id:`disc-${uid}`, label:disc.label, type:disc.type, value:disc.value, presetId:disc.presetId ?? null, kind:disc.kind ?? null, manager:disc.manager ?? null });"));
   // a check level discount from the modal goes to the store whole
   assert.match(pos, /if \(activeTableId\) addCheckDiscount\(activeTableId, disc\);\n\s+else addWalkInDiscount\(disc\);/);
   const mItem = read('../surfaces/mpos/MItemActions.jsx');
