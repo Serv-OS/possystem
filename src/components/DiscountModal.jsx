@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useStore } from '../store';
 import { money, currencySymbol } from '../lib/currency';
-import { approverStamp } from '../lib/discountApprover';
+import { approverStamp, discountNeedsManager } from '../lib/discountApprover';
 import { venueDiscountList, NO_DISCOUNTS_TEXT } from '../lib/venueDiscounts';
 import { Icon } from './ServOSIcons';
 import { activeText, activeWord } from '../lib/venueWords.js';   // 5.12.313: UK and US words
@@ -32,7 +32,10 @@ export default function DiscountModal({ items, subtotal, onConfirm, onCancel, ch
   const [manager, setManager]   = useState(managerLoggedIn ? currentUser : null);
 
   const preset  = PRESETS.find(p=>p.id===selected);
-  const needPin = preset?.requiresManager && !manager;
+  // 5.12.353: a custom % or amount off always needs a manager, as a preset set to need one does.
+  // Staff could type any discount with no check. A manager signed in to the POS approves it themselves.
+  const isCustom = selected === 'custom';
+  const needPin = discountNeedsManager({ custom: isCustom, preset, manager });
 
   const calcAmount = (base) => {
     if (selected==='custom') {
@@ -155,7 +158,7 @@ export default function DiscountModal({ items, subtotal, onConfirm, onCancel, ch
               {selected==='custom'&&(
                 <input className="input" type="number" min="0" placeholder={customType==='percent'?'e.g. 15':'e.g. 5.00'} value={customVal} onChange={e=>setCV(e.target.value)} autoFocus style={{marginBottom:14,fontSize:18}}/>
               )}
-              {selected&&preset?.requiresManager&&(
+              {selected&&(isCustom||preset?.requiresManager)&&(
                 <div style={{display:'flex',alignItems:'center',gap:8,padding:'8px 12px',borderRadius:8,background:'rgba(232,160,32,.1)',border:'1px solid var(--acc-b)',marginBottom:12}}>
                   <span style={{display:'flex',color:'var(--acc)'}}><Icon name="key" size={14}/></span><span style={{fontSize:12,color:'var(--acc)'}}>Requires manager PIN</span>
                 </div>
@@ -229,7 +232,7 @@ export default function DiscountModal({ items, subtotal, onConfirm, onCancel, ch
           {step==='pin'&&(
             <>
               <div style={{fontSize:13,color:'var(--t2)',marginBottom:16,lineHeight:1.5}}>
-                <strong style={{color:'var(--t1)'}}>{preset?.label}</strong> requires manager {activeWord('authorisation')}.
+                <strong style={{color:'var(--t1)'}}>{isCustom ? 'A custom discount' : preset?.label}</strong> requires manager {activeWord('authorisation')}.
               </div>
               <div style={{display:'flex',justifyContent:'center',gap:12,marginBottom:pinErr?8:20}}>
                 {[0,1,2,3].map(i=><div key={i} style={{width:14,height:14,borderRadius:'50%',background:i<pin.length?'var(--acc)':'var(--bg4)',border:`2px solid ${i<pin.length?'var(--acc)':'var(--bdr2)'}`,transition:'all .15s'}}/>)}

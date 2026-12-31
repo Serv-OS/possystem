@@ -116,7 +116,7 @@ const src = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
 test('pin: DiscountModal emits a name tag, never the manager record', () => {
   const m = src('../components/DiscountModal.jsx');
-  assert.match(m, /import \{ approverStamp \} from '\.\.\/lib\/discountApprover'/);
+  assert.match(m, /import \{ approverStamp(, discountNeedsManager)? \} from '\.\.\/lib\/discountApprover'/);
   assert.match(m, /manager: approverStamp\(mgr\)/);
   assert.doesNotMatch(m, /manager: mgr\b/);
 });
