@@ -21,6 +21,9 @@ import { generatePin, takenPins, pinSentWords } from '../../staff/pinRules';
 // 5.12.89 (HR feedback and Peter, 23 Nov 2026): leavers can be seen and reinstated, adding someone who
 // is already on the system says so, and an address with no postcode is flagged.
 import { existingMatches, hasMatch, reinstatedWords } from '../../staff/reinstate';
+// 5.12.354: why a leaver left (type and reason), asked when archiving; BambooHR's own lists when connected.
+import { leaverChoices, leaverWhyWords } from '../../staff/leaverReasons';
+import { bambooLeaverOptions } from '../../lib/bamboohr';
 import { usAddress } from '../../../supabase/functions/_shared/qboPayrollPlan.js';
 import { splitAddress, joinAddress, normalisePostcode, addressIncomplete, fromLookup, postcodeWord, postcodeExample, postcodeRequired } from '../../../supabase/functions/_shared/staffAddress.js';
 import AddressAutocomplete from '../../components/AddressAutocomplete';
@@ -95,6 +98,7 @@ export default function Workforce({ section, orgCtx }) {
   const [editing, setEditing] = useState(null); // staff record being edited (HR + rate override)
   const [viewing, setViewing] = useState(null); // staff record whose detail profile is open
   const [posFor, setPosFor] = useState(null); // staff being promoted to a POS user
+  const [whyFor, setWhyFor] = useState(null); // 5.12.354: { person, resolve } while the leaver dialog asks why
   // 5.12.89: the site's leavers (kept out of every working list), which list the Staff page shows,
   // and the "already on the system" box that Add staff member opens before it makes a second record.
   const [leavers, setLeavers] = useState([]);
@@ -341,10 +345,15 @@ export default function Workforce({ section, orgCtx }) {
         if (!confirm(msg)) return;
       } else if (!confirm(activeText(`Archive ${person?.name || 'this person'} as a [[leaver]]?${accessNote}`))) return;
     } catch (e) { console.warn('[wf] leaver balance check:', e?.message || e); }
+    // 5.12.354 (Peter, 31 Dec 2026): why they left, the type and reason. Kept on their record and sent to
+    // BambooHR with their last day when the link is on. Cancel leaves them as they are.
+    const why = await new Promise(resolve => setWhyFor({ person: staff.find(x => x.id === id) || { id, name: '' }, resolve }));
+    setWhyFor(null);
+    if (!why) return;
     const prev = staff;
     setStaff(st => st.filter(x => x.id !== id)); // optimistic; server does the real work
     try {
-      const r = await offboardStaff(id);
+      const r = await offboardStaff(id, why);
       qboAuto(id);   // 5.12.267: a leaver's release date goes to QuickBooks too
       const bits = [];
       if (r?.posDeactivated) bits.push('POS PIN deactivated');
@@ -481,6 +490,7 @@ export default function Workforce({ section, orgCtx }) {
       {viewing && <StaffDetailModal staff={viewing} privateOk={privateOk} onReinstate={reinstate} reinstating={reinstating === viewing.id} roles={rolesMap} ctx={ctx} showToast={showToast} onPeopleChanged={() => loadStaff(locationId).then(rows => setStaff(rows))} onClose={() => setViewing(null)} onEdit={(s) => { setViewing(null); setEditing(s); }} onSetPos={(s) => { setViewing(null); setPosFor(s); }}
         onPatch={(patch) => { setStaff(st => st.map(x => x.id === viewing.id ? { ...x, ...patch } : x)); setViewing(v => v ? { ...v, ...patch } : v); }} />}
       {(addOpen || editing) && <AddStaffModal locName={locName} staff={editing} draft={editing ? null : draft} privateOk={privateOk} roles={rolesMap} sections={sections} headOffice={headOfficeSwitchOn(settings)} onClose={() => { setAddOpen(false); setEditing(null); setDraft(null); }} onSave={(d) => { setDraft(null); saveMember(d); }} />}
+      {whyFor && <LeaverWhyModal person={whyFor.person} locationId={locationId} onCancel={() => whyFor.resolve(null)} onDone={(why) => whyFor.resolve(why)} />}
       {posFor && <PosUserModal staff={posFor} roles={rolesMap} taken={[...new Set([...takenPins(tillPins), ...takenPins(useStore.getState().staffMembers)])]} onClose={() => setPosFor(null)} onSave={(opts) => setAsPosUser(posFor, opts)} />}
       </>}
     </div>
@@ -878,7 +888,7 @@ function StaffDetailModal({ staff: s0, privateOk: privateOk0 = true, roles = {},
   const pack = activeRegionPack();
   const fields = [
     ['Position', role?.lbl || s.role || '—'], ['Pay rate', payRate],
-    ['Contract', contractWord(s.contractType) || '—'], ['Status', leaver ? `${activeWord('Leaver')}${s.leaverDate ? `, left ${dayWords(s.leaverDate)}` : ''}` : (s.status || 'active')],
+    ['Contract', contractWord(s.contractType) || '—'], ['Status', leaver ? `${activeWord('Leaver')}${s.leaverDate ? `, left ${dayWords(s.leaverDate)}` : ''}${leaverWhyWords(s.leaverType, s.leaverReason) ? ` (${leaverWhyWords(s.leaverType, s.leaverReason)})` : ''}` : (s.status || 'active')],
     ['Mobile', s.mobile || '—'], ['Email', s.email || '—'],
     // 5.12.57: a US site reads its dates month first (11/03/2026); a UK one reads them as before
     ['Date of birth', (pack.country === 'US' ? dateNumeric(s.dob) : s.dob) || '—'], ['Start date', (pack.country === 'US' ? dateNumeric(s.startDate) : s.startDate) || '—'],
@@ -1320,6 +1330,56 @@ function ContractPanel({ s, role, onb, loading, ctx, showToast, onCase }) {
       )}
       {pick && <PickTemplateModal kind="contract" member={s} role={role} ctx={ctx} title={hasContract ? `New contract for ${s.name}` : 'Generate contract'} cta={hasContract ? 'Replace contract' : 'Generate'} onClose={() => setPick(false)}
         onConfirm={async (m) => { try { await generate(m); } catch (e) { showToast?.('Could not generate: ' + (e.message || 'error'), 'error'); } }} />}
+    </div>
+  );
+}
+
+// 5.12.354 (Peter, 31 Dec 2026): why someone is leaving, asked when they are archived. The type must be
+// picked; the reason may be left as Not given. With the BambooHR link connected the lists are the
+// company's own BambooHR ones, so the link can send them; otherwise ServOS's built in words.
+function LeaverWhyModal({ person, locationId, onCancel, onDone }) {
+  const [opts, setOpts] = useState(null);
+  const [type, setType] = useState('');
+  const [reason, setReason] = useState('');
+  useEffect(() => {
+    let off = false;
+    const country = activeRegionPack().country;
+    // BambooHR slow or down: after 5 seconds the built in lists, so archiving is never held up.
+    let timer;
+    const late = new Promise(resolve => { timer = setTimeout(() => resolve(null), 5000); });
+    const ask = supabase && locationId ? Promise.race([bambooLeaverOptions(locationId).catch(() => null), late]) : Promise.resolve(null);
+    ask.then(r => { clearTimeout(timer); if (!off) setOpts(leaverChoices(r, country)); });
+    return () => { off = true; clearTimeout(timer); };
+  }, [locationId]);
+  const first = String(person?.name || '').trim().split(/\s+/)[0] || '';
+  return (
+    <div className="modal-back" onClick={e => e.target === e.currentTarget && onCancel()}>
+      <div className="modal-box" style={{ maxWidth: 440 }}>
+        <div style={{ fontSize: 17, fontWeight: 700, marginBottom: 4 }}>Why is {first || 'this person'} leaving?</div>
+        <div style={{ fontSize: 16, color: 'var(--t3)', marginBottom: 16 }}>
+          {opts?.source === 'bamboohr' ? 'These are your BambooHR lists. The type and reason go to BambooHR with their last day.' : 'Kept on their record.'}
+        </div>
+        {!opts ? <div style={{ fontSize: 16, color: 'var(--t3)', padding: '8px 0 16px' }}>Loading…</div> : (<>
+          <div style={{ marginBottom: 12 }}>
+            <label style={labelStyle}>Type</label>
+            <select style={inputStyle} value={type} onChange={e => setType(e.target.value)} aria-label="Leaving type">
+              <option value="">Pick one</option>
+              {opts.types.map(t => <option key={t} value={t}>{t}</option>)}
+            </select>
+          </div>
+          <div style={{ marginBottom: 16 }}>
+            <label style={labelStyle}>Reason</label>
+            <select style={inputStyle} value={reason} onChange={e => setReason(e.target.value)} aria-label="Leaving reason">
+              <option value="">Not given</option>
+              {opts.reasons.map(r => <option key={r} value={r}>{r}</option>)}
+            </select>
+          </div>
+        </>)}
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 9 }}>
+          <button className="btn btn-ghost" onClick={onCancel}>Cancel</button>
+          <button className="btn btn-acc" disabled={!opts || !type} onClick={() => onDone({ type, reason: reason || null })}>{first ? `Archive ${first}` : 'Archive'}</button>
+        </div>
+      </div>
     </div>
   );
 }
