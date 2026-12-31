@@ -49,7 +49,12 @@ export function groupPeople(staff = []) {
     const ca = r.created_at ? new Date(r.created_at).toISOString() : null;
     if (ca && (!p.createdAt || ca < p.createdAt)) p.createdAt = ca;
     const ld = r.status === 'leaver' ? ymd(r.leaver_date) : null;
-    if (ld && (!p.leaverDate || ld > p.leaverDate)) p.leaverDate = ld;
+    if (ld && (!p.leaverDate || ld > p.leaverDate)) {
+      p.leaverDate = ld;
+      // 5.12.354: why they left, as the manager picked it when archiving (the latest site's record).
+      p.leaverType = r.leaver_type ? String(r.leaver_type) : null;
+      p.leaverReason = r.leaver_reason ? String(r.leaver_reason) : null;
+    }
     by.set(key, p);
   }
   return [...by.values()].sort((a, b) => String(a.name).localeCompare(String(b.name)));
@@ -470,9 +475,18 @@ function byDate(rows = []) {
   return rows.map((r, i) => ({ r, i, d: ymd(r?.date) || '' })).sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : a.i - b.i)).map((x) => x.r);
 }
 
+/** A BambooHR option's id from its name (case and spaces ignored); null when there is no such option. */
+export function optionId(options, name) {
+  const want = String(name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  if (!want) return null;
+  const hit = (options || []).find((o) => String(o?.name || '').trim().toLowerCase().replace(/\s+/g, ' ') === want);
+  return hit && hit.id != null ? String(hit.id) : null;
+}
+
 /**
  * A leaver: end their employment in BambooHR, dated their last day in ServOS.
- *   rows: the person's employmentStatus rows; ctx: { today, goLiveDate, statusOptions, leaverStatus, terminationType, terminationReason }
+ *   rows: the person's employmentStatus rows; ctx: { today, goLiveDate, statusOptions, leaverStatus, terminationType, terminationReason,
+ *   typeOptions, reasonOptions } (the options are BambooHR's termination lists, [{ id, name }])
  * Returns null (BambooHR already shows them ended) | { skip } | { blocked } | { table, row, summary, date }.
  */
 export function leaverPlan(person, rows = [], ctx = {}) {
@@ -484,9 +498,14 @@ export function leaverPlan(person, rows = [], ctx = {}) {
   const status = ctx.leaverStatus || (ctx.statusOptions || []).find(isEnded) || null;
   if (!status) return { blocked: 'Pick the BambooHR employment status for leavers' };
   const row = { date, employmentStatus: status, comment: LEFT_NOTE };
-  if (ctx.terminationType) row.terminationTypeId = String(ctx.terminationType);
-  if (ctx.terminationReason) row.terminationReasonId = String(ctx.terminationReason);
-  return { table: 'employmentStatus', row, summary: `Ended in BambooHR: last day ${date}`, date };
+  // 5.12.354: the type and reason the manager picked when archiving, matched to BambooHR's own options by
+  // name; the card's fixed choice (if any) when the person has none or it is not in BambooHR's list.
+  const type = optionId(ctx.typeOptions, person?.leaverType) || (ctx.terminationType ? String(ctx.terminationType) : null);
+  const reason = optionId(ctx.reasonOptions, person?.leaverReason) || (ctx.terminationReason ? String(ctx.terminationReason) : null);
+  if (type) row.terminationTypeId = type;
+  if (reason) row.terminationReasonId = reason;
+  const why = [person?.leaverType, person?.leaverReason].filter(Boolean).join(', ');
+  return { table: 'employmentStatus', row, summary: `Ended in BambooHR: last day ${date}${why ? ` (${why})` : ''}`, date };
 }
 
 /**

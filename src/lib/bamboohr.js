@@ -20,6 +20,9 @@ async function call(body) {
 export const bambooStatus = (locationId) => call({ action: 'status', locationId });
 export const bambooConnect = (locationId, domain, apiKey) => call({ action: 'connect', locationId, domain, apiKey });
 export const bambooLists = (locationId) => call({ action: 'lists', locationId });
+// 5.12.354: the company's BambooHR leaver types and reasons, for the archive dialog (any manager of the site).
+// Answers { connected, types: [name], reasons: [name], failed? }.
+export const bambooLeaverOptions = (locationId) => call({ action: 'leaver_options', locationId });
 export const bambooSaveMapping = (locationId, mapping) => call({ action: 'save_mapping', locationId, mapping });
 export const bambooSetMode = (locationId, mode) => call({ action: 'set_mode', locationId, mode });
 export const bambooPair = (locationId, personKey, bambooId) => call({ action: 'pair', locationId, personKey, bambooId: bambooId || '' });

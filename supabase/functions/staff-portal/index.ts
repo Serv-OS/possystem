@@ -219,6 +219,17 @@ async function recordClockEvent(row: Record<string, unknown>) {
 }
 
 /** Is the calling BO user allowed to manage this staff member's location? */
+/** 5.12.354: why a leaver left, from the archive request: { leaver_type, leaver_reason } (trimmed, 120 at most). */
+function leaverWhy(body: any): Record<string, string> {
+  const clean = (v: unknown) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, 120);
+  const out: Record<string, string> = {};
+  const t = clean(body?.leaver_type), r = clean(body?.leaver_reason);
+  if (t) out.leaver_type = t;
+  if (r) out.leaver_reason = r;
+  return out;
+}
+const missingLeaverCols = (e: unknown) => /leaver_(type|reason)|42703|PGRST204/i.test(`${(e as any)?.code || ''} ${(e as any)?.message || e || ''}`);
+
 async function callerManagesLocation(req: Request, locationId: string): Promise<{ ok: boolean; name?: string; id?: string }> {
   const auth = req.headers.get('authorization') || '';
   const jwt = auth.replace(/^Bearer\s+/i, '');
@@ -419,9 +430,13 @@ Deno.serve(async (req) => {
       const done: Record<string, unknown> = { posDeactivated: false, boVenueRevoked: false, boLoginDisabled: false };
 
       // 1. The HR record: leaver + date (idempotent).
+      // 5.12.354: + why they left (type and reason, as the manager picked them). Before 20270214a has run
+      // the two columns are missing: the leaver is archived as before, without them.
       const today = new Date().toISOString().slice(0, 10);
-      const { error: hrErr } = await admin.from('wf_staff')
-        .update({ status: 'leaver', leaver_date: staffRow.leaver_date || today }).eq('id', staffRow.id);
+      const why = leaverWhy(body);
+      const base = { status: 'leaver', leaver_date: staffRow.leaver_date || today };
+      let { error: hrErr } = await admin.from('wf_staff').update({ ...base, ...why }).eq('id', staffRow.id);
+      if (hrErr && Object.keys(why).length && missingLeaverCols(hrErr)) ({ error: hrErr } = await admin.from('wf_staff').update(base).eq('id', staffRow.id));
       if (hrErr) return json({ error: hrErr.message }, 500);
 
       // 2. The till: deactivate their POS user so the PIN stops working.
@@ -553,7 +568,9 @@ Deno.serve(async (req) => {
       const caller = await callerManagesOrSuper(req, staffRow.location_id);
       if (!caller.ok) return json({ error: 'Only an owner or manager of this venue can reinstate staff' }, 403);
       if (staffRow.status !== 'leaver') return json({ ok: true, already: true, till: 'unchanged' });
-      const { error: hrErr } = await admin.from('wf_staff').update({ status: 'active', leaver_date: null }).eq('id', staffRow.id);
+      // 5.12.354: why they left goes too (back at work, it no longer applies).
+      let { error: hrErr } = await admin.from('wf_staff').update({ status: 'active', leaver_date: null, leaver_type: null, leaver_reason: null }).eq('id', staffRow.id);
+      if (hrErr && missingLeaverCols(hrErr)) ({ error: hrErr } = await admin.from('wf_staff').update({ status: 'active', leaver_date: null }).eq('id', staffRow.id));
       if (hrErr) return json({ error: hrErr.message }, 500);
       let till = 'none';
       if (staffRow.pos_user_id) {
