@@ -177,9 +177,10 @@ export async function sendPortalInvite(staffId) {
  *  PIN, revokes this venue's Back Office access (disabling the login entirely
  *  only when no venue remains), and kills any live app invite. Returns what
  *  was actually revoked so the screen can say so truthfully. */
-export async function offboardStaff(staffId) {
+export async function offboardStaff(staffId, why = {}) {
   if (isMock || !supabase) { lsDelete('staff', staffId); return { ok: true, mock: true }; }
-  return invokeFn('staff-portal', { action: 'offboard', staff_id: staffId });
+  // 5.12.354: why they left (the type and reason picked in the archive dialog), kept on the record.
+  return invokeFn('staff-portal', { action: 'offboard', staff_id: staffId, leaver_type: why.type || null, leaver_reason: why.reason || null });
 }
 
 /**
@@ -358,10 +359,13 @@ export async function loadLeavers(locationId) {
   if (!locationId) return [];
   const read = (cols) => supabase.from('wf_staff').select(cols)
     .eq('location_id', locationId).eq('status', 'leaver').order('leaver_date', { ascending: false, nullsFirst: false }).limit(1000);
-  let { data, error } = await read(STAFF_COLS + ',location_id,person_id,leaver_date');
-  if (error && /person_id|42703|PGRST204/i.test(`${error.code || ''} ${error.message || ''}`)) ({ data, error } = await read(STAFF_COLS + ',location_id,leaver_date'));
+  // 5.12.354: why they left too (20270214a); before that SQL has run, read without it.
+  const missing = (e) => e && /person_id|leaver_type|leaver_reason|42703|PGRST204/i.test(`${e.code || ''} ${e.message || ''}`);
+  let { data, error } = await read(STAFF_COLS + ',location_id,person_id,leaver_date,leaver_type,leaver_reason');
+  if (missing(error)) ({ data, error } = await read(STAFF_COLS + ',location_id,person_id,leaver_date'));
+  if (missing(error)) ({ data, error } = await read(STAFF_COLS + ',location_id,leaver_date'));
   if (error) { console.warn('[wf] loadLeavers:', error.message); return []; }
-  return (data || []).map(r => ({ ...mapStaff(r), leaverDate: r.leaver_date || null }));
+  return (data || []).map(r => ({ ...mapStaff(r), leaverDate: r.leaver_date || null, leaverType: r.leaver_type || null, leaverReason: r.leaver_reason || null }));
 }
 
 export async function saveStaff(member, locationId, orgId) {

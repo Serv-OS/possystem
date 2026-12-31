@@ -1,5 +1,13 @@
 export const CHANGELOG = [
   {
+    v: '5.12.354',
+    date: '31 Dec 2026',
+    items: [
+      'Workforce: archiving a leaver now asks why they are leaving: a type (for example Resignation or Termination) and a reason (for example Relocation), or Not given. Both are kept on their record and show on it under Leavers. Reinstating them clears both.',
+      'With the BambooHR link connected, the lists are your own BambooHR leaver types and reasons, and the ones you pick go to BambooHR with their last day. Before, every leaver was sent with the one type and reason set on the BambooHR card (or none). Without BambooHR, ServOS\'s own list is used.',
+    ],
+  },
+  {
     v: '5.12.353',
     date: '31 Dec 2026',
     items: [

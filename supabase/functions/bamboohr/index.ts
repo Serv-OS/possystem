@@ -88,6 +88,22 @@ async function requireAccess(req: Request, locationId: string) {
   return { ok: true as const, userId: user.id, orgId: String(loc.org_id) };
 }
 
+/** 5.12.354: an owner, admin or manager of the site (the people who may archive a leaver), or the super admin. */
+async function managerOf(req: Request, locationId: string) {
+  const token = (req.headers.get('Authorization') || '').replace('Bearer ', '').trim();
+  if (!token) return { ok: false as const };
+  const { data: { user } } = await sb.auth.getUser(token);
+  if (!user || (user as any).is_anonymous) return { ok: false as const };
+  const [{ data: ul }, { data: prof }, { data: loc }] = await Promise.all([
+    sb.from('user_locations').select('role').eq('user_id', user.id).eq('location_id', locationId).maybeSingle(),
+    sb.from('user_profiles').select('role').eq('id', user.id).maybeSingle(),
+    sb.from('locations').select('org_id').eq('id', locationId).maybeSingle(),
+  ]);
+  if (!loc?.org_id) return { ok: false as const };
+  const ok = prof?.role === 'super_admin' || ['owner', 'admin', 'manager'].includes(String(ul?.role || '').toLowerCase());
+  return ok ? { ok: true as const, orgId: String(loc.org_id) } : { ok: false as const };
+}
+
 // ── READING SERVOS ───────────────────────────────────────────────────────────────────────────
 async function allRows(build: (from: number, to: number) => any) {
   const out: any[] = [];
@@ -100,6 +116,16 @@ async function allRows(build: (from: number, to: number) => any) {
   return out;
 }
 
+// 5.12.354: leaver_type and leaver_reason (20270214a) are read when the columns exist; before that SQL
+// has run the link works exactly as before (no type or reason of the person's own).
+const STAFF_SEL = 'id, person_id, location_id, name, email, role_key, contract_type, rate_override, salary_annual, status, start_date, primary_venue_id, created_at, leaver_date';
+const missingLeaverCols = (e: unknown) => /leaver_(type|reason)|42703|PGRST204/i.test(String((e as any)?.message || e || ''));
+async function staffRows(locIds: string[]) {
+  const read = (cols: string) => allRows((a, b) => sb.from('wf_staff').select(cols).in('location_id', locIds).order('id').range(a, b));
+  try { return await read(`${STAFF_SEL}, leaver_type, leaver_reason`); }
+  catch (e) { if (missingLeaverCols(e)) return await read(STAFF_SEL); throw e; }
+}
+
 async function companyContext(orgId: string) {
   const { data: locs, error } = await sb.from('locations').select('id, name, currency, timezone').eq('org_id', orgId);
   if (error) throw new Error(`Could not read the company's sites: ${error.message}`);
@@ -108,7 +134,7 @@ async function companyContext(orgId: string) {
   (locs || []).forEach((l: any) => { siteNames[l.id] = l.name || ''; tz[l.id] = l.timezone || 'UTC'; currency[l.id] = String(l.currency || 'USD').toUpperCase(); });
   if (!locIds.length) return { locs: [], siteNames, tz, currency, people: [] as any[], byKey: new Map(), rolesByLoc: {}, changes: [] as any[] };
   const [staff, roles, changes] = await Promise.all([
-    allRows((a, b) => sb.from('wf_staff').select('id, person_id, location_id, name, email, role_key, contract_type, rate_override, salary_annual, status, start_date, primary_venue_id, created_at, leaver_date').in('location_id', locIds).order('id').range(a, b)),
+    staffRows(locIds),
     allRows((a, b) => sb.from('wf_roles').select('location_id, key, label, base_rate, salary_annual').in('location_id', locIds).order('id').range(a, b)),
     allRows((a, b) => sb.from('wf_rate_changes').select('target_kind, staff_id, role_key, location_id, effective_from, status, new_rate, new_salary_annual').eq('status', 'applied').in('location_id', locIds).order('id').range(a, b)),
   ]);
@@ -444,6 +470,7 @@ async function runLeaver(conn: any, c: any, ctx: any, prow: any, st: RunState, b
   const plan: any = leaverPlan(person, rows, {
     today, goLiveDate, statusOptions: st.lists.employmentStatuses || [], leaverStatus: mapping.leaverStatus || null,
     terminationType: mapping.terminationType?.id || null, terminationReason: mapping.terminationReason?.id || null,
+    typeOptions: st.lists.terminationTypes || [], reasonOptions: st.lists.terminationReasons || [],
   });
   if (!plan) return done({ status: 'leaver', dirty: false, plan_print: print, note: 'Left: ended in BambooHR' });
   if (plan.skip) return done({ status: 'leaver', dirty: false, plan_print: print, note: plan.skip });
@@ -619,6 +646,26 @@ Deno.serve(async (req) => {
       catch (e) { results.push({ orgId, error: words(e) }); }
     }
     return json({ ok: true, results });
+  }
+
+  // 5.12.354: the leaver dialog (Workforce, archive) asks why someone left from the company's own BambooHR
+  // termination lists. A manager of the site may read those two lists (option names only); everything
+  // else here stays owner only. Not connected, Off, or BambooHR unreachable: no lists, and the screen
+  // uses ServOS's built in words.
+  if (action === 'leaver_options') {
+    const lid = String(body.locationId || '');
+    if (!lid) return json({ error: 'locationId needed' }, 400);
+    const m = await managerOf(req, lid);
+    if (!m.ok) return json({ error: 'No access to this site' }, 403);
+    const conn = await connectionOf(m.orgId);
+    if (!live(conn) || conn.mode === 'off') return json({ ok: true, connected: false, types: [], reasons: [] });
+    try {
+      const l = await readLists(await clientFor(conn));
+      const names = (xs: any[]) => (xs || []).map((o: any) => String(o?.name || '').trim()).filter(Boolean).slice(0, 200);
+      return json({ ok: true, connected: true, types: names(l.terminationTypes), reasons: names(l.terminationReasons) });
+    } catch (e) {
+      return json({ ok: true, connected: true, failed: words(e), types: [], reasons: [] });
+    }
   }
 
   const locationId = String(body.locationId || '');
