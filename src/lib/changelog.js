@@ -1,5 +1,12 @@
 export const CHANGELOG = [
   {
+    v: '5.12.353',
+    date: '31 Dec 2026',
+    items: [
+      'POS and bar: a custom discount (any % or amount off typed in) now needs a manager PIN before it goes on the check. Before, anyone could add one. A manager signed in to the POS approves it themselves, and the manager\'s name shows on the discount as before. Back Office discounts still follow their own "Requires manager PIN" setting.',
+    ],
+  },
+  {
     v: '5.12.352',
     date: '30 Dec 2026',
     items: [
