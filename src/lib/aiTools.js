@@ -991,11 +991,9 @@ export async function executeConfirmedAction(action, storeActions = {}) {
     }
 
     case 'apply_order_discount': {
-      const { applyDiscount } = storeActions;
-      if (!applyDiscount) return { ok: false, error: 'Discount not available' };
-      applyDiscount({ type: payload.type, value: payload.value, reason: payload.reason, tableId: payload.tableId });
-      const display = payload.type === 'percent' ? `${payload.value}%` : `${money(Number(payload.value))}`;
-      return { ok: true, message: `${display} discount applied — ${payload.reason}` };
+      // 5.12.353: a typed discount needs a manager PIN (lib/discountApprover.js discountNeedsManager),
+      // which only the POS Discount button asks for. The assistant never adds one itself.
+      return { ok: false, error: 'A custom discount needs a manager PIN. Use the Discount button on the POS.' };
     }
 
     default:

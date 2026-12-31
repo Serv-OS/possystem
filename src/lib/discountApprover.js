@@ -68,3 +68,12 @@ export function scrubCheckApprovers(check) {
   if (discounts === check.discounts && items === check.items) return check;
   return { ...check, discounts, items };
 }
+
+// 5.12.353 (31 Dec 2026): a custom % or amount off typed on the POS always needs a manager.
+// Before, only a Back Office preset set to "Requires manager PIN" asked; a custom one asked no one,
+// so any staff member could take any amount off. A manager already signed in approves it themselves.
+/** True when this discount choice needs a manager PIN before it can go on the check. */
+export function discountNeedsManager({ custom = false, preset = null, manager = null } = {}) {
+  if (manager) return false;
+  return !!custom || !!preset?.requiresManager;
+}
