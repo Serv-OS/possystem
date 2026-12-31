@@ -29,6 +29,9 @@ comment on column public.wf_staff.leaver_reason is 'Why they left, the reason (R
 -- The column grants (wf_staff has column level grants): INSERT, UPDATE and SELECT for the new columns.
 select public.wf_staff_regrant_api() as columns_granted;
 
+-- The API sees the new columns at once (else archiving would save without them until the next reload).
+notify pgrst, 'reload schema';
+
 -- Check: expect 2 | t
 select count(*) as new_columns,
        has_column_privilege('authenticated', 'public.wf_staff', 'leaver_type', 'SELECT') as readable

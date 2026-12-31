@@ -49,7 +49,8 @@ export function groupPeople(staff = []) {
     const ca = r.created_at ? new Date(r.created_at).toISOString() : null;
     if (ca && (!p.createdAt || ca < p.createdAt)) p.createdAt = ca;
     const ld = r.status === 'leaver' ? ymd(r.leaver_date) : null;
-    if (ld && (!p.leaverDate || ld > p.leaverDate)) {
+    // Two sites ended the same day: the record that has a type wins (one archived before 5.12.354 has none).
+    if (ld && (!p.leaverDate || ld > p.leaverDate || (ld === p.leaverDate && !p.leaverType && r.leaver_type))) {
       p.leaverDate = ld;
       // 5.12.354: why they left, as the manager picked it when archiving (the latest site's record).
       p.leaverType = r.leaver_type ? String(r.leaver_type) : null;

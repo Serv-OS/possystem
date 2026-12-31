@@ -347,7 +347,7 @@ export default function Workforce({ section, orgCtx }) {
     } catch (e) { console.warn('[wf] leaver balance check:', e?.message || e); }
     // 5.12.354 (Peter, 31 Dec 2026): why they left, the type and reason. Kept on their record and sent to
     // BambooHR with their last day when the link is on. Cancel leaves them as they are.
-    const why = await new Promise(resolve => setWhyFor({ person: staff.find(x => x.id === id) || { id, name: 'This person' }, resolve }));
+    const why = await new Promise(resolve => setWhyFor({ person: staff.find(x => x.id === id) || { id, name: '' }, resolve }));
     setWhyFor(null);
     if (!why) return;
     const prev = staff;
@@ -1344,15 +1344,18 @@ function LeaverWhyModal({ person, locationId, onCancel, onDone }) {
   useEffect(() => {
     let off = false;
     const country = activeRegionPack().country;
-    const ask = supabase && locationId ? bambooLeaverOptions(locationId).catch(() => null) : Promise.resolve(null);
-    ask.then(r => { if (!off) setOpts(leaverChoices(r, country)); });
-    return () => { off = true; };
+    // BambooHR slow or down: after 5 seconds the built in lists, so archiving is never held up.
+    let timer;
+    const late = new Promise(resolve => { timer = setTimeout(() => resolve(null), 5000); });
+    const ask = supabase && locationId ? Promise.race([bambooLeaverOptions(locationId).catch(() => null), late]) : Promise.resolve(null);
+    ask.then(r => { clearTimeout(timer); if (!off) setOpts(leaverChoices(r, country)); });
+    return () => { off = true; clearTimeout(timer); };
   }, [locationId]);
-  const first = String(person?.name || 'this person').split(' ')[0];
+  const first = String(person?.name || '').trim().split(/\s+/)[0] || '';
   return (
     <div className="modal-back" onClick={e => e.target === e.currentTarget && onCancel()}>
       <div className="modal-box" style={{ maxWidth: 440 }}>
-        <div style={{ fontSize: 17, fontWeight: 700, marginBottom: 4 }}>Why is {first} leaving?</div>
+        <div style={{ fontSize: 17, fontWeight: 700, marginBottom: 4 }}>Why is {first || 'this person'} leaving?</div>
         <div style={{ fontSize: 16, color: 'var(--t3)', marginBottom: 16 }}>
           {opts?.source === 'bamboohr' ? 'These are your BambooHR lists. The type and reason go to BambooHR with their last day.' : 'Kept on their record.'}
         </div>
@@ -1374,7 +1377,7 @@ function LeaverWhyModal({ person, locationId, onCancel, onDone }) {
         </>)}
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 9 }}>
           <button className="btn btn-ghost" onClick={onCancel}>Cancel</button>
-          <button className="btn btn-acc" disabled={!opts || !type} onClick={() => onDone({ type, reason: reason || null })}>Archive {first}</button>
+          <button className="btn btn-acc" disabled={!opts || !type} onClick={() => onDone({ type, reason: reason || null })}>{first ? `Archive ${first}` : 'Archive'}</button>
         </div>
       </div>
     </div>

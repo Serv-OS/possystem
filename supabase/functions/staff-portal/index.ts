@@ -218,7 +218,6 @@ async function recordClockEvent(row: Record<string, unknown>) {
   catch (e) { console.error('[staff-portal] clock event not recorded:', (e as Error).message); }
 }
 
-/** Is the calling BO user allowed to manage this staff member's location? */
 /** 5.12.354: why a leaver left, from the archive request: { leaver_type, leaver_reason } (trimmed, 120 at most). */
 function leaverWhy(body: any): Record<string, string> {
   const clean = (v: unknown) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, 120);
@@ -230,6 +229,7 @@ function leaverWhy(body: any): Record<string, string> {
 }
 const missingLeaverCols = (e: unknown) => /leaver_(type|reason)|42703|PGRST204/i.test(`${(e as any)?.code || ''} ${(e as any)?.message || e || ''}`);
 
+/** Is the calling BO user allowed to manage this staff member's location? */
 async function callerManagesLocation(req: Request, locationId: string): Promise<{ ok: boolean; name?: string; id?: string }> {
   const auth = req.headers.get('authorization') || '';
   const jwt = auth.replace(/^Bearer\s+/i, '');

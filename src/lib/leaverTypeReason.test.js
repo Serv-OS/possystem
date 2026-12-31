@@ -43,6 +43,11 @@ test('groupPeople takes why they left from the record of their last day', () => 
     { id: 'b', person_id: 'x', name: 'Jo', status: 'leaver', leaver_date: '2027-03-01', leaver_type: 'Resignation (Voluntary)', leaver_reason: null },
   ]);
   assert.equal(p.leaverDate, '2027-03-01'); assert.equal(p.leaverType, 'Resignation (Voluntary)'); assert.equal(p.leaverReason, null);
+  const [t] = groupPeople([
+    { id: 'a', person_id: 'y', name: 'Mo', status: 'leaver', leaver_date: '2027-03-01' },
+    { id: 'b', person_id: 'y', name: 'Mo', status: 'leaver', leaver_date: '2027-03-01', leaver_type: 'Death' },
+  ]);
+  assert.equal(t.leaverType, 'Death', 'same last day: the record with a type wins');
   const [q] = groupPeople([{ id: 'c', name: 'Al', status: 'leaver', leaver_date: '2027-03-01' }]);
   assert.equal(q.leaverType, null, 'no columns yet: none');
 });
@@ -66,6 +71,7 @@ test('Workforce asks why before archiving and sends it with the leaver', () => {
   assert.match(body, /if \(!why\) return;/, 'Cancel archives nobody');
   assert.match(wf, /<LeaverWhyModal person=\{whyFor\.person\}/);
   assert.match(wf, /disabled=\{!opts \|\| !type\}/, 'a type must be picked');
+  assert.match(wf, /setTimeout\(\(\) => resolve\(null\), 5000\)/, 'BambooHR slow: built in lists after 5 seconds');
   const data = read('../staff/wfData.js');
   assert.match(data, /action: 'offboard', staff_id: staffId, leaver_type: why\.type \|\| null, leaver_reason: why\.reason \|\| null/);
   assert.match(data, /leaver_date,leaver_type,leaver_reason/, 'the Leavers list reads them');
@@ -91,5 +97,6 @@ test('the SQL adds both columns, readable, and regrants', () => {
   assert.match(sql, /add column if not exists leaver_type text/);
   assert.match(sql, /add column if not exists leaver_reason text/);
   assert.match(sql, /select public\.wf_staff_regrant_api\(\)/);
+  assert.match(sql, /notify pgrst, 'reload schema'/);
   assert.match(read('../../supabase/migrations/20270214a_OPS_wf_leaver_type_reason_ROLLBACK.sql'), /drop column if exists leaver_type/);
 });
