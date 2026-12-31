@@ -410,7 +410,7 @@ export function checkNetSales(check, range = null) {
  * The sale side's VAT is the day's booked VAT with the sale day refunds' VAT put back, so a refund's
  * VAT is taken off once, on its own day. Without refundsMade (an old caller) it is read as before.
  */
-export function breakdownFromDaySums(stats, byTender = {}, { currency = null, refundsMade = null } = {}) {
+export function breakdownFromDaySums(stats, byTender = {}, { currency = null, refundsMade = null, rent = 0 } = {}) {
   const s = stats || {};
   const r2 = (x) => Math.round(x * 100) / 100;
   const items = num(s.gross), voids = num(s.voids), delivery = num(s.deliveryFees), discounts = num(s.discounts);
@@ -437,6 +437,9 @@ export function breakdownFromDaySums(stats, byTender = {}, { currency = null, re
     addedOn: false, taxWord: usd ? 'tax' : 'VAT', subtotalOff: [], discountOff: [], vatMissing: [], estimated: true,
   };
   for (const k of TENDER_ORDER) out[`tender_${k}`] = num(byTender[k]);
+  // 5.12.355: a food hall office site's rent from its kitchens is inside its sales (the day sums'
+  // gross) but paid by no tender: carried here so the Payments rows add up to Money collected.
+  if (num(rent)) out.rent = r2(num(rent));
   return out;
 }
 

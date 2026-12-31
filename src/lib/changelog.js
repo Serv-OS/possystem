@@ -3,10 +3,11 @@ export const CHANGELOG = [
     v: '5.12.355',
     date: '31 Dec 2026',
     items: [
-      'Food hall: the office site\'s takings are now the rent from its kitchens (each kitchen\'s net sales times its rent %, worked out day by day). The kitchens\' own sales do not change. The rent shows as Net sales for the office site in Daily trading, Reports, Head office, the Owner app, the Manager app and the Back Office Overview, and the AI morning brief reads it too.',
+      'Food hall: the office site\'s takings are now the rent from its kitchens (each kitchen\'s net sales times its rent %, worked out day by day). The kitchens\' own sales do not change. The rent shows as Net sales for the office site in Daily trading, Reports, Head office, the Owner app, the Manager app and the Back Office Overview, and the AI morning brief reads it too. Its payments show a Rent from kitchens row, so they add up to its Net sales.',
+      'Company and all sites totals leave the rent out, as it is money moving inside the company: the Owner app, Reports across several sites and the AI say "Hall rent not counted in the company total" with the amount. If the rent cannot be read, each screen says "Hall rent could not be read" instead of showing 0.',
       'The office site\'s staff are measured against the rent: its labour % in Workforce and on the rota is labour cost over the rent. For example, 450.00 of rent and 192.00 of office labour is 43%.',
-      'Xero and QuickBooks: each day the office site sends the rent as Rent income, against Rent due from kitchens. Choose both accounts in the Xero or QuickBooks setup for the office site; until both are chosen the rent is not sent and the day says so. The rest of the day posts as before, and an office site with no checks still sends its rent.',
-      'Rent % is now dated: a change on the Company Admin card counts from today, and days already gone keep the % they had. The card shows the day each kitchen\'s % counts from, and the Food hall rent report uses the % of each day.',
+      'Xero and QuickBooks: each day the office site sends the rent as Rent income, against Rent due from kitchens, only when the office site has its own books. If it shares a Xero organisation or QuickBooks company with any kitchen, the rent is not posted and the card says so. Choose both rent accounts in the setup for the office site. QuickBooks holds the day until they are chosen, then posts it with the rent. In Xero, checks or refunds that arrive after the rent was sent go as an adjustment journal when the day is pushed again.',
+      'Rent % is now dated and counts from the day it is set, so days already gone are never repriced. Moving the office site or switching the hall off also counts from that day: each past day keeps its rent with the office site of that day. The Food hall rent report shows nothing of a kitchen your login cannot open.',
     ],
   },
   {

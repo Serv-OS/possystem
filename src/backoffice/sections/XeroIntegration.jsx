@@ -513,9 +513,11 @@ export default function XeroIntegration() {
               const amt = Number(h.rent || 0).toFixed(2);
               const words = h.error ? h.error
                 : h.code === 'rent_not_mapped' || h.busy ? h.message
+                  : h.dryRun && h.adjustPence ? `Rent from the food hall kitchens is now ${amt}, ${(Number(h.adjustPence) / 100).toFixed(2)} different from what was sent. Pushing the day sends the difference as an adjustment journal.`
                   : h.dryRun ? `Rent from the food hall kitchens: ${amt}. Sent as one manual journal, Rent income against Rent due from kitchens, once the day is pushed.`
                     : h.sent ? `Rent from the food hall kitchens, ${amt}, sent to Xero as Rent income.`
-                      : h.already ? `Rent from the food hall kitchens, ${amt}, is already in Xero.${h.warning ? ` ${h.warning}` : ''}`
+                      : h.adjusted ? `Rent from the food hall kitchens is now ${amt} (${Number(h.sentBefore || 0).toFixed(2)} was sent before): the difference, ${(Number(h.adjustPence || 0) / 100).toFixed(2)}, was sent to Xero as an adjustment journal.`
+                      : h.already ? `Rent from the food hall kitchens, ${amt}, is already in Xero.`
                         : h.message || '';
               if (!words) return null;
               return <div style={{ ...S.banner(h.ok !== false), marginTop: 10 }}>{words}</div>;

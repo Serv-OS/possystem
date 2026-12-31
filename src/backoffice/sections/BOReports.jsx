@@ -101,6 +101,7 @@ import StockCountCompliance from './reports/StockCountCompliance';
 import StockMonthEnd from './reports/StockMonthEnd';
 import ExportStatus from './reports/ExportStatus';
 import HallRentNote from './reports/HallRentNote';
+import { officeRentFor } from '../../lib/foodHall/officeRent';
 import { money } from '../../lib/currency';
 import { stripEmoji } from '../../lib/emojiIcons';
 
@@ -346,13 +347,27 @@ export default function BOReports({ setSection, canOpen, initialView = 'catalog'
   // Each site the shell reads, with ITS OWN range: the same business days as instants on
   // that site's clock, and its own comparison. The site the range was built on is read over
   // the range itself (the same object), so one site is asked exactly what it always was.
+  // 5.12.355 review: one food hall office site on screen reads the day sums (they carry its rent),
+  // through the several sites view of each report (the one site view reads checks only), so the
+  // rent is in its figures and not only in a note.
+  const [hallOffice, setHallOffice] = useState({ key: '', on: false });
+  const hallKey = shellSites.length === 1 ? String(shellSites[0].id) : '';
+  useEffect(() => {
+    if (!hallKey || isMock) return undefined;
+    let alive = true;
+    const day = new Date().toISOString().slice(0, 10);
+    officeRentFor(supabase, [hallKey], day, day).then(r => { if (alive) setHallOffice({ key: hallKey, on: !!r.offices?.[hallKey] }); }).catch(() => {});
+    return () => { alive = false; };
+  }, [hallKey]);
+  const isHallOffice = !!hallKey && hallOffice.key === hallKey && hallOffice.on;
   const sites = useMemo(() => shellSites.map(s => ({
     ...s, range: s.id === rangeSite?.id ? range : siteRange(period, range, s, range.builtAt),
-  })), [shellSites, rangeSite?.id, range, period]);
+    ...(isHallOffice && String(s.id) === hallKey ? { hallOffice: true } : {}),
+  })), [shellSites, rangeSite?.id, range, period, isHallOffice, hallKey]);
   // Peter's decision 4: item reports across several sites stop at 7 days; several sites over
   // a long period draw from the server day sums once a report can and the function is there.
   const capLine = itemCapLine(view, shellSites, range);
-  const figures = figuresFrom(view, shellSites, range, daySumsOn);
+  const figures = figuresFrom(view, shellSites, range, daySumsOn, { hallOffice: isHallOffice });
   const wantTickets = shellSites.length <= 1 || view === 'kds_perf';
   // What the read depends on besides the period: which sites, and how they are read. A view
   // change alone (same sites, same way) does not read again, as before. v5.11.92: a stock view
@@ -580,12 +595,12 @@ export default function BOReports({ setSection, canOpen, initialView = 'catalog'
   // Is the day sums function in the database yet? Asked once, and only for a login that has
   // more than one site (nobody else can use it), so a one site login makes no extra request.
   useEffect(() => {
-    if (!scope?.hasChoice || !scope.home?.clockKnown || !homeConfig) return undefined;
+    if (!(scope?.hasChoice || isHallOffice) || !scope?.home?.clockKnown || !homeConfig) return undefined;
     let alive = true;
     probeDaySums(scope.home, dayOfCheck(Date.now(), reportClock(homeConfig))).then(r => { if (alive) setDaySumsOn(r); });
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scope?.hasChoice, scope?.homeId, homeConfig]);
+  }, [scope?.hasChoice, scope?.homeId, homeConfig, isHallOffice]);
   // What every report is handed on top of its own props (all optional to the report):
   //   scope    the report scope (src/lib/reportScope.js) with daySums.available filled in
   //   sites    the sites whose rows are in `checks`, each with its own `range`
@@ -862,7 +877,7 @@ export default function BOReports({ setSection, canOpen, initialView = 'catalog'
           {demoNote && <div style={{ fontSize:15, color:'var(--t4)', margin:'0 0 8px' }}>{DEMO_NOTE}</div>}
           {/* 5.12.355: a food hall office site's takings are its kitchens' rent */}
           {['summary', 'daily_trend', 'sales_mix'].includes(view) && (
-            <HallRentNote siteIds={sites.map(s => s.id)} sites={sites} fromDay={range.fromDay} toDay={range.toDay} fmt={fmt} inFigures={!!daySums}/>
+            <HallRentNote siteIds={sites.map(s => s.id)} sites={sites} fromDay={range.fromDay} toDay={range.toDay} fmt={fmt} inFigures={!!daySums && sites.length === 1}/>
           )}
           {view === 'summary'    && <SalesSummary checks={filtered} prevChecks={filteredPrev} fmt={fmt} fmtN={fmtN} locationConfig={locationConfig} compare={shownCompare} onOpenReport={openReport} rangeFrom={range.from} rangeTo={range.to} locationId={activeLocId} filters={reportFilters} {...siteProps}/>}
           {view === 'sales_mix'  && <SalesMix     checks={filtered} prevChecks={filteredPrev} fmt={fmt} fmtN={fmtN} locationConfig={locationConfig} compare={shownCompare} range={trendRange} canOpen={canOpen} {...siteProps}/>}

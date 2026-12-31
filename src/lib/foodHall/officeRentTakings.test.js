@@ -8,21 +8,22 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   fetchOfficeRent, rentSqlMissing, officeFromRow, rentOnDay, rentPenceBetween, addRentInto, addRentToDays, labourPct, OFFICE_RENT_RPC,
+  HALL_RENT_UNREAD, officeSharesBooks, rentBooksVerdict, SHARED_BOOKS_WORDS, qboRentHold, dayLetsRentGo,
 } from '../../../supabase/functions/_shared/hallRentTakings.js';
 import { officeRentFor, forgetOfficeRent } from './officeRent.js';
-import { buildRentReport, buildRentReportFromDays, dayRentPence } from './hallRent.js';
+import { buildRentReport, buildRentReportFromDays, dayRentPence, rentReportCsv } from './hallRent.js';
 import { rentFromDates, rentFromWords } from './foodHallAdmin.js';
 import { addRentToDaySumRows, daySumRow } from '../reportDaySums.js';
 import { planJournalDay, rentJournalLines } from '../../../supabase/functions/_shared/qboDailyPlan.js';
 import { ACCOUNT_ROLES, setupGaps } from '../../../supabase/functions/_shared/qboPlan.js';
-import { planXeroRentJournal, rentIdempotencyKey, RENT_KIND } from '../../../supabase/functions/_shared/xeroRentJournal.js';
+import { planXeroRentJournal, planXeroRentAdjustment, rentSentPence, rentIdempotencyKey, RENT_KIND } from '../../../supabase/functions/_shared/xeroRentJournal.js';
 
 const OFFICE = '11111111-1111-4111-8111-111111111111';
 const KITCHEN = '22222222-2222-4222-8222-222222222222';
 const DAY = '2026-12-30';
 
 // The database's answer for the worked example (food_hall_office_rent).
-const workedAnswer = { [OFFICE]: { org_id: 'org', currency: 'gbp', rent_pence: 45000, days: { [DAY]: { rent_pence: 45000, net_pence: 300000, kitchens: 3 } } } };
+const workedAnswer = { [OFFICE]: { org_id: 'org', currency: 'gbp', rent_pence: 45000, days: { [DAY]: { rent_pence: 45000, kitchens: 3 } } } };
 const client = (answer, calls = []) => ({ rpc: async (name, args) => { calls.push({ name, args }); return typeof answer === 'function' ? answer(name, args) : answer; } });
 
 test('worked example: three kitchens at 15% are 450.00 of office takings', () => {
@@ -58,13 +59,29 @@ test('a company with no food hall: nothing added anywhere', async () => {
   assert.deepEqual(byDay, { [DAY]: { net: 100, gross: 120 } });
 });
 
-test('before the SQL runs every figure is as it was (42883, 42P01, PGRST202, PGRST205)', async () => {
-  for (const code of ['42883', '42P01', 'PGRST202', 'PGRST205']) {
-    const r = await fetchOfficeRent(client({ data: null, error: { code, message: 'missing' } }), [OFFICE], DAY, DAY);
+test('before the SQL runs every figure is as it was: only these functions missing (42883, PGRST202)', async () => {
+  for (const code of ['42883', 'PGRST202']) {
+    const r = await fetchOfficeRent(client({ data: null, error: { code, message: 'function public.food_hall_office_rent(uuid[], date, date) does not exist' } }), [OFFICE], DAY, DAY);
     assert.deepEqual(r, { offices: {}, missing: true, error: null }, code);
   }
   assert.equal(rentSqlMissing({ message: 'Could not find the function public.food_hall_office_rent' }), true);
+  assert.equal(rentSqlMissing({ code: 'PGRST202', message: 'Could not find the function public.food_hall_rent_days(p_from, p_org, p_to)' }), true);
   assert.equal(rentSqlMissing({ code: '42501', message: 'permission denied' }), false);
+});
+
+test('review: a missing table or another function inside them is a failure, said, never "not run yet"', async () => {
+  for (const error of [
+    { code: '42P01', message: 'relation "public.food_hall_office_periods" does not exist' },
+    { code: 'PGRST205', message: 'Could not find the table public.food_hall_rent_rates' },
+    { code: '42883', message: 'function public.report_day_sums(text[], date, date, jsonb) does not exist' },
+    { code: 'PGRST202', message: 'Could not find the function public.food_hall_office_rent_v2' },
+  ]) {
+    assert.equal(rentSqlMissing(error), false, error.message);
+    const r = await fetchOfficeRent(client({ data: null, error }), [OFFICE], DAY, DAY);
+    assert.equal(r.missing, false);
+    assert.ok(r.error, error.message);
+  }
+  assert.equal(HALL_RENT_UNREAD, 'Hall rent could not be read');
 });
 
 test('any other failure is an error, never rent of nought', async () => {
@@ -106,7 +123,7 @@ test('the browser asks once per site: a site that is not an office is remembered
   assert.equal(calls.length, 3);
   // Before the SQL runs, nothing is asked again for 10 minutes.
   forgetOfficeRent();
-  const missing = client({ data: null, error: { code: 'PGRST202', message: 'missing' } }, calls);
+  const missing = client({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.food_hall_office_rent' } }, calls);
   await officeRentFor(missing, [OFFICE], DAY, DAY, { nowMs: 1000 });
   const r = await officeRentFor(missing, [OFFICE], DAY, DAY, { nowMs: 5000 });
   assert.equal(calls.length, 4);
@@ -135,11 +152,12 @@ test('rent report: day by day, the same rule as the database', () => {
   assert.equal(r.lines[0].netPence, 1510);
 });
 
-test('rent report from the database days: the % each day, rent shown even where sales are hidden', () => {
+test('rent report from the database days: the % each day; a kitchen this login cannot open shows nothing', () => {
   const days = [
     { location_id: 'p', business_day: '2026-12-30', currency: 'GBP', checks: 4, net_pence: 100000, rent_percent: 15, rent_pence: 15000, readable: true },
     { location_id: 'p', business_day: '2026-12-31', currency: 'GBP', checks: 2, net_pence: 10000, rent_percent: 20, rent_pence: 2000, readable: true },
-    { location_id: 'b', business_day: '2026-12-30', currency: 'GBP', checks: null, net_pence: null, rent_percent: 15, rent_pence: 18000, readable: false },
+    // what the database sends now for a kitchen this login cannot open (review 31 Dec)
+    { location_id: 'b', business_day: '2026-12-30', currency: 'GBP', checks: null, net_pence: null, rent_percent: null, rent_pence: null, readable: false },
   ];
   const r = buildRentReportFromDays({ kitchens: [{ location_id: 'p', name: 'Pizza', rent_percent: 20 }, { location_id: 'b', name: 'Bar', rent_percent: 15 }, { location_id: 'x', name: 'Empty', rent_percent: 10 }], days });
   const [p, b, x] = r.lines;
@@ -148,11 +166,13 @@ test('rent report from the database days: the % each day, rent shown even where 
   assert.equal(p.percentChanged, true);
   assert.equal(p.keepsPence, 93000);
   assert.equal(b.blocked, true);
-  assert.equal(b.rentPence, 18000, 'the office may see the rent it is owed');
+  assert.equal(b.rentPence, 0, 'no rent shown for a kitchen this login cannot open');
+  assert.equal(b.percent, null, 'nor its %');
   assert.equal(b.netPence, 0);
   assert.equal(x.days, 0);
-  assert.deepEqual(r.totals, [{ currency: 'GBP', netPence: 110000, rentPence: 35000, keepsPence: 93000, checks: 6 }]);
+  assert.deepEqual(r.totals, [{ currency: 'GBP', netPence: 110000, rentPence: 17000, keepsPence: 93000, checks: 6 }], 'blocked kitchens are in no total');
   assert.equal(r.blocked, 1);
+  assert.match(rentReportCsv(r), /Bar,,,GBP,No access,,,,/);
 });
 
 test('admin card: the % counts from its dated rate', () => {
@@ -187,13 +207,17 @@ test('QuickBooks: an office site with no checks still sends its rent, balanced',
   assert.match(cr.Description, /3 kitchens/);
 });
 
-test('QuickBooks: rent accounts not chosen: no rent lines, a "map Rent income" note, the day still posts', () => {
+test('QuickBooks: rent accounts not chosen: no rent lines, and the day WAITS (never logged empty)', () => {
   const plan = planJournalDay(emptyDay, { mapping: { accounts: { rentIncome: '81' } }, date: DAY, locationId: OFFICE, rent: { pence: 45000, kitchens: 3 } });
   assert.equal(plan.lines.length, 0);
-  assert.equal(plan.empty, true);
   assert.deepEqual(plan.blocked, []);
   assert.equal(plan.warnings[0].code, 'rent_not_mapped');
   assert.match(plan.warnings[0].message, /Map Rent income/);
+  assert.match(plan.warnings[0].message, /waits until they are chosen/);
+  // qbo-sales holds the day with these words (status not_ready), so the catch up comes back to it
+  assert.equal(qboRentHold(null, plan.warnings), plan.warnings[0].message);
+  assert.equal(qboRentHold('Hall rent could not be read, so this day is held.', []), 'Hall rent could not be read, so this day is held.');
+  assert.equal(qboRentHold(null, [{ code: 'other' }]), null);
 });
 
 test('QuickBooks: a site that is not a hall office is unchanged', () => {
@@ -240,8 +264,18 @@ test('the edge functions read the rent through the one door and keep the day as 
   assert.match(xs, /const withRent = await withHallRent\(answer, /);
   assert.match(xs, /if \(o\.replacing\) return answer;/);
   assert.match(xs, /kind: RENT_KIND/);
+  // review: the rent step runs only where the day's own post went through, and checks the sign in hold
+  assert.match(xs, /if \(!dayLetsRentGo\(answer\.status, body, o\.dryRun\)\) return answer;/);
+  assert.match(xs, /if \(o\.auto && await autoHeldAfterSignIn\(locationId\)\) return null;/);
+  assert.match(xs, /officeSharesBooks\(sb, locationId, 'xero'\)/);
+  assert.match(xs, /planXeroRentAdjustment\(/);
   const qs = readFileSync(new URL('../../../supabase/functions/qbo-sales/index.ts', import.meta.url), 'utf8');
   assert.match(qs, /fetchOfficeRent\(sb, \[locationId\], date, date\)/);
+  // review: a day held for the rent is never logged 'empty', and the hold stops the post
+  assert.match(qs, /const empty = d\.plan\.empty && !d\.rentHold;/);
+  assert.match(qs, /if \(d\.rentHold\) return d\.rentHold;/);
+  assert.match(qs, /officeSharesBooks\(sb, locationId, 'qbo'\)/);
+  assert.doesNotMatch(qs, /rent_unread/, 'an unread rent is no longer a warning on a posted day');
   for (const f of ['manager-snapshot/index.ts', 'trading-report/index.ts', 'workforce-compute/index.ts', 'ai-shift-manager/index.ts', '_shared/ownerSnapshot.js']) {
     assert.match(readFileSync(new URL(`../../../supabase/functions/${f}`, import.meta.url), 'utf8'), /hallRentTakings\.js/, f);
   }

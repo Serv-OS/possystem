@@ -45,7 +45,7 @@ import { adjustProblem, transferProblem, samePersonRecords, transferNotes, ledge
 // 5.12.221 (HR feedback, 5 Dec 2026): payroll adjustments (added to or taken off the next payroll).
 import { cleanAdjustment, adjustmentsForPeriod, adjustmentSums } from '../_shared/payAdjust.js';
 import { venueText } from '../_shared/venueWords.js';
-import { fetchOfficeRent } from '../_shared/hallRentTakings.js';
+import { fetchOfficeRent, HALL_RENT_UNREAD } from '../_shared/hallRentTakings.js';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -1302,7 +1302,7 @@ Deno.serve(async (req) => {
       for (const [d, v] of Object.entries(rent.offices[String(location_id)]?.days || {})) {
         if ((v as any).rentPence) daily[d] = Math.round(((daily[d] || 0) + (v as any).rentPence / 100) * 100) / 100;
       }
-      return json({ ok: true, daily });
+      return json({ ok: true, daily, ...(rent.error ? { rent_error: HALL_RENT_UNREAD } : {}) });
     }
 
     return json({ error: `unknown action "${action}"` }, 400);

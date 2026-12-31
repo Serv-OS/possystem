@@ -36,7 +36,7 @@ import { loadCardFees, cardFeesWait } from '../_shared/xeroCardFees.ts';
 import { setupGaps, resolverMapping, mayPostDate, closeDateOf, sandboxCurrencyNote, newMethods, previewTenders, tenderDefault, validAccountName } from '../_shared/qboPlan.js';
 import { planJournalDay, autoDay, shortHash, dayWords } from '../_shared/qboDailyPlan.js';
 import { loadOnlineGiftDay } from '../_shared/onlineGiftDay.ts';
-import { fetchOfficeRent } from '../_shared/hallRentTakings.js';
+import { fetchOfficeRent, HALL_RENT_UNREAD, officeSharesBooks, rentBooksVerdict, SHARED_BOOKS_WORDS, BOOKS_UNKNOWN_WORDS, qboRentHold } from '../_shared/hallRentTakings.js';
 import { accessFor, qboApi, qboQueryAll, companyFacts, QboError } from '../_shared/qbo.ts';
 
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type' };
@@ -136,15 +136,30 @@ async function planDay(locationId: string, date: string, link: any, opts: { nowM
   }
   // 5.12.355: a food hall office site's takings are the rent from its kitchens that day, sent as
   // Rent income (_shared/hallRentTakings.js; {} for any other site, and before the SQL runs).
+  // Review 31 Dec 2026: the day is HELD (never logged ok or empty) when the rent cannot be read, when
+  // ServOS cannot tell whether the office shares its books with a kitchen, or while the Rent
+  // accounts are not chosen; the nightly catch up and a re-send post it once that is fixed. Office
+  // and kitchens in the same QuickBooks company: the rent is inside one company and never posted.
   const rentRead = await fetchOfficeRent(sb, [locationId], date, date);
   const rentDay = rentRead.offices[locationId]?.days?.[date] || null;
-  const rent = rentDay ? { pence: rentDay.rentPence, kitchens: rentDay.kitchens } : null;
+  const { rent, hold: holdBefore, shared: rentShared } = await qboRentFor(locationId, rentRead, rentDay);
   const plan = planJournalDay(grouped, { mapping, date, siteName: site.name || '', locationId, qboLocationId: link.qbo_location_id || null, cardFees, rent });
-  if (rentRead.error) plan.warnings.push({ code: 'rent_unread', message: `If this is the food hall office site, its rent could not be read (${rentRead.error}), so it is not in this entry. Send the day again later.` });
+  if (rentShared) plan.warnings.push({ code: 'rent_shared_books', message: SHARED_BOOKS_WORDS });
+  const rentHold = qboRentHold(holdBefore, plan.warnings);
   const note = sandboxCurrencyNote(ctx);
   if (note) plan.warnings.unshift({ code: 'sandbox_currency', message: note });
   if (Object.keys(madeNames).length) plan.warnings.push({ code: 'new_methods', message: `New payment methods on this day: ${missing.map((m) => m.method.replace(/_/g, ' ')).join(', ')}. ServOS makes their clearing accounts in QuickBooks when the day is sent, and adds them to Setup.` });
-  return { conn, token, venue, facts, gaps, closed, ended, plan, wait, closeDate: closeDateOf(facts.prefs), today, madeNames };
+  return { conn, token, venue, facts, gaps, closed, ended, plan, wait, closeDate: closeDateOf(facts.prefs), today, madeNames, rentHold };
+}
+
+// The rent for planJournalDay at a food hall office site, and why the day waits (or null).
+async function qboRentFor(locationId: string, rentRead: any, rentDay: any) {
+  if (rentRead.error) return { rent: null, hold: `${HALL_RENT_UNREAD}, so this day is held: it is not sent without the rent. The next run tries again.`, shared: false };
+  if (!rentDay) return { rent: null, hold: null, shared: false };
+  const books = rentBooksVerdict(await officeSharesBooks(sb, locationId, 'qbo'));
+  if (books === 'shared') return { rent: null, hold: null, shared: rentDay.rentPence > 0 };
+  if (books === 'unknown') return { rent: null, hold: BOOKS_UNKNOWN_WORDS, shared: false };
+  return { rent: { pence: rentDay.rentPence, kitchens: rentDay.kitchens }, hold: null, shared: false };
 }
 
 // Why a day cannot be sent, in order, or null.
@@ -153,6 +168,7 @@ function stopWords(d: any): string | null {
   if (d.gaps.length) return `This site is not ready: ${d.gaps.join(' ')} Nothing was posted.`;
   if (!d.closed.ok) return d.closed.why;
   if (d.plan.blocked.length) return d.plan.blocked.map((b: any) => b.message).join(' ');
+  if (d.rentHold) return d.rentHold;
   if (d.plan.empty) return `No sales or refunds on ${dayWords(d.plan.payload.TxnDate)}. Nothing to post.`;
   return null;
 }
@@ -335,8 +351,10 @@ Deno.serve(async (req) => {
       // post
       const stop = stopWords(d);
       if (stop) {
-        if (body.auto) await noteDay(locationId, d.conn.realm_id, date, prior, d.plan.empty ? 'empty' : 'not_ready', stop);
-        return json({ ok: false, date, error: stop, blocked: d.plan.blocked, gaps: d.gaps }, d.plan.empty ? 200 : 400);
+        // A day held for the food hall rent is never 'empty': the catch up comes back to it.
+        const empty = d.plan.empty && !d.rentHold;
+        if (body.auto) await noteDay(locationId, d.conn.realm_id, date, prior, empty ? 'empty' : 'not_ready', stop);
+        return json({ ok: false, date, error: stop, blocked: d.plan.blocked, gaps: d.gaps, ...(d.rentHold ? { rentHold: true } : {}) }, empty ? 200 : 400);
       }
       if (body.auto && d.wait) {
         await noteDay(locationId, d.conn.realm_id, date, prior, 'waiting', d.wait.message);

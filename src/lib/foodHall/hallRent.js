@@ -129,8 +129,9 @@ export function buildRentReport({ kitchens = [], rows = [], currencyOf = {} } = 
  * from food_hall_rent_rules as before.
  *   percent         the % on the last day with sales in the dates (else the admin card's)
  *   percentChanged  true when the % was not the same on every day
- * A kitchen this login cannot open shows its rent (the office site's takings) but not its sales;
- * its rent is in the rent total, its sales in no total (blocked counts them).
+ * A kitchen this login cannot open shows nothing of its own (the database sends none of it: review
+ * 31 Dec): no checks, sales, % or rent, and it is in no total (blocked counts them). The office
+ * site's own takings are read from food_hall_office_rent.
  */
 export function buildRentReportFromDays({ kitchens = [], days = [], currencyOf = {} } = {}) {
   const byId = new Map();
@@ -156,22 +157,21 @@ export function buildRentReportFromDays({ kitchens = [], days = [], currencyOf =
     const id = String(k.location_id);
     const a = byId.get(id);
     const currency = a?.currency || (currencyOf?.[id] ? String(currencyOf[id]).toUpperCase() : null);
-    const percent = a ? a.percent : rentPercentOf(k.rent_percent);
     const isBlocked = k.readable === false || (a && !a.readable);
+    const percent = isBlocked ? null : a ? a.percent : rentPercentOf(k.rent_percent);
     if (isBlocked) blocked += 1;
     if (percent === null && !isBlocked) unset += 1;
     lines.push({
       id, name: k.name || 'Kitchen', currency, checks: isBlocked ? 0 : (a?.checks || 0), days: a?.days || 0,
-      netPence: isBlocked ? 0 : (a?.netPence || 0), percent, percentChanged: !!a && a.percents.size > 1,
-      rentPence: a?.rentPence || 0, keepsPence: isBlocked ? 0 : (a?.netPence || 0) - (a?.rentPence || 0), blocked: !!isBlocked,
+      netPence: isBlocked ? 0 : (a?.netPence || 0), percent, percentChanged: !isBlocked && !!a && a.percents.size > 1,
+      rentPence: isBlocked ? 0 : (a?.rentPence || 0), keepsPence: isBlocked ? 0 : (a?.netPence || 0) - (a?.rentPence || 0), blocked: !!isBlocked,
     });
   }
   const totalsBy = new Map();
   for (const l of lines) {
-    if (!l.currency || !l.days) continue;
+    if (!l.currency || !l.days || l.blocked) continue;
     const t = totalsBy.get(l.currency) || { currency: l.currency, netPence: 0, rentPence: 0, keepsPence: 0, checks: 0 };
-    t.rentPence += l.rentPence;
-    if (!l.blocked) { t.netPence += l.netPence; t.keepsPence += l.keepsPence; t.checks += l.checks; }
+    t.rentPence += l.rentPence; t.netPence += l.netPence; t.keepsPence += l.keepsPence; t.checks += l.checks;
     totalsBy.set(l.currency, t);
   }
   return { lines, totals: [...totalsBy.values()], unset, blocked, fromDays: true };
@@ -187,7 +187,8 @@ const money = (p) => (p / 100).toFixed(2);
 export function rentReportCsv(report, { from = '', to = '' } = {}) {
   const out = [['Kitchen', 'From', 'To', 'Currency', 'Checks', 'Net sales', 'Rent %', 'Rent', 'Kitchen keeps']];
   for (const l of report?.lines || []) {
-    if (l.blocked) { out.push([l.name, from, to, l.currency || '', 'No access', '', l.percent === null ? '' : l.percent, report?.fromDays && l.days ? money(l.rentPence) : '', '']); continue; }
+    // A blocked kitchen: no sales and no rent; its % only where the admin card's rule gave it (never from the rent days).
+    if (l.blocked) { out.push([l.name, from, to, l.currency || '', 'No access', '', l.percent === null ? '' : l.percent, '', '']); continue; }
     out.push([l.name, from, to, l.currency || '', l.checks, money(l.netPence), l.percent === null ? '' : l.percent, money(l.rentPence), money(l.keepsPence)]);
   }
   for (const t of report?.totals || []) {

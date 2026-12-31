@@ -7,9 +7,9 @@
 //   - before the SQL runs (the function is missing) nothing is asked again for 10 minutes;
 //   - a failed read is never remembered and never shown as rent of 0 (the caller gets `error`).
 
-import { fetchOfficeRent, rentPenceBetween, rentOnDay, labourPct } from '../../../supabase/functions/_shared/hallRentTakings.js';
+import { fetchOfficeRent, rentPenceBetween, rentOnDay, labourPct, HALL_RENT_UNREAD } from '../../../supabase/functions/_shared/hallRentTakings.js';
 
-export { rentPenceBetween, rentOnDay, labourPct };
+export { rentPenceBetween, rentOnDay, labourPct, HALL_RENT_UNREAD };
 
 const NOT_OFFICE_MS = 30 * 60 * 1000;
 const MISSING_MS = 10 * 60 * 1000;

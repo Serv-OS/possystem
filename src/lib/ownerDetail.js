@@ -132,7 +132,7 @@ const words = (key) => {
   return s ? s[0].toUpperCase() + s.slice(1) : 'Other';
 };
 
-const PAYMENT_LABELS = { card: 'Card', cash: 'Cash', gift_card: 'Gift card', deposit: 'Deposit', unallocated: 'Split, kind not recorded', other: 'Other', loyalty: 'Loyalty', promo: 'Promo credit' };
+const PAYMENT_LABELS = { card: 'Card', cash: 'Cash', gift_card: 'Gift card', deposit: 'Deposit', unallocated: 'Split, kind not recorded', other: 'Other', loyalty: 'Loyalty', promo: 'Promo credit', hall_rent: 'Rent from kitchens' };
 const TYPE_LABELS = { 'dine-in': 'Eat in', takeaway: 'Takeaway', 'drive-thru': 'Drive thru', collection: 'Collection', delivery: 'Delivery', 'bar-tab': 'Bar tab', catering: 'Catering' };
 const CHANNEL_LABELS = { pos: 'POS', kiosk: 'Kiosk', qr: 'QR', online: 'Online', catering: 'Catering', mobile: 'App', delivery: 'Delivery apps' };
 

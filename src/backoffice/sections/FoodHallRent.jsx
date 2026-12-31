@@ -137,7 +137,7 @@ export default function FoodHallRent({ hall }) {
       )}
       {report?.blocked > 0 && (
         <div style={{ padding: '12px 14px', borderRadius: 10, marginBottom: 14, background: 'var(--bg2)', border: '1px solid var(--bdr2)', fontSize: 16 }}>
-          Your login cannot open {report.blocked === 1 ? '1 kitchen' : `${report.blocked} kitchens`}, so {report.blocked === 1 ? 'its' : 'their'} sales are not shown or added in{report.fromDays ? ' (the rent is, as it is the office site\'s takings)' : ''}. Ask the owner to give this login those sites.
+          Your login cannot open {report.blocked === 1 ? '1 kitchen' : `${report.blocked} kitchens`}, so {report.blocked === 1 ? 'its' : 'their'} sales and rent are not shown or added in. Ask the owner to give this login those sites.
         </div>
       )}
       {state.error && (
@@ -155,8 +155,8 @@ export default function FoodHallRent({ hall }) {
             <span style={{ fontWeight: 700 }}>{l.name}</span>
             <span style={{ textAlign: 'right' }}>{l.blocked ? '' : l.checks}</span>
             <span style={{ textAlign: 'right', color: l.blocked || !l.days ? 'var(--t4)' : 'var(--t1)' }}>{l.blocked ? 'No access' : (l.days && l.currency ? moneyMinor(l.netPence, l.currency) : 'No sales')}</span>
-            <span style={{ textAlign: 'right', color: l.percent === null ? 'var(--t4)' : 'var(--t1)' }} title={l.percentChanged ? 'The rent % changed in these dates: each day used its own %.' : undefined}>{l.percent === null ? 'Not set' : `${l.percent}%${l.percentChanged ? ' (changed)' : ''}`}</span>
-            <span style={{ textAlign: 'right', fontWeight: 700 }}>{(!l.blocked || report.fromDays) && l.days && l.currency ? moneyMinor(l.rentPence, l.currency) : ''}</span>
+            <span style={{ textAlign: 'right', color: l.percent === null ? 'var(--t4)' : 'var(--t1)' }} title={l.percentChanged ? 'The rent % changed in these dates: each day used its own %.' : undefined}>{l.blocked ? '' : l.percent === null ? 'Not set' : `${l.percent}%${l.percentChanged ? ' (changed)' : ''}`}</span>
+            <span style={{ textAlign: 'right', fontWeight: 700 }}>{!l.blocked && l.days && l.currency ? moneyMinor(l.rentPence, l.currency) : ''}</span>
             <span style={{ textAlign: 'right' }}>{!l.blocked && l.days && l.currency ? moneyMinor(l.keepsPence, l.currency) : ''}</span>
           </div>
         ))}

@@ -55,3 +55,34 @@ export function planXeroRentJournal({ rent, mapping = {}, date, siteName = '' } 
 export function rentIdempotencyKey(locationId, date, pence) {
   return `servos-hall-rent-${locationId}-${date}-${pence}`;
 }
+
+/**
+ * Review 31 Dec 2026: checks or refunds that arrive after the day's rent was sent change the rent.
+ * A re-send corrects it with an ADJUSTMENT journal for the difference (the first journal is never
+ * edited, so what the accountant may already have reconciled stays): more rent credits Rent income
+ * again, less rent debits it back. n is the adjustment's number for the day (1, 2 ...).
+ * Returns the same shape as planXeroRentJournal, with diffPence (signed).
+ */
+export function planXeroRentAdjustment({ sentPence = 0, nowPence = 0, mapping = {}, date, siteName = '', n = 1 } = {}) {
+  const diff = Math.round(Number(nowPence) || 0) - Math.round(Number(sentPence) || 0);
+  const narration = `${rentNarration(siteName, date)}, adjustment ${n}`;
+  if (!diff) return { send: false, diffPence: 0, pence: 0, warning: null, lines: [], payload: null, narration };
+  const plan = planXeroRentJournal({ rent: { pence: Math.abs(diff) }, mapping, date, siteName });
+  if (!plan.send) return { ...plan, diffPence: diff, narration };
+  const sign = diff > 0 ? 1 : -1;
+  const words = diff > 0 ? 'more' : 'less';
+  const lines = plan.lines.map((l) => ({ ...l, amount: l.amount * sign, description: `${l.description}: ${words} after late checks or refunds` }));
+  const journalLines = plan.payload.JournalLines.map((j, i) => ({ ...j, LineAmount: j.LineAmount * sign, Description: lines[i].description }));
+  return { send: true, diffPence: diff, pence: Math.abs(diff), warning: null, lines, narration, payload: { ...plan.payload, Narration: narration, JournalLines: journalLines } };
+}
+
+/** What the rent journals already sent for a day add up to (postings 'rent' and 'adj<n>'). */
+export function rentSentPence(postings = {}) {
+  let total = 0;
+  for (const [k, p] of Object.entries(postings || {})) {
+    if (p?.status !== 'posted') continue;
+    const v = Math.round(Number(p.pence) || 0);
+    total += k === 'rent' ? v : Math.round(Number(p.diffPence) || 0);
+  }
+  return total;
+}

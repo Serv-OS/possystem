@@ -121,7 +121,10 @@ async function briefFor(venue: Venue, { force, runBy, userId, existing }: { forc
       checksOf(venue, due.reportDay),
       callFunction('manager-snapshot', { action: 'snapshot', ops_location_id: venue.id }).catch((e) => { console.error('[ai-morning-brief] snapshot', venue.id, e?.message); return null; }),
     ]);
-    const figures = briefFigures({ now, before, checks: chk.checks, voids: chk.voids, currency: venue.currency, reportDay: due.reportDay, compareDay });
+    const figures: any = briefFigures({ now, before, checks: chk.checks, voids: chk.voids, currency: venue.currency, reportDay: due.reportDay, compareDay });
+    // 5.12.355: a food hall office site's takings are its kitchens' rent; a failed read is said, never 0.
+    if ((now as any).rent != null) figures.hall_rent = (now as any).rent;
+    if ((now as any).rent_error) figures.hall_rent_error = (now as any).rent_error;
 
     // What could be suggested, less anything already waiting for an answer.
     const cand = candidatesFrom(snap, { timeZone: venue.clock.timeZone, currency: venue.currency });
@@ -132,7 +135,7 @@ async function briefFor(venue: Venue, { force, runBy, userId, existing }: { forc
     for (const c of list) byRef[c.ref] = c;
 
     let body: any; let proposals: any[] = [];
-    if (!figures.net_sales && !figures.checks && !list.length) {
+    if (!figures.net_sales && !figures.checks && !list.length && !figures.hall_rent_error) {
       body = plainBrief(figures, venue.name);
     } else {
       if (!ANTHROPIC_API_KEY) return await fail('The AI is not set up yet (no key).', true);
@@ -162,6 +165,8 @@ async function briefFor(venue: Venue, { force, runBy, userId, existing }: { forc
       body = { bullets: parsed.bullets, figures, by: 'ai' };
     }
 
+    // 5.12.355 review: the brief says so when the food hall rent could not be read (never shown as 0).
+    if (figures.hall_rent_error && Array.isArray(body?.bullets)) body.bullets.unshift({ text: `${figures.hall_rent_error}, so the takings above may be short of the rent from the kitchens.`, labour: false });
     const { error: upErr } = await ops.from('ai_briefs').update({ status: 'ok', body, error: null, updated_at: new Date().toISOString() }).eq('id', briefId);
     if (upErr) return await fail(upErr.message);
 

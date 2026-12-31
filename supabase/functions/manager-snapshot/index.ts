@@ -30,7 +30,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { secondStepRefusal } from '../_shared/second-step.ts';
 import { pagedRows } from '../_shared/pagedRows.js';
 import { SALES_CHECK_COLS, emptySales, addCheckSales, addRefundSales, refundMadeAt } from '../_shared/snapshotSales.js';
-import { fetchOfficeRent, addRentInto, rentOnDay } from '../_shared/hallRentTakings.js';
+import { fetchOfficeRent, addRentInto, rentOnDay, HALL_RENT_UNREAD } from '../_shared/hallRentTakings.js';
 // v5.11.64: the pack rule, pack content and net pack price are the Order pad's own (one copy).
 import { pickSupplierProduct, packContent, packContentInBase, netPackPrice, nextDelivery, rulesFromDeliveryDays, receiptKey, bookedPacksByLine, bookedPricesByLine, needsBookedPrice, partBookedOrderIds } from '../_shared/purchasingRules.js';
 // v5.11.84: the two reach rules (everything / stock only), and archived rows left out of choices.
@@ -241,6 +241,8 @@ Deno.serve(async (req) => {
       giftCardsSold: r2(sales.gift_sold || 0),
       // 5.12.355: present at a food hall office site only: today's rent from the kitchens, inside net and gross.
       ...(hallOffice ? { hallOffice: true, rent: r2((sales as any).rent || 0) } : {}),
+      // 5.12.355 review: a rent read that failed is said, never shown as no rent.
+      ...(rentRead.error ? { rentError: HALL_RENT_UNREAD } : {}),
     };
 
     // ── Floor (active_sessions.session jsonb → floor.js input shape) ──

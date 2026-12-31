@@ -94,7 +94,10 @@ import { officeReachesVenue } from './stockOfficeReach.js';
 import { withoutDemoRows, isDemoCheck } from './demoHistory.js';
 import { headOfficeOn, headOfficeCost } from './headOffice.js';
 import { fillForecast } from './oneForecast.js';
-import { fetchOfficeRent, addRentToDays } from './hallRentTakings.js';
+import { fetchOfficeRent, addRentToDays, HALL_RENT_UNREAD } from './hallRentTakings.js';
+
+/** The payments row of a food hall office site's rent (detail call). */
+export const HALL_RENT_KIND = 'hall_rent';
 
 /** Requests in flight at once, for the whole snapshot. */
 export const MAX_READS = 8;
@@ -503,8 +506,17 @@ export async function buildOwnerSnapshot({ ops, opsIds, meta, now = new Date(), 
   ]);
   // The rent goes onto each office site's whole business days (net and gross, named `rent`). The
   // comparison cut "up to the same time" keeps the office's own sales only: the rent is a day's figure.
+  // Review 31 Dec: the rent is money moving INSIDE the company, so every company, group and currency
+  // total leaves it out (rollupOf reads each office's figures without it, `rawDay`); only the office
+  // site's own card counts it. A failed read is said (hall_rent_error), never shown as 0.
   if (rent.error) console.warn('[owner snapshot] food hall rent left out:', rent.error);
-  for (const id of opsIds) if (rent.offices[id]) addRentToDays(byDay[id], rent.offices[id], { make: emptySales });
+  const rawDay = {};
+  for (const id of opsIds) {
+    if (!rent.offices[id]) continue;
+    rawDay[id] = Object.fromEntries(Object.entries(byDay[id]).map(([k, v]) => [k, { ...v }]));
+    addRentToDays(byDay[id], rent.offices[id], { make: emptySales });
+  }
+  const rentOn = (id, day) => (rawDay[id] ? (byDay[id][day]?.rent || 0) : 0);
   const firstDay = Object.fromEntries(opsIds.map((id, i) => [id, firstDays[i]]));
   // 5.12.56: head office salaries per venue (never part of the venue's labour), for the company line.
   const headOffice = await headOfficeOf({ ops, opsIds, plan, gate });
@@ -546,21 +558,27 @@ export async function buildOwnerSnapshot({ ops, opsIds, meta, now = new Date(), 
   const openTables = {};
   for (const s of sess) { openTables[s.location_id] = (openTables[s.location_id] || 0) + 1; }
 
-  const sumDays = (id, from, to) => {
+  const sumDaysAll = (id, from, to, days = byDay[id]) => {
     const a = emptySales();
-    for (const [k, v] of Object.entries(byDay[id])) if (inDays(k, from, to)) addInto(a, v);
+    for (const [k, v] of Object.entries(days)) if (inDays(k, from, to)) addInto(a, v);
     return a;
   };
   // The comparison span: whole days up to its last, then that day up to the same time as now.
-  const cmpSales = (id, range, cut) => {
-    if (!cut) return sumDays(id, range.cmpFrom, range.cmpTo);
-    const a = sumDays(id, range.cmpFrom, addDays(range.cmpTo, -1));
+  // 5.12.355 review: at a food hall office site the cut day carries that day's rent too (rent is a
+  // whole day's figure), so today (rent so far) is set against rent on both sides, like with like.
+  const cmpSalesAll = (id, range, cut, days = byDay[id]) => {
+    if (!cut) return sumDaysAll(id, range.cmpFrom, range.cmpTo, days);
+    const a = sumDaysAll(id, range.cmpFrom, addDays(range.cmpTo, -1), days);
     addInto(a, cuts[id].get(cut.day).sales);
+    if (days === byDay[id]) { const r = rentOn(id, cut.day); if (r) { a.net += r; a.gross += r; a.rent = (a.rent || 0) + r; } }
     return a;
   };
 
-  const locations = opsIds.map((id) => {
-    const d = plan[id], dd = byDay[id], range = d.range;
+  const locationOf = (id, withRent) => {
+    const d = plan[id], dd = withRent || !rawDay[id] ? byDay[id] : rawDay[id], range = d.range;
+    const sumDays = (i, from, to) => sumDaysAll(i, from, to, dd);
+    const cmpSales = (i, rg, cut) => cmpSalesAll(i, rg, cut, dd);
+    const rentCut = withRent ? rentOn(id, d.lwToday) : 0;
     const t = dd[d.today] || emptySales();
     const lwT = dd[d.lwToday] || { net: 0, gross: 0 };
     const forecast = fc[id]?.[d.today] ?? 0;
@@ -588,18 +606,18 @@ export async function buildOwnerSnapshot({ ops, opsIds, meta, now = new Date(), 
         labour: r2(labour), labour_pct: t.net > 0 ? r2(labour / t.net * 100) : null,
         last_week_sales: r2(lwT.net),
         // The same weekday last week up to the same time as now (last_week_sales is the whole day).
-        last_week_sales_by_now: r2(cuts[id].get(d.lwToday)?.sales.net ?? lwT.net),
+        last_week_sales_by_now: r2(cuts[id].get(d.lwToday) ? cuts[id].get(d.lwToday).sales.net + rentCut : lwT.net),
         // 16 Oct 2026, the Net / Gross switch: the same three including VAT.
         avg_check_gross: t.orders ? r2(t.gross / t.orders) : 0,
         last_week_gross_sales: r2(lwT.gross || 0),
-        last_week_gross_sales_by_now: r2(cuts[id].get(d.lwToday)?.sales.gross ?? (lwT.gross || 0)),
+        last_week_gross_sales_by_now: r2(cuts[id].get(d.lwToday) ? cuts[id].get(d.lwToday).sales.gross + rentCut : (lwT.gross || 0)),
         // 8 Oct 2026: refunds made today (off net_sales and vat above) and sales with no VAT recorded, named.
         ...(t.refunds || t.vat_missing ? { refunds: r2(t.refunds || 0), refund_vat: r2(t.refund_vat || 0), vat_missing: t.vat_missing || 0, vat_missing_refs: t.vat_missing_refs || [] } : {}),
         // 29 Oct 2026 (Drop C): gift cards sold today, money in that is outside net_sales, vat and
         // gross_sales (the one sales rule, tradingSales.checkSalesParts giftCardsSold). Sent when any were sold.
         ...(t.gift_sold ? { gift_cards_sold: r2(t.gift_sold) } : {}),
         // 5.12.355: a food hall office site: today's rent from the kitchens, already inside net_sales and gross_sales.
-        ...(rent.offices[id] ? { rent: r2(t.rent || 0) } : {}),
+        ...(rent.offices[id] && withRent ? { rent: r2(t.rent || 0) } : {}),
       },
       wtd: {
         net_sales: week.net_sales, last_week_net_sales: week.cmp_net_sales, vs_last_week_pct: week.pct,
@@ -631,16 +649,31 @@ export async function buildOwnerSnapshot({ ops, opsIds, meta, now = new Date(), 
       // v5.11.99: true when demo checks were left out of this venue's figures.
       demo_left_out: !!demoLeft[id],
       // 5.12.355: a food hall office site (its takings are the kitchens' rent) and the period's rent.
-      ...(rent.offices[id] ? { hall_office: true, period_rent: r2(periodSales.rent || 0) } : {}),
+      ...(rent.offices[id] ? { hall_office: true, period_rent: r2(periodSales.rent || 0), today_rent: r2(t.rent || 0) } : {}),
     };
-  }).sort((a, b) => b.period_totals.net_sales - a.period_totals.net_sales);
+  };
+  const locations = opsIds.map((id) => locationOf(id, true)).sort((a, b) => b.period_totals.net_sales - a.period_totals.net_sales);
+  // The company's view: each office site without its rent (money moving inside the company).
+  const inCompany = locations.map((l) => (rawDay[l.ops_location_id] ? locationOf(l.ops_location_id, false) : l));
+  const rentLeftOut = (ls) => {
+    const offices = ls.filter((l) => l.hall_office);
+    return offices.length ? { today: r2(offices.reduce((a, l) => a + (l.today_rent || 0), 0)), period: r2(offices.reduce((a, l) => a + (l.period_rent || 0), 0)) } : null;
+  };
 
   // One total per currency; the plain fields are every venue added up, as the live app reads them.
   const currencies = [...new Set(locations.map((l) => l.currency))].sort();
-  const rollup = rollupOf(locations);
+  const rollup = rollupOf(inCompany);
   rollup.currency = currencies.length === 1 ? currencies[0] : null;
   rollup.currencies = currencies;
-  rollup.by_currency = currencies.map((c) => ({ currency: c, ...rollupOf(locations.filter((l) => l.currency === c)) }));
+  rollup.by_currency = currencies.map((c) => {
+    const b = { currency: c, ...rollupOf(inCompany.filter((l) => l.currency === c)) };
+    const left = rentLeftOut(locations.filter((l) => l.currency === c));
+    return left ? { ...b, hall_rent_left_out: left } : b;
+  });
+  // 5.12.355 review: "Hall rent X not counted in the company total" (only where a hall office is in the list).
+  const leftAll = rentLeftOut(locations);
+  if (leftAll && rollup.currency) rollup.hall_rent_left_out = leftAll;
+  if (rent.error) { rollup.hall_rent_error = HALL_RENT_UNREAD; for (const b of rollup.by_currency) b.hall_rent_error = HALL_RENT_UNREAD; }
   // 5.12.56: the Head office line, only where a venue has head office staff (no key otherwise, so
   // every other company reads exactly as before). Its own line: never added to labour or labour %.
   const hoAll = headOfficeLine(locations, headOffice);
@@ -1021,9 +1054,12 @@ export async function buildOwnerDetail({ ops, opsIds, meta, target, currency = n
     // 5.12.355: a food hall office site's rent from its kitchens (hallRentTakings.js); {} elsewhere.
     gate(() => fetchOfficeRent(ops, ids, all.map((p) => p.salesDays.map((d) => d.from)).flat().reduce((a, b) => (b < a ? b : a)), all.map((p) => p.today).reduce((a, b) => (b > a ? b : a)))),
   ]);
-  // The rent is takings on whole business days: the period's days, the comparison's whole days
-  // (the day cut at the same time as now keeps the office's own sales only), and the week rows.
+  // The rent is takings on whole business days: the period's days, the comparison's days (the cut
+  // day with its whole day's rent, as today carries its rent so far: like with like), and the week
+  // rows. 5.12.355 review: ONLY on one office site's own view. A group (company or currency) leaves
+  // it out, as money moving inside the company, and says how much (hall_rent_left_out).
   if (rent.error) console.warn('[owner detail] food hall rent left out:', rent.error);
+  let rentLeftOut = 0;
   for (const id of ids) {
     const office = rent.offices[id];
     if (!office) continue;
@@ -1031,12 +1067,15 @@ export async function buildOwnerDetail({ ops, opsIds, meta, target, currency = n
     for (const [d, v] of Object.entries(office.days)) {
       const r = v.rentPence / 100;
       if (!r) continue;
+      if (scope.kind !== 'venue') { if (inDays(d, p.range.from, p.range.to)) rentLeftOut += r; continue; }
       if (inDays(d, p.wkStart, p.today)) { const w = week[dayCount(p.wkStart, d) - 1]; w.net += r; w.gross += r; }
       else if (inDays(d, p.lwStart, addDays(p.wkStart, -1))) { const w = week[dayCount(p.lwStart, d) - 1]; w.last_net += r; w.last_gross += r; }
       if (inDays(d, p.range.from, p.range.to)) { sales.net += r; sales.gross += r; sales.rent = (sales.rent || 0) + r; per[id].net += r; per[id].gross += r; }
-      else if (inDays(d, p.range.cmpFrom, p.range.cmpTo) && (!p.cut || d !== p.cut.day)) { per[id].cmpNet += r; per[id].cmpGross += r; }
+      else if (inDays(d, p.range.cmpFrom, p.range.cmpTo)) { per[id].cmpNet += r; per[id].cmpGross += r; }
     }
   }
+  // The office's payments add up to its net sales: the rent is its own row.
+  if (sales.rent) payments.set(HALL_RENT_KIND, { count: 0, amount: sales.rent });
 
   // Labour: approved and paid timesheets on the business day of the shift (as Daily trading).
   const lab = { cost: 0, hours: 0, shifts: 0 };
@@ -1087,7 +1126,9 @@ export async function buildOwnerDetail({ ops, opsIds, meta, target, currency = n
         // 29 Oct 2026 (Drop C): gift cards sold in the period, money in outside every sales figure above. Sent when any were sold.
         ...(sales.gift_sold ? { gift_cards_sold: r2(sales.gift_sold) } : {}),
         // 5.12.355: a food hall office site's rent from its kitchens, already inside net_sales and gross_sales.
-        ...(ids.some((id) => rent.offices[id]) ? { rent: r2(sales.rent || 0) } : {}),
+        ...(scope.kind === 'venue' && rent.offices[ids[0]] ? { rent: r2(sales.rent || 0) } : {}),
+        ...(rentLeftOut ? { hall_rent_left_out: r2(rentLeftOut) } : {}),
+        ...(rent.error ? { hall_rent_error: HALL_RENT_UNREAD } : {}),
       },
       compare: scope.kind === 'venue' ? { period, ...compares[0] } : { period, ...groupCompare(compares) },
       hours: used.length ? hourRows.slice(used[0], used[used.length - 1] + 1) : [],
@@ -1102,7 +1143,7 @@ export async function buildOwnerDetail({ ops, opsIds, meta, target, currency = n
         };
       }),
       payments: [...payments.entries()].sort((a, b) => b[1].amount - a[1].amount)
-        .map(([k, v]) => ({ kind: k, amount: r2(v.amount), checks: v.count, money: MONEY_KINDS.has(k) })),
+        .map(([k, v]) => ({ kind: k, amount: r2(v.amount), checks: v.count, money: MONEY_KINDS.has(k) || k === HALL_RENT_KIND, ...(k === HALL_RENT_KIND ? { label: 'Rent from kitchens' } : {}) })),
       order_types: mixRows(types, 'type', typesGross),
       channels: mixRows(channels, 'channel', channelsGross),
       exceptions: { discounts: exOut(ex.discounts), voids: exOut(ex.voids, false), refunds: exOut(ex.refunds) },

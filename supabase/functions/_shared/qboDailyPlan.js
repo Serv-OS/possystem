@@ -281,7 +281,9 @@ export function rentJournalLines(rent, acc = {}, words = 'QuickBooks') {
   const pence = Math.max(0, Math.round(Number(rent?.pence) || 0));
   if (!pence) return { lines: [], pence: 0, warning: null };
   if (!acc?.rentIncome || !acc?.rentDue) {
-    return { lines: [], pence, warning: { code: 'rent_not_mapped', message: `This is the food hall office site: its takings are the rent from the kitchens (${major(pence).toFixed(2)} this day). Map Rent income and Rent due from kitchens in ${words} Setup to send it. The rent was not sent; the rest of the day was.` } };
+    const tail = words === 'Xero' ? 'The rent was not sent; the rest of the day was. Once they are chosen, push the day again to send it.'
+      : 'This day waits until they are chosen, then goes in with the rent (the nightly run and Send again both post it).';
+    return { lines: [], pence, warning: { code: 'rent_not_mapped', message: `This is the food hall office site: its takings are the rent from the kitchens (${major(pence).toFixed(2)} this day). Map Rent income and Rent due from kitchens in ${words} Setup to send it. ${tail}` } };
   }
   const n = Number(rent?.kitchens) || 0;
   const from = n ? ` (${n === 1 ? '1 kitchen' : `${n} kitchens`})` : '';

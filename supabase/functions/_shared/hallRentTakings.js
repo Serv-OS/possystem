@@ -20,7 +20,7 @@
 // RULES
 //   1. A company with no food hall is unchanged: the database answers {} after one cheap look, and
 //      nothing is added anywhere.
-//   2. Before 20270215a is run the function is missing (42883, 42P01, PGRST202, PGRST205): the
+//   2. Before 20270215a is run the function is missing (42883, PGRST202, naming the function): the
 //      answer is "no office sites", so every figure is exactly what it was.
 //   3. Any other failure is never shown as rent of 0 at a hall office: the caller gets `error`
 //      and decides (screens say so; reports carry on with the sales they have).
@@ -29,7 +29,11 @@
 
 export const OFFICE_RENT_RPC = 'food_hall_office_rent';
 export const RENT_DAYS_RPC = 'food_hall_rent_days';
-const MISSING_CODES = new Set(['42883', '42P01', 'PGRST202', 'PGRST205']);
+export const RATES_ADMIN_RPC = 'food_hall_rent_rates_admin';
+/** Said wherever the rent could not be read (review 31 Dec 2026): never shown as rent of 0. */
+export const HALL_RENT_UNREAD = 'Hall rent could not be read';
+const RENT_FUNCTIONS = [OFFICE_RENT_RPC, RENT_DAYS_RPC, RATES_ADMIN_RPC];
+const MISSING_CODES = new Set(['42883', 'PGRST202']);
 const MAX_DAYS = 400;
 
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
@@ -37,13 +41,17 @@ const YMD = /^\d{4}-\d{2}-\d{2}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 
-/** Is this error "the SQL has not run yet" (the function or table is missing)? */
-export function rentSqlMissing(error) {
+/**
+ * Is this error "the SQL has not run yet": ONE of these rent functions itself is missing (review 31
+ * Dec: a function or table missing INSIDE them, or any other failure, is a real failure and is said).
+ */
+export function rentSqlMissing(error, names = RENT_FUNCTIONS) {
   if (!error) return false;
-  const code = String(error.code || '');
-  if (MISSING_CODES.has(code)) return true;
   const text = `${error.message || ''} ${error.details || ''} ${error.hint || ''}`;
-  return /could not find the function|function .* does not exist|relation .* does not exist|could not find the table/i.test(text);
+  const ours = names.some((n) => new RegExp(`\\b(public\\.)?${n}\\b`).test(text));
+  if (!ours) return false;
+  if (MISSING_CODES.has(String(error.code || ''))) return true;
+  return /could not find the function|function .* does not exist/i.test(text);
 }
 
 function addDaysYmd(ymd, n) {
@@ -54,7 +62,7 @@ function addDaysYmd(ymd, n) {
 
 /**
  * One office site's answer from the database, in pence and plain keys.
- * @returns {{ orgId: string|null, currency: string|null, rentPence: number, days: Record<string, { rentPence: number, netPence: number, kitchens: number }> }}
+ * @returns {{ orgId: string|null, currency: string|null, rentPence: number, days: Record<string, { rentPence: number, kitchens: number }> }}
  */
 export function officeFromRow(row) {
   const days = {};
@@ -62,7 +70,8 @@ export function officeFromRow(row) {
   for (const [day, v] of Object.entries(row?.days && typeof row.days === 'object' ? row.days : {})) {
     if (!YMD.test(day)) continue;
     const rentPence = Math.round(num(v?.rent_pence));
-    days[day] = { rentPence, netPence: Math.round(num(v?.net_pence)), kitchens: Math.round(num(v?.kitchens)) };
+    // The rent total only (review 31 Dec: no kitchen's sales); kitchens: those paying rent that day.
+    days[day] = { rentPence, kitchens: Math.round(num(v?.kitchens)) };
     total += rentPence;
   }
   return { orgId: row?.org_id || null, currency: row?.currency ? String(row.currency).toUpperCase() : null, rentPence: total, days };
@@ -154,4 +163,67 @@ export function addRentToDays(byDay, office, { make = () => ({ net: 0, gross: 0 
 export function labourPct(labour, takings) {
   const t = num(takings);
   return t > 0 ? Math.round((num(labour) / t) * 10000) / 100 : null;
+}
+
+// -- Review 31 Dec 2026: rent is posted to the books only when the office site has its own ---------
+// When the office site and any kitchen of the hall post to the SAME Xero organisation or QuickBooks
+// company, the rent is money inside one company (the kitchens' sales are already in those books),
+// so it is never posted there. food_hall_office_books (20270215a) answers for one office site:
+// { xero_shared, qbo_shared } (true: shares the books with at least one kitchen).
+export const OFFICE_BOOKS_RPC = 'food_hall_office_books';
+export const SHARED_BOOKS_WORDS = 'Rent is not posted: the hall and its kitchens share these books, so the rent is inside one company.';
+export const BOOKS_UNKNOWN_WORDS = 'Rent is not posted yet: ServOS could not check whether the hall and its kitchens share these books. It tries again on the next run.';
+
+/**
+ * Do the office site's books (system 'xero' | 'qbo') hold any kitchen of its hall too?
+ * Returns { shared: boolean|null, error } (shared null: could not tell, so do NOT post).
+ */
+export async function officeSharesBooks(sb, officeId, system) {
+  try {
+    const { data, error } = await sb.rpc(OFFICE_BOOKS_RPC, { p_office: officeId });
+    if (error) return { shared: null, error: error.message || 'could not read' };
+    const v = data && typeof data === 'object' ? data[system === 'qbo' ? 'qbo_shared' : 'xero_shared'] : undefined;
+    if (typeof v !== 'boolean') return { shared: null, error: 'no answer' };
+    return { shared: v, error: null };
+  } catch (e) {
+    return { shared: null, error: e?.message || String(e) };
+  }
+}
+
+/** True when the office site shares these books (system 'xero' | 'qbo') with a kitchen (the card note). */
+export function sharesBooksFrom(data, system) {
+  if (!data || typeof data !== 'object' || !data.office) return false;
+  return data[system === 'qbo' ? 'qbo_shared' : 'xero_shared'] === true;
+}
+
+/** The rent decision for the books: 'post', 'shared' (never posted) or 'unknown' (wait, try again). */
+export function rentBooksVerdict(books) {
+  if (books?.shared === false) return 'post';
+  if (books?.shared === true) return 'shared';
+  return 'unknown';
+}
+
+/**
+ * Review 31 Dec 2026 (Xero): the rent journal goes only where the day's own post went through: ok,
+ * already in Xero, or a day with no sales (an office site sells little). A held day (sign in), a
+ * refused or failed day, a day still trading, a busy day or a replace in flight sends no rent.
+ * A dry run previews it whenever the preview itself answered.
+ */
+export function dayLetsRentGo(status, body, dryRun = false) {
+  if (!body || typeof body !== 'object') return false;
+  if (Number(status) >= 400 || body.error || body.held || body.busy) return false;
+  if (dryRun) return !!body.dryRun || !!body.empty;
+  return body.ok === true;
+}
+
+/**
+ * Review 31 Dec 2026 (QuickBooks): why the day waits for the rent, or null. A hold found before the
+ * plan (rent unread, books unknown) wins; else a plan whose rent accounts are not chosen holds the
+ * day (its warning's words), so an office site's day is never logged 'empty' or 'ok' without its
+ * rent: once the accounts are chosen the nightly catch up and a re-send post it.
+ */
+export function qboRentHold(before, warnings = []) {
+  if (before) return before;
+  const w = (warnings || []).find((x) => x?.code === 'rent_not_mapped');
+  return w ? w.message : null;
 }

@@ -274,6 +274,26 @@ export function daySumRow(r) {
 
 // ── adding rows up ───────────────────────────────────────────────────────────
 
+/** Take a site's rent back out of a total (in place) and keep it as rentLeftOut, for the note. */
+function withoutRent(into, rent) {
+  const r = num(rent);
+  if (!r) return into;
+  into.stats.gross -= r; into.stats.net -= r; into.stats.total -= r;
+  into.rent = num(into.rent) - r;
+  into.rentLeftOut = num(into.rentLeftOut) + r;
+  return into;
+}
+
+/**
+ * One site's sums (shapeDaySums sites[] entry) with its food hall rent taken out of the totals and
+ * every day (a copy; rentLeftOut says how much). A site with no rent comes back as it was.
+ */
+export function siteWithoutRent(site) {
+  if (!site || !num(site?.totals?.rent)) return site;
+  const copy = (x) => withoutRent({ ...x, stats: { ...x.stats } }, x.rent);
+  return { ...site, totals: copy(site.totals), days: (site.days || []).map((d) => (num(d.rent) ? copy(d) : d)) };
+}
+
 const blankSums = () => ({
   stats: blankStats(), voidedChecks: 0, byTender: blankTender(), byMethod: {}, byOrderType: {}, bySource: {},
   refundsMade: blankRefundsMade(), rent: 0,
@@ -369,6 +389,9 @@ export function shapeDaySums(rows, sites, { fromDay, toDay } = {}) {
   });
 
   // Per currency. Money in two currencies is never one number.
+  // 5.12.355 review: a food hall office site's rent is money moving INSIDE the company, so a total of
+  // more than one site leaves it out (the office's own row keeps it) and says how much: rentLeftOut.
+  const leaveRentOut = siteList.length > 1;
   const groups = new Map();
   for (const s of siteList) {
     // Nothing sold and no currency known: there is no money to keep apart, so it blocks no total.
@@ -381,7 +404,12 @@ export function shapeDaySums(rows, sites, { fromDay, toDay } = {}) {
     }
     g.siteIds.push(s.locationId);
     addDaySums(g.totals, s.totals);
-    for (const d of s.days) addDaySums(g.dayMap.get(d.day) || g.dayMap.set(d.day, blankSums()).get(d.day), d);
+    if (leaveRentOut) withoutRent(g.totals, s.totals.rent);
+    for (const d of s.days) {
+      const into = g.dayMap.get(d.day) || g.dayMap.set(d.day, blankSums()).get(d.day);
+      addDaySums(into, d);
+      if (leaveRentOut) withoutRent(into, d.rent);
+    }
   }
   const currencies = [...groups.values()].map((g) => ({
     currency: g.currency, siteIds: g.siteIds, totals: g.totals,

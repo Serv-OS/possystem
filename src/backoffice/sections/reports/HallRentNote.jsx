@@ -24,18 +24,24 @@ export default function HallRentNote({ siteIds = [], sites = [], fromDay, toDay,
   if (state.key !== key) return null;
   const ids = Object.keys(state.offices);
   if (state.error) {
-    return <div style={{ fontSize: 15, color: 'var(--red)', margin: '0 0 8px' }}>The food hall rent could not be read. {state.error}</div>;
+    return <div style={{ fontSize: 15, color: 'var(--red)', margin: '0 0 8px' }}>Hall rent could not be read. {state.error}</div>;
   }
   if (!ids.length) return null;
   const nameOf = (id) => sites.find((s) => s.id === id)?.name || 'The food hall office site';
+  const many = siteIds.length > 1;
   return (
     <div style={{ padding: '12px 14px', borderRadius: 10, margin: '0 0 12px', background: 'var(--bg2)', border: '1px solid var(--bdr2)', fontSize: 16 }}>
-      {ids.map((id) => (
-        <div key={id}>
-          {nameOf(id)} is the food hall office site: its takings are the rent from the kitchens, {fmt(rentPenceBetween(state.offices[id], fromDay, toDay) / 100)} in these dates
-          {inFigures ? ', included in Net sales below.' : '. Daily trading, Head office and the Owner app count it as Net sales.'}
-        </div>
-      ))}
+      {ids.map((id) => {
+        const amount = fmt(rentPenceBetween(state.offices[id], fromDay, toDay) / 100);
+        // 5.12.355 review: with several sites the rent is money inside the company: in no total here.
+        if (many) return <div key={id}>Hall rent {amount} not counted in the company total. It is the takings of {nameOf(id)} (the food hall office site): choose that site on its own to see it.</div>;
+        return (
+          <div key={id}>
+            {nameOf(id)} is the food hall office site: its takings are the rent from the kitchens, {amount} in these dates
+            {inFigures ? ', included in Net sales below.' : '. Daily trading and the Owner app count it as Net sales.'}
+          </div>
+        );
+      })}
     </div>
   );
 }

@@ -24,8 +24,12 @@ export const ALWAYS_SHOWN = Object.freeze(['card', 'cash']);
 
 /** The words for a money kind (Card, Cash, Gift card, Booking deposits, Other, old split bills). */
 export function paymentLabel(kind) {
+  if (kind === HALL_RENT_METHOD) return 'Rent from kitchens';
   return TENDER_WORDS[kind] || 'Other';
 }
+
+/** 5.12.355: a food hall office site's rent from its kitchens, its own row (no tender pays it). */
+export const HALL_RENT_METHOD = 'hall_rent';
 
 /**
  * The report's rows from a breakdown (salesBreakdown over the checks, or breakdownFromDaySums
@@ -42,5 +46,6 @@ export function paymentRows(breakdown) {
     .map((k) => ({ method: k, revenue: num(b[`tender_${k}`]), count: num(b.tenderChecks?.[k]), tips: num(b.tenderTips?.[k]) }))
     .filter((r) => ALWAYS_SHOWN.includes(r.method) || Math.abs(r.revenue) >= 0.005 || r.count > 0)
     .sort((a, c) => c.revenue - a.revenue);
+  if (Math.abs(num(b.rent)) >= 0.005) rows.push({ method: HALL_RENT_METHOD, revenue: num(b.rent), count: 0, tips: 0 });
   return { rows, total: r2(rows.reduce((s, r) => s + r.revenue, 0)), rewards: num(b.rewards), checks: num(b.count) };
 }

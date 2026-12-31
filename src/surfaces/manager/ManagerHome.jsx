@@ -102,6 +102,9 @@ export default function ManagerHome({ ctx }) {
           <div>
             <div style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--t3)', textTransform: 'uppercase', letterSpacing: '.1em', ...mono }}>{taxText('Takings today (ex-VAT)', snap?.currency || m.currency)}</div>
             <div style={{ fontSize: 34, fontWeight: 800, color: 'var(--acc)', lineHeight: 1.1, margin: '6px 0 0', ...syne, ...L.s.heroValue }}>{money(Number(m.net) || 0, m.currency)}</div>
+            {/* 5.12.355: a food hall office site's takings are the kitchens' rent; a failed read is said. */}
+            {m.rentError ? <div style={{ fontSize: 12, color: 'var(--red)', marginTop: 4 }}>{m.rentError}.</div>
+              : m.hallOffice ? <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 4 }}>Rent from the kitchens</div> : null}
           </div>
           {m.forecastPct != null && (
             <span style={{ fontSize: 12, fontWeight: 800, color: m.forecastPct >= 100 ? 'var(--grn)' : 'var(--orn)', background: 'var(--acc-d)', padding: '5px 10px', borderRadius: 999, whiteSpace: 'nowrap', ...mono }}>

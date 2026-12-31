@@ -14,20 +14,29 @@
 --   1. food_hall_rent_rates   the rent % of each kitchen FROM A DATE, so changing a % never reprices
 --                             a day already gone. Seeded from food_hall_venues.rent_percent. Kept
 --                             by a trigger on food_hall_venues: the admin card and its save are
---                             unchanged (the first % of a kitchen counts from the day it joined the
---                             hall; a change from today; a kitchen taken out pays none from today).
+--                             unchanged. EVERY rate counts from the kitchen's business day TODAY
+--                             (the first one too: setting a % never reprices a day already gone);
+--                             a kitchen taken out pays none from today.
+--   1b. food_hall_office_periods  which site was the hall's office site, from and to which day
+--                             (review 31 Dec). Kept by a trigger on food_hall_company: moving the
+--                             office site or switching the hall off or on counts from today, so each
+--                             day's rent stays with the office in force that day and switching the
+--                             hall off stops future rent only.
 --   2. _food_hall_rent_days   per kitchen per business day: net sales in pence (the Daily trading net
 --                             the rent report has always used, from report_day_sums), the % that
 --                             day, and the rent in pence (rounded once a day, never below 0).
 --                             Internal: no grants.
---   3. food_hall_rent_days    the same, for a signed in person who can open the office site (or a
---                             report site, or ServOS) or the service role. A kitchen this login
---                             cannot open shows its rent but not its net sales.
+--   3. food_hall_rent_days    the same, for a signed in person who can open an office site of the hall
+--                             (or a report site, or ServOS) or the service role. A kitchen this login
+--                             cannot open shows NOTHING of its own: no checks, net, % or rent.
 --   4. food_hall_office_rent  for any list of sites: { "<office site id>": { days: { day: { rent_pence,
---                             net_pence, kitchens } }, rent_pence, currency } }. Sites that are not an
---                             enabled hall's office site are left out, after ONE cheap look at
---                             food_hall_company, so a company without a food hall costs nothing.
+--                             kitchens } }, rent_pence, currency } }: the rent total only, and only to
+--                             a login that can open that office site (or ServOS, or the service role).
+--                             Sites that never were an office site are left out after ONE cheap look
+--                             at food_hall_office_periods, so a company without a food hall costs nothing.
 --   5. food_hall_rent_rates_admin  the admin card's "from <date>" (ServOS only).
+--   6. food_hall_office_books  does the office site share its Xero organisation or QuickBooks
+--                             company with any kitchen? Then the rent is never posted there.
 --
 -- Every reader in the apps and edge functions falls back to today's figures while this file has not
 -- run (the functions are missing). Safe to run twice. Undo: 20270215a_OPS_food_hall_rent_takings_ROLLBACK.sql.
@@ -40,6 +49,9 @@ begin
   if not exists (select 1 from information_schema.columns
                   where table_schema = 'public' and table_name = 'food_hall_venues' and column_name = 'rent_percent') then
     raise exception 'Run 20261230b_OPS_food_hall_rent_basic.sql first. Nothing was changed.';
+  end if;
+  if to_regclass('public.xero_connections') is null or to_regclass('public.qbo_site_links') is null then
+    raise exception 'xero_connections or qbo_site_links is missing: this is not the Ops database. Nothing was changed.';
   end if;
   if to_regprocedure('public.report_day_sums(text[],date,date,jsonb)') is null or to_regclass('public.venue_clock') is null then
     raise exception 'report_day_sums or venue_clock is missing: this is not the Ops database. Nothing was changed.';
@@ -82,21 +94,19 @@ returns date language sql stable security definer set search_path = '' as $fn$
 $fn$;
 revoke all on function public._food_hall_kitchen_today(uuid) from public, anon, authenticated;
 
--- Seed: every kitchen with a rent % and no dated rate yet gets one from the day it joined the hall
--- (the day before, so a hall in a zone behind UTC loses no day). A later run adds nothing.
+-- Seed: every kitchen with a rent % and no dated rate yet gets one from its business day TODAY (the
+-- day this file runs: no day already gone is priced by it). A later run adds nothing.
 insert into public.food_hall_rent_rates (org_id, location_id, valid_from, rent_percent, set_at)
 select v.org_id, v.location_id,
-       (least(v.added_at, coalesce(c.enabled_at, v.added_at)) - interval '1 day')::date,
+       coalesce(public._food_hall_kitchen_today(v.location_id), (now() at time zone 'UTC')::date),
        v.rent_percent, now()
   from public.food_hall_venues v
-  left join public.food_hall_company c on c.org_id = v.org_id
  where v.rent_percent is not null
    and not exists (select 1 from public.food_hall_rent_rates r where r.location_id = v.location_id)
 on conflict (location_id, valid_from) do nothing;
 
--- The trigger that keeps the rates. The FIRST rate a kitchen ever gets counts from the day it joined
--- the hall; every later change counts from the kitchen's business day today, so no day already
--- gone is repriced. Two changes on one day: the last one stands.
+-- The trigger that keeps the rates. EVERY rate, the first one too, counts from the kitchen's
+-- business day today, so no day already gone is repriced. Two changes on one day: the last stands.
 create or replace function public._food_hall_rent_rate_track()
 returns trigger language plpgsql security definer set search_path = '' as $fn$
 declare
@@ -117,12 +127,10 @@ begin
   end if;
 
   select exists (select 1 from public.food_hall_rent_rates r where r.location_id = v_loc) into v_any;
-  if not v_any then
-    if v_pct is null then
-      return case when tg_op = 'DELETE' then old else new end;
-    end if;
-    v_from := (least(coalesce(new.added_at, now()), now()) - interval '1 day')::date;
-  else
+  if not v_any and v_pct is null then
+    return case when tg_op = 'DELETE' then old else new end;
+  end if;
+  if v_any then
     select r.rent_percent into v_last
       from public.food_hall_rent_rates r
      where r.location_id = v_loc
@@ -130,8 +138,8 @@ begin
     if v_last is not distinct from v_pct then
       return case when tg_op = 'DELETE' then old else new end;
     end if;
-    v_from := coalesce(public._food_hall_kitchen_today(v_loc), (now() at time zone 'UTC')::date);
   end if;
+  v_from := coalesce(public._food_hall_kitchen_today(v_loc), (now() at time zone 'UTC')::date);
 
   insert into public.food_hall_rent_rates as r (org_id, location_id, valid_from, rent_percent, set_by, set_at)
   values (v_org, v_loc, v_from, v_pct, auth.uid(), now())
@@ -147,14 +155,85 @@ create trigger food_hall_rent_rate_track
   after insert or update or delete on public.food_hall_venues
   for each row execute function public._food_hall_rent_rate_track();
 
+-- 1b. Which site was the office site, day by day -----------------------------------------------
+-- A period [valid_from, valid_to] of business days (valid_to null: still the office). One open
+-- period per company at most. Written by the food_hall_company trigger only.
+create table if not exists public.food_hall_office_periods (
+  org_id              uuid not null references public.organisations(id) on delete cascade,
+  office_location_id  uuid not null references public.locations(id) on delete cascade,
+  valid_from          date not null,
+  valid_to            date,
+  set_by              uuid,
+  set_at              timestamptz not null default now(),
+  primary key (org_id, valid_from),
+  constraint food_hall_office_periods_order check (valid_to is null or valid_to >= valid_from)
+);
+create index if not exists food_hall_office_periods_office on public.food_hall_office_periods (office_location_id, valid_from);
+comment on table public.food_hall_office_periods is 'Food hall (31 Dec 2026): which site was the hall''s office site (its takings are the rent) from and to which business day. Written by the food_hall_company trigger only.';
+alter table public.food_hall_office_periods enable row level security;
+revoke all on table public.food_hall_office_periods from public, anon, authenticated;
+grant select on table public.food_hall_office_periods to authenticated;
+grant all on table public.food_hall_office_periods to service_role;
+drop policy if exists food_hall_office_periods_read on public.food_hall_office_periods;
+create policy food_hall_office_periods_read on public.food_hall_office_periods as permissive for select to authenticated
+  using ((select public.is_super_admin()));
+
+-- Seed: a hall switched on with an office site, and no period yet, gets one from the office's
+-- business day today (the day this file runs). A later run adds nothing.
+insert into public.food_hall_office_periods (org_id, office_location_id, valid_from)
+select c.org_id, c.hall_location_id, coalesce(public._food_hall_kitchen_today(c.hall_location_id), (now() at time zone 'UTC')::date)
+  from public.food_hall_company c
+ where c.enabled and c.hall_location_id is not null
+   and not exists (select 1 from public.food_hall_office_periods p where p.org_id = c.org_id)
+on conflict (org_id, valid_from) do nothing;
+
+-- The trigger: the office in force is the hall's office site while the hall is switched on, else
+-- none. A change counts from the office's business day today: the open period closes yesterday
+-- (or, opened today, is taken back) and a new one opens today.
+create or replace function public._food_hall_office_track()
+returns trigger language plpgsql security definer set search_path = '' as $fn$
+declare
+  v_org    uuid;
+  v_old    uuid;
+  v_new    uuid;
+  v_today  date;
+begin
+  v_org := case when tg_op = 'DELETE' then old.org_id else new.org_id end;
+  v_old := case when tg_op = 'INSERT' then null when old.enabled then old.hall_location_id end;
+  v_new := case when tg_op = 'DELETE' then null when new.enabled then new.hall_location_id end;
+  if v_old is not distinct from v_new
+     and (v_new is null or exists (select 1 from public.food_hall_office_periods p where p.org_id = v_org and p.valid_to is null and p.office_location_id = v_new)) then
+    return case when tg_op = 'DELETE' then old else new end;
+  end if;
+  v_today := coalesce(public._food_hall_kitchen_today(coalesce(v_new, v_old)), (now() at time zone 'UTC')::date);
+  delete from public.food_hall_office_periods p where p.org_id = v_org and p.valid_to is null and p.valid_from >= v_today;
+  update public.food_hall_office_periods p set valid_to = v_today - 1 where p.org_id = v_org and p.valid_to is null;
+  if v_new is not null then
+    insert into public.food_hall_office_periods (org_id, office_location_id, valid_from, set_by)
+    values (v_org, v_new, v_today, auth.uid())
+    on conflict (org_id, valid_from) do update set office_location_id = excluded.office_location_id, valid_to = null, set_by = excluded.set_by, set_at = now();
+  end if;
+  return case when tg_op = 'DELETE' then old else new end;
+end
+$fn$;
+revoke all on function public._food_hall_office_track() from public, anon, authenticated;
+
+drop trigger if exists food_hall_office_track on public.food_hall_company;
+create trigger food_hall_office_track
+  after insert or update or delete on public.food_hall_company
+  for each row execute function public._food_hall_office_track();
+
 -- 2. The rent per kitchen per business day (internal) -------------------------------------------
 -- Net sales are the Daily trading net the rent report has always used (src/lib/foodHall/hallRent.js
 -- dayNetPence): report_day_sums net_sales + refunds_items (refunds back off the sale's day), less
 -- the tax on those sales where prices INCLUDE it (every currency but USD and CAD), less the refunds
 -- MADE that day without their tip, service or tax. Each figure is taken to pence first, as there.
 -- Rent: the day's net x the % that day, rounded to the penny ONCE A DAY, never below 0.
+-- The office in force that day (food_hall_office_periods) takes the rent; a day with none (the hall
+-- switched off) pays none.
+drop function if exists public._food_hall_rent_days(uuid, date, date);
 create or replace function public._food_hall_rent_days(p_org uuid, p_from date, p_to date)
-returns table (location_id uuid, business_day date, currency text, checks bigint, net_pence bigint, rent_percent numeric, rent_pence bigint)
+returns table (location_id uuid, business_day date, currency text, checks bigint, net_pence bigint, rent_percent numeric, rent_pence bigint, office_location_id uuid)
 language plpgsql stable security definer set search_path = '' as $fn$
 #variable_conflict use_column
 declare
@@ -196,22 +275,27 @@ begin
         from public.report_day_sums(v_ids[v_i * 100 + 1 : v_i * 100 + 100], p_from, p_to, v_clocks) d
     )
     select s.loc, s.bday, nullif(s.cur, ''), s.checks, s.net, rr.pct,
-           case when rr.pct is null then 0::bigint else greatest(0, round(s.net * rr.pct / 100))::bigint end
+           case when rr.pct is null or op.office is null then 0::bigint else greatest(0, round(s.net * rr.pct / 100))::bigint end,
+           op.office
       from s
       left join lateral (select r.rent_percent as pct
                            from public.food_hall_rent_rates r
                           where r.location_id = s.loc and r.valid_from <= s.bday
                           order by r.valid_from desc limit 1) rr on true
+      left join lateral (select p.office_location_id as office
+                           from public.food_hall_office_periods p
+                          where p.org_id = p_org and p.valid_from <= s.bday and (p.valid_to is null or p.valid_to >= s.bday)
+                          limit 1) op on true
+     where s.loc is distinct from op.office
      order by s.loc, s.bday;
   end loop;
 end
 $fn$;
-revoke all on function public._food_hall_rent_days(uuid, date, date) from public, anon, authenticated;
-grant execute on function public._food_hall_rent_days(uuid, date, date) to service_role;
+revoke all on function public._food_hall_rent_days(uuid, date, date) from public, anon, authenticated, service_role;
 
--- Who may read a hall's rent: the service role (edge functions), ServOS, or a signed in person who
--- can open the office site or a site ticked to show the rent report.
-create or replace function public._food_hall_rent_reader(p_org uuid)
+-- Who may open a site: the service role (edge functions), the SQL editor, ServOS, or a signed in
+-- person whose sites include it.
+create or replace function public._food_hall_can_open(p_location uuid)
 returns boolean language plpgsql stable security definer set search_path = '' as $fn$
 declare
   v_claims jsonb := nullif(current_setting('request.jwt.claims', true), '')::jsonb;
@@ -222,51 +306,61 @@ begin
   if v_claims is null and session_user in ('postgres', 'supabase_admin') then
     return true;   -- the SQL editor
   end if;
-  if auth.uid() is null or public.is_anon_session() then
+  if p_location is null or auth.uid() is null or public.is_anon_session() then
     return false;
   end if;
-  if public.is_super_admin() then
-    return true;
-  end if;
-  return exists (
-    select 1 from public.food_hall_company c
-     where c.org_id = p_org and c.enabled
-       and exists (select 1 from public.user_accessible_locations() a(id)
-                    where a.id = c.hall_location_id::text or a.id = any (select x::text from unnest(c.rent_report_sites) x)));
+  return public.is_super_admin()
+      or exists (select 1 from public.user_accessible_locations() a(id) where a.id = p_location::text);
+end
+$fn$;
+revoke all on function public._food_hall_can_open(uuid) from public, anon, authenticated;
+
+-- Who may read the hall's rent report: anyone who can open an office site the hall has had, or a
+-- site ticked to show the rent report (while the hall is on).
+create or replace function public._food_hall_rent_reader(p_org uuid)
+returns boolean language plpgsql stable security definer set search_path = '' as $fn$
+begin
+  return exists (select 1 from public.food_hall_office_periods p where p.org_id = p_org and public._food_hall_can_open(p.office_location_id))
+      or exists (select 1 from public.food_hall_company c
+                  where c.org_id = p_org and c.enabled
+                    and (public._food_hall_can_open(c.hall_location_id)
+                         or exists (select 1 from unnest(c.rent_report_sites) x where public._food_hall_can_open(x))));
 end
 $fn$;
 revoke all on function public._food_hall_rent_reader(uuid) from public, anon, authenticated;
 
--- 3. The rent per kitchen per day, for the rent report and the office site ----------------------
+-- 3. The rent per kitchen per day, for the rent report ------------------------------------------
+-- Fence (review 31 Dec): a kitchen this login cannot open shows nothing of its own (no checks, net,
+-- % or rent); the office site's takings are read from food_hall_office_rent.
+drop function if exists public.food_hall_rent_days(uuid, date, date);
 create or replace function public.food_hall_rent_days(p_org uuid, p_from date, p_to date)
 returns table (location_id uuid, business_day date, currency text, checks bigint, net_pence bigint, rent_percent numeric, rent_pence bigint, readable boolean)
 language plpgsql stable security definer set search_path = '' as $fn$
 #variable_conflict use_column
-declare
-  v_all boolean;
 begin
-  if p_org is null or not exists (select 1 from public.food_hall_company c where c.org_id = p_org and c.enabled) then
+  if p_org is null or not exists (select 1 from public.food_hall_office_periods p where p.org_id = p_org) then
     return;
   end if;
   if not public._food_hall_rent_reader(p_org) then
     raise exception 'This login cannot read this food hall''s rent.' using errcode = '42501';
   end if;
-  v_all := coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'role', '') = 'service_role'
-           or nullif(current_setting('request.jwt.claims', true), '') is null
-           or public.is_super_admin();
   return query
   select d.location_id, d.business_day, d.currency,
          case when ok.readable then d.checks end,
          case when ok.readable then d.net_pence end,
-         d.rent_percent, d.rent_pence, ok.readable
+         case when ok.readable then d.rent_percent end,
+         case when ok.readable then d.rent_pence end,
+         ok.readable
     from public._food_hall_rent_days(p_org, p_from, p_to) d
-   cross join lateral (select (v_all or d.location_id::text in (select a.id from public.user_accessible_locations() a(id))) as readable) ok;
+   cross join lateral (select public._food_hall_can_open(d.location_id) as readable) ok;
 end
 $fn$;
 revoke all on function public.food_hall_rent_days(uuid, date, date) from public, anon;
 grant execute on function public.food_hall_rent_days(uuid, date, date) to authenticated, service_role;
 
 -- 4. The office site's takings, for any list of sites --------------------------------------------
+-- The rent TOTAL per business day (no kitchen's sales), each day to the office in force that day,
+-- and only to a login that can open that office site. kitchens: those paying rent that day.
 create or replace function public.food_hall_office_rent(p_locations uuid[], p_from date, p_to date)
 returns jsonb language plpgsql stable security definer set search_path = '' as $fn$
 declare
@@ -274,27 +368,32 @@ declare
   v_out  jsonb := '{}'::jsonb;
   v_one  jsonb;
 begin
-  -- The cheap look: a list with no enabled hall's office site in it answers {} at once.
+  -- The cheap look: a list with no site that ever was an office site in these days answers {}.
   if p_locations is null or p_from is null or p_to is null or p_to < p_from
-     or not exists (select 1 from public.food_hall_company h where h.enabled and h.hall_location_id = any (p_locations)) then
+     or not exists (select 1 from public.food_hall_office_periods h
+                     where h.office_location_id = any (p_locations) and h.valid_from <= p_to and (h.valid_to is null or h.valid_to >= p_from)) then
     return v_out;
   end if;
-  for c in select h.org_id, h.hall_location_id from public.food_hall_company h
-            where h.enabled and h.hall_location_id = any (p_locations) loop
-    if not public._food_hall_rent_reader(c.org_id) then
+  for c in select h.org_id, h.office_location_id as office,
+                  greatest(p_from, min(h.valid_from)) as d_from, least(p_to, max(coalesce(h.valid_to, p_to))) as d_to
+             from public.food_hall_office_periods h
+            where h.office_location_id = any (p_locations) and h.valid_from <= p_to and (h.valid_to is null or h.valid_to >= p_from)
+            group by h.org_id, h.office_location_id loop
+    if not public._food_hall_can_open(c.office) then
       continue;   -- never a figure for a site this login cannot open
     end if;
     select jsonb_build_object(
              'org_id', c.org_id,
-             'currency', (select upper(l.currency) from public.locations l where l.id = c.hall_location_id),
+             'currency', (select upper(l.currency) from public.locations l where l.id = c.office),
              'rent_pence', coalesce(sum(t.rent), 0),
-             'days', coalesce(jsonb_object_agg(t.bday::text, jsonb_build_object('rent_pence', t.rent, 'net_pence', t.net, 'kitchens', t.n))
+             'days', coalesce(jsonb_object_agg(t.bday::text, jsonb_build_object('rent_pence', t.rent, 'kitchens', t.n))
                                 filter (where t.bday is not null), '{}'::jsonb))
       into v_one
-      from (select d.business_day as bday, sum(d.rent_pence)::bigint as rent, sum(d.net_pence)::bigint as net, count(*)::integer as n
-              from public._food_hall_rent_days(c.org_id, p_from, p_to) d
+      from (select d.business_day as bday, sum(d.rent_pence)::bigint as rent, count(*) filter (where d.rent_pence > 0)::integer as n
+              from public._food_hall_rent_days(c.org_id, c.d_from, c.d_to) d
+             where d.office_location_id = c.office
              group by d.business_day) t;
-    v_out := v_out || jsonb_build_object(c.hall_location_id::text, v_one);
+    v_out := v_out || jsonb_build_object(c.office::text, v_one);
   end loop;
   return v_out;
 end
@@ -316,6 +415,45 @@ $fn$;
 revoke all on function public.food_hall_rent_rates_admin(uuid) from public, anon;
 grant execute on function public.food_hall_rent_rates_admin(uuid) to authenticated;
 
+-- 6. Does the office site share its books with a kitchen? (review 31 Dec) ------------------------
+-- The rent is posted to Xero or QuickBooks only when the office site has its OWN books: its Xero
+-- organisation (xero_connections.tenant_id) or QuickBooks company (qbo_site_links.realm_id) is not
+-- the one of any kitchen the hall has had. Shared books: the rent is inside one company, never posted.
+-- Answers { office, xero_shared, qbo_shared } to the service role, ServOS, or a login that can open
+-- the office site; {} for anything else.
+create or replace function public.food_hall_office_books(p_office uuid)
+returns jsonb language plpgsql stable security definer set search_path = '' as $fn$
+declare
+  v_org    uuid;
+  v_tenant text;
+  v_realm  text;
+begin
+  if p_office is null or not public._food_hall_can_open(p_office) then
+    return '{}'::jsonb;
+  end if;
+  select p.org_id into v_org from public.food_hall_office_periods p where p.office_location_id = p_office order by p.valid_from desc limit 1;
+  if v_org is null then
+    return '{}'::jsonb;
+  end if;
+  select nullif(x.tenant_id::text, '') into v_tenant from public.xero_connections x where x.location_id = p_office limit 1;
+  select nullif(q.realm_id::text, '') into v_realm from public.qbo_site_links q where q.location_id = p_office limit 1;
+  return jsonb_build_object(
+    'office', true,
+    'xero_shared', v_tenant is not null and exists (
+      select 1 from public.xero_connections x
+       where x.tenant_id::text = v_tenant and x.location_id <> p_office
+         and x.location_id in (select r.location_id from public.food_hall_rent_rates r where r.org_id = v_org
+                               union select v.location_id from public.food_hall_venues v where v.org_id = v_org)),
+    'qbo_shared', v_realm is not null and exists (
+      select 1 from public.qbo_site_links q
+       where q.realm_id::text = v_realm and q.location_id <> p_office
+         and q.location_id in (select r.location_id from public.food_hall_rent_rates r where r.org_id = v_org
+                               union select v.location_id from public.food_hall_venues v where v.org_id = v_org)));
+end
+$fn$;
+revoke all on function public.food_hall_office_books(uuid) from public, anon;
+grant execute on function public.food_hall_office_books(uuid) to authenticated, service_role;
+
 commit;
 
 notify pgrst, 'reload schema';
@@ -329,6 +467,13 @@ select 'every kitchen with a rent % has a dated rate',
 union all
 select 'the trigger keeps them', exists (select 1 from pg_trigger where tgname = 'food_hall_rent_rate_track' and not tgisinternal)
 union all
+select 'office site history kept', to_regclass('public.food_hall_office_periods') is not null
+       and exists (select 1 from pg_trigger where tgname = 'food_hall_office_track' and not tgisinternal)
+union all
+select 'every hall switched on has its office site in force',
+       not exists (select 1 from public.food_hall_company c where c.enabled and c.hall_location_id is not null
+                    and not exists (select 1 from public.food_hall_office_periods p where p.org_id = c.org_id and p.valid_to is null and p.office_location_id = c.hall_location_id))
+union all
 select 'rent per kitchen per day', to_regprocedure('public.food_hall_rent_days(uuid,date,date)') is not null
 union all
 select 'office site takings', to_regprocedure('public.food_hall_office_rent(uuid[],date,date)') is not null
@@ -336,4 +481,7 @@ union all
 select 'a site that is not a hall office answers nothing',
        public.food_hall_office_rent(array['00000000-0000-0000-0000-000000000000'::uuid], current_date - 1, current_date) = '{}'::jsonb
 union all
-select 'admin card dates', to_regprocedure('public.food_hall_rent_rates_admin(uuid)') is not null;
+select 'admin card dates', to_regprocedure('public.food_hall_rent_rates_admin(uuid)') is not null
+union all
+select 'shared books check', to_regprocedure('public.food_hall_office_books(uuid)') is not null
+       and public.food_hall_office_books('00000000-0000-0000-0000-000000000000'::uuid) = '{}'::jsonb;
