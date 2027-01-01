@@ -215,7 +215,7 @@ export const textOpenShift = (venue, sh, country) => `${venueOf(venue)}: an open
 export const textOffered = (venue, fromName, sh, country) => `${venueOf(venue)}: ${String(fromName || 'A colleague').split(' ')[0]} has offered you their shift, ${shiftWords(sh, country)}. Open the staff app to accept or decline.`;
 export const textTaken = (venue, takerName, sh, country) => `${venueOf(venue)}: ${String(takerName || 'A colleague').split(' ')[0]} is now on your shift, ${shiftWords(sh, country)}. You are off it.`;
 export const textYours = (venue, sh, country) => `${venueOf(venue)}: the shift ${shiftWords(sh, country)} is yours. See it in the staff app.`;
-export const textAsked = (venue, sh, country) => `${venueOf(venue)}: your request for the shift ${shiftWords(sh, country)} is with a manager. We will text you when they decide.`;
+export const textAsked = (venue, sh, country) => `${venueOf(venue)}: your request for the shift ${shiftWords(sh, country)} is with a manager. We will tell you when they decide.`;
 // 5.12.168 (Mozz feedback, 30 Nov 2026): a shift someone asked for was deleted and their app still said
 // "Waiting for approval". When a shift is taken off the rota, everyone with a live request on it is told.
 export const textShiftRemoved = (venue, sh, country) => `${venueOf(venue)}: the shift ${shiftWords(sh, country)} has been taken off the ${venueWord('rota', { country })}, so your request for it is closed.`;

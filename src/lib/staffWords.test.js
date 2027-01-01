@@ -134,7 +134,8 @@ test('templates: a US venue is never offered the UK contract, and its own saved 
 
 test('what must not move: the sender, the saved values and the payroll files', () => {
   const rota = read('src/backoffice/sections/workforce/WfRota.jsx');
-  assert.match(rota, /sendStaffSms\(member\.mobile, smsMsg, ctx\.locationId, 'rota_notification', wk\.startIso\)/);
+  // 5.12.357: the schedule text goes through the server's one a day rule (staff.notify), the same words and week.
+  assert.match(rota, /smsItems\.push\(\{ staffId: sid, message: smsMsg, shift: \{ date: soonest\.date, start: soonest\.start \|\| '00:00' \}, topic: `week:\$\{wk\.startIso\}`, ref: wk\.startIso \}\)/);
   assert.match(rota, /action: 'rota\.publish', entity: 'wf_shifts'/);
   assert.match(read('src/surfaces/StaffSurface.jsx'), /<option value="holiday">/);
   const payroll = read('src/backoffice/sections/workforce/WfPayroll.jsx');
