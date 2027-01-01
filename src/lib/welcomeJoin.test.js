@@ -34,7 +34,8 @@ test('pins: send-welcome reads the slug from Platform and trims empty link lines
   const fn = read('../../supabase/functions/send-welcome/index.ts');
   assert.doesNotMatch(fn, /\.from\('locations'\)\s*\.select\('name, online_slug'\)\s*\.eq\('id', location_id\)/, 'never online_slug from OPS');
   assert.match(fn, /platformAdmin\s*\.from\('locations'\)\s*\.select\('name, online_slug'\)/);
-  assert.match(fn, /const smsMsg = dropEmptyLinkLines\(/);
+  // 1 Jan 2027: a saved custom welcome still has empty link lines trimmed; the default is fitted to one part.
+  assert.match(fn, /finish\(dropEmptyLinkLines\(rendered\.body\)\)/);
 });
 
 test('pins: a new number on the customer display is created with a name and no marketing consent', () => {

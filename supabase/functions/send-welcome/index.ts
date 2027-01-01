@@ -40,7 +40,7 @@ import { wrapInEmailHtml } from '../_shared/template-resolver.ts';
 import { secondStepRefusal } from '../_shared/second-step.ts';
 import { platformAdmin } from '../_shared/gift-card-utils.ts';
 // @ts-ignore plain JS shared with node tests
-import { welcomePortalUrl, dropEmptyLinkLines, welcomeVenueName } from '../_shared/welcomeLink.js';
+import { welcomePortalUrl, dropEmptyLinkLines, welcomeVenueName, fitWelcomeSms } from '../_shared/welcomeLink.js';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
 const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
@@ -213,11 +213,14 @@ Deno.serve(async (req) => {
 
     // Resolve template: custom → default from message-types registry
     const rendered = await resolveAndRender(company_id, 'loyalty_welcome', 'sms', mergeData, { country: regionOf(loc) });
-    // An empty {{portal_url}} never leaves a dangling "View your account:" line (v5.9.85).
-    const smsMsg = dropEmptyLinkLines(rendered?.body || `Hi ${firstName || 'there'}! Welcome to ${venueName}! You're now earning loyalty points on every order.`);
-
     // 16 Dec 2026: a US venue's welcome text ends with how to opt out, as every send-sms text does.
-    const text = withStopWords(smsMsg, loc?.currency ?? null);
+    const finish = (t: string) => withStopWords(t, loc?.currency ?? null);
+    // 1 Jan 2027: the default welcome is sent in ONE text part (it was 2). A company's own saved
+    // welcome is sent as they wrote it; an empty {{portal_url}} never leaves a dangling
+    // "View your account:" line (v5.9.85).
+    const text = rendered?.isCustom
+      ? finish(dropEmptyLinkLines(rendered.body))
+      : fitWelcomeSms({ firstName, venueName, portalUrl, finish });
     const sms = await sendSms(e164, text, loc?.currency ?? null);
     smsSent = sms.ok;
 
