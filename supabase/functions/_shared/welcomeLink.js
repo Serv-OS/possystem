@@ -65,20 +65,25 @@ export const WELCOME_SMS_DEFAULT = 'Hi {{customer_name}}, welcome to {{venue_nam
  * none fits (a very long venue name and link), the shortest is sent: the link is never dropped.
  */
 export function fitWelcomeSms({ firstName, venueName, portalUrl, finish = (t) => t }) {
-  const name = String(firstName || '').trim() || 'there';
-  const venue = String(venueName || '').trim() || 'us';
+  // A phone types curly quotes (Joe’s); one would make the whole text UCS-2 (70 a part) and lose
+  // the venue name. Straight quotes mean the same and keep it at 160.
+  const plain = (v) => String(v || '').replace(/[\u2018\u2019\u201A\u2032]/g, "'").replace(/[\u201C\u201D\u201E\u2033]/g, '"').trim();
+  const name = plain(firstName) || 'there';
+  const venue = plain(venueName);
   const url = String(portalUrl || '').trim();
+  // No venue name at all: "welcome to our rewards", never "welcome to us rewards".
+  const to = venue ? `${venue} rewards` : 'our rewards';
   const forms = url
     ? [
-        `Hi ${name}, welcome to ${venue} rewards! See your account: ${url}`,
-        `Welcome to ${venue} rewards! See your account: ${url}`,
-        `Welcome to ${venue} rewards: ${url}`,
+        `Hi ${name}, welcome to ${to}! See your account: ${url}`,
+        `Welcome to ${to}! See your account: ${url}`,
+        `Welcome to ${to}: ${url}`,
         `Your rewards account: ${url}`,
       ]
     : [
-        `Hi ${name}, welcome to ${venue} rewards! You now earn rewards on every order.`,
-        `Hi ${name}, welcome to ${venue} rewards!`,
-        `Welcome to ${venue} rewards!`,
+        `Hi ${name}, welcome to ${to}! You now earn rewards on every order.`,
+        `Hi ${name}, welcome to ${to}!`,
+        `Welcome to ${to}!`,
         'Welcome to our rewards!',
       ];
   const done = forms.map((f) => finish(f));

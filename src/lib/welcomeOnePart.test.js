@@ -60,6 +60,27 @@ test('no link: a short welcome with no dangling label', () => {
   assert.ok(!/:\s*$/.test(t));
 });
 
+test('a curly quote in a venue name keeps the venue and one part', () => {
+  const url = 'https://joes-pizza.serv-os.app/account/register';
+  const t = fitWelcomeSms({ firstName: 'Sam', venueName: 'Joe\u2019s Pizza', portalUrl: url, finish: UK });
+  assert.equal(t, `Hi Sam, welcome to Joe's Pizza rewards! See your account: ${url}`);
+  assert.equal(smsParts(t), 1);
+});
+
+test('no venue name reads "our rewards", never "us rewards"', () => {
+  const t = fitWelcomeSms({ firstName: 'Sam', venueName: '', portalUrl: 'https://x.serv-os.app/account/register', finish: UK });
+  assert.equal(t, 'Hi Sam, welcome to our rewards! See your account: https://x.serv-os.app/account/register');
+});
+
+test('a US venue with Stop in its name still gets the opt out line', () => {
+  const url = 'https://pit-stop-diner.serv-os.app/account/register';
+  const t = fitWelcomeSms({ firstName: 'Sam', venueName: 'Pit Stop Diner', portalUrl: url, finish: US });
+  assert.match(t, /Reply STOP to opt out\.$/);
+  assert.equal(smsParts(t), 1);
+  assert.equal(withStopWords('Ready. Text stop to end.', 'USD'), 'Ready. Text stop to end.');
+  assert.equal(withStopWords('Ready. Reply "STOP" to opt out.', 'USD'), 'Ready. Reply "STOP" to opt out.');
+});
+
 test('the Back Office default, the sender and the fitter use the same words', () => {
   const types = read('../../supabase/functions/_shared/message-types.ts');
   assert.ok(types.includes('body: `' + WELCOME_SMS_DEFAULT + '`'), 'message-types default = WELCOME_SMS_DEFAULT');

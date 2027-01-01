@@ -5,6 +5,7 @@ export const CHANGELOG = [
     items: [
       'Loyalty: the welcome text a new customer gets is now one text part instead of two, which halves what it costs to send. It now reads "Hi Sam, welcome to (venue) rewards! See your account: (link)". If a long venue name or link would go over one part, the words get shorter; the link always stays. US venues still get the "Reply STOP to opt out." line, still in one part.',
       'A company that has saved its own welcome text in Back Office keeps it exactly as written.',
+      'US texts: a venue with "Stop" in its name (for example Pit Stop Diner) now always gets the "Reply STOP to opt out." line. Before, the word in the name was taken as the opt out words and the line was left off.',
     ],
   },
   {
