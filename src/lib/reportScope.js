@@ -428,9 +428,12 @@ export function itemCapLine(view, sites, range) {
  * server day sums). Sums only for several sites over a long period, for a report that can
  * draw from them, and only once the database function is known to be there.
  */
-export function figuresFrom(view, sites, range, daySums) {
+export function figuresFrom(view, sites, range, daySums, { hallOffice = false } = {}) {
   const long = (sites || []).length > 1 && rangeDayCount(range) > ROWS_MULTI_MAX_DAYS;
-  return long && DAY_SUMS_REPORTS.has(view) && daySums?.available === true ? 'sums' : 'rows';
+  // 5.12.355 review: a food hall office site on its own sells nothing; its takings are the rent,
+  // which only the day sums carry, so its money reports always read them (when they are there).
+  const office = hallOffice && (sites || []).length === 1;
+  return (long || office) && DAY_SUMS_REPORTS.has(view) && daySums?.available === true ? 'sums' : 'rows';
 }
 
 // ── group figures ────────────────────────────────────────────────────────────

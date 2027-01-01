@@ -45,6 +45,7 @@ import { adjustProblem, transferProblem, samePersonRecords, transferNotes, ledge
 // 5.12.221 (HR feedback, 5 Dec 2026): payroll adjustments (added to or taken off the next payroll).
 import { cleanAdjustment, adjustmentsForPeriod, adjustmentSums } from '../_shared/payAdjust.js';
 import { venueText } from '../_shared/venueWords.js';
+import { fetchOfficeRent, HALL_RENT_UNREAD } from '../_shared/hallRentTakings.js';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -1295,7 +1296,13 @@ Deno.serve(async (req) => {
         .gte('closed_at', `${from}T00:00:00`).lte('closed_at', `${to}T23:59:59`).neq('status', 'voided');
       const daily: Record<string, number> = {};
       (data ?? []).forEach((c: any) => { const d = new Date(c.closed_at).toISOString().slice(0, 10); daily[d] = (daily[d] || 0) + (Number(c.total) || 0); });
-      return json({ ok: true, daily });
+      // 5.12.355: a food hall office site's takings are its kitchens' rent (_shared/hallRentTakings.js); {} anywhere else.
+      const rent = await fetchOfficeRent(admin, [String(location_id)], String(from).slice(0, 10), String(to).slice(0, 10));
+      if (rent.error) console.warn('[workforce-compute] food hall rent left out:', rent.error);
+      for (const [d, v] of Object.entries(rent.offices[String(location_id)]?.days || {})) {
+        if ((v as any).rentPence) daily[d] = Math.round(((daily[d] || 0) + (v as any).rentPence / 100) * 100) / 100;
+      }
+      return json({ ok: true, daily, ...(rent.error ? { rent_error: HALL_RENT_UNREAD } : {}) });
     }
 
     return json({ error: `unknown action "${action}"` }, 400);

@@ -340,6 +340,13 @@ function CopyWeekModal({ wk, shiftCount, onCopy, onClose, saving }) {
 }
 
 // ── Main section ─────────────────────────────────────────────────────────────
+// 5.12.355: add a food hall office site's rent (iso -> amount) onto a day map of actual sales.
+function addRentDays(map, rentDays) {
+  const out = { ...(map || {}) };
+  for (const [iso, amount] of Object.entries(rentDays || {})) out[iso] = Math.round(((Number(out[iso]) || 0) + amount) * 100) / 100;
+  return out;
+}
+
 export default function WfRota({ ctx, staff, roles, sections, settings, week, showToast, onSettingsSaved }) {
   const [wk, setWk] = useState(week);
   // 5.12.57: the rota week starts on the venue's work week day (Workforce settings, Work week starts),
@@ -351,6 +358,7 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
   const [forecast, setForecast] = useState({});   // { iso: amount }
   const [forecastReasons, setForecastReasons] = useState({}); // v5.11.96 (Drop 3): { iso: { reason, editedByName } } from the Forecast screen
   const [actual, setActual] = useState({});        // { iso: amount }
+  const [rentError, setRentError] = useState(null); // 5.12.355: the food hall rent could not be read
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(null);    // { staff, day, shift }
   const [saving, setSaving] = useState(false);
@@ -403,7 +411,7 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
   async function reload(w) {
     setLoading(true);
     try {
-      const [sh, fc, ac, sc, ts, lv, av, rc, ob, sw, ls, fd] = await Promise.all([
+      const [sh, fc, ac, sc, ts, lv, av, rc, ob, sw, ls, fd, hallRent] = await Promise.all([
         wf.loadShifts(ctx.locationId, w.startIso, w.endIso),
         wf.loadForecast(ctx.locationId, w.startIso, w.endIso),
         wf.loadActualSales(ctx.locationId, w.startIso, w.endIso),
@@ -416,6 +424,8 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
         wf.loadSwapRequests(ctx.locationId),
         wf.loadLinkedShifts(ctx.locationId, ctx.orgId, staff, w.startIso, w.endIso).catch(() => null),
         stockApi.forecastDays(ctx.locationId, w.startIso, w.endIso).catch(() => ({ error: true })),
+        // 5.12.355: a food hall office site's takings are the kitchens' rent (its labour % is against it).
+        wf.loadOfficeRentDays(ctx.locationId, w.startIso, w.endIso),
       ]);
       wf.loadRotaChanges(ctx.locationId, w.startIso).then(setRotaChanges).catch(() => setRotaChanges([]));
       setShifts(sh || []);
@@ -423,7 +433,9 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
       setForecast(fc || {});
       setForecastReasons(fc?.reasons || {});
       setFdays(fd && !fd.error ? fd.data : null);
-      setActual(fd && !fd.error ? actualByDay(fd.data) : (ac || {}));
+      // The forecast days' actuals carry no rent (loadActualSales does): add it on that path only.
+      setActual(fd && !fd.error ? addRentDays(actualByDay(fd.data), hallRent?.days) : (ac || {}));
+      setRentError(hallRent?.error || ac?.rentError || null);
       if (sc) setSecs(sc);
       setTimesheets(ts || []);
       setTimeOff(lv || []);
@@ -1144,7 +1156,7 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
         <div style={tLab}>Actual (timesheets)</div>
         <div style={tVal}>{money(weekActualWage)}{weekActualSales > 0 && weekActualWage > 0 ? ` · ${(weekActualPct * 100).toFixed(0)}%` : ''}</div>
         <div style={{ ...tSub, color: weekActualSales > 0 && weekActualWage > 0 ? (weekActualPct > targetPct ? 'var(--red)' : 'var(--grn, #22c55e)') : 'var(--t3)' }}>
-          {weekActualSales > 0 && weekActualWage > 0 ? (weekActualPct > targetPct ? 'Over target' : 'On target') + ` on ${money(weekActualSales)} sales` : 'No actuals yet'}
+          {rentError ? `${rentError}.` : weekActualSales > 0 && weekActualWage > 0 ? (weekActualPct > targetPct ? 'Over target' : 'On target') + ` on ${money(weekActualSales)} sales` : 'No actuals yet'}
         </div>
       </div>
     </div>

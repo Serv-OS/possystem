@@ -48,7 +48,8 @@ test('the rota reads the AI figure and the actual sales from forecast_days, net,
   const s = read('src/backoffice/sections/workforce/WfRota.jsx');
   assert.match(s, /stockApi\.forecastDays\(ctx\.locationId, w\.startIso, w\.endIso\)/);
   assert.match(s, /fdays \? aiSuggestions\(fdays\) : suggestForecast\(history/);
-  assert.match(s, /setActual\(fd && !fd\.error \? actualByDay\(fd\.data\) : \(ac \|\| \{\}\)\)/);
+  // 5.12.355: a food hall office site's rent is added onto the forecast days' actuals (loadActualSales has it already)
+  assert.match(s, /setActual\(fd && !fd\.error \? addRentDays\(actualByDay\(fd\.data\), hallRent\?\.days\) : \(ac \|\| \{\}\)\)/);
   // a day with none set uses the AI one in the budget and the plan labour %
   assert.match(s, /const budget = fcOf\(d\.iso\) \* targetPct/);
   assert.match(s, /const sales = fcOf\(d\.iso\) \|\| actual\[d\.iso\] \|\| 0/);

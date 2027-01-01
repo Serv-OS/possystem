@@ -169,7 +169,9 @@ test('trading-report reads sales and refunds per business day, paged, with the t
   assert.ok(cols.split(',').map((s) => s.trim()).includes('ref'), 'CHECK_COLS is missing ref');
   assert.match(src, /pagedRows\('refunds', \(\) => opsAdmin\.from\('closed_checks'\)\.select\(CHECK_COLS\)\s*\.eq\('location_id', ops\)\.gte\('closed_at', since\)\.lt\('closed_at', toIso\)\.neq\('refunds', '\[\]'\)/);
   assert.match(src, /const REFUND_LOOKBACK_DAYS = 400;/);
-  assert.match(src, /return tradingDays\(\{ saleRows: sales\.rows, refundRows: refunds\.rows, dayOf: \(ms: number\) => businessDayOf\(ms, clock\.timezone, clock\.dayStart\) \}\);/);
+  assert.match(src, /= tradingDays\(\{ saleRows: sales\.rows, refundRows: refunds\.rows, dayOf: \(ms: number\) => businessDayOf\(ms, clock\.timezone, clock\.dayStart\) \}\);/);
+  // 5.12.355: a food hall office site's rent goes onto those days (only there: {} anywhere else).
+  assert.match(src, /if \(office\) \{ rentNote\.office = true; addRentToDays\(days, office, \{ make: blankDay, from: fromYmd, to: toYmd \}\); \}/);
   assert.match(src, /const clock = await venueClock\(platformAdmin, ops\);/);
   assert.match(src, /const labAct = timesheetDays\(\{ timesheets: ts, dayOf \}\);/);
   assert.match(src, /select\('id, clock_in, clock_out, pay_amount, overtime_premium, status'\)/);

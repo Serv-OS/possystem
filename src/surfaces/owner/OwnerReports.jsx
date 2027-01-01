@@ -44,8 +44,13 @@ export default function OwnerReports({ detail, period, basis = 'net', range, cur
   const m = (n, dp = 0) => money(n, currency, dp);
   // 16 Oct 2026: every card's words about VAT and the switch, from one pure place (ownerBasis.reportNotes).
   const notes = reportNotes(basis, currency);
+  // 5.12.355: a food hall office site's rent: counted on its own view, left out of a group, or not read.
+  const hall = detail.totals?.hall_rent_error ? { red: true, words: `${detail.totals.hall_rent_error}.` }
+    : detail.totals?.hall_rent_left_out ? { words: `Hall rent ${m(detail.totals.hall_rent_left_out, 2)} not counted in the company total.` }
+      : detail.totals?.rent != null ? { words: `Food hall office: sales are the rent from the kitchens, ${m(detail.totals.rent, 2)} in these dates.` } : null;
   return (
     <>
+      {hall && <div style={{ fontSize: 13, color: hall.red ? 'var(--red)' : 'var(--t3)', margin: '0 0 12px' }}>{hall.words}</div>}
       <HoursCard hours={basisHours(detail.hours, basis)} period={period} range={range} m={m} label={notes.sales} />
       <SalesMixCard mix={detail.mix} period={period} m={m} />
       <WeekCard week={basisWeek(detail.week, basis)} m={m} label={notes.sales} />

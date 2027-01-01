@@ -25,6 +25,9 @@ import {
   xeroOptions, xeroGetMapping, xeroSaveMapping, xeroSiteData, xeroReadiness, xeroSetMode, xeroSiteCreate, xeroCopySite,
 } from '../../../lib/xero';
 import { money } from '../../../lib/currency';
+import { supabase, isMock } from '../../../lib/supabase';
+import { officeRentFor } from '../../../lib/foodHall/officeRent';
+import HallBooksNote from '../HallBooksNote';
 import { migrateTaxMapping } from '../../../../supabase/functions/_shared/xeroTax.js';
 import { groupKeyOf, makeGroupResolver, DISCOUNT_GROUPS, DISCOUNT_GROUP_NAMES, OTHER_GROUP } from '../../../../supabase/functions/_shared/accountingGroups.js';
 import {
@@ -133,6 +136,17 @@ export default function SiteSetup({ locId, venue, siblings = [], postMode, onMod
   const liabilities = accounts.filter((a) => cls(a) === 'LIABILITY' || ['CURRLIAB', 'LIABILITY', 'TERMLIAB'].includes(String(a.type).toUpperCase()));
   const payable = accounts.filter(canTakePayments);
   const expenses = expenseAccounts(accounts);
+  // 5.12.355: a food hall office site's takings are the rent from its kitchens, sent as Rent income.
+  // The two rent rows show only at such a site (one cheap look, remembered), or once one is chosen.
+  const [hallOffice, setHallOffice] = useState(false);
+  useEffect(() => {
+    if (isMock || !locId) return undefined;
+    let live = true;
+    const day = new Date().toISOString().slice(0, 10);
+    officeRentFor(supabase, [locId], day, day).then((r) => { if (live) setHallOffice(!!r.offices?.[locId]); }).catch(() => {});
+    return () => { live = false; };
+  }, [locId]);
+  const assets = accounts.filter((a) => !a.bank && (cls(a) === 'ASSET' || ['CURRENT', 'CURRASSET', 'FIXED', 'NONCURRENT', 'PREPAYMENT', 'INVENTORY'].includes(String(a.type).toUpperCase())));
   const dirty = stable(map) !== stable(server);
   const set = (patch) => setMap((m) => ({ ...m, ...patch }));
   const setIn = (key, sub, value) => setMap((m) => {
@@ -466,6 +480,14 @@ export default function SiteSetup({ locId, venue, siblings = [], postMode, onMod
         <div style={{ ...fieldRow, marginTop: 14 }}><span style={flabel}>Tips (owed to staff)</span><AcctSelect value={map.tipsAccount} list={liabilities} onChange={(v) => set({ tipsAccount: v })} /></div>
         <div style={fieldRow}><span style={flabel}>Service charge</span><AcctSelect value={map.serviceAccount} list={[...liabilities, ...revenue]} onChange={(v) => set({ serviceAccount: v })} /></div>
         <div style={fieldRow}><span style={flabel}>Gift card liability</span><AcctSelect value={map.giftLiabilityAccount} list={liabilities} onChange={(v) => set({ giftLiabilityAccount: v })} /></div>
+        {(hallOffice || map.rentIncomeAccount || map.rentDueAccount) && (
+          <>
+            <div style={{ ...fieldRow, marginTop: 14 }}><span style={flabel}>Rent income (food hall office site)</span><AcctSelect value={map.rentIncomeAccount} list={revenue} onChange={(v) => set({ rentIncomeAccount: v || undefined })} /></div>
+            <div style={fieldRow}><span style={flabel}>Rent due from kitchens</span><AcctSelect value={map.rentDueAccount} list={assets.length ? assets : nonBank} onChange={(v) => set({ rentDueAccount: v || undefined })} /></div>
+            <div style={S.note}>This is the food hall office site: its takings are the rent from the kitchens (each kitchen's net sales times its rent %). Each day goes to Xero as one manual journal, Rent income against Rent due from kitchens, with no {tw}. Until both are chosen the rent is not sent. Checks or refunds that arrive later are sent as an adjustment journal when the day is pushed again.</div>
+            <HallBooksNote locId={locId} system="xero" />
+          </>
+        )}
         {data.seen?.onlineGift && <div style={S.note}>Gift cards sold online go on the daily invoice from 7 Dec 2026: the card value to the gift card liability, any promo discount to Promotions, and the money paid into card clearing.</div>}
       </div>
 

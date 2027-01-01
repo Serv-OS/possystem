@@ -152,7 +152,7 @@ Deno.serve(async (req) => {
         site: { id: site?.id, name: site?.name },
         prefs: facts.prefs,
         accounts,
-        roles: ACCOUNT_ROLES.map((r) => ({ key: r.key, label: r.label, name: r.name, allow: r.allow, why: r.why, make: r.make !== false })),
+        roles: ACCOUNT_ROLES.map((r) => ({ key: r.key, label: r.label, name: r.name, allow: r.allow, why: r.why, make: r.make !== false, optional: !!r.optional })),
         tenderAllow: TENDER_ALLOW,
         categoryAllow: CATEGORY_ALLOW,
         methods,

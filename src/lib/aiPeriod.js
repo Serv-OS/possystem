@@ -145,6 +145,9 @@ export function sumTrading(parts) {
     gross_profit: s('gp_actual'),
     operating_profit: s('op_actual'),
     waste: s('waste'),
+    // 5.12.355: a food hall office site's rent from its kitchens (inside net_sales), or the read failed.
+    ...(rows.some((r) => r.rent_income != null) ? { rent: s('rent_income') } : {}),
+    ...(parts.some((p) => p?.rent_error) ? { rent_error: 'Hall rent could not be read' } : {}),
     trading_days: trading.length,
     average_day: trading.length ? Math.round((net / trading.length) * 100) / 100 : 0,
     best_day: best ? { date: best.date, net_sales: best.actual_sales } : null,

@@ -24,6 +24,7 @@ import { reportSave } from '../lib/saveHealth';
 import { ROLES as SEED_ROLES } from './seed';
 import { templatesForVenue } from './docTemplates';
 import { loadSiteRates } from './privateDetails';
+import { officeRentFor, HALL_RENT_UNREAD } from '../lib/foodHall/officeRent';
 import { pinMessage } from './pinRules';
 import { personKey, payrollNumberPlan } from '../../supabase/functions/_shared/payrollEmployers.js';
 import { activeText, activeWord } from '../lib/venueWords.js';
@@ -1502,6 +1503,38 @@ export async function saveForecast(dateIso, amount, locationId, orgId) {
  * Daily sales totals over a long range (the learned forecast reads 8 weeks). Paged: one
  * request returns at most 1000 checks, and a busy venue closes far more than that in 8 weeks.
  */
+// 5.12.355: a food hall office site sells nothing; its takings are the rent from its kitchens
+// (src/lib/foodHall/officeRent.js, the database's food_hall_office_rent), so its rota and labour %
+// are measured against the rent. Added onto each business day here; any other site: nothing added
+// (one cheap look, remembered). A rent read that fails adds nothing and is logged.
+async function withOfficeRent(m, locationId, fromIso, toIso) {
+  const r = await loadOfficeRentDays(locationId, fromIso, toIso);
+  for (const [day, amount] of Object.entries(r.days)) m[day] = Math.round(((m[day] || 0) + amount) * 100) / 100;
+  // A failed read is said on the screen (never rent of 0): not one of the days, so not enumerable.
+  if (r.error) Object.defineProperty(m, 'rentError', { value: r.error, enumerable: false });
+  return m;
+}
+
+/**
+ * 5.12.355: a food hall office site's rent per business day, { days: { iso: amount }, office, error }.
+ * Any other site: no days. error is 'Hall rent could not be read' when the read failed.
+ */
+export async function loadOfficeRentDays(locationId, fromIso, toIso) {
+  const out = { days: {}, office: false, error: null };
+  if (isMock || !supabase || !locationId) return out;
+  try {
+    const r = await officeRentFor(supabase, [String(locationId)], String(fromIso).slice(0, 10), String(toIso).slice(0, 10));
+    if (r.error) { console.warn('[wf] food hall rent left out:', r.error); return { ...out, error: HALL_RENT_UNREAD }; }
+    const office = r.offices?.[String(locationId)];
+    if (!office) return out;
+    for (const [day, v] of Object.entries(office.days || {})) if (v.rentPence) out.days[day] = v.rentPence / 100;
+    return { ...out, office: true };
+  } catch (e) {
+    console.warn('[wf] food hall rent left out:', e?.message);
+    return { ...out, error: HALL_RENT_UNREAD };
+  }
+}
+
 export async function loadSalesHistory(locationId, fromIso, toIso) {
   if (isMock || !supabase || !locationId) return {};
   const m = {}; const PAGE = 1000;
@@ -1519,7 +1552,7 @@ export async function loadSalesHistory(locationId, fromIso, toIso) {
     });
     if (!data || data.length < PAGE) break;
   }
-  return m;
+  return withOfficeRent(m, locationId, fromIso, toIso);
 }
 
 export async function loadActualSales(locationId, fromIso, toIso) {
@@ -1536,7 +1569,7 @@ export async function loadActualSales(locationId, fromIso, toIso) {
     const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     m[iso] = (m[iso] || 0) + (Number(c.total) || 0);
   });
-  return m;
+  return withOfficeRent(m, locationId, fromIso, toIso);
 }
 
 /**

@@ -62,10 +62,15 @@ const discountAccountKey = (d) => (d === 'comp' ? 'comps' : 'discounts');
  *   locationId for the journal number
  *   qboLocationId  the site's QuickBooks Location (Department) id, on every line, or null
  *   cardFees   loadCardFees(...) of the day, or null (card fees not read)
+ *   rent       5.12.355, a food hall OFFICE SITE only: { pence, kitchens } the rent from its kitchens
+ *              that day (_shared/hallRentTakings.js), else null. Two lines: CREDIT Rent income,
+ *              DEBIT Rent due from kitchens (accounts.rentIncome, accounts.rentDue). Either account
+ *              not chosen: no rent lines and a "map Rent income" warning (never the wrong account),
+ *              and the rest of the day still posts. An office site with no checks still posts its rent.
  * Returns { number, memo, lines, totals, blocked, warnings, fee, payload, hash, empty }.
  * lines: { kind, description, account, amount } in minor units, + credit, - debit.
  */
-export function planJournalDay(grouped, { mapping = {}, date, siteName = '', locationId = '', qboLocationId = null, cardFees = null } = {}) {
+export function planJournalDay(grouped, { mapping = {}, date, siteName = '', locationId = '', qboLocationId = null, cardFees = null, rent = null } = {}) {
   const summary = grouped?.summary || {};
   const groups = grouped?.groups || {};
   const acc = mapping?.accounts || {};
@@ -213,6 +218,11 @@ export function planJournalDay(grouped, { mapping = {}, date, siteName = '', loc
     }
   }
 
+  // 5.12.355: the food hall office site's takings, the rent from its kitchens.
+  const rentLines = rentJournalLines(rent, acc);
+  for (const l of rentLines.lines) push(l.kind, l.description, l.account, l.amount);
+  if (rentLines.warning) warnings.push(rentLines.warning);
+
   // Holds the accounting day names (a sale with no tax recorded) stop the day, as in Xero.
   for (const h of Array.isArray(summary.holds) ? summary.holds : []) block(h.code, h.message, { checkIds: h.checkIds || [] });
   // The accounting day's own notes, in QuickBooks words (5.12.140: they named Xero), and never one
@@ -257,7 +267,32 @@ export function planJournalDay(grouped, { mapping = {}, date, siteName = '', loc
       tax: lines.filter((l) => l.kind === 'tax' || l.kind === 'refund_tax').reduce((s, l) => s + l.amount, 0),
       ...(og?.value > 0 ? { onlineGift: og.value, onlineGiftPaid: og.paid } : {}),
       ...(fee?.line ? { fees: fee.net } : {}),
+      ...(rentLines.lines.length ? { rent: rentLines.pence } : {}),
     },
+  };
+}
+
+/**
+ * 5.12.355: a food hall office site's rent lines (QuickBooks journal and, the same rule, the Xero
+ * manual journal). rent { pence, kitchens } in minor units; acc the mapping's accounts.
+ * Returns { lines: [{ kind, description, account, amount }] (+ credit, - debit), pence, warning }.
+ */
+export function rentJournalLines(rent, acc = {}, words = 'QuickBooks') {
+  const pence = Math.max(0, Math.round(Number(rent?.pence) || 0));
+  if (!pence) return { lines: [], pence: 0, warning: null };
+  if (!acc?.rentIncome || !acc?.rentDue) {
+    const tail = words === 'Xero' ? 'The rent was not sent; the rest of the day was. Once they are chosen, push the day again to send it.'
+      : 'This day waits until they are chosen, then goes in with the rent (the nightly run and Send again both post it).';
+    return { lines: [], pence, warning: { code: 'rent_not_mapped', message: `This is the food hall office site: its takings are the rent from the kitchens (${major(pence).toFixed(2)} this day). Map Rent income and Rent due from kitchens in ${words} Setup to send it. ${tail}` } };
+  }
+  const n = Number(rent?.kitchens) || 0;
+  const from = n ? ` (${n === 1 ? '1 kitchen' : `${n} kitchens`})` : '';
+  return {
+    pence, warning: null,
+    lines: [
+      { kind: 'rent', description: `Rent income from the food hall kitchens${from}`, account: acc.rentIncome, amount: pence },
+      { kind: 'rent', description: 'Rent due from the food hall kitchens', account: acc.rentDue, amount: -pence },
+    ],
   };
 }
 
