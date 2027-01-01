@@ -148,6 +148,12 @@ export const ACCOUNT_ROLES = [
     allow: ['Expense', 'Other Expense', 'Cost of Goods Sold'], why: 'Adyen\'s fees, taken from each payout. Sales stay at the full amount.' },
   { key: 'payoutBank', label: 'Bank Adyen pays into', name: null, make: false, gap: 'Choose the bank account Adyen pays into.',
     allow: ['Bank'], why: 'Your real bank account. Each Adyen payout lands here, equal to the bank line.' },
+  // 5.12.355: a food hall OFFICE SITE only (its takings are the rent from its kitchens). optional:
+  // never a setup gap and never made; a site with rent and no account gets a "map Rent income" note.
+  { key: 'rentIncome', label: 'Rent income (food hall office site)', name: null, make: false, optional: true,
+    allow: ['Income', 'Other Income'], why: 'Food hall office site only: the rent from the kitchens, each kitchen\'s net sales times its rent %. Leave empty at any other site.' },
+  { key: 'rentDue', label: 'Rent due from kitchens (food hall office site)', name: null, make: false, optional: true,
+    allow: ['Other Current Asset'], why: 'Food hall office site only: the rent the kitchens owe until it is paid (an Other Current Asset: a QuickBooks journal cannot post to Accounts Receivable without a customer).' },
 ];
 
 import { MONEY_KINDS } from './accountingDay.js';
@@ -410,7 +416,7 @@ export function setupGaps(link, methods, prefs = {}, ctx = {}) {
   if (prefs.trackLocations && !link.qbo_location_id) gaps.push('Choose this site\'s QuickBooks Location.');
   if (!prefs.trackLocations && Number(ctx.sharedSites) > 0) gaps.push(`Another site posts to this QuickBooks company too, so each needs its own Location. ${TRACK_LOCATIONS_STEPS}`);
   const acc = link.mapping?.accounts || {};
-  for (const r of ACCOUNT_ROLES) if (!acc[r.key]) gaps.push(r.gap || `Choose the ${r.label.toLowerCase()} account.`);
+  for (const r of ACCOUNT_ROLES) if (!r.optional && !acc[r.key]) gaps.push(r.gap || `Choose the ${r.label.toLowerCase()} account.`);
   const ten = link.mapping?.tenders || {};
   for (const m of methods || []) if (!ten[m]) gaps.push(`Choose where ${methodLabel(m).toLowerCase()} payments go.`);
   return gaps;

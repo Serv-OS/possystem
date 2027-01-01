@@ -29,9 +29,12 @@
 import { money } from './currency.js';
 import { notLoaded } from './reportCompare.js';
 import { breakdownFromDaySums } from './salesBreakdown.js';
+import { siteWithoutRent } from './reportDaySums.js';
 
 /** More than one site on screen. */
-export const isSplit = (sites) => Array.isArray(sites) && sites.length > 1;
+// 5.12.355 review: a food hall office site on its own (hallOffice, set by BOReports) also takes the
+// several sites view: it reads the day sums, which carry the office's rent from its kitchens.
+export const isSplit = (sites) => Array.isArray(sites) && (sites.length > 1 || (sites.length === 1 && sites[0]?.hallOffice === true));
 
 const idOf = (r) => String(r?.siteId ?? r?.locationId ?? '');
 
@@ -85,10 +88,15 @@ export function siteParts({ sites, scope = null, checks = null, prevChecks = nul
   const cut = fromSums && daySums.compareCut === true;
   const sumsOf = (set, id) => (set?.sites || []).find((s) => String(s.locationId) === id) || null;
   const short = shortSiteNames(list.map((s) => s.name || String(s.id)));
+  // 5.12.355 review: a food hall office site's rent is money moving inside the company. With more
+  // than one site on screen every report adds its columns into a total, so the office's figures
+  // here leave the rent out and carry it as hallRent, for the "not counted" note.
+  const many = list.length > 1;
+  const plain = (s) => (many && s ? siteWithoutRent(s) : s);
   return list.map((site, i) => {
     const id = String(site.id);
-    const sums = fromSums ? sumsOf(daySums.current, id) : null;
-    const prevSums = fromSums && !cut ? sumsOf(daySums.previous, id) : null;
+    const sums = fromSums ? plain(sumsOf(daySums.current, id)) : null;
+    const prevSums = fromSums && !cut ? plain(sumsOf(daySums.previous, id)) : null;
     const currency = site.currency || scope?.currencyOf?.(id) || sums?.currency || null;
     const own = site.range?.compare || null;
     let cmp = own;
@@ -111,6 +119,7 @@ export function siteParts({ sites, scope = null, checks = null, prevChecks = nul
       fmt: currency ? (n) => money(n || 0, currency) : (fmt || ((n) => money(n || 0))),
       compare: cmp,
       sums, prevSums,
+      ...(sums?.totals?.rentLeftOut ? { hallRent: sums.totals.rentLeftOut } : {}),
     };
   });
 }

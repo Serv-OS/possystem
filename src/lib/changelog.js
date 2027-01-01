@@ -1,5 +1,16 @@
 export const CHANGELOG = [
   {
+    v: '5.12.355',
+    date: '31 Dec 2026',
+    items: [
+      'Food hall: the office site\'s takings are now the rent from its kitchens (each kitchen\'s net sales times its rent %, worked out day by day). The kitchens\' own sales do not change. The rent shows as Net sales for the office site in Daily trading, Reports, Head office, the Owner app, the Manager app and the Back Office Overview, and the AI morning brief reads it too. Its payments show a Rent from kitchens row, so they add up to its Net sales.',
+      'Company and all sites totals leave the rent out, as it is money moving inside the company: the Owner app, Reports across several sites and the AI say "Hall rent not counted in the company total" with the amount. If the rent cannot be read, each screen says "Hall rent could not be read" instead of showing 0.',
+      'The office site\'s staff are measured against the rent: its labour % in Workforce and on the rota is labour cost over the rent. For example, 450.00 of rent and 192.00 of office labour is 43%.',
+      'Xero and QuickBooks: each day the office site sends the rent as Rent income, against Rent due from kitchens, only when the office site has its own books. If it shares a Xero organisation or QuickBooks company with any kitchen, the rent is not posted and the card says so. Choose both rent accounts in the setup for the office site. QuickBooks holds the day until they are chosen, then posts it with the rent. In Xero, checks or refunds that arrive after the rent was sent go as an adjustment journal, and QuickBooks updates the day by itself. A day\'s rent is sent once every kitchen has closed that business day. Rent days that were missed or failed are sent by the hourly run, up to 60 days back, and a notice names any still not posted after two days.',
+      'Rent % is now dated and counts from the day it is set, so days already gone are never repriced. Moving the office site or switching the hall off also counts from that day: each past day keeps its rent with the office site of that day. The Food hall rent report shows nothing of a kitchen your login cannot open.',
+    ],
+  },
+  {
     v: '5.12.354',
     date: '31 Dec 2026',
     items: [

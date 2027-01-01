@@ -37,6 +37,7 @@ import { leaveOutDemo } from '../_shared/demoHistory.js';
 import { businessDayOf, businessDayWindow } from '../_shared/businessDay.js';
 import { venueClock } from '../_shared/accountingData.ts';
 import { fillForecast } from '../_shared/oneForecast.js';
+import { fetchOfficeRent, addRentToDays } from '../_shared/hallRentTakings.js';
 
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type' };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, 'Content-Type': 'application/json' } });
@@ -91,7 +92,8 @@ const REFUND_LOOKBACK_DAYS = 400;
 const DAY_MS = 86400000;
 
 type Clock = { timezone: string; dayStart: string };
-type DaySales = { gross: number; refunds: number; sales_vat: number; refund_vat: number; vat: number; net: number; checks: number; refund_count: number; no_vat?: number; no_vat_refs?: string[]; gift_sold?: number };
+type DaySales = { gross: number; refunds: number; sales_vat: number; refund_vat: number; vat: number; net: number; checks: number; refund_count: number; no_vat?: number; no_vat_refs?: string[]; gift_sold?: number; rent?: number };
+const blankDay = (): DaySales => ({ gross: 0, refunds: 0, sales_vat: 0, refund_vat: 0, vat: 0, net: 0, checks: 0, refund_count: 0, no_vat: 0, no_vat_refs: [], gift_sold: 0 });
 
 // The real instants a run of business days covers: [fromIso, toIso).
 function rangeWindow(fromYmd: string, toYmd: string, clock: Clock) {
@@ -104,21 +106,31 @@ function rangeWindow(fromYmd: string, toYmd: string, clock: Clock) {
 // Sales and refunds per business day (_shared/tradingSales.js tradingDays): the goods the
 // customer paid for, after discounts and comps, less what went back on refunds, each on its
 // own day; loyalty and promo credit are discounts; service and tips are NOT sales.
-async function salesByDay(ops: string, fromYmd: string, toYmd: string, clock: Clock, demo: { left: number } = { left: 0 }): Promise<Record<string, DaySales>> {
+// 5.12.355 (food hall office site): a hall's office site sells nothing; its takings are the rent of
+// its kitchens (_shared/hallRentTakings.js, the database's food_hall_office_rent). The rent is added
+// to each day's net and gross sales and named `rent`. Every other site: the database answers {} and
+// nothing changes; before 20270215a runs, nothing changes either. A rent read that fails is named
+// in `rent_error`, never shown as no rent.
+async function salesByDay(ops: string, fromYmd: string, toYmd: string, clock: Clock, demo: { left: number } = { left: 0 }, rentNote: { error: string | null; office: boolean } = { error: null, office: false }): Promise<Record<string, DaySales>> {
   const { fromIso, toIso } = rangeWindow(fromYmd, toYmd, clock);
   const since = new Date(Date.parse(fromIso) - REFUND_LOOKBACK_DAYS * DAY_MS).toISOString();
-  const [saleRows, refundRows] = await Promise.all([
+  const [saleRows, refundRows, rent] = await Promise.all([
     pagedRows('closed checks', () => opsAdmin.from('closed_checks').select(CHECK_COLS)
       .eq('location_id', ops).gte('closed_at', fromIso).lt('closed_at', toIso)
       .order('closed_at').order('id')),
     pagedRows('refunds', () => opsAdmin.from('closed_checks').select(CHECK_COLS)
       .eq('location_id', ops).gte('closed_at', since).lt('closed_at', toIso).neq('refunds', '[]')
       .order('closed_at').order('id')),
+    fetchOfficeRent(opsAdmin, [ops], fromYmd, toYmd),
   ]);
   // v5.11.99: demo checks left out (sales and refunds alike), counted so the screen can say so.
   const sales = leaveOutDemo(saleRows), refunds = leaveOutDemo(refundRows);
   demo.left += sales.left + refunds.left;
-  return tradingDays({ saleRows: sales.rows, refundRows: refunds.rows, dayOf: (ms: number) => businessDayOf(ms, clock.timezone, clock.dayStart) });
+  const days: Record<string, DaySales> = tradingDays({ saleRows: sales.rows, refundRows: refunds.rows, dayOf: (ms: number) => businessDayOf(ms, clock.timezone, clock.dayStart) });
+  if (rent.error) { rentNote.error = rent.error; console.warn('[trading-report] food hall rent left out:', rent.error); }
+  const office = rent.offices[ops];
+  if (office) { rentNote.office = true; addRentToDays(days, office, { make: blankDay, from: fromYmd, to: toYmd }); }
+  return days;
 }
 
 Deno.serve(async (req) => {
@@ -192,7 +204,8 @@ Deno.serve(async (req) => {
     // sales (this range + same-weekday-last-year for the suggestion)
     const lyFrom = shift364(from), lyTo = shift364(to);
     const demo = { left: 0 };
-    const [sales, lySales] = await Promise.all([salesByDay(ops, from, to, clock, demo), salesByDay(ops, lyFrom, lyTo, clock)]);
+    const rentNote = { error: null as string | null, office: false };
+    const [sales, lySales] = await Promise.all([salesByDay(ops, from, to, clock, demo, rentNote), salesByDay(ops, lyFrom, lyTo, clock)]);
 
     // forecasts
     const fc: Record<string, number> = {};
@@ -255,6 +268,8 @@ Deno.serve(async (req) => {
         no_vat: s?.no_vat ?? 0, no_vat_refs: s?.no_vat_refs ?? [],
         // v5.11.118 (Drop C): gift cards sold that day, money in, outside every sales figure above.
         gift_sold: r2(s?.gift_sold ?? 0),
+        // 5.12.355: a food hall office site's rent from its kitchens, already inside actual_sales and gross_sales.
+        ...(rentNote.office ? { rent_income: r2(s?.rent ?? 0) } : {}),
         sales_variance: r2(actualSales - forecast),
         labour_theo: r2(lt), labour_actual: r2(la),
         labour_pct_theo: forecast > 0 ? r2(lt / forecast * 100) : null,
@@ -277,6 +292,7 @@ Deno.serve(async (req) => {
       no_vat: rows.reduce((n, r) => n + (r.no_vat || 0), 0),
       no_vat_refs: rows.flatMap((r) => r.no_vat_refs || []).slice(0, 25),
       gift_sold: sum('gift_sold'),
+      ...(rentNote.office ? { rent_income: sum('rent_income') } : {}),
       labour_theo: sum('labour_theo'), labour_actual: sum('labour_actual'),
       cogs_theo: sum('cogs_theo'), cogs_actual: sum('cogs_actual'),
       cogs_recipe: sum('cogs_recipe'), cogs_estimate: sum('cogs_estimate'), waste: sum('waste'), overhead: sum('overhead'),
@@ -285,7 +301,9 @@ Deno.serve(async (req) => {
     };
     // v5.11.99: demo_left_out true when demo checks or demo stock rows were left out (the screen
     // shows "Demo history left out"); false at every real venue.
-    return json({ ok: true, rows, totals, settings: { cogs_pct: cogsPct, cogs_basis: cogsBasis, daily_overhead: overhead, currency }, tz: clock.timezone, day_start: clock.dayStart, demo_left_out: demo.left > 0 });
+    return json({ ok: true, rows, totals, settings: { cogs_pct: cogsPct, cogs_basis: cogsBasis, daily_overhead: overhead, currency }, tz: clock.timezone, day_start: clock.dayStart, demo_left_out: demo.left > 0,
+      // 5.12.355: present only at a food hall office site (its takings are the kitchens' rent), or when the rent could not be read.
+      ...(rentNote.office ? { hall_office: true } : {}), ...(rentNote.error ? { rent_error: rentNote.error } : {}) });
   } catch (e) {
     // A read that failed is never shown as a day of zero sales.
     return json({ error: (e as Error)?.message || 'Could not build the report' }, 500);

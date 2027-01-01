@@ -170,6 +170,9 @@ export function sumTrading(parts) {
     gross_profit: s('gp_actual'),
     operating_profit: s('op_actual'),
     waste: s('waste'),
+    // 5.12.355: a food hall office site's rent from its kitchens (inside net_sales), or the read failed.
+    ...(rows.some((r) => r.rent_income != null) ? { rent: s('rent_income') } : {}),
+    ...(parts.some((p) => p?.rent_error) ? { rent_error: 'Hall rent could not be read' } : {}),
     trading_days: trading.length,
     average_day: trading.length ? Math.round((net / trading.length) * 100) / 100 : 0,
     best_day: best ? { date: best.date, net_sales: best.actual_sales } : null,
@@ -203,6 +206,14 @@ export function combineByCurrency(list) {
     const g = by.get(cur) || { currency: cur, venues: 0, net_sales: 0, gross_sales: 0, vat: 0, refunds: 0, labour: 0, gross_profit: 0, operating_profit: 0, waste: 0 };
     g.venues += 1;
     for (const k of ['net_sales', 'gross_sales', 'vat', 'refunds', 'labour', 'gross_profit', 'operating_profit', 'waste']) g[k] = r2(g[k] + (Number(t[k]) || 0));
+    // 5.12.355 review: a food hall office site's rent is money moving inside the company: left out
+    // of a total of several venues, and named (hall_rent_left_out). One venue alone keeps it.
+    const rent = (list || []).length > 1 ? Number(t.rent) || 0 : 0;
+    if (rent) {
+      for (const k of ['net_sales', 'gross_sales', 'gross_profit', 'operating_profit']) g[k] = r2(g[k] - rent);
+      g.hall_rent_left_out = r2((g.hall_rent_left_out || 0) + rent);
+    }
+    if (t.rent_error) g.hall_rent_error = t.rent_error;
     by.set(cur, g);
   }
   return [...by.values()].map((g) => ({ ...g, labour_pct: g.net_sales > 0 ? Math.round((g.labour / g.net_sales) * 1000) / 10 : null }));

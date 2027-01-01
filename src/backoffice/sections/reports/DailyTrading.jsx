@@ -139,6 +139,9 @@ export default function DailyTrading({ fromDay, toDay, fmt }) {
   return (
     <div style={S.wrap}>
       {data.demo_left_out === true && <div style={{ fontSize:15, color: 'var(--t4)', marginBottom: 8 }}>{DEMO_NOTE}</div>}
+      {/* 5.12.355: a food hall office site's takings are the rent from its kitchens (trading-report adds it to Net sales). */}
+      {data.hall_office === true && <div style={{ fontSize:15, color: 'var(--t3)', marginBottom: 8 }}>This is the food hall office site: its takings are the rent from the kitchens ({money(totals.rent_income || 0)} in these dates), added to Net sales below.</div>}
+      {data.rent_error && <div style={{ fontSize:15, color: 'var(--red)', marginBottom: 8 }}>The food hall rent could not be read, so it is not in these figures. {data.rent_error}</div>}
       {/* cost settings */}
       <div style={S.bar}>
         <div style={S.fld}><span style={S.lab}>COGS %</span>
@@ -165,6 +168,9 @@ export default function DailyTrading({ fromDay, toDay, fmt }) {
           <div style={{ ...S.lRow, color: 'var(--red)', fontWeight: 700 }}><span>{totals.no_vat === 1 ? '1 sale has' : `${totals.no_vat} sales have`} no {tw.tax} recorded: {(totals.no_vat_refs || []).join(', ')}</span><span/></div>
         )}
         <div style={{ ...S.lRow, ...S.lSub }}><span>{tw.us ? 'Net sales (before tax)' : 'Net sales (ex-VAT)'}</span><span style={S.mono}>{money(totals.actual_sales)}</span></div>
+        {data.hall_office === true && (
+          <div style={S.lRow}><span style={{ color: 'var(--t3)' }}>of which Rent from kitchens <span style={S.lHint}>each kitchen's net sales times its rent %</span></span><span style={{ ...S.mono, color: 'var(--t3)' }}>{money(totals.rent_income || 0)}</span></div>
+        )}
         {/* 29 Oct 2026 (Drop C): gift cards sold at the till are money in, not sales: outside the lines above and the VAT, shown beside them. */}
         {totals.gift_sold > 0 && (
           <div style={S.lRow}><span style={{ color: 'var(--t3)' }}>Gift cards sold <span style={S.lHint}>{tw.us ? 'money in, not sales: outside Net sales and tax (tax is charged when a card is spent)' : `— money in, not sales: outside Net sales and ${tw.tax} (${tw.Tax} is charged when a card is spent)`}</span></span><span style={{ ...S.mono, color: 'var(--t3)' }}>{money(totals.gift_sold)}</span></div>

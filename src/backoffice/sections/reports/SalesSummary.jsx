@@ -332,9 +332,9 @@ function SalesSummarySites(props) {
     const opts = { currency: p.currency };
     return [p.id, {
       // v5.11.99: the estimate takes refunds off on the day they were made (refundsMade), as the rows do.
-      cur:  p.sums ? breakdownFromDaySums(p.sums.totals.stats, p.sums.totals.byTender, { ...opts, refundsMade: p.sums.totals.refundsMade })
+      cur:  p.sums ? breakdownFromDaySums(p.sums.totals.stats, p.sums.totals.byTender, { ...opts, refundsMade: p.sums.totals.refundsMade, rent: p.sums.totals.rent })
                    : salesBreakdown(p.rows, { ...opts, range, refundRows: applyFilters(lookback.rows[String(p.id)] || NONE, filters) }),
-      prev: p.sums ? (p.prevSums ? breakdownFromDaySums(p.prevSums.totals.stats, p.prevSums.totals.byTender, { ...opts, refundsMade: p.prevSums.totals.refundsMade }) : salesBreakdown([], opts))
+      prev: p.sums ? (p.prevSums ? breakdownFromDaySums(p.prevSums.totals.stats, p.prevSums.totals.byTender, { ...opts, refundsMade: p.prevSums.totals.refundsMade, rent: p.prevSums.totals.rent }) : salesBreakdown([], opts))
                    : salesBreakdown(p.prevRows, { ...opts, range: cmp, refundRows: applyFilters(prevLookback.rows[String(p.id)] || NONE, filters) }),
     }];
   })), [parts, lookback.rows, prevLookback.rows, filters]);

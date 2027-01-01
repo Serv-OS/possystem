@@ -24,6 +24,7 @@ import { tabVenue } from '../../store';
 import { salesTaxCsv } from '../../../supabase/functions/_shared/salesTaxReport.js';
 import { qboStatus, qboOAuthStart, qboOAuthFinish, qboLinkCompany, qboDisconnect, qboOptions, qboSaveSetup, qboMakeAccounts, qboMakeLocation, qboRunTests, qboLastTests, qboDayPreview, qboDayPost, qboDayHistory, qboDaySettings, qboBillsList, qboSendBill, qboSendCredit, qboBillsSettings, qboStockPreview, qboStockSend, qboTaxReport, methodLabel, accountsForRole, TRACK_LOCATIONS_STEPS } from '../../lib/qbo';
 import { activeText } from '../../lib/venueWords.js';   // 5.12.314: UK and US words
+import HallBooksNote from './HallBooksNote';
 
 const S = {
   h1: { fontSize: 22, fontWeight: 800, color: 'var(--t1)', margin: 0, letterSpacing: '-.01em' },
@@ -820,9 +821,10 @@ export default function QuickBooksIntegration() {
                       <div style={{ fontSize: 11.5, color: 'var(--t3)', lineHeight: 1.35 }}>{r.why}</div>
                     </div>
                     <AccountSelect value={mapping.accounts[r.key]} onChange={(id) => setAcc(r.key, id)} accounts={opts.accounts} allow={r.allow}
-                      suggestName={r.make === false ? null : r.name} emptyText={r.make === false ? 'Not chosen (choose your bank account)' : null} />
+                      suggestName={r.make === false ? null : r.name} emptyText={r.optional ? 'Not chosen (food hall office site only)' : r.make === false ? 'Not chosen (choose your bank account)' : null} />
                   </div>
                 ))}
+                <HallBooksNote locId={locId} system="qbo" />
                 <div style={{ ...S.h2, fontSize: 13.5, margin: '18px 0 8px' }}>Payments taken at this site</div>
                 {Object.keys(opts.methods || {}).map((m) => (
                   <div key={m} style={S.row}>
@@ -841,6 +843,7 @@ export default function QuickBooksIntegration() {
           )}
         </>
       )}
+      {c && tab === 'daily' && <HallBooksNote locId={locId} system="qbo" />}
       {c && tab === 'daily' && <DailySales locId={locId} company={c.companyName} />}
       {c && tab === 'bills' && <SupplierBills locId={locId} company={c.companyName} onSetup={() => setTab('setup')} />}
       {c && tab === 'tax' && <SalesTax locId={locId} />}

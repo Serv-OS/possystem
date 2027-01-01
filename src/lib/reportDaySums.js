@@ -46,6 +46,7 @@
 // enough to test in Node and the Sites lane decides which session asks.
 
 import { isYmd, addDays } from '../../supabase/functions/_shared/businessDay.js';
+import { officeRentFor } from './foodHall/officeRent.js';
 
 export const DAY_SUMS_RPC = 'report_day_sums';
 // The database answers at most 1,000 rows a request (max_rows on both projects), an RPC
@@ -161,7 +162,7 @@ const unavailable = (reason, message, extra = {}) => ({ available: false, reason
  * @param {number} [args.concurrency]  calls in flight at once (default 2: it shares the database with the tills)
  * @returns {Promise<{ available: true, rows: object[], calls: number } | { available: false, reason: string, message: string|null, rows: [] }>}
  */
-export async function fetchReportDaySums({ client, sites, fromDay, toDay, concurrency = 2 } = {}) {
+export async function fetchReportDaySums({ client, sites, fromDay, toDay, concurrency = 2, withRent = true } = {}) {
   if (!client || typeof client.rpc !== 'function') return unavailable('no_client', 'No database connection.');
   if (!isYmd(fromDay) || !isYmd(toDay) || toDay < fromDay) return unavailable('bad_request', 'Pick a start and an end date.');
   const { ids, clocks, problems } = daySumsClocks(sites);
@@ -192,7 +193,35 @@ export async function fetchReportDaySums({ client, sites, fromDay, toDay, concur
   const lanes = Math.max(1, Math.min(Number(concurrency) || 1, calls.length));
   await Promise.all(Array.from({ length: lanes }, worker));
   if (failed) return failed;
-  return { available: true, rows: results.flat().map(daySumRow), calls: calls.length };
+  const rows = results.flat().map(daySumRow);
+  // 5.12.355: a food hall office site's takings are its kitchens' rent (src/lib/foodHall/officeRent.js).
+  // Added onto its day rows; any other site is unchanged. A rent read that fails leaves the rows as
+  // they are and says so in rentError (never rent of 0 at a hall office without a word).
+  let rentError = null;
+  if (withRent) {
+    const rent = await officeRentFor(client, ids, fromDay, toDay).catch((e) => ({ offices: {}, error: e?.message || 'failed' }));
+    if (rent.error) rentError = rent.error;
+    addRentToDaySumRows(rows, rent.offices, { fromDay, toDay });
+  }
+  return { available: true, rows, calls: calls.length, ...(rentError ? { rentError } : {}) };
+}
+
+/**
+ * Put each office site's rent onto its day rows, in place: `rent`, and the same amount on
+ * gross, net and total (rent is takings; no tax is worked out on it). A day with rent and no row
+ * (an office site sells nothing) gets a row of its own. Returns `rows`.
+ */
+export function addRentToDaySumRows(rows, offices, { fromDay = null, toDay = null } = {}) {
+  for (const [id, office] of Object.entries(offices || {})) {
+    for (const [day, v] of Object.entries(office?.days || {})) {
+      const r = (Number(v?.rentPence) || 0) / 100;
+      if (!r || (fromDay && day < fromDay) || (toDay && day > toDay)) continue;
+      let row = rows.find((x) => x.locationId === id && x.day === day);
+      if (!row) { row = daySumRow({ location_id: id, business_day: day, currency: office.currency }); rows.push(row); }
+      row.rent += r; row.stats.gross += r; row.stats.net += r; row.stats.total += r;
+    }
+  }
+  return rows;
 }
 
 // ── one row ──────────────────────────────────────────────────────────────────
@@ -230,6 +259,8 @@ export function daySumRow(r) {
       service: num(r?.service), tips: num(r?.tips), deliveryFees: num(r?.delivery_fees),
       tax: num(r?.tax), total: num(r?.total), covers: num(r?.covers), count: num(r?.checks), net: num(r?.net_sales),
     },
+    // 5.12.355: a food hall office site's rent from its kitchens, already inside stats gross, net and total.
+    rent: 0,
     byTender: tender,
     byMethod: keyed(r?.by_method, ['checks', 'revenue', 'tips']),
     byOrderType: keyed(r?.by_order_type, ['checks', 'revenue']),
@@ -243,9 +274,29 @@ export function daySumRow(r) {
 
 // ── adding rows up ───────────────────────────────────────────────────────────
 
+/** Take a site's rent back out of a total (in place) and keep it as rentLeftOut, for the note. */
+function withoutRent(into, rent) {
+  const r = num(rent);
+  if (!r) return into;
+  into.stats.gross -= r; into.stats.net -= r; into.stats.total -= r;
+  into.rent = num(into.rent) - r;
+  into.rentLeftOut = num(into.rentLeftOut) + r;
+  return into;
+}
+
+/**
+ * One site's sums (shapeDaySums sites[] entry) with its food hall rent taken out of the totals and
+ * every day (a copy; rentLeftOut says how much). A site with no rent comes back as it was.
+ */
+export function siteWithoutRent(site) {
+  if (!site || !num(site?.totals?.rent)) return site;
+  const copy = (x) => withoutRent({ ...x, stats: { ...x.stats } }, x.rent);
+  return { ...site, totals: copy(site.totals), days: (site.days || []).map((d) => (num(d.rent) ? copy(d) : d)) };
+}
+
 const blankSums = () => ({
   stats: blankStats(), voidedChecks: 0, byTender: blankTender(), byMethod: {}, byOrderType: {}, bySource: {},
-  refundsMade: blankRefundsMade(),
+  refundsMade: blankRefundsMade(), rent: 0,
 });
 
 function addKeyed(into, from) {
@@ -259,6 +310,7 @@ function addKeyed(into, from) {
 export function addDaySums(into, row) {
   for (const k of STAT_KEYS) into.stats[k] += num(row?.stats?.[k]);
   into.voidedChecks += num(row?.voidedChecks);
+  into.rent = num(into.rent) + num(row?.rent);
   for (const k of TENDER_KEYS) into.byTender[k] += num(row?.byTender?.[k]);
   addKeyed(into.byMethod, row?.byMethod);
   addKeyed(into.byOrderType, row?.byOrderType);
@@ -337,6 +389,9 @@ export function shapeDaySums(rows, sites, { fromDay, toDay } = {}) {
   });
 
   // Per currency. Money in two currencies is never one number.
+  // 5.12.355 review: a food hall office site's rent is money moving INSIDE the company, so a total of
+  // more than one site leaves it out (the office's own row keeps it) and says how much: rentLeftOut.
+  const leaveRentOut = siteList.length > 1;
   const groups = new Map();
   for (const s of siteList) {
     // Nothing sold and no currency known: there is no money to keep apart, so it blocks no total.
@@ -349,7 +404,12 @@ export function shapeDaySums(rows, sites, { fromDay, toDay } = {}) {
     }
     g.siteIds.push(s.locationId);
     addDaySums(g.totals, s.totals);
-    for (const d of s.days) addDaySums(g.dayMap.get(d.day) || g.dayMap.set(d.day, blankSums()).get(d.day), d);
+    if (leaveRentOut) withoutRent(g.totals, s.totals.rent);
+    for (const d of s.days) {
+      const into = g.dayMap.get(d.day) || g.dayMap.set(d.day, blankSums()).get(d.day);
+      addDaySums(into, d);
+      if (leaveRentOut) withoutRent(into, d.rent);
+    }
   }
   const currencies = [...groups.values()].map((g) => ({
     currency: g.currency, siteIds: g.siteIds, totals: g.totals,
@@ -375,5 +435,5 @@ export function shapeDaySums(rows, sites, { fromDay, toDay } = {}) {
 export async function loadReportDaySums({ client, sites, fromDay, toDay, concurrency } = {}) {
   const res = await fetchReportDaySums({ client, sites, fromDay, toDay, concurrency });
   if (!res.available) return res;
-  return { available: true, calls: res.calls, rows: res.rows, ...shapeDaySums(res.rows, sites, { fromDay, toDay }) };
+  return { available: true, calls: res.calls, rows: res.rows, ...shapeDaySums(res.rows, sites, { fromDay, toDay }), ...(res.rentError ? { rentError: res.rentError } : {}) };
 }
