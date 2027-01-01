@@ -156,7 +156,7 @@ function PaymentsSites(props) {
   const read = useMemo(() => new Map(parts.map(p => {
     const range = p.site?.range?.from ? { fromMs: toMs(p.site.range.from), toMs: toMs(p.site.range.to) } : null;
     const b = p.sums
-      ? breakdownFromDaySums(p.sums.totals.stats, p.sums.totals.byTender, { currency: p.currency, refundsMade: p.sums.totals.refundsMade })
+      ? breakdownFromDaySums(p.sums.totals.stats, p.sums.totals.byTender, { currency: p.currency, refundsMade: p.sums.totals.refundsMade, rent: p.sums.totals.rent })
       : salesBreakdown(p.rows, { currency: p.currency, range, refundRows: applyFilters(lookback.rows[String(p.id)] || NONE, filters) });
     const r = paymentRows(b);
     return [p.id, { ...r, map: Object.fromEntries(r.rows.map(x => [x.method, x])), tips: Number(b.tips) || 0 }];

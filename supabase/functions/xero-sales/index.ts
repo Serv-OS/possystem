@@ -110,6 +110,9 @@ import { secondStepRefusal } from '../_shared/second-step.ts';
 import { replaceability, replaceAnswer, replaceInFlight, replaceDone, replacedWarning, pendingInvoiceError, previewView, progressMessage, replaceVerdict, bankPostings, interrupted, OLD_REMOVED, xeroErrorWords } from '../_shared/xeroReplacePlan.js';
 import { readOldTransactions, numbersTaken, takenMessage, removeOldDay, stopRun } from '../_shared/xeroReplaceRun.ts';
 import { scanXeroGaps, noticeXeroGaps } from '../_shared/xeroGapScan.ts';
+import { fetchOfficeRent, HALL_RENT_UNREAD, officeSharesBooks, rentBooksVerdict, SHARED_BOOKS_WORDS, BOOKS_UNKNOWN_WORDS, dayLetsRentGo, RENT_NOT_FINAL_WORDS } from '../_shared/hallRentTakings.js';
+import { rentDayFinal, rentDaysDue, rentCatchUpFrom, rentGaps, noticeRentGaps, RENT_CATCHUP_DAYS, RENT_CATCHUP_PER_RUN } from '../_shared/hallRentCatchUp.js';
+import { planXeroRentJournal, planXeroRentAdjustment, rentSentPence, rentIdempotencyKey, RENT_KIND } from '../_shared/xeroRentJournal.js';
 
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type' };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, 'Content-Type': 'application/json' } });
@@ -1009,9 +1012,169 @@ Deno.serve(async (req) => {
   };
 
   const answer = await postTheDay();
+  const withRent = await withHallRent(answer, { locationId, date, dryRun, replacing, auto, now, venue });
+  // Second review: an office site's rent days missed, failed, not yet final or changed since are
+  // sent by the hourly run too (oldest first, a few a run), and old ones get a venue notice.
+  if (auto && !dryRun) await hallRentCatchUp({ locationId, now, venue, notice: gapScanDue(locationId, now) });
   if (auto && !dryRun && gapScanDue(locationId, now)) await scanForGaps();
-  return answer;
+  return withRent;
 });
+
+// -- 5.12.355: a food hall OFFICE SITE's takings, the rent from its kitchens, as Rent income --------
+// After the day's own post (which is unchanged), one manual journal per office site per day
+// (_shared/xeroRentJournal.js), recorded in xero_sync_log as kind 'hall_rent' so it is sent once.
+// Any other site: one cheap database answer ({}), nothing else. A dry run previews the lines. The
+// answer gets `hallRent`; a failure here never changes the day's own answer or status.
+// Review 31 Dec 2026:
+//   - it runs only when the day's own post went through (ok, already in, or no sales): a day held
+//     after a sign in, refused for its organisation, still trading, busy or failed sends no rent,
+//     and the rent step checks the sign in hold and the organisation itself as well;
+//   - never when the office site shares its Xero organisation with a kitchen (the rent is then
+//     inside one company); a check that cannot be made sends nothing and the next run tries again;
+//   - checks or refunds that arrived after the rent was sent: the next send posts an adjustment
+//     journal for the difference, so Xero always holds the day's rent as it is now.
+async function withHallRent(answer: Response, o: { locationId: string; date: string; dryRun: boolean; replacing: boolean; auto: boolean; now: number; venue: any }): Promise<Response> {
+  if (o.replacing) return answer;
+  const body = await answer.clone().json().catch(() => null);
+  if (!body || typeof body !== 'object') return answer;
+  if (!dayLetsRentGo(answer.status, body, o.dryRun)) return answer;
+  let hallRent: any = null;
+  try { hallRent = await hallRentStep(o); }
+  catch (e) { hallRent = { ok: false, error: (e as Error)?.message || String(e) }; console.error('[xero-sales] hall rent', hallRent.error); }
+  if (!hallRent) return answer;
+  return new Response(JSON.stringify({ ...body, hallRent }), { status: answer.status, headers: answer.headers });
+}
+
+// The hourly catch up of an office site's rent days (_shared/hallRentCatchUp.js). Never throws; any
+// other site costs the one cheap database answer. A day is sent only where the day's own post is in
+// Xero or never needed one (no row: a day with no sales), so a failed day's rent waits with it.
+async function hallRentCatchUp(o: { locationId: string; now: number; venue: any; notice: boolean }) {
+  try {
+    const { locationId, now, venue } = o;
+    const last = lastCompletedBusinessDay(now, venue.timezone, venue.dayStart);
+    const read = await fetchOfficeRent(sb, [locationId], addDays(last, -(RENT_CATCHUP_DAYS - 1)), last);
+    const office = read.offices[locationId];
+    if (!office) return;
+    if (rentBooksVerdict(await officeSharesBooks(sb, locationId, 'xero')) !== 'post') return;
+    const from = rentCatchUpFrom(office, last);
+    const [{ data: rows, error }, { data: dayRows, error: dayErr }] = await Promise.all([
+      sb.from(LOG).select('ref_date,status,detail,updated_at').eq('location_id', locationId).eq('kind', RENT_KIND).gte('ref_date', from).lte('ref_date', last),
+      sb.from(LOG).select('ref_date,status').eq('location_id', locationId).eq('kind', 'daily_sales').gte('ref_date', from).lte('ref_date', last),
+    ]);
+    if (error || dayErr) { console.warn('[xero-sales] hall rent catch up not read:', (error || dayErr)?.message); return; }
+    const dayStatus = new Map((dayRows || []).map((r: any) => [r.ref_date, r.status]));
+    const ownPostDone = (d: string) => !dayStatus.has(d) || dayStatus.get(d) === 'ok';
+    const due = rentDaysDue({ office, rows: rows || [], sentOf: (r: any) => rentSentPence(r?.detail?.postings), lastDay: last, nowMs: now, perRun: RENT_CATCHUP_PER_RUN + 3 })
+      .filter(ownPostDone).slice(0, RENT_CATCHUP_PER_RUN);
+    for (const date of due) {
+      const r = await hallRentStep({ locationId, date, dryRun: false, auto: true, now, venue });
+      if (r && r.ok === false && (r.code === 'rent_not_mapped' || r.code === 'books_unknown')) break;   // the same for every day
+    }
+    if (o.notice) {
+      const { name } = await siteNameFor(locationId, null, false);
+      await noticeRentGaps(sb, locationId, name || '', rentGaps({ office, rows: rows || [], lastDay: last }), { currency: office.currency || venue.currency || 'GBP', system: 'Xero' });
+    }
+  } catch (e) { console.warn('[xero-sales] hall rent catch up failed:', (e as Error)?.message); }
+}
+
+async function hallRentStep(o: { locationId: string; date: string; dryRun: boolean; auto: boolean; now: number; venue: any }): Promise<any> {
+  const { locationId, date, dryRun } = o;
+  const read = await fetchOfficeRent(sb, [locationId], date, date);
+  // Not known whether this is an office site at all (two reads failed): nothing is sent or said;
+  // the catch up comes back to the day. A known office whose rent cannot be read says so.
+  if (read.unsure) { console.warn('[xero-sales] hall rent check not made:', read.unsure); return null; }
+  if (read.error) { console.warn('[xero-sales] hall rent not read:', read.error); return { ok: false, code: 'rent_unread', error: `${HALL_RENT_UNREAD}, so it was not sent. The next run tries again.` }; }
+  const office = read.offices[locationId];
+  if (!office) return null;   // not a food hall office site (or the SQL is not run yet)
+  // Second review: a kitchen whose business day ends after the office's is still adding rent: the
+  // day is sent once it is closed everywhere (the hourly catch up sends it), so the first journal is right.
+  if (!dryRun && !rentDayFinal(office, date)) return { ok: true, waiting: true, message: RENT_NOT_FINAL_WORDS };
+  const day = office.days?.[date] || { rentPence: 0, kitchens: 0 };
+  const { data: cfg } = await sb.from('xero_config').select('mapping,detail').eq('location_id', locationId).maybeSingle();
+  const mapping = cfg?.mapping || {};
+  const { name: siteName } = await siteNameFor(locationId, mapping, false);
+  const plan = planXeroRentJournal({ rent: { pence: day.rentPence, kitchens: day.kitchens }, mapping, date, siteName });
+  const view = { pence: plan.pence, rent: plan.pence / 100, narration: plan.narration, lines: plan.lines.map((l: any) => ({ description: l.description, account: l.account, debit: l.amount < 0 ? -l.amount / 100 : 0, credit: l.amount > 0 ? l.amount / 100 : 0 })) };
+  // Shared books: never posted (the rent is inside one company). Unknown: not posted, tried again.
+  const books = rentBooksVerdict(await officeSharesBooks(sb, locationId, 'xero'));
+  if (books === 'shared') return { ok: true, shared: true, code: 'shared_books', ...view, message: SHARED_BOOKS_WORDS };
+  if (books === 'unknown') return { ok: false, code: 'books_unknown', ...view, message: BOOKS_UNKNOWN_WORDS };
+  const prior = await readSyncRow(sb, { table: LOG, locationId, kind: RENT_KIND, refDate: date });
+  const sentBefore = prior?.status === 'ok' ? rentSentPence(prior?.detail?.postings) : 0;
+  if (!plan.pence && !sentBefore) return { ok: true, ...view, message: 'This is the food hall office site: no rent from the kitchens this day, so nothing to send.' };
+  if (!plan.send && plan.pence) return { ok: false, ...view, code: 'rent_not_mapped', message: plan.warning?.message };
+  if (dryRun) return { ok: true, dryRun: true, ...view, ...(sentBefore && sentBefore !== plan.pence ? { adjustPence: plan.pence - sentBefore } : {}) };
+  if (!isBusinessDayOver(date, o.now, o.venue.timezone, o.venue.dayStart)) return null;
+  // The same sign in hold as the day's own post (it is checked there too: belt and braces).
+  if (o.auto && await autoHeldAfterSignIn(locationId)) return null;
+
+  const key = { table: LOG, locationId, kind: RENT_KIND, refDate: date };
+  const claim = await claimSyncRun(sb, key, { allowDone: true });
+  if (claim.busy || !claim.run) return { ok: false, busy: true, ...view, message: 'The rent for this day is being sent by another run. Try again in a few minutes.' };
+  const run = claim.run;
+  const wasOk = run.status === 'ok';
+  const sent = wasOk || run.postings?.rent?.status === 'posted' ? rentSentPence(run.postings) : 0;
+  const release = async () => { if (wasOk) await run.finish('ok', {}, { ok: true, auto: o.auto, unchanged: true }).catch(() => {}); };
+  if (sent && sent === plan.pence) {
+    if (wasOk) await release();
+    else await run.finish('ok', { xero_id: run.postings?.rent?.id || null, detail: { pence: plan.pence, error: null } }, { ok: true, auto: o.auto, pence: plan.pence }).catch(() => {});
+    return { ok: true, already: true, ...view, xeroId: run.postings?.rent?.id || null };
+  }
+  try {
+    const { accessToken, tenantId, tenantName } = await getValidAccessToken(sb, locationId, CLIENT_ID, CLIENT_SECRET);
+    // Every organisation check of the day's own post: a setup made for another organisation, and
+    // rent sent before to an organisation this site has since left (it stays there; never adjusted here).
+    if (setupMadeForAnother(cfg?.detail, tenantId)) throw new Error(`${(await refuseSetupMadeForAnother(locationId, cfg?.detail, tenantId, tenantName, 'Posting')).message} The rent was not sent.`);
+    const sentTo = run.detail?.tenant_id;
+    if (sent && sentTo && sentTo !== tenantId) {
+      if (wasOk) await release();
+      else await run.finish('error', { detail: { error: 'organisation changed' } }, { ok: false, auto: o.auto }).catch(() => {});
+      return { ok: false, code: 'posted_to_other_organisation', ...view, message: 'The rent for this day was sent to the Xero organisation this site was on before. It is still there; adjust it in that organisation.' };
+    }
+    // An earlier attempt whose answer was lost: find it by its narration before sending again.
+    const findLost = async (posting: any, narration: string) => {
+      if (posting?.status !== 'sending') return null;
+      const where = `Narration=="${narration.replace(/"/g, '')}"`;
+      const found = await xeroApi(accessToken, tenantId, `/ManualJournals?where=${encodeURIComponent(where)}`).catch(() => null);
+      const hit = (found?.ManualJournals || []).find((j: any) => j?.Status !== 'VOIDED' && j?.Status !== 'DELETED');
+      return hit?.ManualJournalID || null;
+    };
+    if (!sent) {
+      // The first journal for the day.
+      let id = await findLost(run.postings?.rent, plan.narration);
+      if (!id) {
+        await run.setPosting('rent', { status: 'sending', pence: plan.pence });
+        const res = await xeroApi(accessToken, tenantId, '/ManualJournals', { method: 'PUT', body: JSON.stringify({ ManualJournals: [plan.payload] }), idempotencyKey: rentIdempotencyKey(locationId, date, plan.pence) });
+        id = res?.ManualJournals?.[0]?.ManualJournalID || null;
+        if (!id) throw new Error('Xero did not return the rent journal.');
+      }
+      await run.setPosting('rent', { status: 'posted', id, pence: plan.pence });
+      await run.finish('ok', { xero_id: id, detail: { pence: plan.pence, narration: plan.narration, tenant_id: tenantId, error: null } }, { ok: true, auto: o.auto, pence: plan.pence });
+      return { ok: true, sent: true, ...view, xeroId: id };
+    }
+    // Sent before, and the day's rent has changed since: an adjustment journal for the difference.
+    const n = Object.keys(run.postings).filter((k) => k.startsWith('adj')).length + 1;
+    const lostKey = Object.keys(run.postings).find((k) => k.startsWith('adj') && run.postings[k]?.status === 'sending');
+    const adjKey = lostKey || `adj${n}`;
+    const adj = planXeroRentAdjustment({ sentPence: sent, nowPence: plan.pence, mapping, date, siteName, n: lostKey ? Number(lostKey.slice(3)) || n : n });
+    if (!adj.send) throw new Error(adj.warning?.message || 'The rent adjustment could not be planned.');
+    let id = await findLost(run.postings?.[adjKey], adj.narration);
+    if (!id) {
+      await run.setPosting(adjKey, { status: 'sending', diffPence: adj.diffPence });
+      const res = await xeroApi(accessToken, tenantId, '/ManualJournals', { method: 'PUT', body: JSON.stringify({ ManualJournals: [adj.payload] }), idempotencyKey: `${rentIdempotencyKey(locationId, date, plan.pence)}-${adjKey}` });
+      id = res?.ManualJournals?.[0]?.ManualJournalID || null;
+      if (!id) throw new Error('Xero did not return the rent adjustment journal.');
+    }
+    await run.setPosting(adjKey, { status: 'posted', id, diffPence: adj.diffPence });
+    await run.finish('ok', { detail: { pence: plan.pence, tenant_id: tenantId, error: null } }, { ok: true, auto: o.auto, pence: plan.pence, adjusted: adj.diffPence });
+    return { ok: true, adjusted: true, ...view, adjustPence: adj.diffPence, sentBefore: sent / 100, xeroId: id };
+  } catch (e) {
+    const msg = (e as Error)?.message || String(e);
+    // A day whose rent was in Xero stays 'ok' (what is there is recorded); the next send retries the adjustment.
+    if (!run.lost) await run.finish(wasOk ? 'ok' : 'error', { detail: { error: msg, ...(wasOk ? {} : { pence: plan.pence }) } }, { ok: false, auto: o.auto, error: msg }).catch(() => {});
+    return { ok: false, ...view, error: `The rent was not sent to Xero: ${msg}` };
+  }
+}
 
 // -- v5.11.96 (multi site stock Drop 3, contract 3.5, F13, decision 6): the monthly recharge invoice ----
 // POST { action: 'recharge_invoice', orgId, month: 'YYYY-MM-01', fromLocationId, toLocationId } -> { ok, xero_invoice_id }

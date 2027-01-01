@@ -7,7 +7,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../../lib/supabase';
-import { createFoodHallAdmin, foodHallDraftCheck, rentProblem } from '../../lib/foodHall/foodHallAdmin';
+import { createFoodHallAdmin, foodHallDraftCheck, rentProblem, rentFromDates, rentFromWords } from '../../lib/foodHall/foodHallAdmin';
 import BetaTag from '../../components/BetaTag';
 
 const api = createFoodHallAdmin(supabase);
@@ -153,6 +153,15 @@ function HallScreenSettings({ orgId, db, nameOf, onSaved }) {
   });
   const [working, setWorking] = useState(false);
   const [msg, setMsg] = useState('');
+  // 5.12.355: the day each kitchen's % counts from (dated rates; read again after every save). None
+  // before the SQL runs: the boxes work as before.
+  const [fromOf, setFromOf] = useState({});
+  useEffect(() => {
+    if (!db.rentReady) return undefined;
+    let live = true;
+    api.rentRates(orgId).then((r) => { if (live && r.ok) setFromOf(rentFromDates(r.rates, new Date().toISOString().slice(0, 10))); });
+    return () => { live = false; };
+  }, [orgId, db]);
   const dirty = JSON.stringify(d) !== JSON.stringify(start());
   const setText = (id, k, v) => setD((x) => ({ ...x, venueText: { ...x.venueText, [id]: { ...x.venueText[id], [k]: v } } }));
   const flip = (k) => setD((x) => {
@@ -209,10 +218,10 @@ function HallScreenSettings({ orgId, db, nameOf, onSaved }) {
               <span style={{ width: 150, fontWeight: 700 }}>{nameOf[id] || 'Site'}</span>
               <input style={{ ...st.select, width: 90 }} value={d.venueText[id]?.rent ?? ''} inputMode="decimal" disabled={working}
                 placeholder="e.g. 15" aria-label={`Rent percent for ${nameOf[id] || 'this kitchen'}`} onChange={(e) => setText(id, 'rent', e.target.value)} />
-              <span style={{ color: 'var(--t3)' }}>% of net sales</span>
+              <span style={{ color: 'var(--t3)' }}>% of net sales{fromOf[id]?.from && fromOf[id].percent != null ? `, from ${rentFromWords(fromOf[id].from)}` : ''}</span>
             </div>
           ))}
-          <div style={{ ...st.sub, marginTop: 8 }}>Net sales are after VAT or sales tax, discounts and refunds. Tips and service charge are left out. The report only shows the rent: no money is moved. Leave a box empty for no rent.</div>
+          <div style={{ ...st.sub, marginTop: 8 }}>Net sales are after VAT or sales tax, discounts and refunds. Tips and service charge are left out. The rent is the office site's takings (its labour % is measured against it) and goes to Xero and QuickBooks as rent income from the office site; no money is moved between accounts. A change counts from today: days already gone keep the % they had. Leave a box empty for no rent.</div>
           <div style={st.label}>Show the rent report at</div>
           {(db.sites || []).map((site) => (
             <label key={site.id} style={{ ...st.row, cursor: 'pointer' }}>

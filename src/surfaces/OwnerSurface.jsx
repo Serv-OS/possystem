@@ -531,6 +531,12 @@ function GroupCard({ g, shown, basis, multi, mixed, onOpen, bar }) {
           </div>
         ) : null;
       })()}
+      {/* 5.12.355: the food hall office site's rent is money inside the company: never in this total. */}
+      {(r?.hall_rent_left_out || r?.hall_rent_error) && (
+        <div style={{ fontSize: 12, color: r?.hall_rent_error ? 'var(--red)' : 'var(--t3)', marginTop: 10 }}>
+          {r?.hall_rent_error ? `${r.hall_rent_error}.` : `Hall rent ${money(rv.period === 'today' ? r.hall_rent_left_out.today : r.hall_rent_left_out.period, cur)} not counted in the company total.`}
+        </div>
+      )}
       {/* The comparison line is ALWAYS drawn, and the pounds are always the comparison's. */}
       {line && (
         <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 12 }}>
@@ -609,6 +615,8 @@ function VenueCard({ l, showName, period, basis, showDates, onOpen, bar, stockOn
       {stockOn && <StockLine stock={l.stock} reason={l.stock_reason} currency={l.currency} />}
       {/* v5.11.99 (Reports align): demo checks left out of this venue's figures (the one demo rule). */}
       {l.demo_left_out === true && <div style={{ fontSize: 11, color: 'var(--t4)', marginTop: 6 }}>{DEMO_NOTE}</div>}
+      {/* 5.12.355: a food hall office site's takings are the rent from its kitchens. */}
+      {l.hall_office === true && <div style={{ fontSize: 12, color: 'var(--t3)', marginTop: 6 }}>Food hall office: sales are the rent from the kitchens.</div>}
 
       <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
         <Chip>● {l.live.orders} live order{l.live.orders === 1 ? '' : 's'}</Chip>

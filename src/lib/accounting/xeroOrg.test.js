@@ -203,7 +203,7 @@ test('xero-connect: the setup is reset BEFORE the organisation changes, the copy
 
 test('every posted day records its organisation, and neither model posts a setup made for another one', () => {
   const src = read('supabase/functions/xero-sales/index.ts');
-  assert.equal((src.match(/if \(setupMadeForAnother\((cfgRow|cfg)\?\.detail, tenantId\)\) throw/g) || []).length, 3, 'a push as a sales invoice, a push as bank transactions, and a replace');
+  assert.equal((src.match(/if \(setupMadeForAnother\((cfgRow|cfg)\?\.detail, tenantId\)\) throw/g) || []).length, 4, 'a push as a sales invoice, a push as bank transactions, a replace, and (5.12.355) the food hall rent journal');
   // The refusal can clear: a stored setup that still names the other organisation is emptied and its figures tick dropped.
   const refuse = src.slice(src.indexOf('async function refuseSetupMadeForAnother'), src.indexOf('async function elsewhereWarning'));
   assert.match(refuse, /setupMadeForAnother\(cur\.detail, tenantId\)/, 'only when the STORED setup says so, not just this run\'s copy');

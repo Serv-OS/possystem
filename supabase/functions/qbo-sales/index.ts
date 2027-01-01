@@ -36,6 +36,8 @@ import { loadCardFees, cardFeesWait } from '../_shared/xeroCardFees.ts';
 import { setupGaps, resolverMapping, mayPostDate, closeDateOf, sandboxCurrencyNote, newMethods, previewTenders, tenderDefault, validAccountName } from '../_shared/qboPlan.js';
 import { planJournalDay, autoDay, shortHash, dayWords } from '../_shared/qboDailyPlan.js';
 import { loadOnlineGiftDay } from '../_shared/onlineGiftDay.ts';
+import { fetchOfficeRent, HALL_RENT_UNREAD, officeSharesBooks, rentBooksVerdict, SHARED_BOOKS_WORDS, BOOKS_UNKNOWN_WORDS, qboRentHold, RENT_NOT_FINAL_WORDS } from '../_shared/hallRentTakings.js';
+import { rentDayFinal, rentDaysDue, rentCatchUpFrom, rentGaps, noticeRentGaps, RENT_CATCHUP_DAYS } from '../_shared/hallRentCatchUp.js';
 import { accessFor, qboApi, qboQueryAll, companyFacts, QboError } from '../_shared/qbo.ts';
 
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type' };
@@ -133,11 +135,42 @@ async function planDay(locationId: string, date: string, link: any, opts: { nowM
     cardFees = await loadCardFees(platform, locationId, { day: loaded.day, rows, clearing: { card: 'card' }, platformId: site.platformId || null });
     wait = cardFeesWait(cardFees, { dayEndMs: loaded.day.toMs, nowMs: opts.nowMs, timezone: venue.timezone });
   }
-  const plan = planJournalDay(grouped, { mapping, date, siteName: site.name || '', locationId, qboLocationId: link.qbo_location_id || null, cardFees });
+  // 5.12.355: a food hall office site's takings are the rent from its kitchens that day, sent as
+  // Rent income (_shared/hallRentTakings.js; {} for any other site, and before the SQL runs).
+  // Review 31 Dec 2026: the day is HELD (never logged ok or empty) when the rent cannot be read, when
+  // ServOS cannot tell whether the office shares its books with a kitchen, or while the Rent
+  // accounts are not chosen; the nightly catch up and a re-send post it once that is fixed. Office
+  // and kitchens in the same QuickBooks company: the rent is inside one company and never posted.
+  const rentRead = await fetchOfficeRent(sb, [locationId], date, date);
+  const { rent, hold: holdBefore, shared: rentShared } = await qboRentFor(locationId, rentRead, date);
+  const plan = planJournalDay(grouped, { mapping, date, siteName: site.name || '', locationId, qboLocationId: link.qbo_location_id || null, cardFees, rent });
+  if (rentShared) plan.warnings.push({ code: 'rent_shared_books', message: SHARED_BOOKS_WORDS });
+  const rentHold = qboRentHold(holdBefore, plan.warnings);
   const note = sandboxCurrencyNote(ctx);
   if (note) plan.warnings.unshift({ code: 'sandbox_currency', message: note });
   if (Object.keys(madeNames).length) plan.warnings.push({ code: 'new_methods', message: `New payment methods on this day: ${missing.map((m) => m.method.replace(/_/g, ' ')).join(', ')}. ServOS makes their clearing accounts in QuickBooks when the day is sent, and adds them to Setup.` });
-  return { conn, token, venue, facts, gaps, closed, ended, plan, wait, closeDate: closeDateOf(facts.prefs), today, madeNames };
+  return { conn, token, venue, facts, gaps, closed, ended, plan, wait, closeDate: closeDateOf(facts.prefs), today, madeNames, rentHold };
+}
+
+// The rent already in QuickBooks for a posted day (its entry's totals), in pence.
+const qboRentSent = (r: any) => Math.round((Number(r?.detail?.totals?.rent) || 0) * 100);
+
+// The rent for planJournalDay at a food hall office site, and why the day waits (or null).
+// Second review: only a site that is (or was) a hall office is ever held for the rent (fetchOfficeRent
+// says `error` only then); when even that cannot be told the day fails like any other failed read.
+async function qboRentFor(locationId: string, rentRead: any, date: string) {
+  if (rentRead.unsure) throw new Error(`The food hall rent check could not be made (${rentRead.unsure}). Nothing was posted; the next run tries again.`);
+  if (rentRead.error) return { rent: null, hold: `${HALL_RENT_UNREAD}, so this day is held: it is not sent without the rent. The next run tries again.`, shared: false };
+  const office = rentRead.offices[locationId];
+  if (!office) return { rent: null, hold: null, shared: false };
+  // Second review: a kitchen whose business day ends after the office's is still adding rent.
+  if (!rentDayFinal(office, date)) return { rent: null, hold: RENT_NOT_FINAL_WORDS, shared: false };
+  const rentDay = office.days?.[date] || null;
+  if (!rentDay) return { rent: null, hold: null, shared: false };
+  const books = rentBooksVerdict(await officeSharesBooks(sb, locationId, 'qbo'));
+  if (books === 'shared') return { rent: null, hold: null, shared: rentDay.rentPence > 0 };
+  if (books === 'unknown') return { rent: null, hold: BOOKS_UNKNOWN_WORDS, shared: false };
+  return { rent: { pence: rentDay.rentPence, kitchens: rentDay.kitchens }, hold: null, shared: false };
 }
 
 // Why a day cannot be sent, in order, or null.
@@ -146,6 +179,7 @@ function stopWords(d: any): string | null {
   if (d.gaps.length) return `This site is not ready: ${d.gaps.join(' ')} Nothing was posted.`;
   if (!d.closed.ok) return d.closed.why;
   if (d.plan.blocked.length) return d.plan.blocked.map((b: any) => b.message).join(' ');
+  if (d.rentHold) return d.rentHold;
   if (d.plan.empty) return `No sales or refunds on ${dayWords(d.plan.payload.TxnDate)}. Nothing to post.`;
   return null;
 }
@@ -236,7 +270,7 @@ Deno.serve(async (req) => {
   const nowMs = Date.now();
 
   // 5.12.153: what the morning post was doing when it failed, so the failure is on the day's row.
-  let autoDate: string | null = null; let autoPrior: any = null; let claimed = false; let realmRef: string | null = null;
+  let autoDate: string | null = null; let autoPrior: any = null; let claimed = false; let realmRef: string | null = null; let rentFix = false;
   try {
     const link = await siteLink(locationId);
     realmRef = link.realm_id || null;
@@ -296,7 +330,16 @@ Deno.serve(async (req) => {
         // connection was down go in by themselves, and a day that is not ready never holds up the rest.
         let first = addDays(newest, -6);
         if (link.start_date && link.start_date > first) first = link.start_date;
-        const { data: seenRows, error: seenErr } = await sb.from('qbo_sync_log').select('ref_date, status, qbo_id, updated_at').eq('location_id', locationId).eq('kind', KIND).gte('ref_date', first).lte('ref_date', newest);
+        // Second review (31 Dec 2026): a food hall office site also looks back over its rent days,
+        // from the start of its office history (at most 60 days): a rent day not in QuickBooks, or
+        // in it for an amount that has changed since (late checks or refunds at a kitchen), is due.
+        const hall = await fetchOfficeRent(sb, [locationId], addDays(newest, -(RENT_CATCHUP_DAYS - 1)), newest);
+        // Shared books (or not known): the rent is never posted here, so no rent day is ever due.
+        const office = hall.offices[locationId] && rentBooksVerdict(await officeSharesBooks(sb, locationId, 'qbo')) === 'post' ? hall.offices[locationId] : null;
+        let rentFirst = office ? rentCatchUpFrom(office, newest) : first;
+        if (link.start_date && link.start_date > rentFirst) rentFirst = link.start_date;
+        const readFrom = rentFirst < first ? rentFirst : first;
+        const { data: seenRows, error: seenErr } = await sb.from('qbo_sync_log').select('ref_date, status, qbo_id, updated_at, detail').eq('location_id', locationId).eq('kind', KIND).gte('ref_date', readFrom).lte('ref_date', newest);
         if (seenErr) throw new Error(`Could not read the days sent: ${seenErr.message}`);
         const seen = new Map((seenRows || []).map((r: any) => [r.ref_date, r]));
         date = '';
@@ -306,13 +349,22 @@ Deno.serve(async (req) => {
           if (r && nowMs - Date.parse(r.updated_at) < 50 * 60000) continue;
           date = d; break;
         }
+        if (office) {
+          const rows = (seenRows || []).filter((r: any) => r.ref_date >= rentFirst).map((r: any) => ({ ...r, status: r.status === 'ok' && !r.qbo_id ? 'sending' : r.status }));
+          const [due] = rentDaysDue({ office, rows, sentOf: qboRentSent, lastDay: newest, nowMs, perRun: 1 });
+          if (due && (!date || due < date)) date = due;
+          // The rent days older than two days that are not in QuickBooks, as a venue notice.
+          await noticeRentGaps(sb, locationId, '', rentGaps({ office, rows: rows.filter((r: any) => r.ref_date >= rentFirst), lastDay: newest }), { currency: office.currency || 'GBP', system: 'QuickBooks' });
+        }
         if (!date) return json({ ok: true, already: true, date: newest });
         autoDate = date;
+        rentFix = !!office && seen.get(date)?.status === 'ok' && !!seen.get(date)?.qbo_id;
       }
       if (!isYmd(date)) return json({ error: 'Choose a day.' }, 400);
       const prior = await logRow(locationId, date);
       autoPrior = prior;
-      if (body.auto && prior?.qbo_id && prior.status === 'ok') return json({ ok: true, already: true, date });
+      // A rent day whose rent changed after it was sent (rentFix) is sent again: the entry is updated.
+      if (body.auto && prior?.qbo_id && prior.status === 'ok' && !rentFix) return json({ ok: true, already: true, date });
 
       const d = await planDay(locationId, date, link, { nowMs, makeTenders: action === 'post', userId: acc.userId });
 
@@ -328,8 +380,10 @@ Deno.serve(async (req) => {
       // post
       const stop = stopWords(d);
       if (stop) {
-        if (body.auto) await noteDay(locationId, d.conn.realm_id, date, prior, d.plan.empty ? 'empty' : 'not_ready', stop);
-        return json({ ok: false, date, error: stop, blocked: d.plan.blocked, gaps: d.gaps }, d.plan.empty ? 200 : 400);
+        // A day held for the food hall rent is never 'empty': the catch up comes back to it.
+        const empty = d.plan.empty && !d.rentHold;
+        if (body.auto) await noteDay(locationId, d.conn.realm_id, date, prior, empty ? 'empty' : 'not_ready', stop);
+        return json({ ok: false, date, error: stop, blocked: d.plan.blocked, gaps: d.gaps, ...(d.rentHold ? { rentHold: true } : {}) }, empty ? 200 : 400);
       }
       if (body.auto && d.wait) {
         await noteDay(locationId, d.conn.realm_id, date, prior, 'waiting', d.wait.message);
