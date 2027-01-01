@@ -27,11 +27,12 @@ import { toE164, regionPack } from './regionPack.js';
 import { sendPushMany, restRpc, type PushDevice } from './push.ts';
 import { shiftStartMs, textNow } from './staffTextDigest.js';
 import { newestChoices } from './staffTexts.js';
-import { US_STAFF_TEXTS_ON } from './usTexts.js';
+import { US_STAFF_TEXTS_ON, STAFF_NOT_ON_WORDS, STAFF_STOPPED_WORDS } from './usTexts.js';
 import { SMS_FROM_US } from './smsSender.ts';
 
 export type NotifyPerson = { id?: string; name?: string | null; mobile?: string | null };
-export type NotifyResult = { sent: number; skipped: number; failed: number; pushed?: number; texted?: number; queued?: number; told?: number; refused?: string[] };
+export type Refused = { name: string; error: string };
+export type NotifyResult = { sent: number; skipped: number; failed: number; pushed?: number; texted?: number; queued?: number; told?: number; refused?: Refused[] };
 export type NotifyShift = { date: string; start?: string | null };
 export type NotifyOpts = {
   type?: string; ref?: string | null; limit?: number;
@@ -118,12 +119,34 @@ async function rest(path: string, init: RequestInit = {}): Promise<{ ok: boolean
   }
 }
 
-/** Has the person on this number at this venue turned texts on? Any doubt is no (as send-sms reads it). */
-async function textsOn(locationId: string, phone: string): Promise<boolean> {
-  const q = `wf_staff_text_consents?select=staff_id,consented,phone&location_id=eq.${encodeURIComponent(locationId)}&phone=eq.${encodeURIComponent(phone)}&order=id.desc&limit=200`;
-  const r = await rest(q);
-  if (!r.ok || !Array.isArray(r.data)) return false;
-  return [...newestChoices(r.data).values()].some((x: any) => x.consented === true);
+/**
+ * US staff texts: for each number, 'on' when the person turned texts on at this venue, 'stopped' when their
+ * newest choice came from replying STOP, else 'off'. One read for every number. Any doubt is 'off' (as
+ * send-sms reads it).
+ */
+async function textChoices(locationId: string, phones: string[]): Promise<Map<string, 'on' | 'off' | 'stopped'>> {
+  const out = new Map<string, 'on' | 'off' | 'stopped'>();
+  for (const ph of phones) out.set(ph, 'off');
+  if (!phones.length) return out;
+  const list = phones.map((p) => `"${p.replace(/"/g, '')}"`).join(',');
+  const r = await rest(`wf_staff_text_consents?select=staff_id,consented,phone,source,id&location_id=eq.${encodeURIComponent(locationId)}&phone=in.(${encodeURIComponent(list)})&order=id.desc&limit=2000`);
+  if (!r.ok || !Array.isArray(r.data)) return out;
+  for (const ph of phones) {
+    const newest = [...newestChoices(r.data.filter((x: any) => x.phone === ph)).values()] as any[];
+    if (newest.some((x) => x.consented === true)) out.set(ph, 'on');
+    else if (newest.some((x) => x.source === 'stopped')) out.set(ph, 'stopped');
+  }
+  return out;
+}
+
+/** A newer line about the same thing went now (a text or the app): the older waiting ones are not sent. */
+async function dropOlderWaiting(locationId: string, staffIds: string[], topic: string | null | undefined) {
+  const ids = staffIds.filter((x) => UUID_RE.test(x));
+  if (!topic || !ids.length) return;
+  const r = await rest(`wf_staff_text_queue?location_id=eq.${encodeURIComponent(locationId)}&status=eq.waiting&topic=eq.${encodeURIComponent(topic)}&staff_id=in.(${ids.join(',')})`,
+    { method: 'PATCH', headers: { prefer: 'return=minimal' }, body: JSON.stringify({ status: 'dropped', done_at: new Date().toISOString() }) });
+  // Before the SQL has run there is no waiting list: nothing to drop.
+  if (!r.ok && !/42P01|PGRST205|does not exist|schema cache/i.test(r.error || '')) console.error('[staffNotify] older lines not dropped:', r.error);
 }
 
 /** The venue's clock and company, read once when the caller did not pass them. */
@@ -159,16 +182,28 @@ async function notifyAboutShift(venue: any, people: NotifyPerson[], message: str
   const startMs = shiftStartMs(opts.shift, tz);
   const now = textNow(startMs);
   const seen = new Set<string>();
-  const toText: { to: string }[] = [];
-  const toQueue: any[] = [];
+  const wants: { p: NotifyPerson; to: string }[] = [];
   for (const p of list) {
     if (p?.id && reached.has(p.id)) continue;
     const to = toE164(p?.mobile || '', { currency, country: venue?.country || undefined });
     if (!to || seen.has(to)) { out.skipped++; continue; }
     seen.add(to);
-    // A US member of staff gets a work text only once they turned texts on in the staff app.
-    if (us && !(US_STAFF_TEXTS_ON && await textsOn(venue.id, to))) { out.refused!.push(String(p?.name || 'A member of staff')); continue; }
-    if (now || !p?.id || !UUID_RE.test(p.id)) { toText.push({ to }); continue; }
+    wants.push({ p, to });
+  }
+  // A US member of staff gets a work text only once they turned texts on in the staff app. Those who have
+  // not are named, and send-sms is still asked so its log shows the refusal (it costs nothing).
+  const choice = us ? await textChoices(venue.id, wants.map((w) => w.to)) : null;
+  const toText: { to: string }[] = [];
+  const refusedTo: string[] = [];
+  const toQueue: any[] = [];
+  const nowIds: string[] = [];
+  for (const { p, to } of wants) {
+    if (choice && !(US_STAFF_TEXTS_ON && choice.get(to) === 'on')) {
+      out.refused!.push({ name: String(p?.name || 'A member of staff'), error: choice.get(to) === 'stopped' ? STAFF_STOPPED_WORDS : STAFF_NOT_ON_WORDS });
+      refusedTo.push(to);
+      continue;
+    }
+    if (now || !p?.id || !UUID_RE.test(p.id)) { toText.push({ to }); if (p?.id) nowIds.push(p.id); continue; }
     toQueue.push({
       org_id: orgId, location_id: venue.id, staff_id: p.id, mobile: to, message, type: opts.type, kind: opts.kind || null,
       topic: opts.topic || null, shift_id: opts.shiftId && UUID_RE.test(opts.shiftId) ? opts.shiftId : null,
@@ -181,18 +216,27 @@ async function notifyAboutShift(venue: any, people: NotifyPerson[], message: str
     const saved = w.ok;
     if (!saved) console.error('[staffNotify] waiting list not written, texting now:', w.error);
     if (saved) out.queued = toQueue.length;
-    else for (const q of toQueue) toText.push({ to: q.mobile });
+    else for (const q of toQueue) { toText.push({ to: q.mobile }); nowIds.push(q.staff_id); }
   }
+  // What went now (the app or a text) is the newest word on this topic: older waiting lines are not sent.
+  await dropOlderWaiting(venue.id, [...reached, ...nowIds], opts.topic);
   const capped = toText.slice(0, opts.limit);
   out.skipped += toText.length - capped.length;
-  const results = await Promise.all(capped.map((t) => sendOne(t.to, message, venue.id, opts.type, opts.ref)));
+  const [results] = await Promise.all([
+    Promise.all(capped.map((t) => sendOne(t.to, message, venue.id, opts.type, opts.ref))),
+    Promise.all(refusedTo.slice(0, opts.limit).map((to) => sendOne(to, message, venue.id, opts.type, opts.ref))),
+  ]);
   for (const r of results) { if (r) out.texted!++; else out.failed++; }
   out.sent = out.texted!;
   out.told = out.pushed! + out.texted! + out.queued!;
   return out;
 }
 
-/** Push to some staff members' phones. Returns the staff ids at least one push reached. Never throws. */
+/**
+ * Push to some staff members' phones. Returns the staff ids at least one push reached ON THE STAFF APP
+ * (5.12.357: a native staff app device; a browser alert also goes, but is not counted as the app, so
+ * that person is still texted). Never throws.
+ */
 export async function pushStaff(staffIds: string[], msg: { title: string; body: string; data?: Record<string, unknown> }): Promise<Set<string>> {
   const reached = new Set<string>();
   try {
@@ -204,7 +248,8 @@ export async function pushStaff(staffIds: string[], msg: { title: string; body: 
     for (const row of r?.staff || []) for (const d of (row.devices || []) as PushDevice[]) { all.push(d); owner.set(d.id, row.staff_id); }
     if (!all.length) return reached;
     const { landed } = await sendPushMany(all, { title: msg.title, body: msg.body, data: msg.data });
-    for (const id of landed) { const sid = owner.get(id); if (sid) reached.add(sid); }
+    const native = new Set(all.filter((d) => d.app === 'staff' && d.platform === 'apns').map((d) => d.id));
+    for (const id of landed) { const sid = owner.get(id); if (sid && native.has(id)) reached.add(sid); }
   } catch { /* the text still goes */ }
   return reached;
 }

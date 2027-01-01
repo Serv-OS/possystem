@@ -120,9 +120,9 @@ test('every shift text passes its shift, so the one a day rule applies', () => {
   const portal = read('supabase/functions/staff-portal/openShifts.ts');
   const approve = read('supabase/functions/manager-approve/index.ts');
   for (const src of [portal, approve]) {
-    const calls = src.match(/notifyStaff\([^;]*\);/g) || [];
+    const calls = src.match(/notifyStaff\([^;]*\)\)?;/g) || [];
     assert.ok(calls.length >= 5);
-    for (const c of calls) assert.match(c, /shift(: sh)?[,}]/, `no shift in: ${c.slice(0, 120)}`);
+    for (const c of calls) assert.match(c, /shift(: sh)?[,}]|, top\)/, `no shift in: ${c.slice(0, 120)}`);
   }
   const rota = read('src/backoffice/sections/workforce/WfRota.jsx');
   assert.doesNotMatch(rota, /wf\.sendStaffSms\(/, 'the Rota no longer texts staff straight from the browser');
@@ -136,8 +136,30 @@ test('the app alert goes first and a person it reached is not texted', () => {
   assert.match(src, /if \(p\?\.id && reached\.has\(p\.id\)\) continue;/);
   assert.match(src, /rest\('wf_staff_text_queue', \{ method: 'POST'/);
   // A line the waiting list could not take is texted now.
-  assert.match(src, /else for \(const q of toQueue\) toText\.push\(\{ to: q\.mobile \}\);/);
+  assert.match(src, /else for \(const q of toQueue\) \{ toText\.push\(\{ to: q\.mobile \}\); nowIds\.push\(q\.staff_id\); \}/);
   const digest = read('supabase/functions/staff-texts-digest/index.ts');
-  assert.match(digest, /if \(reached\.has\(list\[0\]\.staff_id\)\) \{ await finish\(ids, 'pushed'\)/);
+  assert.match(digest, /if \(reached\.has\(staffId\)\) \{ await finish\(ids, 'pushed'\)/);
   assert.match(digest, /staff_texts_cron_ok/);
+});
+
+// Review fixes (1 Jan 2027).
+test('a line sent now drops the older waiting lines on the same topic; the 6pm run takes lines before sending', () => {
+  const src = read('supabase/functions/_shared/staffNotify.ts');
+  assert.match(src, /await dropOlderWaiting\(venue\.id, \[\.\.\.reached, \.\.\.nowIds\], opts\.topic\);/);
+  // Only the native staff app counts as "has the app".
+  assert.match(src, /d\.app === 'staff' && d\.platform === 'apns'/);
+  // US: one consent read, and the reason named (not turned on, or replied STOP).
+  assert.match(src, /error: choice\.get\(to\) === 'stopped' \? STAFF_STOPPED_WORDS : STAFF_NOT_ON_WORDS/);
+  const digest = read('supabase/functions/staff-texts-digest/index.ts');
+  assert.match(digest, /const taken = await claim\(/);
+  assert.match(digest, /person\.status === 'leaver' \|\| person\.status === 'onHold'/);
+  const approve = read('supabase/functions/manager-approve/index.ts');
+  assert.match(approve, /textNotPicked\(venue\.name, sh, country\), \{ ref: own, shift: sh, topic: own \}/);
+});
+
+test('someone who asked for an open shift since is not told it is up for grabs', () => {
+  const now = Date.parse('2027-01-04T18:00:00Z');
+  const open = { kind: 'open', shift_id: 's1', shift_start_at: '2027-01-09T12:00:00Z' };
+  assert.equal(stillWorthSending(open, { now, shift: { staff_id: null, status: 'published' }, asked: true }), false);
+  assert.equal(stillWorthSending(open, { now, shift: { staff_id: null, status: 'published' }, asked: false }), true);
 });

@@ -169,7 +169,7 @@ export async function sendStaffSms(to, message, locationId, type = 'rota_notific
 /** 5.12.357: tell staff about their shifts through the server's one rule (manager-approve staff.notify):
  *  the staff app alert first, a text now when the shift is within 24 hours, else one text at 6pm.
  *  items: [{ staffId, message, shift: { date, start }, kind?: 'open', topic?, shiftId? }].
- *  Answers { told, pushed, texted, queued, failed, skipped, refused: [names], toldIds }. */
+ *  Answers { told, pushed, texted, queued, failed, skipped, refused: [{ name, error }] (US staff not texted, and why), toldIds }. */
 export async function notifyStaffShifts(locationId, items) {
   const list = (items || []).filter((i) => i && i.staffId && i.message && i.shift?.date);
   if (isMock || !supabase || !list.length) return { ok: true, told: 0, pushed: 0, texted: 0, queued: 0, failed: 0, skipped: 0, refused: [], toldIds: [], mock: isMock || !supabase };
@@ -184,7 +184,8 @@ export async function notifyStaffShifts(locationId, items) {
     out.refused.push(...(r?.refused || []));
     out.toldIds.push(...(r?.toldIds || []));
   }
-  return { ok: true, ...out, refused: [...new Set(out.refused)], toldIds: [...new Set(out.toldIds)] };
+  const byName = new Map(out.refused.filter((x) => x && x.name).map((x) => [x.name, x]));
+  return { ok: true, ...out, refused: [...byName.values()], toldIds: [...new Set(out.toldIds)] };
 }
 
 /** Invite a staff member to the staff self-service app (?mode=staff).

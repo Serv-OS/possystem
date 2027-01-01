@@ -130,13 +130,15 @@ export function digestText(venueName, rows, { maxChars = DIGEST_MAX_CHARS } = {}
 /**
  * Is a waiting line still worth sending? An open shift someone has taken, or one taken off the rota, is not;
  * nor anything about a shift that has started. facts: { now, shift: { staff_id, status } | null | undefined,
- * request: { status } | null | undefined } (undefined: not read, so kept).
+ * request: { status } | null | undefined, asked: true when they have asked for the shift since } (undefined: not read, so kept).
  */
 export function stillWorthSending(row, facts = {}) {
   const now = facts.now ?? Date.now();
   const start = row?.shift_start_at ? Date.parse(row.shift_start_at) : null;
   if (start != null && Number.isFinite(start) && start <= now) return false;
   if (row?.kind !== 'open') return true;
+  // They have asked for this shift since (their own request is in the text, or already told).
+  if (facts.asked === true) return false;
   if (row.request_id) {
     if (facts.request === null) return false;
     if (facts.request && facts.request.status !== 'open') return false;

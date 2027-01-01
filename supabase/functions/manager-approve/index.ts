@@ -364,25 +364,38 @@ Deno.serve(async (req) => {
       if (pErr) return json({ error: pErr.message }, 500);
       if (!venue) return json({ error: 'venue not found' }, 404);
       const staffOf = new Map((people || []).map((p: any) => [p.id, p]));
-      const sum = { told: 0, pushed: 0, texted: 0, queued: 0, failed: 0, skipped: 0, refused: [] as string[], toldIds: [] as string[] };
-      // Eight at a time: each waits up to 3 seconds for its app alert.
-      const one = async (it: any) => {
+      const sum = { told: 0, pushed: 0, texted: 0, queued: 0, failed: 0, skipped: 0, refused: [] as { name: string; error: string }[], toldIds: [] as string[] };
+      // Items with the same words about the same shift (an open shift to everyone who could take it) go
+      // in one call, so each app alert wait is shared.
+      const groups = new Map<string, { people: any[]; message: string; shift: { date: string; start: string }; kind: string | null; topic: string | null; shiftId: string | null; ref: string | null }>();
+      for (const it of items) {
         const person: any = staffOf.get(String(it?.staff_id || ''));
         const message = String(it?.message || '').trim().slice(0, 1200);
         const shift = it?.shift && typeof it.shift === 'object' && /^\d{4}-\d{2}-\d{2}$/.test(String(it.shift.date || ''))
           ? { date: String(it.shift.date), start: String(it.shift.start || '00:00').slice(0, 5) } : null;
-        if (!person || person.status === 'leaver' || person.status === 'onHold' || !message || !shift) { sum.skipped++; return; }
+        if (!person || person.status === 'leaver' || person.status === 'onHold' || !message || !shift) { sum.skipped++; continue; }
         const shiftId = UUID.test(String(it?.shift_id || '')) ? String(it.shift_id) : null;
-        const r = await notifyStaff(venue, [person], message, {
-          ref: it?.ref ? String(it.ref).slice(0, 80) : shiftId, shift, kind: it?.kind === 'open' ? 'open' : null,
-          topic: it?.topic ? String(it.topic).slice(0, 80) : null, shiftId,
-        });
+        const kind = it?.kind === 'open' ? 'open' : null;
+        const topic = it?.topic ? String(it.topic).slice(0, 80) : null;
+        const ref = it?.ref ? String(it.ref).slice(0, 80) : shiftId;
+        const key = JSON.stringify([message, shift.date, shift.start, kind, topic, shiftId, ref]);
+        if (!groups.has(key)) groups.set(key, { people: [], message, shift, kind, topic, shiftId, ref });
+        const g = groups.get(key)!;
+        if (!g.people.some((p: any) => p.id === person.id)) g.people.push(person);
+      }
+      const one = async (g: any) => {
+        const r = await notifyStaff(venue, g.people, g.message, { ref: g.ref, shift: g.shift, kind: g.kind, topic: g.topic, shiftId: g.shiftId, limit: 300 });
         sum.told += r.told ?? r.sent; sum.pushed += r.pushed ?? 0; sum.texted += r.texted ?? r.sent; sum.queued += r.queued ?? 0;
         sum.failed += r.failed; sum.skipped += r.skipped; sum.refused.push(...(r.refused || []));
-        if ((r.told ?? r.sent) > 0) sum.toldIds.push(person.id);
+        const notTold = new Set((r.refused || []).map((x) => x.name));
+        // Everyone in the group was told unless skipped, refused or failed; failures are rare and counted above.
+        if ((r.told ?? r.sent) > 0) for (const p of g.people) if (!notTold.has(String(p.name || 'A member of staff'))) sum.toldIds.push(p.id);
       };
-      for (let i = 0; i < items.length; i += 8) await Promise.all(items.slice(i, i + 8).map((it: any) => one(it).catch(() => { sum.failed++; })));
-      sum.refused = [...new Set(sum.refused)];
+      const list = [...groups.values()];
+      // Twenty calls at a time: each waits up to 3 seconds for its app alerts.
+      for (let i = 0; i < list.length; i += 20) await Promise.all(list.slice(i, i + 20).map((g) => one(g).catch(() => { sum.failed += g.people.length; })));
+      const byName = new Map(sum.refused.map((x) => [x.name, x]));
+      sum.refused = [...byName.values()];
       sum.toldIds = [...new Set(sum.toldIds)];
       return json({ ok: true, ...sum });
     }
@@ -430,17 +443,26 @@ Deno.serve(async (req) => {
         const sh = { date: shRow.shift_date, start: String(shRow.start_time).slice(0, 5), finish: String(shRow.finish_time).slice(0, 5) };
         const taker = r.to_staff_id ? who(r.to_staff_id) : null;
         const giver = r.from_staff_id ? who(r.from_staff_id) : null;
+        // 5.12.357: the people are told at the same time (each waits up to 3 seconds for an app alert);
+        // each person not picked is told on their OWN request, so the 6pm text keeps only its newest line.
+        const top = { ref: String(target_id), shift: sh, topic: String(target_id) };
+        const jobs: Promise<unknown>[] = [];
         if (d === 'approved') {
-          if (taker) await notifyStaff(venue, [taker], textYours(venue.name, sh, country), { ref: String(target_id), shift: sh, topic: String(target_id) });
-          if (giver) await notifyStaff(venue, [giver], textTaken(venue.name, taker?.name, sh, country), { ref: String(target_id), shift: sh, topic: String(target_id) });
-          const notPicked = others.map((o: any) => who(o.to_staff_id)).filter((p: any) => p && p.status !== 'leaver');
-          if (notPicked.length) await notifyStaff(venue, notPicked, textNotPicked(venue.name, sh, country), { ref: String(target_id), shift: sh, topic: String(target_id) });
+          if (taker) jobs.push(notifyStaff(venue, [taker], textYours(venue.name, sh, country), top));
+          if (giver) jobs.push(notifyStaff(venue, [giver], textTaken(venue.name, taker?.name, sh, country), top));
+          for (const o of others) {
+            const p = who(o.to_staff_id);
+            if (!p || p.status === 'leaver') continue;
+            const own = UUID.test(String(o.request_id || '')) ? String(o.request_id) : String(target_id);
+            jobs.push(notifyStaff(venue, [p], textNotPicked(venue.name, sh, country), { ref: own, shift: sh, topic: own }));
+          }
         } else if (r.outcome === 'reopened') {
-          if (taker) await notifyStaff(venue, [taker], textDeclined(venue.name, sh, country), { ref: String(target_id), shift: sh, topic: String(target_id) });
-          if (giver) await notifyStaff(venue, [giver], textStillUp(venue.name, taker?.name, sh, country), { ref: String(target_id), shift: sh, topic: String(target_id) });
+          if (taker) jobs.push(notifyStaff(venue, [taker], textDeclined(venue.name, sh, country), top));
+          if (giver) jobs.push(notifyStaff(venue, [giver], textStillUp(venue.name, taker?.name, sh, country), top));
         } else {
-          await notifyStaff(venue, [taker, giver].filter(Boolean) as any[], textDeclined(venue.name, sh, country), { ref: String(target_id), shift: sh, topic: String(target_id) });
+          jobs.push(notifyStaff(venue, [taker, giver].filter(Boolean) as any[], textDeclined(venue.name, sh, country), top));
         }
+        await Promise.allSettled(jobs);
       }
       if (auditErr) return auditFailed(d === 'approved' ? 'The swap' : 'The decline');
       return json({ ok: true, outcome: r.outcome, notPicked: others.length });

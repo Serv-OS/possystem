@@ -985,7 +985,8 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
         else if (!member.mobile && !member.email) noContact++;
         else failed++;
       }
-      const refused = (told.refused || []).map(name => ({ name }));   // US staff who have not turned texts on: named, and still emailed
+      // US staff not texted (texts not turned on, or they replied STOP): named with why, and still emailed.
+      const refused = (told.refused || []).filter(x => x && x.name);
       // v5.11.101: newly published open shifts go to everyone who could take them.
       let openTexts = 0, openLater = 0;
       try { const o = await textOpenShifts(draftIds, country); openTexts = Number(o?.told) || 0; openLater = Number(o?.queued) || 0; } catch (e) { console.warn('[rota] open shift texts:', e?.message); }
@@ -996,9 +997,10 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
       }
       const bits = [];
       if (notified) bits.push(`notified ${notified}`);
-      if (openTexts) bits.push(`open shifts sent to ${openTexts}`);
+      if (openTexts) bits.push(`open shifts shared with ${openTexts}`);
+      // Already counted above (notified, shared with): this says how many of those texts go at 6pm.
       const later = (Number(told.queued) || 0) + openLater;
-      if (later) bits.push(`${later} text${later === 1 ? '' : 's'} wait for 6pm`);
+      if (later) bits.push(`${later} of these by text at 6pm`);
       if (failed) bits.push(`${failed} failed`);
       if (noContact) bits.push(`${noContact} no contact details`);
       const tail = bits.length ? ` · ${bits.join(', ')}` : '';
