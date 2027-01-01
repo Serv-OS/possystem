@@ -32,7 +32,7 @@ import { SMS_FROM_US } from './smsSender.ts';
 
 export type NotifyPerson = { id?: string; name?: string | null; mobile?: string | null };
 export type Refused = { name: string; error: string };
-export type NotifyResult = { sent: number; skipped: number; failed: number; pushed?: number; texted?: number; queued?: number; told?: number; refused?: Refused[] };
+export type NotifyResult = { sent: number; skipped: number; failed: number; pushed?: number; texted?: number; queued?: number; told?: number; refused?: Refused[]; toldIds?: string[] };
 export type NotifyShift = { date: string; start?: string | null };
 export type NotifyOpts = {
   type?: string; ref?: string | null; limit?: number;
@@ -122,17 +122,23 @@ async function rest(path: string, init: RequestInit = {}): Promise<{ ok: boolean
 /**
  * US staff texts: for each number, 'on' when the person turned texts on at this venue, 'stopped' when their
  * newest choice came from replying STOP, else 'off'. One read for every number. Any doubt is 'off' (as
- * send-sms reads it).
+ * send-sms reads it). null when it could not be read.
  */
-async function textChoices(locationId: string, phones: string[]): Promise<Map<string, 'on' | 'off' | 'stopped'>> {
+async function textChoices(locationId: string, phones: string[]): Promise<Map<string, 'on' | 'off' | 'stopped'> | null> {
   const out = new Map<string, 'on' | 'off' | 'stopped'>();
   for (const ph of phones) out.set(ph, 'off');
   if (!phones.length) return out;
-  const list = phones.map((p) => `"${p.replace(/"/g, '')}"`).join(',');
-  const r = await rest(`wf_staff_text_consents?select=staff_id,consented,phone,source,id&location_id=eq.${encodeURIComponent(locationId)}&phone=in.(${encodeURIComponent(list)})&order=id.desc&limit=2000`);
-  if (!r.ok || !Array.isArray(r.data)) return out;
+  const rows: any[] = [];
+  // A hundred numbers a read, so the address stays short.
+  for (let i = 0; i < phones.length; i += 100) {
+    const list = phones.slice(i, i + 100).map((p) => `"${p.replace(/"/g, '')}"`).join(',');
+    const r = await rest(`wf_staff_text_consents?select=staff_id,consented,phone,source,id&location_id=eq.${encodeURIComponent(locationId)}&phone=in.(${encodeURIComponent(list)})&order=id.desc&limit=2000`);
+    // Not read: nobody is named as refused here; send-sms still applies its own check to each text.
+    if (!r.ok || !Array.isArray(r.data)) return null;
+    rows.push(...r.data);
+  }
   for (const ph of phones) {
-    const newest = [...newestChoices(r.data.filter((x: any) => x.phone === ph)).values()] as any[];
+    const newest = [...newestChoices(rows.filter((x: any) => x.phone === ph)).values()] as any[];
     if (newest.some((x) => x.consented === true)) out.set(ph, 'on');
     else if (newest.some((x) => x.source === 'stopped')) out.set(ph, 'stopped');
   }
@@ -193,17 +199,16 @@ async function notifyAboutShift(venue: any, people: NotifyPerson[], message: str
   // A US member of staff gets a work text only once they turned texts on in the staff app. Those who have
   // not are named, and send-sms is still asked so its log shows the refusal (it costs nothing).
   const choice = us ? await textChoices(venue.id, wants.map((w) => w.to)) : null;
-  const toText: { to: string }[] = [];
+  const toText: { to: string; id: string | null }[] = [];
   const refusedTo: string[] = [];
   const toQueue: any[] = [];
-  const nowIds: string[] = [];
   for (const { p, to } of wants) {
     if (choice && !(US_STAFF_TEXTS_ON && choice.get(to) === 'on')) {
       out.refused!.push({ name: String(p?.name || 'A member of staff'), error: choice.get(to) === 'stopped' ? STAFF_STOPPED_WORDS : STAFF_NOT_ON_WORDS });
       refusedTo.push(to);
       continue;
     }
-    if (now || !p?.id || !UUID_RE.test(p.id)) { toText.push({ to }); if (p?.id) nowIds.push(p.id); continue; }
+    if (now || !p?.id || !UUID_RE.test(p.id)) { toText.push({ to, id: p?.id || null }); continue; }
     toQueue.push({
       org_id: orgId, location_id: venue.id, staff_id: p.id, mobile: to, message, type: opts.type, kind: opts.kind || null,
       topic: opts.topic || null, shift_id: opts.shiftId && UUID_RE.test(opts.shiftId) ? opts.shiftId : null,
@@ -211,24 +216,31 @@ async function notifyAboutShift(venue: any, people: NotifyPerson[], message: str
       shift_start_at: startMs != null ? new Date(startMs).toISOString() : null, ref: opts.ref,
     });
   }
+  const told = new Set<string>(reached);
   if (toQueue.length) {
     const w = await rest('wf_staff_text_queue', { method: 'POST', headers: { prefer: 'return=minimal' }, body: JSON.stringify(toQueue) });
-    const saved = w.ok;
-    if (!saved) console.error('[staffNotify] waiting list not written, texting now:', w.error);
-    if (saved) out.queued = toQueue.length;
-    else for (const q of toQueue) { toText.push({ to: q.mobile }); nowIds.push(q.staff_id); }
+    if (w.ok) { out.queued = toQueue.length; for (const q of toQueue) told.add(q.staff_id); }
+    else {
+      console.error('[staffNotify] waiting list not written, texting now:', w.error);
+      for (const q of toQueue) toText.push({ to: q.mobile, id: q.staff_id });
+    }
   }
-  // What went now (the app or a text) is the newest word on this topic: older waiting lines are not sent.
-  await dropOlderWaiting(venue.id, [...reached, ...nowIds], opts.topic);
   const capped = toText.slice(0, opts.limit);
   out.skipped += toText.length - capped.length;
   const [results] = await Promise.all([
     Promise.all(capped.map((t) => sendOne(t.to, message, venue.id, opts.type, opts.ref))),
     Promise.all(refusedTo.slice(0, opts.limit).map((to) => sendOne(to, message, venue.id, opts.type, opts.ref))),
   ]);
-  for (const r of results) { if (r) out.texted!++; else out.failed++; }
+  const wentNow = new Set<string>(reached);
+  results.forEach((r, i) => {
+    if (r) { out.texted!++; const id = capped[i].id; if (id) { told.add(id); wentNow.add(id); } } else out.failed++;
+  });
+  // What went now (the app, or a text that went) is the newest word on this topic: that person's older
+  // waiting lines are not sent. Someone whose text did not go keeps theirs.
+  await dropOlderWaiting(venue.id, [...wentNow], opts.topic);
   out.sent = out.texted!;
   out.told = out.pushed! + out.texted! + out.queued!;
+  out.toldIds = [...told];
   return out;
 }
 

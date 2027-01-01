@@ -387,9 +387,7 @@ Deno.serve(async (req) => {
         const r = await notifyStaff(venue, g.people, g.message, { ref: g.ref, shift: g.shift, kind: g.kind, topic: g.topic, shiftId: g.shiftId, limit: 300 });
         sum.told += r.told ?? r.sent; sum.pushed += r.pushed ?? 0; sum.texted += r.texted ?? r.sent; sum.queued += r.queued ?? 0;
         sum.failed += r.failed; sum.skipped += r.skipped; sum.refused.push(...(r.refused || []));
-        const notTold = new Set((r.refused || []).map((x) => x.name));
-        // Everyone in the group was told unless skipped, refused or failed; failures are rare and counted above.
-        if ((r.told ?? r.sent) > 0) for (const p of g.people) if (!notTold.has(String(p.name || 'A member of staff'))) sum.toldIds.push(p.id);
+        sum.toldIds.push(...(r.toldIds || []));
       };
       const list = [...groups.values()];
       // Twenty calls at a time: each waits up to 3 seconds for its app alerts.

@@ -49,13 +49,20 @@ create table if not exists public.wf_staff_text_queue (
   shift_start_at timestamptz,
   ref            text,
   created_at     timestamptz not null default now(),
-  status         text not null default 'waiting' check (status in ('waiting', 'sending', 'sent', 'pushed', 'dropped', 'failed')),
+  status         text not null default 'waiting',
+  claimed_at     timestamptz,
   done_at        timestamptz
 );
+-- Kept in step on a second run (the status list and claimed_at were added while this file was built).
+alter table public.wf_staff_text_queue add column if not exists claimed_at timestamptz;
+alter table public.wf_staff_text_queue drop constraint if exists wf_staff_text_queue_status_check;
+alter table public.wf_staff_text_queue add constraint wf_staff_text_queue_status_check
+  check (status in ('waiting', 'sending', 'sent', 'pushed', 'dropped', 'failed'));
 comment on table public.wf_staff_text_queue is
   '5.12.357: staff shift texts waiting for the 6pm text (staff-texts-digest). Written and read by the edge functions only.';
 create index if not exists wf_staff_text_queue_waiting on public.wf_staff_text_queue (location_id, staff_id, created_at) where status = 'waiting';
-create index if not exists wf_staff_text_queue_done on public.wf_staff_text_queue (done_at) where status not in ('waiting', 'sending');
+drop index if exists public.wf_staff_text_queue_done;
+create index wf_staff_text_queue_done on public.wf_staff_text_queue (done_at) where status not in ('waiting', 'sending');
 
 alter table public.wf_staff_text_queue enable row level security;
 revoke all on table public.wf_staff_text_queue from public, anon, authenticated;
@@ -92,9 +99,10 @@ begin
   delete from public.wf_staff_text_queue q
    where q.id in (select x.id from public.wf_staff_text_queue x
                    where x.status not in ('waiting', 'sending') and x.done_at < now() - interval '30 days' order by x.id limit 5000);
-  -- A run that stopped half way leaves its lines 'sending': after a day they are marked failed, never sent twice.
+  -- A run that stopped half way leaves its lines 'sending': an hour after they were taken they are marked
+  -- failed, never sent twice.
   update public.wf_staff_text_queue q set status = 'failed', done_at = now()
-   where q.status = 'sending' and q.created_at < now() - interval '1 day';
+   where q.status = 'sending' and coalesce(q.claimed_at, q.created_at) < now() - interval '1 hour';
   if not exists (select 1 from public.wf_staff_text_queue q where q.status = 'waiting') then
     return null;
   end if;

@@ -59,7 +59,7 @@ async function finish(ids: number[], status: 'sent' | 'pushed' | 'dropped' | 'fa
  *  never send the same line, and a run that stops half way never sends it twice. */
 async function claim(ids: number[]): Promise<Set<number>> {
   if (!ids.length) return new Set();
-  const { data, error } = await sb.from('wf_staff_text_queue').update({ status: 'sending' }).in('id', ids).eq('status', 'waiting').select('id');
+  const { data, error } = await sb.from('wf_staff_text_queue').update({ status: 'sending', claimed_at: new Date().toISOString() }).in('id', ids).eq('status', 'waiting').select('id');
   if (error) { console.error(`[staff-texts-digest] claim: ${error.message}`); return new Set(); }
   return new Set((data ?? []).map((r: any) => Number(r.id)));
 }
@@ -145,9 +145,10 @@ Deno.serve(async (req) => {
       new Promise<Set<string>>((r) => setTimeout(() => r(new Set()), PUSH_CAP_MS)),
     ]);
     if (reached.has(staffId)) { await finish(ids, 'pushed'); pushed++; return; }
-    // Their number as it is now (read the site's way), else the one saved with the newest line.
-    const current = person?.mobile ? toE164(person.mobile, { currency: l?.currency || 'GBP' }) : null;
-    const to = current || worth[worth.length - 1].mobile;
+    // Their number as it is now (read the site's way). A number taken off their record is not texted;
+    // the saved one is used only when the record could not be read.
+    const to = person ? (person.mobile ? toE164(person.mobile, { currency: l?.currency || 'GBP' }) : null) : worth[worth.length - 1].mobile;
+    if (!to) { await finish(ids, 'dropped'); dropped += ids.length; return; }
     const ok = await sendText(to, text, mine[0].location_id, worth[worth.length - 1].ref || null);
     await finish(ids, ok ? 'sent' : 'failed');
     if (ok) texted++; else failed++;
