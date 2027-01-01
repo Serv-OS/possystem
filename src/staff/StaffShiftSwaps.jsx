@@ -47,7 +47,8 @@ export function CantDoPanel({ shift, colleagues, myRole, call, onDone, onClose, 
     setBusy(true); setErr('');
     try {
       const r = await call({ action: 'shift_drop', shift_id: shift.id, to_staff_id: mode === 'offer' ? to : null, note });
-      onDone(r.kind === 'offer' ? (us && !r.texted ? 'Offered. They see it in the app and accept or decline there.' : 'Offered. They get a text to accept or decline.') : `It is up for grabs. ${r.texted ? `${r.texted} colleague${r.texted === 1 ? '' : 's'} who could take it got a text.` : 'Colleagues who could take it see it in the app.'}`);
+      // 5.12.357: texted is everyone told (an app alert, a text, or the 6pm text), not only a text.
+      onDone(r.kind === 'offer' ? (us && !r.texted ? 'Offered. They see it in the app and accept or decline there.' : 'Offered. They are told to accept or decline.') : `It is up for grabs. ${r.texted ? `${r.texted} colleague${r.texted === 1 ? '' : 's'} who could take it ${r.texted === 1 ? 'was' : 'were'} told.` : 'Colleagues who could take it see it in the app.'}`);
     } catch (e) { setErr(e.message); } finally { setBusy(false); }
   };
   return (

@@ -1,5 +1,14 @@
 export const CHANGELOG = [
   {
+    v: '5.12.357',
+    date: '1 Jan 2027',
+    items: [
+      'Workforce: staff with the ServOS Staff app now get an app alert about their shifts instead of a text (open shifts, swaps, requests and published schedules). They are only texted if the alert does not reach their phone.',
+      'Staff without the app now get one text a day at 6pm (the site\'s time) with every change since the last one, instead of a text for each change. For example, five edits to Sam\'s week on Monday afternoon are one text at 6pm. An open shift someone has taken since is left out, and only the newest version of a week\'s schedule is sent.',
+      'A change to a shift that starts in the next 24 hours is still texted straight away, so nobody misses a shift. After publishing, the Rota says how many texts wait for 6pm.',
+    ],
+  },
+  {
     v: '5.12.356',
     date: '1 Jan 2027',
     items: [

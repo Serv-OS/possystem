@@ -345,7 +345,7 @@ export async function handleSwapAction(admin: Admin, staff: any, action: string,
     await auditSwap(admin, staff, r.outcome === 'assigned' ? 'swap.claimed' : 'swap.claim_requested', r.request_id, { shift_id: shiftId, outcome: r.outcome, from_staff_id: r.from_staff_id || null });
     if (sh && r.outcome === 'assigned' && r.from_staff_id) {
       const { data: owner } = await admin.from('wf_staff').select('id, name, mobile').eq('id', r.from_staff_id).maybeSingle();
-      if (owner) await notifyStaff(v, [owner], textTaken(v.name, staff.name, sh, v.country), { ref: r.request_id });
+      if (owner) await notifyStaff(v, [owner], textTaken(v.name, staff.name, sh, v.country), { ref: r.request_id, shift: sh, topic: r.request_id });
     }
     if (sh && r.outcome === 'pending') {
       // 5.12.177: on an open shift the answer says where they are on its list (1st, 2nd ...).
@@ -358,7 +358,7 @@ export async function handleSwapAction(admin: Admin, staff: any, action: string,
           ref_type: 'wf_swap_requests', ref_id: String(r.request_id), actor_name: `${staff.name} (staff app)`,
         });
       } catch { /* best effort */ }
-      await notifyStaff(v, [staff], textAsked(v.name, sh, v.country), { ref: r.request_id });
+      await notifyStaff(v, [staff], textAsked(v.name, sh, v.country), { ref: r.request_id, shift: sh, topic: r.request_id });
     }
     return { status: 200, body: { ok: true, outcome: r.outcome, ...(r.place ? { place: Number(r.place) } : {}) } };
   }
@@ -373,13 +373,15 @@ export async function handleSwapAction(admin: Admin, staff: any, action: string,
     const { data: shRow } = await admin.from('wf_shifts').select(SHIFT_COLS).eq('id', shiftId).maybeSingle();
     const sh = mapShift(shRow);
     await auditSwap(admin, staff, r.kind === 'offer' ? 'swap.offered' : 'swap.dropped', r.request_id, { shift_id: shiftId, to_staff_id: to });
+    // 5.12.357: texted is now everyone TOLD (app alert, a text now, or the 6pm text); the name is kept for older apps.
     let texted = 0;
     if (sh && r.kind === 'offer' && to) {
       const { data: co } = await admin.from('wf_staff').select('id, name, mobile').eq('id', to).maybeSingle();
-      if (co) texted = (await notifyStaff(v, [co], textOffered(v.name, staff.name, sh, v.country), { ref: r.request_id })).sent;
+      if (co) { const n = await notifyStaff(v, [co], textOffered(v.name, staff.name, sh, v.country), { ref: r.request_id, shift: sh, kind: 'open', topic: r.request_id, requestId: r.request_id }); texted = n.told ?? n.sent; }
     } else if (sh) {
       const people = await whoCouldTake(admin, sh, staff.id, { id: r.request_id, kind: 'drop', status: 'open', fromStaffId: staff.id, toStaffId: null }, v);
-      texted = (await notifyStaff(v, people, textOpenShift(v.name, sh, v.country), { ref: r.request_id })).sent;
+      const n = await notifyStaff(v, people, textOpenShift(v.name, sh, v.country), { ref: r.request_id, shift: sh, kind: 'open', topic: `open:${shiftId}`, requestId: r.request_id, shiftId });
+      texted = n.told ?? n.sent;
     }
     return { status: 200, body: { ok: true, kind: r.kind, texted } };
   }
@@ -405,7 +407,7 @@ export async function handleSwapAction(admin: Admin, staff: any, action: string,
     ]);
     const sh = mapShift(shRow);
     if (owner && sh) {
-      await notifyStaff(v, [owner], textOfferDeclined(v.name, staff.name, sh, v.country), { ref: requestId });
+      await notifyStaff(v, [owner], textOfferDeclined(v.name, staff.name, sh, v.country), { ref: requestId, shift: sh, topic: requestId });
     }
   }
   return { status: 200, body: { ok: true, outcome: 'declined' } };

@@ -165,7 +165,8 @@ test('manager-approve: picking tells everyone not picked; shift.removed closes e
   const s = read('supabase/functions/manager-approve/index.ts');
   assert.match(s, /textNotPicked/);
   assert.match(s, /Array\.isArray\(r\.others\)/);
-  assert.match(s, /notifyStaff\(venue, notPicked, textNotPicked\(/);
+  // 5.12.357: each person not picked is told on their own request (one call each).
+  assert.match(s, /for \(const o of others\) \{[\s\S]*?notifyStaff\(venue, \[p\], textNotPicked\(/);
   assert.match(s, /not_picked: others/, 'the audit names them');
   const removed = s.slice(s.indexOf("if (action === 'shift.removed')"), s.indexOf('// ── po.raise'));
   assert.match(removed, /\.in\('status', \['open', 'pending'\]\)/);
