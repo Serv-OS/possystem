@@ -236,7 +236,9 @@ export function withStopWords(message, venue) {
   const text = String(message ?? '');
   const known = venue && (typeof venue === 'string' ? venue.trim() : (venue.country || venue.currency));
   if (!text.trim() || !known || regionOf(venue) !== 'US') return text;
-  if (/\bSTOP\b/i.test(text)) return text;
+  // 1 Jan 2027: only real opt out words count ("Reply STOP", "Text stop to end"). A venue
+  // called "Pit Stop Diner", or a link with pit-stop in it, still gets the line.
+  if (/\b(reply|text|txt|send)\s+["']?stop\b|\bstop["']?\s+to\b/i.test(text)) return text;
   return `${text.replace(/\s+$/, '')} ${SMS_STOP_WORDS}`;
 }
 

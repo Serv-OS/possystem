@@ -290,7 +290,9 @@ Thank you for your visit!`,
     mergeTags: [TAG_CUSTOMER_NAME, TAG_VENUE_NAME, TAG_PORTAL_URL],
     defaults: {
       sms: {
-        body: `Hi {{customer_name}}! Welcome to {{venue_name}}! You're now earning loyalty points on every order. Earn rewards, track gift cards, and more.\n\nView your account: {{portal_url}}`,
+        // 1 Jan 2027: one text part (was 220 characters, billed as 2). Same words as
+        // WELCOME_SMS_DEFAULT in welcomeLink.js, which shortens it further when needed.
+        body: `Hi {{customer_name}}, welcome to {{venue_name}} rewards! See your account: {{portal_url}}`,
       },
       email: {
         subject: `Welcome to {{venue_name}}!`,
