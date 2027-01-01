@@ -55,7 +55,11 @@ test('the order source is believed only from our own server, and order-notify se
 });
 
 test('a US welcome text carries the way to opt out', () => {
-  assert.match(read('./send-welcome/index.ts'), /const text = withStopWords\(smsMsg, loc\?\.currency \?\? null\);/);
+  // 1 Jan 2027: both the custom and the one part default welcome end through finish() = withStopWords.
+  const fn = read('./send-welcome/index.ts');
+  assert.match(fn, /const finish = \(t: string\) => withStopWords\(t, loc\?\.currency \?\? null\);/);
+  assert.match(fn, /finish\(dropEmptyLinkLines\(rendered\.body\)\)/);
+  assert.match(fn, /fitWelcomeSms\(\{ firstName, venueName, portalUrl, finish \}\)/);
 });
 
 test('the text log row has every column the table needs, and a sign in code is never in it', async () => {

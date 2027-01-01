@@ -1,5 +1,13 @@
 export const CHANGELOG = [
   {
+    v: '5.12.356',
+    date: '1 Jan 2027',
+    items: [
+      'Loyalty: the welcome text a new customer gets is now one text part instead of two, which halves what it costs to send. It now reads "Hi Sam, welcome to (venue) rewards! See your account: (link)". If a long venue name or link would go over one part, the words get shorter; the link always stays. US venues still get the "Reply STOP to opt out." line, still in one part.',
+      'A company that has saved its own welcome text in Back Office keeps it exactly as written.',
+    ],
+  },
+  {
     v: '5.12.354',
     date: '31 Dec 2026',
     items: [
