@@ -1,13 +1,14 @@
 export const CHANGELOG = [
   {
-<<<<<<< HEAD
     v: '5.12.356',
     date: '1 Jan 2027',
     items: [
       'Loyalty: the welcome text a new customer gets is now one text part instead of two, which halves what it costs to send. It now reads "Hi Sam, welcome to (venue) rewards! See your account: (link)". If a long venue name or link would go over one part, the words get shorter; the link always stays. US venues still get the "Reply STOP to opt out." line, still in one part.',
       'A company that has saved its own welcome text in Back Office keeps it exactly as written.',
       'US texts: a venue with "Stop" in its name (for example Pit Stop Diner) now always gets the "Reply STOP to opt out." line. Before, the word in the name was taken as the opt out words and the line was left off.',
-=======
+    ],
+  },
+  {
     v: '5.12.355',
     date: '31 Dec 2026',
     items: [
@@ -16,7 +17,6 @@ export const CHANGELOG = [
       'The office site\'s staff are measured against the rent: its labour % in Workforce and on the rota is labour cost over the rent. For example, 450.00 of rent and 192.00 of office labour is 43%.',
       'Xero and QuickBooks: each day the office site sends the rent as Rent income, against Rent due from kitchens, only when the office site has its own books. If it shares a Xero organisation or QuickBooks company with any kitchen, the rent is not posted and the card says so. Choose both rent accounts in the setup for the office site. QuickBooks holds the day until they are chosen, then posts it with the rent. In Xero, checks or refunds that arrive after the rent was sent go as an adjustment journal, and QuickBooks updates the day by itself. A day\'s rent is sent once every kitchen has closed that business day. Rent days that were missed or failed are sent by the hourly run, up to 60 days back, and a notice names any still not posted after two days.',
       'Rent % is now dated and counts from the day it is set, so days already gone are never repriced. Moving the office site or switching the hall off also counts from that day: each past day keeps its rent with the office site of that day. The Food hall rent report shows nothing of a kitchen your login cannot open.',
->>>>>>> origin/develop
     ],
   },
   {
