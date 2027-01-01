@@ -1,0 +1,125 @@
+// supabase/functions/staff-texts-digest/index.ts
+//
+// 5.12.357 STAFF SHIFT TEXTS, ONE A DAY (1 Jan 2027, from the Twilio bill). pg_cron posts here every 15
+// minutes (public.staff_texts_digest_run, migration 20270216a) with its vault key (staff_texts_cron_key).
+//
+// Reads the waiting lines (wf_staff_text_queue, written by _shared/staffNotify.ts when a shift is more
+// than 24 hours away and the person's app alert did not reach them). A person is due when the 6pm of any
+// line of theirs has come on the site's clock, or any line's shift is now within 24 hours. A due person
+// gets ONE text with every waiting line of theirs (newest line per topic; an open shift someone took, or
+// one taken off the rota, left out; anything whose shift has started left out). The app alert is tried
+// first again (they may have the app by now): if it reaches them, no text. The rules are one copy in
+// _shared/staffTextDigest.js.
+//
+//   POST (no body)  header x-cron-key: <the vault key>, or the service role bearer
+//   answers { ok, people, texted, pushed, dropped, failed }
+//
+// ⚠ Edge functions deploy MANUALLY:
+//   npx supabase functions deploy staff-texts-digest --project-ref tbetcegmszzotrwdtqhi --no-verify-jwt
+
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { CRON_KEY_HEADER, isServiceRoleBearer } from '../_shared/cronKey.js';
+import { cronAccess } from '../_shared/stockNotifyRules.js';
+import { personDue, newestPerTopic, stillWorthSending, digestText } from '../_shared/staffTextDigest.js';
+import { pushStaff } from '../_shared/staffNotify.ts';
+
+const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
+const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+const sb = createClient(SUPABASE_URL, SERVICE_ROLE, { auth: { autoRefreshToken: false, persistSession: false } });
+
+const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-cron-key' };
+const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, 'Content-Type': 'application/json' } });
+const MAX_ROWS = 3000;
+const MAX_PEOPLE = 200;
+const PUSH_CAP_MS = 3000;
+
+async function sendText(to: string, message: string, locationId: string, ref: string | null): Promise<boolean> {
+  try {
+    const res = await fetch(`${SUPABASE_URL}/functions/v1/send-sms`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${SERVICE_ROLE}` },
+      body: JSON.stringify({ to, message, location_id: locationId, type: 'rota_notification', reference_id: ref }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+async function finish(ids: number[], status: 'sent' | 'pushed' | 'dropped' | 'failed') {
+  if (!ids.length) return;
+  const { error } = await sb.from('wf_staff_text_queue').update({ status, done_at: new Date().toISOString() }).in('id', ids).eq('status', 'waiting');
+  if (error) console.error(`[staff-texts-digest] mark ${status}: ${error.message}`);
+}
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
+  if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
+
+  const service = isServiceRoleBearer(req.headers.get('Authorization'), SERVICE_ROLE);
+  const key = String(req.headers.get(CRON_KEY_HEADER) ?? '').trim();
+  const check = !service && key ? await sb.rpc('staff_texts_cron_ok', { p_key: key }) : null;
+  const access = cronAccess({ service, key, check: check ? { data: check.data, error: check.error } : null });
+  if (!access.ok) return json({ error: access.reason }, access.status);
+
+  const { data: rows, error } = await sb.from('wf_staff_text_queue')
+    .select('id, location_id, staff_id, mobile, message, kind, topic, shift_id, request_id, shift_start_at, ref, created_at')
+    .eq('status', 'waiting').order('created_at', { ascending: true }).order('id', { ascending: true }).limit(MAX_ROWS);
+  if (error) return json({ error: `could not read the waiting list: ${error.message}` }, 500);
+  if (!rows?.length) return json({ ok: true, people: 0, texted: 0, pushed: 0, dropped: 0, failed: 0 });
+
+  const locIds = [...new Set(rows.map((r: any) => r.location_id))];
+  const { data: locs } = await sb.from('locations').select('id, name, timezone').in('id', locIds);
+  const loc = new Map((locs ?? []).map((l: any) => [l.id, l]));
+
+  // Each person at each site, and whether it is time.
+  const byPerson = new Map<string, any[]>();
+  for (const r of rows as any[]) {
+    const k = `${r.location_id}|${r.staff_id}`;
+    if (!byPerson.has(k)) byPerson.set(k, []);
+    byPerson.get(k)!.push(r);
+  }
+  const now = Date.now();
+  const due = [...byPerson.values()].filter((list) => personDue(list, loc.get(list[0].location_id)?.timezone || 'Europe/London', now)).slice(0, MAX_PEOPLE);
+  if (!due.length) return json({ ok: true, people: 0, texted: 0, pushed: 0, dropped: 0, failed: 0 });
+
+  // What the "still worth sending" check reads: the open shifts and open requests named.
+  const dueRows = due.flat();
+  const shiftIds = [...new Set(dueRows.filter((r) => r.kind === 'open' && r.shift_id && !r.request_id).map((r) => r.shift_id))];
+  const requestIds = [...new Set(dueRows.filter((r) => r.kind === 'open' && r.request_id).map((r) => r.request_id))];
+  const [{ data: shifts, error: sErr }, { data: reqs, error: qErr }] = await Promise.all([
+    shiftIds.length ? sb.from('wf_shifts').select('id, staff_id, status').in('id', shiftIds) : Promise.resolve({ data: [], error: null }),
+    requestIds.length ? sb.from('wf_swap_requests').select('id, status').in('id', requestIds) : Promise.resolve({ data: [], error: null }),
+  ]);
+  // A failed read keeps the line (undefined below), never drops it.
+  const shiftOf = new Map((shifts ?? []).map((s: any) => [s.id, s]));
+  const reqOf = new Map((reqs ?? []).map((q: any) => [q.id, q]));
+
+  let texted = 0, pushed = 0, dropped = 0, failed = 0;
+  for (const list of due) {
+    const l = loc.get(list[0].location_id);
+    const kept = newestPerTopic(list);
+    const older = list.filter((r) => !kept.includes(r)).map((r) => r.id);
+    const worth = kept.filter((r) => stillWorthSending(r, {
+      now,
+      shift: r.shift_id && !sErr ? (shiftOf.get(r.shift_id) ?? null) : undefined,
+      request: r.request_id && !qErr ? (reqOf.get(r.request_id) ?? null) : undefined,
+    }));
+    const stale = kept.filter((r) => !worth.includes(r)).map((r) => r.id);
+    await finish([...older, ...stale], 'dropped');
+    dropped += older.length + stale.length;
+    if (!worth.length) continue;
+    const text = digestText(l?.name || '', worth);
+    const ids = worth.map((r) => r.id);
+    // The app first: they may have it now.
+    const reached = await Promise.race([
+      pushStaff([list[0].staff_id], { title: l?.name || 'ServOS', body: text, data: { type: 'rota_notification', kind: 'digest' } }).catch(() => new Set<string>()),
+      new Promise<Set<string>>((r) => setTimeout(() => r(new Set()), PUSH_CAP_MS)),
+    ]);
+    if (reached.has(list[0].staff_id)) { await finish(ids, 'pushed'); pushed++; continue; }
+    const ok = await sendText(worth[worth.length - 1].mobile, text, list[0].location_id, worth[worth.length - 1].ref || null);
+    await finish(ids, ok ? 'sent' : 'failed');
+    if (ok) texted++; else failed++;
+  }
+  return json({ ok: true, people: due.length, texted, pushed, dropped, failed });
+});

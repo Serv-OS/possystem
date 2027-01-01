@@ -166,6 +166,27 @@ export async function sendStaffSms(to, message, locationId, type = 'rota_notific
   return { ok: true, ...(data || {}) };
 }
 
+/** 5.12.357: tell staff about their shifts through the server's one rule (manager-approve staff.notify):
+ *  the staff app alert first, a text now when the shift is within 24 hours, else one text at 6pm.
+ *  items: [{ staffId, message, shift: { date, start }, kind?: 'open', topic?, shiftId? }].
+ *  Answers { told, pushed, texted, queued, failed, skipped, refused: [names], toldIds }. */
+export async function notifyStaffShifts(locationId, items) {
+  const list = (items || []).filter((i) => i && i.staffId && i.message && i.shift?.date);
+  if (isMock || !supabase || !list.length) return { ok: true, told: 0, pushed: 0, texted: 0, queued: 0, failed: 0, skipped: 0, refused: [], toldIds: [], mock: isMock || !supabase };
+  const out = { told: 0, pushed: 0, texted: 0, queued: 0, failed: 0, skipped: 0, refused: [], toldIds: [] };
+  // 300 a call, the server's cap.
+  for (let i = 0; i < list.length; i += 300) {
+    const r = await invokeFn('manager-approve', {
+      action: 'staff.notify', ops_location_id: locationId,
+      items: list.slice(i, i + 300).map((x) => ({ staff_id: x.staffId, message: x.message, shift: { date: x.shift.date, start: x.shift.start || '00:00' }, kind: x.kind || null, topic: x.topic || null, shift_id: x.shiftId || null, ref: x.ref || null })),
+    });
+    for (const k of ['told', 'pushed', 'texted', 'queued', 'failed', 'skipped']) out[k] += Number(r?.[k]) || 0;
+    out.refused.push(...(r?.refused || []));
+    out.toldIds.push(...(r?.toldIds || []));
+  }
+  return { ok: true, ...out, refused: [...new Set(out.refused)], toldIds: [...new Set(out.toldIds)] };
+}
+
 /** Invite a staff member to the staff self-service app (?mode=staff).
  *  Server-side: stamps a one-use 7-day token on their record and emails the
  *  create-your-login link. The BO caller's JWT proves location access. */

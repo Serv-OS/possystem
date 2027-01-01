@@ -817,3 +817,67 @@ test('manager-approve po.receive: an order part booked with no goods in record (
   assert.match(k, /\{nf \? <div[^>]*>\{NOT_FINISHED_NO_TEMP_WORDS\}<\/div> : \(<>/);
   assert.match(k, /disabled=\{recvBusy \|\| !poPin \|\| needTemp \|\|/);
 });
+
+// 5.12.357: the Rota tells staff through manager-approve staff.notify (the one a day rule).
+test('staff.notify: only this venue\'s staff are told, a far shift waits for 6pm, a near one is texted now, another company is refused', async () => {
+  const SAM = '60000000-0000-4000-8000-000000000061';
+  const ELSEWHERE = '60000000-0000-4000-8000-000000000062';
+  const tables = opsTables();
+  tables.wf_staff = [
+    { id: SAM, location_id: L1, name: 'Sam Example', mobile: '07700900123', status: 'active' },
+    { id: ELSEWHERE, location_id: L2, name: 'Other Person', mobile: '07700900456', status: 'active' },
+  ];
+  dbs[ENV.SUPABASE_URL] = makeDb({ tables, users: USERS });
+  const calls = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    const u = String(url);
+    calls.push({ url: u, body: init?.body ? JSON.parse(init.body) : null });
+    if (u.includes('/rpc/')) return new Response(JSON.stringify({ staff: [] }), { status: 200 });
+    if (u.includes('/rest/v1/wf_staff_text_queue')) return new Response('', { status: 201 });
+    if (u.includes('/functions/v1/send-sms')) return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    return new Response('[]', { status: 200 });
+  };
+  try {
+    const far = { date: '2099-01-10', start: '12:00' };
+    const r = await answer(await post(approveFn, { action: 'staff.notify', ops_location_id: L1, items: [
+      { staff_id: SAM, message: 'Site One: an open shift is up for grabs', shift: far, kind: 'open', topic: 'open:s1' },
+      { staff_id: ELSEWHERE, message: 'Site One: an open shift is up for grabs', shift: far },
+    ] }, { token: 'tok-linked' }));
+    assert.equal(r.status, 200);
+    assert.equal(r.body.queued, 1);
+    assert.equal(r.body.texted, 0);
+    assert.equal(r.body.skipped, 1, 'a person from another venue is never told');
+    assert.deepEqual(r.body.toldIds, [SAM]);
+    const q = calls.find((c) => c.url.includes('/rest/v1/wf_staff_text_queue'));
+    assert.equal(q.body.length, 1);
+    assert.equal(q.body[0].staff_id, SAM);
+    assert.equal(q.body[0].mobile, '+447700900123');
+    assert.equal(q.body[0].kind, 'open');
+    assert.equal(q.body[0].shift_start_at, '2099-01-10T12:00:00.000Z');
+    assert.ok(!calls.some((c) => c.url.includes('/functions/v1/send-sms')), 'nothing texted yet');
+
+    calls.length = 0;
+    const near = await answer(await post(approveFn, { action: 'staff.notify', ops_location_id: L1, items: [
+      { staff_id: SAM, message: 'Site One: your shift changed', shift: { date: '2020-01-01', start: '09:00' } },
+    ] }, { token: 'tok-linked' }));
+    assert.equal(near.body.texted, 1);
+    assert.equal(near.body.queued, 0);
+    assert.ok(calls.some((c) => c.url.includes('/functions/v1/send-sms') && c.body.to === '+447700900123'));
+
+    const no = await answer(await post(approveFn, { action: 'staff.notify', ops_location_id: L1, items: [
+      { staff_id: SAM, message: 'x', shift: far },
+    ] }, { token: 'tok-other' }));
+    assert.equal(no.status, 403);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('staff-texts-digest: only the service role or the cron key starts it', async () => {
+  dbs[ENV.SUPABASE_URL] = makeDb({ tables: opsTables(), users: USERS });
+  const digest = await loadEdge('staff-texts-digest');
+  const none = await answer(await post(digest, {}));
+  assert.equal(none.status, 401);
+  assert.equal(none.body.error, 'no_cron_key');
+});

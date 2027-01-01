@@ -142,7 +142,7 @@ async function callerOf(req: Request): Promise<Caller> {
 const isStockAction = (action: string) => action === 'po.raise' || action === 'po.receive' || action.startsWith('stock.')
   || action.startsWith('transfer.') || action.startsWith('kitchen.') || action === 'shop.buy' || action === 'waste.closedown' || action === 'forecast.edit';
 // Actions that make something new (no target record) or read the venue as a whole.
-const NO_TARGET = new Set(['po.raise', 'transfer.send', 'transfer.request', 'kitchen.orders_in', 'kitchen.plan', 'kitchen.done', 'shop.buy', 'waste.closedown', 'forecast.edit']);
+const NO_TARGET = new Set(['staff.notify', 'po.raise', 'transfer.send', 'transfer.request', 'kitchen.orders_in', 'kitchen.plan', 'kitchen.done', 'shop.buy', 'waste.closedown', 'forecast.edit']);
 // Any active staff PIN opens these (reads, waste, the plan's Done ticks); everything else needs a manager PIN.
 const STAFF_PIN_ACTIONS = new Set(['kitchen.orders_in', 'kitchen.plan', 'kitchen.done', 'waste.closedown']);
 
@@ -347,6 +347,46 @@ Deno.serve(async (req) => {
     // ── v5.11.101 swap.decide: a manager approves or declines a shift claim or swap that waits for
     //    them (venue setting: need manager approval). The manager is proven here (PIN, or a Back Office
     //    login that reaches the venue); the database decides whether it can still happen. ──
+    // ── 5.12.357 staff.notify: Back Office Workforce (the Rota's publish and its open shifts) tells staff
+    //    about their shifts through the ONE rule in _shared/staffNotify.ts (app alert first, a text now
+    //    when the shift is within 24 hours, else the 6pm text). It texted them one by one from the browser
+    //    before. items: [{ staff_id, message, shift: { date, start }, kind?, topic?, shift_id? }], at most
+    //    300, each person one of THIS venue's staff (anyone else is skipped). Answers the counts and the
+    //    names of US staff not texted because they have not turned texts on. Emails stay in the browser. ──
+    if (action === 'staff.notify') {
+      const items = Array.isArray(body?.items) ? body.items.slice(0, 300) : [];
+      if (!items.length) return json({ ok: true, told: 0, pushed: 0, texted: 0, queued: 0, failed: 0, skipped: 0, refused: [], toldIds: [] });
+      const ids = [...new Set(items.map((i: any) => String(i?.staff_id || '')).filter((x: string) => UUID.test(x)))];
+      const [{ data: venue }, { data: people, error: pErr }] = await Promise.all([
+        sb.from('locations').select('id, name, currency, org_id, timezone').eq('id', loc).maybeSingle(),
+        ids.length ? sb.from('wf_staff').select('id, name, mobile, status').eq('location_id', loc).in('id', ids) : Promise.resolve({ data: [], error: null }),
+      ]);
+      if (pErr) return json({ error: pErr.message }, 500);
+      if (!venue) return json({ error: 'venue not found' }, 404);
+      const staffOf = new Map((people || []).map((p: any) => [p.id, p]));
+      const sum = { told: 0, pushed: 0, texted: 0, queued: 0, failed: 0, skipped: 0, refused: [] as string[], toldIds: [] as string[] };
+      // Eight at a time: each waits up to 3 seconds for its app alert.
+      const one = async (it: any) => {
+        const person: any = staffOf.get(String(it?.staff_id || ''));
+        const message = String(it?.message || '').trim().slice(0, 1200);
+        const shift = it?.shift && typeof it.shift === 'object' && /^\d{4}-\d{2}-\d{2}$/.test(String(it.shift.date || ''))
+          ? { date: String(it.shift.date), start: String(it.shift.start || '00:00').slice(0, 5) } : null;
+        if (!person || person.status === 'leaver' || person.status === 'onHold' || !message || !shift) { sum.skipped++; return; }
+        const shiftId = UUID.test(String(it?.shift_id || '')) ? String(it.shift_id) : null;
+        const r = await notifyStaff(venue, [person], message, {
+          ref: it?.ref ? String(it.ref).slice(0, 80) : shiftId, shift, kind: it?.kind === 'open' ? 'open' : null,
+          topic: it?.topic ? String(it.topic).slice(0, 80) : null, shiftId,
+        });
+        sum.told += r.told ?? r.sent; sum.pushed += r.pushed ?? 0; sum.texted += r.texted ?? r.sent; sum.queued += r.queued ?? 0;
+        sum.failed += r.failed; sum.skipped += r.skipped; sum.refused.push(...(r.refused || []));
+        if ((r.told ?? r.sent) > 0) sum.toldIds.push(person.id);
+      };
+      for (let i = 0; i < items.length; i += 8) await Promise.all(items.slice(i, i + 8).map((it: any) => one(it).catch(() => { sum.failed++; })));
+      sum.refused = [...new Set(sum.refused)];
+      sum.toldIds = [...new Set(sum.toldIds)];
+      return json({ ok: true, ...sum });
+    }
+
     if (action === 'swap.decide') {
       const d = decision === 'approved' ? 'approved' : decision === 'declined' ? 'declined' : null;
       if (!d) return json({ error: 'decision must be approved or declined' }, 400);
@@ -373,7 +413,7 @@ Deno.serve(async (req) => {
         return json({ error: problemText(r?.code, 'manager', regionPack({ currency: cur }).country), code: r?.code }, 409);
       }
       const [{ data: venue }, { data: shRow }] = await Promise.all([
-        sb.from('locations').select('id, name, currency, org_id').eq('id', loc).maybeSingle(),
+        sb.from('locations').select('id, name, currency, org_id, timezone').eq('id', loc).maybeSingle(),
         r.shift_id ? sb.from('wf_shifts').select('shift_date, start_time, finish_time').eq('id', r.shift_id).maybeSingle() : Promise.resolve({ data: null }),
       ]);
       // 5.12.177 (20261227a): picking one person for an open shift declines everyone else who asked
@@ -391,15 +431,15 @@ Deno.serve(async (req) => {
         const taker = r.to_staff_id ? who(r.to_staff_id) : null;
         const giver = r.from_staff_id ? who(r.from_staff_id) : null;
         if (d === 'approved') {
-          if (taker) await notifyStaff(venue, [taker], textYours(venue.name, sh, country), { ref: String(target_id) });
-          if (giver) await notifyStaff(venue, [giver], textTaken(venue.name, taker?.name, sh, country), { ref: String(target_id) });
+          if (taker) await notifyStaff(venue, [taker], textYours(venue.name, sh, country), { ref: String(target_id), shift: sh, topic: String(target_id) });
+          if (giver) await notifyStaff(venue, [giver], textTaken(venue.name, taker?.name, sh, country), { ref: String(target_id), shift: sh, topic: String(target_id) });
           const notPicked = others.map((o: any) => who(o.to_staff_id)).filter((p: any) => p && p.status !== 'leaver');
-          if (notPicked.length) await notifyStaff(venue, notPicked, textNotPicked(venue.name, sh, country), { ref: String(target_id) });
+          if (notPicked.length) await notifyStaff(venue, notPicked, textNotPicked(venue.name, sh, country), { ref: String(target_id), shift: sh, topic: String(target_id) });
         } else if (r.outcome === 'reopened') {
-          if (taker) await notifyStaff(venue, [taker], textDeclined(venue.name, sh, country), { ref: String(target_id) });
-          if (giver) await notifyStaff(venue, [giver], textStillUp(venue.name, taker?.name, sh, country), { ref: String(target_id) });
+          if (taker) await notifyStaff(venue, [taker], textDeclined(venue.name, sh, country), { ref: String(target_id), shift: sh, topic: String(target_id) });
+          if (giver) await notifyStaff(venue, [giver], textStillUp(venue.name, taker?.name, sh, country), { ref: String(target_id), shift: sh, topic: String(target_id) });
         } else {
-          await notifyStaff(venue, [taker, giver].filter(Boolean) as any[], textDeclined(venue.name, sh, country), { ref: String(target_id) });
+          await notifyStaff(venue, [taker, giver].filter(Boolean) as any[], textDeclined(venue.name, sh, country), { ref: String(target_id), shift: sh, topic: String(target_id) });
         }
       }
       if (auditErr) return auditFailed(d === 'approved' ? 'The swap' : 'The decline');
@@ -424,7 +464,7 @@ Deno.serve(async (req) => {
         .update({ status: 'cancelled', decided_at: new Date().toISOString(), decided_how: 'shift_removed', decided_by_id: String(op.id), decided_by_name: op.name || null })
         .in('id', ids).in('status', ['open', 'pending']);
       if (uErr) return json({ error: uErr.message }, 500);
-      const { data: venue } = await sb.from('locations').select('id, name, currency, org_id').eq('id', loc).maybeSingle();
+      const { data: venue } = await sb.from('locations').select('id, name, currency, org_id, timezone').eq('id', loc).maybeSingle();
       const country = regionPack({ currency: venue?.currency }).country;
       const given = body?.shift && typeof body.shift === 'object' ? body.shift : null;
       const peopleIds = [...new Set(reqs.flatMap((r: any) => [r.to_staff_id, r.from_staff_id]).filter(Boolean))];
@@ -438,7 +478,7 @@ Deno.serve(async (req) => {
           finish: String(given?.finish || snap.finish || snap.finish_time || '').slice(0, 5),
         };
         const who = (people || []).filter((p: any) => (p.id === r.to_staff_id || p.id === r.from_staff_id) && p.status !== 'leaver');
-        if (venue && sh.date && who.length) { await notifyStaff(venue, who, textShiftRemoved(venue.name, sh, country), { ref: String(r.id) }); told += who.length; }
+        if (venue && sh.date && who.length) { await notifyStaff(venue, who, textShiftRemoved(venue.name, sh, country), { ref: String(r.id), shift: sh, topic: String(r.id) }); told += who.length; }
       }
       const auditErr = await audit(loc, venue?.org_id ?? null, op, 'swap.cancelled', 'wf_swap_requests', ids.join(','), { status: reqs.map((r: any) => r.status) }, { status: 'cancelled', why: 'shift_removed', shift_id: orphans ? null : String(target_id), ids });
       if (auditErr) return auditFailed('Closing the requests');

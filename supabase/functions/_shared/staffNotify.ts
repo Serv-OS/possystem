@@ -16,11 +16,30 @@
 // Never throws: a text that did not go is reported in the answer, and the shift change it is about
 // has already happened.
 
-import { toE164 } from './regionPack.js';
+// 5.12.357 (1 Jan 2027, from the Twilio bill): A TEXT ABOUT A SHIFT (the caller passes `shift`) follows
+// the one a day rule in _shared/staffTextDigest.js. The app alert goes FIRST and is waited for (at most
+// PUSH_CAP_MS): a person it reached gets no text. Everyone else is texted at once when the shift starts
+// within 24 hours, else the line waits in wf_staff_text_queue for the 6pm text (staff-texts-digest). A
+// US member of staff who has not turned texts on is named in `refused` and not texted (send-sms would
+// refuse it too). If the waiting list cannot be written (the SQL has not run yet), the text goes now,
+// as before. A text NOT about a shift (no `shift`: the exit survey) is sent exactly as before.
+import { toE164, regionPack } from './regionPack.js';
 import { sendPushMany, restRpc, type PushDevice } from './push.ts';
+import { shiftStartMs, textNow } from './staffTextDigest.js';
+import { newestChoices } from './staffTexts.js';
+import { US_STAFF_TEXTS_ON } from './usTexts.js';
+import { SMS_FROM_US } from './smsSender.ts';
 
 export type NotifyPerson = { id?: string; name?: string | null; mobile?: string | null };
-export type NotifyResult = { sent: number; skipped: number; failed: number; pushed?: number; texted?: number };
+export type NotifyResult = { sent: number; skipped: number; failed: number; pushed?: number; texted?: number; queued?: number; told?: number; refused?: string[] };
+export type NotifyShift = { date: string; start?: string | null };
+export type NotifyOpts = {
+  type?: string; ref?: string | null; limit?: number;
+  // 5.12.357: a text about a shift. shift: its date and start (the venue's clock). kind 'open' for an
+  // open shift (left out of the 6pm text once it is taken), topic: only the newest line per topic is sent
+  // (a request id, 'week:<monday>', 'open:<shift id>'), shiftId / requestId: what the 6pm check reads.
+  shift?: NotifyShift | null; kind?: string | null; topic?: string | null; shiftId?: string | null; requestId?: string | null;
+};
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') ?? '';
 const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
@@ -48,8 +67,10 @@ export async function notifyStaff(
   venue: { id: string; currency?: string | null; country?: string | null },
   people: NotifyPerson[],
   message: string,
-  { type = 'rota_notification', ref = null, limit = 60 }: { type?: string; ref?: string | null; limit?: number } = {},
+  opts: NotifyOpts = {},
 ): Promise<NotifyResult> {
+  const { type = 'rota_notification', ref = null, limit = 60 } = opts;
+  if (opts.shift && opts.shift.date) return notifyAboutShift(venue, people, message, { ...opts, type, ref, limit });
   // MARKER 5.11.102 staffNotify notifyStaff push beside the text (review fix S5)
   const out: NotifyResult = { sent: 0, skipped: 0, failed: 0, pushed: 0, texted: 0 };
   const started = Date.now();
@@ -75,8 +96,104 @@ export async function notifyStaff(
   return out;
 }
 
+// ── 5.12.357 A TEXT ABOUT A SHIFT: app first, now when it is soon, else the 6pm text ─────────────────
+// MARKER 5.12.357 staffNotify notifyAboutShift
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const REST_MS = 4000;
+
+/** A PostgREST call as the service role. Never throws: { ok, data }. */
+async function rest(path: string, init: RequestInit = {}): Promise<{ ok: boolean; data: any; error?: string }> {
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+      ...init,
+      signal: AbortSignal.timeout(REST_MS),
+      headers: { apikey: SERVICE_ROLE, authorization: `Bearer ${SERVICE_ROLE}`, 'content-type': 'application/json', ...(init.headers || {}) },
+    });
+    const text = await res.text();
+    let data: any = null;
+    try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+    return res.ok ? { ok: true, data } : { ok: false, data: null, error: `${res.status} ${typeof data === 'object' ? (data?.message || '') : String(data || '')}`.trim() };
+  } catch (e) {
+    return { ok: false, data: null, error: (e as Error)?.message || 'network' };
+  }
+}
+
+/** Has the person on this number at this venue turned texts on? Any doubt is no (as send-sms reads it). */
+async function textsOn(locationId: string, phone: string): Promise<boolean> {
+  const q = `wf_staff_text_consents?select=staff_id,consented,phone&location_id=eq.${encodeURIComponent(locationId)}&phone=eq.${encodeURIComponent(phone)}&order=id.desc&limit=200`;
+  const r = await rest(q);
+  if (!r.ok || !Array.isArray(r.data)) return false;
+  return [...newestChoices(r.data).values()].some((x: any) => x.consented === true);
+}
+
+/** The venue's clock and company, read once when the caller did not pass them. */
+async function venueClock(venue: any): Promise<{ tz: string; orgId: string | null; currency: string }> {
+  let tz = venue?.timezone || '';
+  let orgId = venue?.org_id || null;
+  let currency = venue?.currency || '';
+  if (!tz || !orgId || !currency) {
+    const r = UUID_RE.test(String(venue?.id || '')) ? await rest(`locations?select=timezone,org_id,currency&id=eq.${venue.id}&limit=1`) : { ok: false, data: null };
+    const row = r.ok && Array.isArray(r.data) ? r.data[0] : null;
+    tz = tz || row?.timezone || '';
+    orgId = orgId || row?.org_id || null;
+    currency = currency || row?.currency || '';
+  }
+  return { tz: tz || 'Europe/London', orgId, currency: currency || 'GBP' };
+}
+
+/** The app alert, waited for at most PUSH_CAP_MS. The staff ids it reached. */
+async function pushFirst(ids: string[], msg: { title: string; body: string; data?: Record<string, unknown> }): Promise<Set<string>> {
+  if (!ids.length) return new Set();
+  const capped = new Promise<Set<string>>((r) => setTimeout(() => r(new Set()), PUSH_CAP_MS));
+  return Promise.race([pushStaff(ids, msg).catch(() => new Set<string>()), capped]);
+}
+
+async function notifyAboutShift(venue: any, people: NotifyPerson[], message: string, opts: NotifyOpts & { type: string; ref: string | null; limit: number }): Promise<NotifyResult> {
+  const out: NotifyResult = { sent: 0, skipped: 0, failed: 0, pushed: 0, texted: 0, queued: 0, told: 0, refused: [] };
+  const { tz, orgId, currency } = await venueClock(venue);
+  const list = (people || []).filter(Boolean);
+  const reached = await pushFirst(list.map((p) => p?.id).filter((x): x is string => typeof x === 'string' && UUID_RE.test(x)),
+    { title: venue?.name || 'ServOS', body: message, data: { type: opts.type, ...(opts.kind ? { kind: opts.kind } : {}) } });
+  out.pushed = reached.size;
+  const us = regionPack({ currency }).country === 'US' && !!SMS_FROM_US;
+  const startMs = shiftStartMs(opts.shift, tz);
+  const now = textNow(startMs);
+  const seen = new Set<string>();
+  const toText: { to: string }[] = [];
+  const toQueue: any[] = [];
+  for (const p of list) {
+    if (p?.id && reached.has(p.id)) continue;
+    const to = toE164(p?.mobile || '', { currency, country: venue?.country || undefined });
+    if (!to || seen.has(to)) { out.skipped++; continue; }
+    seen.add(to);
+    // A US member of staff gets a work text only once they turned texts on in the staff app.
+    if (us && !(US_STAFF_TEXTS_ON && await textsOn(venue.id, to))) { out.refused!.push(String(p?.name || 'A member of staff')); continue; }
+    if (now || !p?.id || !UUID_RE.test(p.id)) { toText.push({ to }); continue; }
+    toQueue.push({
+      org_id: orgId, location_id: venue.id, staff_id: p.id, mobile: to, message, type: opts.type, kind: opts.kind || null,
+      topic: opts.topic || null, shift_id: opts.shiftId && UUID_RE.test(opts.shiftId) ? opts.shiftId : null,
+      request_id: opts.requestId && UUID_RE.test(opts.requestId) ? opts.requestId : null,
+      shift_start_at: startMs != null ? new Date(startMs).toISOString() : null, ref: opts.ref,
+    });
+  }
+  if (toQueue.length) {
+    const w = await rest('wf_staff_text_queue', { method: 'POST', headers: { prefer: 'return=minimal' }, body: JSON.stringify(toQueue) });
+    const saved = w.ok;
+    if (!saved) console.error('[staffNotify] waiting list not written, texting now:', w.error);
+    if (saved) out.queued = toQueue.length;
+    else for (const q of toQueue) toText.push({ to: q.mobile });
+  }
+  const capped = toText.slice(0, opts.limit);
+  out.skipped += toText.length - capped.length;
+  const results = await Promise.all(capped.map((t) => sendOne(t.to, message, venue.id, opts.type, opts.ref)));
+  for (const r of results) { if (r) out.texted!++; else out.failed++; }
+  out.sent = out.texted!;
+  out.told = out.pushed! + out.texted! + out.queued!;
+  return out;
+}
+
 /** Push to some staff members' phones. Returns the staff ids at least one push reached. Never throws. */
-async function pushStaff(staffIds: string[], msg: { title: string; body: string; data?: Record<string, unknown> }): Promise<Set<string>> {
+export async function pushStaff(staffIds: string[], msg: { title: string; body: string; data?: Record<string, unknown> }): Promise<Set<string>> {
   const reached = new Set<string>();
   try {
     const ids = [...new Set(staffIds)].filter((x) => /^[0-9a-f-]{36}$/i.test(x)).slice(0, 500);

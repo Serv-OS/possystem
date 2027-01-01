@@ -641,7 +641,7 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
       const others = Number(res?.notPicked) || 0;
       showToast(decision !== 'approved' ? activeText('Declined. Nothing changed on the [[rota]]')
         : others ? `Picked. ${staffById[req.toStaffId]?.name || 'Your pick'} is on the shift. ${others === 1 ? 'The other person was' : `The other ${others} people were`} told they did not get it`
-        : activeRegionPack().country === 'US' ? activeText('Approved. The [[rota]] is updated and both people are told') : activeText('Approved. The [[rota]] is updated and both people are texted'), 'success');
+        : activeText('Approved. The [[rota]] is updated and both people are told'), 'success');
     } catch (e) {
       showToast(e.message || 'Could not save that decision', 'error');
     } finally {
@@ -650,20 +650,21 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
     }
   }
 
-  /** Text everyone who could take each newly published open shift (the same rules as the claim). */
+  /** Tell everyone who could take each newly published open shift (the same rules as the claim). */
   async function textOpenShifts(ids, country = activeCountry()) {
     const fresh = shifts.filter(s => ids.includes(s.id) && !s.staffId);
-    if (!fresh.length) return 0;
+    if (!fresh.length) return { told: 0, queued: 0, refused: [] };
     // The VENUE's clock, never the browser's: a manager in California publishing a Leeds rota.
     // 5.12.57: the zone read now if it had not loaded yet; with none at all, nobody is texted a wrong start.
     const venueTzNow = venueTz || (await getLocationConfig(ctx.locationId).catch(() => null))?.timezone;
-    if (!venueTzNow) return 0;
+    if (!venueTzNow) return { told: 0, queued: 0, refused: [] };
     const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: venueTzNow, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
       .formatToParts(new Date()).map(x => [x.type, x.value]));
     const todayIso = `${parts.year}-${parts.month}-${parts.day}`, nowMin = Number(parts.hour) * 60 + Number(parts.minute);
     const people = (staff || []).map(p => ({ id: p.id, name: p.name, mobile: p.mobile, status: p.status || 'active', roleKey: p.role, locationId: ctx.locationId }));
-    const sent = new Set();
-    let n = 0;
+    // 5.12.357: through the server's one rule (app alert first, a text now when the shift is within 24
+    // hours, else the 6pm text); it was a text to each person straight from here.
+    const items = [];
     for (const sh of fresh) {
       const shift = { ...sh, staffId: null, locationId: ctx.locationId, status: 'published' };
       const msg = textOpenShift(ctx.locName || '', shift, country);
@@ -673,10 +674,10 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
         // The rota's own onboarding gate: someone it will not schedule is not texted an open shift.
         onboardingOpen: onboardingBlock(p.id) ? 1 : 0,
       }));
-      const results = await Promise.allSettled(can.filter(p => p.mobile).map(p => wf.sendStaffSms(p.mobile, msg, ctx.locationId, 'rota_notification', sh.id)));
-      results.forEach((r, i) => { if (r.status === 'fulfilled' && r.value?.ok) { n++; sent.add(can[i].id); } });
+      for (const p of can) items.push({ staffId: p.id, message: msg, shift: { date: sh.date, start: sh.start }, kind: 'open', topic: `open:${sh.id}`, shiftId: sh.id });
     }
-    return n;
+    if (!items.length) return { told: 0, queued: 0, refused: [] };
+    return wf.notifyStaffShifts(ctx.locationId, items);
   }
 
   // ── handlers ────────────────────────────────────────────────────────────
@@ -943,7 +944,12 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
       // Notify everyone IN PARALLEL — this used to await one SMS/email at a
       // time, so a 20-person publish took 20× a single send's latency.
       let notified = 0, noContact = 0, failed = 0;
-      const refused = [];   // US staff who have not turned texts on: named, and still emailed
+      // 5.12.357: the texts go through the server's one rule (app alert first, a text now when their
+      // next shift is within 24 hours, else one text at 6pm with everything); emails go from here as before.
+      const smsItems = [];
+      const emailed = new Set(), reachable = new Set();
+      // The site's today, never the browser's (a manager in California publishing a Leeds rota).
+      const todayIso = venueTz ? new Intl.DateTimeFormat('en-CA', { timeZone: venueTz }).format(new Date()) : new Date().toISOString().slice(0, 10);
       await Promise.all([...affected].map(async (sid) => {
         const member = nameOf(sid);
         // 5.12.168: never a person on hold (only leavers were left out before).
@@ -960,19 +966,29 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
         const body = lines.length ? lines.join('\n') : 'You have no shifts this week.';
         const smsMsg = `${head}\n${body}${gone.length ? `\nNo longer working:\n${gone.join('\n')}` : ''}`;
         const emailHtml = `<div style="font-family:system-ui,sans-serif;max-width:560px"><p>Hi ${first},</p><p>${changed ? venueText('Your [[rota]] has changed. Your', { country }) : 'Your'} shifts for the ${us ? 'week of' : 'week commencing'} <strong>${weekRangeLabel(wk, country)}</strong>${ctx.locName ? ` at ${ctx.locName}` : ''}:</p>${lines.length ? `<ul>${lines.map(l => `<li>${l}</li>`).join('')}</ul>` : '<p>You have no shifts this week.</p>'}${gone.length ? `<p>No longer working:</p><ul>${gone.map(l => `<li>${l}</li>`).join('')}</ul>` : ''}<p>See you then!</p></div>`;
-        const [smsRes, emailRes] = await Promise.allSettled([
-          member.mobile ? wf.sendStaffSms(member.mobile, smsMsg, ctx.locationId, 'rota_notification', wk.startIso) : Promise.resolve(null),
-          member.email ? wf.sendEmail(member.email, us ? venueText(`Your [[rota]] for ${weekWords}`, { country }) : `Your rota — w/c ${weekRangeLabel(wk)}`, emailHtml, ctx.locationId) : Promise.resolve(null),
-        ]);
-        if (us && smsRes.status === 'rejected') refused.push({ name: member.name, error: smsRes.reason?.message });
-        const any = (smsRes.status === 'fulfilled' && smsRes.value?.ok) || (member.email && emailRes.status === 'fulfilled');
-        if (any) notified++;
+        // The one that counts for "now or 6pm": their soonest shift still to come in this list (else the first).
+        const when = [...mine, ...changes.filter(c => c.before && ((c.kind === 'removed' && c.staffId === sid) || (c.kind === 'edited' && c.prevStaffId === sid && c.staffId !== sid))).map(c => c.before)]
+          .filter(x => x?.date).sort((a, b) => (a.date + (a.start || '')).localeCompare(b.date + (b.start || '')));
+        const soonest = when.find(x => x.date >= todayIso) || when[0] || { date: wk.startIso, start: '00:00' };
+        smsItems.push({ staffId: sid, message: smsMsg, shift: { date: soonest.date, start: soonest.start || '00:00' }, topic: `week:${wk.startIso}`, ref: wk.startIso });
+        reachable.add(sid);
+        if (member.email) {
+          try { await wf.sendEmail(member.email, us ? venueText(`Your [[rota]] for ${weekWords}`, { country }) : `Your rota — w/c ${weekRangeLabel(wk)}`, emailHtml, ctx.locationId); emailed.add(sid); } catch { /* counted below */ }
+        }
+      }));
+      let told = { toldIds: [], queued: 0, refused: [] };
+      try { told = await wf.notifyStaffShifts(ctx.locationId, smsItems); } catch (e) { console.warn('[rota] staff texts:', e?.message); }
+      const toldSet = new Set(told.toldIds || []);
+      for (const sid of reachable) {
+        const member = nameOf(sid);
+        if (toldSet.has(sid) || emailed.has(sid)) notified++;
         else if (!member.mobile && !member.email) noContact++;
         else failed++;
-      }));
+      }
+      const refused = (told.refused || []).map(name => ({ name }));   // US staff who have not turned texts on: named, and still emailed
       // v5.11.101: newly published open shifts go to everyone who could take them.
-      let openTexts = 0;
-      try { openTexts = await textOpenShifts(draftIds, country); } catch (e) { console.warn('[rota] open shift texts:', e?.message); }
+      let openTexts = 0, openLater = 0;
+      try { const o = await textOpenShifts(draftIds, country); openTexts = Number(o?.told) || 0; openLater = Number(o?.queued) || 0; } catch (e) { console.warn('[rota] open shift texts:', e?.message); }
       // 5.12.168: the changes are sent: start the next list.
       if (changes.length) {
         await wf.logAudit({ action: 'rota.changes_sent', entity: 'wf_shifts', entityId: wk.startIso, reason: `Sent ${changes.length} rota change(s) for ${weekRangeLabel(wk)}`, after: { count: changes.length } }, ctx.locationId, ctx.orgId);
@@ -980,7 +996,9 @@ export default function WfRota({ ctx, staff, roles, sections, settings, week, sh
       }
       const bits = [];
       if (notified) bits.push(`notified ${notified}`);
-      if (openTexts) bits.push(`open shifts texted to ${openTexts}`);
+      if (openTexts) bits.push(`open shifts sent to ${openTexts}`);
+      const later = (Number(told.queued) || 0) + openLater;
+      if (later) bits.push(`${later} text${later === 1 ? '' : 's'} wait for 6pm`);
       if (failed) bits.push(`${failed} failed`);
       if (noContact) bits.push(`${noContact} no contact details`);
       const tail = bits.length ? ` · ${bits.join(', ')}` : '';
