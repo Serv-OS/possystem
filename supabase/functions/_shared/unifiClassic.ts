@@ -14,7 +14,7 @@
 // cloud account methods are not (they need a log in per call); those venues get plain notes.
 
 import { decryptSecret } from './wifi-crypto.ts';
-import { classicRoot, siteOf, unifiPath, readUnifiReply, isRetryableStatus, clientOf, netDeviceOf } from './deviceDoctor.js';
+import { classicRoot, siteOf, unifiPath, readUnifiReply, isRetryableStatus, clientOf, netDeviceOf, knownClientOf, HISTORY_HOURS } from './deviceDoctor.js';
 
 export type UnifiReply = { ok: true; data: any[] } | { ok: false; error: string };
 export type UnifiApi = {
@@ -84,6 +84,17 @@ export async function readClients(api: UnifiApi): Promise<{ ok: true; clients: a
   const r = await api.get('stat/sta');
   if (!r.ok) return r;
   return { ok: true, clients: r.data.map(clientOf).filter(Boolean) };
+}
+
+/**
+ * 5.12.358: clients UniFi has known over the last HISTORY_HOURS, connected or not (stat/alluser),
+ * with the address each last had. Read only to find a printer that went away before its hardware
+ * address was learned.
+ */
+export async function readKnownHistory(api: UnifiApi): Promise<{ ok: true; clients: any[] } | { ok: false; error: string }> {
+  const r = await api.get(`stat/alluser?type=all&conn=all&within=${HISTORY_HOURS}`);
+  if (!r.ok) return r;
+  return { ok: true, clients: r.data.map(knownClientOf).filter(Boolean) };
 }
 
 /** Access points, switches and gateways (stat/device), shaped. */

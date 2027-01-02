@@ -47,10 +47,11 @@ import { secondStepRefusal } from '../_shared/second-step.ts';
 import { aiCallerTools, type Venue } from '../_shared/aiCaller.ts';
 import { CRON_KEY_HEADER, isServiceRoleBearer } from '../_shared/cronKey.js';
 import { runDoctorAction } from '../_shared/deviceDoctorExec.ts';
-import { usableBinding, unifiFor, readClients, readNetDevices, BINDING_COLS } from '../_shared/unifiClassic.ts';
+import { usableBinding, unifiFor, readClients, readNetDevices, readKnownHistory, BINDING_COLS } from '../_shared/unifiClassic.ts';
 import {
   DOCTOR_AGENT, diagnoseVenue, needsClients, networkDue, expiresAt, COOL_OFF_MS, STUCK_WINDOW_MS, HEARTBEAT_FRESH_MS,
   doctorAutonomyOf, healPlan, healRow, statusView, checkNowWait, AUTONOMY_WORDS,
+  healthWithJobs, needsHistory, printerState, stuckJobs, lastDoneAtAddress,
 } from '../_shared/deviceDoctor.js';
 import { itemsForLevel } from '../_shared/aiActions.js';
 
@@ -109,6 +110,28 @@ const groupBy = (rows: any[], key = 'location_id') => {
   return m;
 };
 
+// 5.12.358: each printer's latest printed job and latest job that GAVE UP (failed_permanent; a
+// 'failed' job is still retrying, often a busy printer) — the truth about whether it prints;
+// printer_health is not written by the Sunmi print path. Two small reads per printer on
+// the (location_id, printer_id, created_at) index. A failed read leaves that printer to its health row.
+const DONE_LOOKBACK_MS = 14 * 24 * 3600000;
+const FAILED_LOOKBACK_MS = 24 * 3600000;
+const LAST_JOB_COLS = 'printer_id, printer_ip, processed_at, created_at, error_message, error';
+async function readLastJobs(printers: any[]) {
+  const nowMs = Date.now();
+  const out: Record<string, Record<string, { done: any; failed: any }>> = {};
+  await Promise.all((printers ?? []).filter((p: any) => p?.id && p?.location_id).map(async (p: any) => {
+    const [d, f] = await Promise.all([
+      ops.from('print_jobs').select(LAST_JOB_COLS).eq('location_id', p.location_id).eq('printer_id', p.id).in('status', ['done', 'printed'])
+        .gte('created_at', new Date(nowMs - DONE_LOOKBACK_MS).toISOString()).order('created_at', { ascending: false }).limit(1),
+      ops.from('print_jobs').select(LAST_JOB_COLS).eq('location_id', p.location_id).eq('printer_id', p.id).eq('status', 'failed_permanent')
+        .gte('created_at', new Date(nowMs - FAILED_LOOKBACK_MS).toISOString()).order('created_at', { ascending: false }).limit(1),
+    ]);
+    (out[String(p.location_id)] ||= {})[String(p.id)] = { done: d.error ? null : (d.data?.[0] ?? null), failed: f.error ? null : (f.data?.[0] ?? null) };
+  }));
+  return out;
+}
+
 // Everything the doctor reads for these venues, in one read per table.
 async function readAll(ids: string[]) {
   const nowMs = Date.now();
@@ -135,8 +158,16 @@ async function readAll(ids: string[]) {
   const macOf: Record<string, string> = {};
   for (const m of macs.data ?? []) macOf[`${(m as any).location_id}|${(m as any).printer_id}`] = (m as any).mac;
   const withMac = (printers.data ?? []).map((p: any) => ({ ...p, mac: macOf[`${p.location_id}|${p.id}`] || null }));
+  const lastJobs = await readLastJobs(withMac);
+  const printersBy = groupBy(withMac);
+  const healthBy = groupBy(health.data ?? []);
+  const trueHealth: Record<string, any[]> = {};
+  for (const loc of new Set([...Object.keys(printersBy), ...Object.keys(healthBy)])) {
+    trueHealth[loc] = healthWithJobs({ printers: printersBy[loc] || [], health: healthBy[loc] || [], lastJobs: lastJobs[loc] || {} });
+  }
   return {
-    printers: groupBy(withMac), health: groupBy(health.data ?? []), jobs: groupBy(jobs.data ?? []),
+    lastDone: Object.fromEntries(Object.entries(lastJobs).map(([loc, lj]) => [loc, lastDoneAtAddress({ printers: printersBy[loc] || [], lastJobs: lj })])),
+    printers: printersBy, health: trueHealth, jobs: groupBy(jobs.data ?? []),
     beats: groupBy(beats.data ?? []), binds: Object.fromEntries((binds.data ?? []).map((b: any) => [String(b.location_id), b])),
     state: Object.fromEntries((state.data ?? []).map((s: any) => [String(s.location_id), s])),
     pending: groupBy(pending.data ?? []), recent: groupBy(recent.data ?? []),
@@ -172,9 +203,24 @@ async function checkVenue(venue: Venue, all: any, deployed: string | null, { for
       }
     }
 
+    // 5.12.358: a printer that went away before its hardware address was learned is looked for in
+    // UniFi's history (only then, only when the clients were read this run).
+    let known: any[] | null = null;
+    const lastDone = all.lastDone?.[id] || {};
+    if (clients) {
+      const states: Record<string, any> = {};
+      const hById = new Map(health.map((h: any) => [String(h.printer_id), h]));
+      for (const p of printers) states[p.id] = printerState({ printer: p, health: hById.get(String(p.id)) || null, stuck: stuckJobs(jobs, p.id, nowMs), nowMs });
+      if (needsHistory({ printers, states, lastDone })) {
+        const api = await unifiFor(binding);
+        const k = api ? await readKnownHistory(api) : null;
+        if (k?.ok) known = k.clients;
+      }
+    }
+
     const diag = diagnoseVenue({
       venue: { id, name: venue.name, timeZone: venue.clock.timeZone }, printers, health, jobs,
-      unifi: { clients, devices }, hasUnifi, heartbeats: all.beats[id] || [], deployed,
+      unifi: { clients, devices }, hasUnifi, heartbeats: all.beats[id] || [], deployed, history: { known, lastDone },
       staleSince: st?.summary?.stale_since || {}, pending: all.pending[id] || [], recent: all.recent[id] || [], nowMs,
     });
 
@@ -345,8 +391,10 @@ Deno.serve(async (req) => {
       ]);
       if (state.error && isMissingTable(state.error)) return json({ ok: true, needs_update: true });
       for (const r of [printers, health, jobs, pend, hist]) if (r.error) throw new Error(r.error.message);
+      // 5.12.358: the print jobs say whether each printer prints, not printer_health alone.
+      const lastJobs = (await readLastJobs(printers.data ?? []))[loc] || {};
       const view = statusView({
-        state: state.data || null, printers: printers.data ?? [], health: health.data ?? [], jobs: jobs.data ?? [],
+        state: state.data || null, printers: printers.data ?? [], health: healthWithJobs({ printers: printers.data ?? [], health: health.data ?? [], lastJobs }), jobs: jobs.data ?? [],
         pending: itemsForLevel(pend.data, who.caller.level), history: itemsForLevel(hist.data, who.caller.level),   // 5.12.311: the pay rule, as every list of items
         hasBinding: (bind.data ?? []).length > 0,
         autonomy: venue.orgId ? levels.level[String(venue.orgId)] : null, nowMs: Date.now(), timeZone: venue.clock.timeZone,

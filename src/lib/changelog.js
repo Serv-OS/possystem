@@ -1,5 +1,14 @@
 export const CHANGELOG = [
   {
+    v: '5.12.358',
+    date: '2 Jan 2027',
+    items: [
+      'Device doctor: it now knows a printer is working from the prints it actually made. Before, a printer used by a Sunmi POS could look as if it had never printed, so the doctor never learned its hardware address and could not find it in UniFi when its address changed.',
+      'When a printer stops answering before its hardware address was learned, the doctor now looks in UniFi\'s history for the device that had the printer\'s address when it last printed. If UniFi sees it at a new address, the POS Status shows "POS printer moved from 192.168.0.50 to 192.168.0.61" with a Yes button. If UniFi cannot see it, Status says it is off or not on the network, and when UniFi last saw it.',
+      'Print alerts now say which prints failed. Receipts and cash drawer opens are no longer called kitchen tickets the kitchen has not seen.',
+    ],
+  },
+  {
     v: '5.12.357',
     date: '1 Jan 2027',
     items: [

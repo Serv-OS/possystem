@@ -81,8 +81,17 @@ export const SIGNALS = Object.freeze({
     severity: PAGE,
     // Each one is an order the kitchen never saw. 14 in 30 days, so this is
     // rare enough to wake someone and serious enough to deserve it.
-    say: (f) => `${f.count === 1 ? 'A ticket' : `${f.count} tickets`} gave up trying to print at ${f.venue}. The kitchen has not seen ${f.count === 1 ? 'that order' : 'those orders'}.`,
-    title: 'A ticket never printed',
+    // 5.12.358: say which prints they were. Receipts and cash drawer opens are not orders the
+    // kitchen missed. An older watchdog-status sends no kitchen count: the old words then.
+    say: (f) => {
+      const k = f.detail && Number.isFinite(Number(f.detail.kitchen)) ? Math.max(0, Math.min(f.count, Number(f.detail.kitchen))) : null;
+      const lead = `${f.count === 1 ? 'A print' : `${f.count} prints`} gave up at ${f.venue}.`;
+      if (k == null) return `${f.count === 1 ? 'A ticket' : `${f.count} tickets`} gave up trying to print at ${f.venue}. The kitchen has not seen ${f.count === 1 ? 'that order' : 'those orders'}.`;
+      if (k === 0) return `${lead} They were receipts or cash drawer opens, not kitchen tickets.`;
+      if (k === f.count) return `${f.count === 1 ? 'A kitchen ticket' : `${f.count} kitchen tickets`} gave up trying to print at ${f.venue}. The kitchen has not seen ${f.count === 1 ? 'that order' : 'those orders'}.`;
+      return `${lead} ${k} of them ${k === 1 ? 'was a kitchen ticket' : 'were kitchen tickets'} the kitchen has not seen. The rest were receipts or cash drawer opens.`;
+    },
+    title: 'Prints are failing',
     fix: 'Check the printer is on and on the network, then reprint from Back Office, Printers, Action required.',
   },
   print_stuck: {
@@ -287,7 +296,7 @@ export function evaluate(measured = {}) {
   }
 
   for (const r of measured.cardStranded || []) add('card_stranded', r.venue, r.count);
-  for (const r of measured.ticketsLost || []) add('ticket_lost', r.venue, r.count);
+  for (const r of measured.ticketsLost || []) add('ticket_lost', r.venue, r.count, r.kitchen != null ? { kitchen: r.kitchen } : undefined);
   for (const r of measured.printStuck || []) add('print_stuck', r.venue, r.count);
   for (const r of measured.ordersOpen || []) add('orders_open', r.venue, r.count);
   for (const r of measured.stockBacklog || []) add('stock_backlog', r.venue, r.count);
