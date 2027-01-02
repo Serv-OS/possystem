@@ -51,7 +51,7 @@ import { usableBinding, unifiFor, readClients, readNetDevices, readKnownHistory,
 import {
   DOCTOR_AGENT, diagnoseVenue, needsClients, networkDue, expiresAt, COOL_OFF_MS, STUCK_WINDOW_MS, HEARTBEAT_FRESH_MS,
   doctorAutonomyOf, healPlan, healRow, statusView, checkNowWait, AUTONOMY_WORDS,
-  healthWithJobs, needsHistory, printerState, stuckJobs,
+  healthWithJobs, needsHistory, printerState, stuckJobs, lastDoneAtAddress,
 } from '../_shared/deviceDoctor.js';
 import { itemsForLevel } from '../_shared/aiActions.js';
 
@@ -110,8 +110,9 @@ const groupBy = (rows: any[], key = 'location_id') => {
   return m;
 };
 
-// 5.12.358: each printer's latest done and latest failed print job (the truth about whether it
-// prints; printer_health is not written by the Sunmi print path). Two small reads per printer on
+// 5.12.358: each printer's latest printed job and latest job that GAVE UP (failed_permanent; a
+// 'failed' job is still retrying, often a busy printer) — the truth about whether it prints;
+// printer_health is not written by the Sunmi print path. Two small reads per printer on
 // the (location_id, printer_id, created_at) index. A failed read leaves that printer to its health row.
 const DONE_LOOKBACK_MS = 14 * 24 * 3600000;
 const FAILED_LOOKBACK_MS = 24 * 3600000;
@@ -121,24 +122,15 @@ async function readLastJobs(printers: any[]) {
   const out: Record<string, Record<string, { done: any; failed: any }>> = {};
   await Promise.all((printers ?? []).filter((p: any) => p?.id && p?.location_id).map(async (p: any) => {
     const [d, f] = await Promise.all([
-      ops.from('print_jobs').select(LAST_JOB_COLS).eq('location_id', p.location_id).eq('printer_id', p.id).eq('status', 'done')
+      ops.from('print_jobs').select(LAST_JOB_COLS).eq('location_id', p.location_id).eq('printer_id', p.id).in('status', ['done', 'printed'])
         .gte('created_at', new Date(nowMs - DONE_LOOKBACK_MS).toISOString()).order('created_at', { ascending: false }).limit(1),
-      ops.from('print_jobs').select(LAST_JOB_COLS).eq('location_id', p.location_id).eq('printer_id', p.id).in('status', ['failed', 'failed_permanent'])
+      ops.from('print_jobs').select(LAST_JOB_COLS).eq('location_id', p.location_id).eq('printer_id', p.id).eq('status', 'failed_permanent')
         .gte('created_at', new Date(nowMs - FAILED_LOOKBACK_MS).toISOString()).order('created_at', { ascending: false }).limit(1),
     ]);
     (out[String(p.location_id)] ||= {})[String(p.id)] = { done: d.error ? null : (d.data?.[0] ?? null), failed: f.error ? null : (f.data?.[0] ?? null) };
   }));
   return out;
 }
-
-const lastDoneMsOf = (lastJobs: Record<string, { done: any }> = {}) => {
-  const m: Record<string, number> = {};
-  for (const [id, j] of Object.entries(lastJobs)) {
-    const t = Date.parse(j?.done?.processed_at || j?.done?.created_at || '');
-    if (Number.isFinite(t)) m[id] = t;
-  }
-  return m;
-};
 
 // Everything the doctor reads for these venues, in one read per table.
 async function readAll(ids: string[]) {
@@ -174,7 +166,7 @@ async function readAll(ids: string[]) {
     trueHealth[loc] = healthWithJobs({ printers: printersBy[loc] || [], health: healthBy[loc] || [], lastJobs: lastJobs[loc] || {} });
   }
   return {
-    lastDone: Object.fromEntries(Object.entries(lastJobs).map(([loc, lj]) => [loc, lastDoneMsOf(lj)])),
+    lastDone: Object.fromEntries(Object.entries(lastJobs).map(([loc, lj]) => [loc, lastDoneAtAddress({ printers: printersBy[loc] || [], lastJobs: lj })])),
     printers: printersBy, health: trueHealth, jobs: groupBy(jobs.data ?? []),
     beats: groupBy(beats.data ?? []), binds: Object.fromEntries((binds.data ?? []).map((b: any) => [String(b.location_id), b])),
     state: Object.fromEntries((state.data ?? []).map((s: any) => [String(s.location_id), s])),

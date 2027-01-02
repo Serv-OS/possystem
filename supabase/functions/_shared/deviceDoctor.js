@@ -30,6 +30,8 @@ export const isDoctorKind = (k) => DOCTOR_KINDS.includes(String(k || ''));
 export const PROBLEM_WINDOW_MS = 3 * 60 * 60 * 1000;
 /** A MAC is learned only from a printer that printed in this window (and has not failed since). */
 export const LEARN_SUCCESS_WINDOW_MS = 24 * 60 * 60 * 1000;
+/** 5.12.358: the same, when the success was read from the print jobs (the network check runs every 30 minutes). */
+export const LEARN_FROM_JOBS_WINDOW_MS = 45 * 60 * 1000;
 /** Tickets that failed longer ago than this are not offered again (the food has long gone). */
 export const STUCK_WINDOW_MS = 4 * 60 * 60 * 1000;
 export const MAX_REPRINT = 30;
@@ -197,7 +199,10 @@ export function shouldLearnMac({ printer, health, nowMs = Date.now() }) {
   if (!isNetworkPrinter(printer) || normMac(printer?.mac)) return false;
   const lastOk = ms(health?.last_success_at);
   const lastErr = ms(health?.last_error_at);
-  if (lastOk == null || nowMs - lastOk > LEARN_SUCCESS_WINDOW_MS) return false;
+  // 5.12.358: a success read from the print jobs must be recent, so the device at the address now
+  // is the one that printed (overnight the printer can move and something else take its address).
+  const window = health?.success_from_jobs ? LEARN_FROM_JOBS_WINDOW_MS : LEARN_SUCCESS_WINDOW_MS;
+  if (lastOk == null || nowMs - lastOk > window) return false;
   return lastErr == null || lastOk >= lastErr;
 }
 
@@ -241,6 +246,7 @@ export function healthWithJobs({ printers = [], health = [], lastJobs = {} }) {
     if (jobsSaySomething) status = ok != null && (err == null || ok >= err) ? 'online' : (err != null ? 'offline' : status);
     out.push({
       ...(h || {}), printer_id: id, location_id: h?.location_id ?? p.location_id ?? null, status,
+      success_from_jobs: done != null && (hOk == null || done > hOk),
       last_success_at: ok != null ? new Date(ok).toISOString() : null,
       last_error_at: err != null ? new Date(err).toISOString() : null,
       last_error: errText || null,
@@ -259,6 +265,7 @@ export function knownClientOf(c) {
   if (!c) return null;
   const mac = normMac(c.mac);
   if (!mac) return null;
+  if (c.is_guest === true) return null;   // a guest phone that once held the address is never the printer
   const last = Number(c.last_seen);
   return {
     mac,
@@ -271,8 +278,9 @@ export function knownClientOf(c) {
 /**
  * A printer that went away before ServOS learned its hardware address: find it in UniFi's history.
  * It is the ONE known client that had the printer's address at or after its last good print.
- * Then, if UniFi sees that client connected at another address now, it is a move (a suggestion:
- * never healed by itself, the learned address is not stored until it prints there); if UniFi
+ * Guests are never candidates. Then, if UniFi sees that client connected at another address now,
+ * it is a move (a suggestion, never healed by itself; payload from_history, so a Yes does NOT store
+ * the address: it is learned the normal way once the printer prints at the new address); if UniFi
  * cannot see it now, the printer is off or off the network.
  *
  * @returns {{ kind: 'move', proposal } | { kind: 'gone', note } | null}
@@ -305,10 +313,22 @@ export function historyFinding({ printer, lastDoneMs, known, clients, printers =
       kind: 'printer.update_ip', target_key: printer.id,
       title: `${label} moved from ${printer.ip} to ${newIp}`,
       why: `UniFi saw it at ${printer.ip} when it last printed, and sees the same device at ${newIp} now. Yes updates the POS to the new address.`,
-      payload: { printer_id: printer.id, printer_name: label, old_ip: printer.ip, new_ip: newIp, mac, network_id: now[0].network_id || null },
+      payload: { printer_id: printer.id, printer_name: label, old_ip: printer.ip, new_ip: newIp, mac, network_id: now[0].network_id || null, from_history: true },
       ttlMs: WRITE_TTL_MS,
     },
   };
+}
+
+/** 5.12.358: the last good print of each printer AT ITS ADDRESS NOW (ms), from its latest done job. */
+export function lastDoneAtAddress({ printers = [], lastJobs = {} }) {
+  const m = {};
+  for (const p of printers || []) {
+    const d = p?.id ? lastJobs?.[p.id]?.done : null;
+    if (!d || (d.printer_ip && String(d.printer_ip) !== String(p.ip || ''))) continue;
+    const t = ms(d.processed_at) ?? ms(d.created_at);
+    if (t != null) m[p.id] = t;
+  }
+  return m;
 }
 
 /** Does this run need UniFi's client history? Only for a printer that is down with no learned address. */
@@ -685,7 +705,7 @@ export function doctorPayload(kind, p) {
   if (kind === 'printer.update_ip') {
     const mac = normMac(p.mac);
     if (!mac || !isIPv4(p.old_ip) || !isIPv4(p.new_ip) || p.old_ip === p.new_ip) return null;
-    return { printer_id: id, mac, old_ip: p.old_ip, new_ip: p.new_ip, network_id: p.network_id ? String(p.network_id) : null };
+    return { printer_id: id, mac, old_ip: p.old_ip, new_ip: p.new_ip, network_id: p.network_id ? String(p.network_id) : null, ...(p.from_history === true ? { from_history: true } : {}) };
   }
   if (kind === 'print.retry') {
     const ids = [...new Set((Array.isArray(p.job_ids) ? p.job_ids : []).map(String).filter((x) => UUIDISH.test(x)))].slice(0, MAX_REPRINT);

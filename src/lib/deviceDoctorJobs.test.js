@@ -189,3 +189,41 @@ test('an older watchdog-status without a kitchen count keeps the old words; the 
   assert.equal(f.key, 'ticket_lost:Corner Cafe');
   assert.match(read('supabase/functions/watchdog-status/index.ts'), /select\('location_id, job_type'\)/);
 });
+
+// ── review fixes ──────────────────────────────────────────────────────────────
+
+test('a Yes on a history move does not store the address or pin it in UniFi', () => {
+  const p = printer();
+  const f = dd.historyFinding({ printer: p, lastDoneMs, known: [known()], clients: [client()], printers: [p] });
+  assert.equal(f.proposal.payload.from_history, true);
+  assert.equal(dd.doctorPayload('printer.update_ip', f.proposal.payload).from_history, true);
+  assert.equal(dd.doctorPayload('printer.update_ip', { ...f.proposal.payload, from_history: undefined }).from_history, undefined);
+  const exec = read('supabase/functions/_shared/deviceDoctorExec.ts');
+  assert.match(exec, /if \(!pl\.from_history\) \{\s*await ops\.from\('device_doctor_printers'\)\.upsert/);
+  assert.match(exec, /api && !pl\.from_history && await suggest\(ops, item, fixedIpProposal/);
+});
+
+test('guests in UniFi history are never candidates', () => {
+  assert.equal(dd.knownClientOf({ mac: PMAC, last_ip: '192.168.0.50', last_seen: 1797000000, is_guest: true }), null);
+});
+
+test('the last good print only counts at the address the printer has now', () => {
+  const p = printer();
+  assert.deepEqual(dd.lastDoneAtAddress({ printers: [p], lastJobs: { 'prn-1': { done: { printer_ip: '192.168.0.99', processed_at: iso(HOUR) } } } }), {});
+  assert.deepEqual(dd.lastDoneAtAddress({ printers: [p], lastJobs: { 'prn-1': { done: { printer_ip: p.ip, processed_at: iso(HOUR) } } } }), { 'prn-1': NOW - HOUR });
+});
+
+test('a success read from the print jobs must be recent before an address is learned', () => {
+  const p = printer();
+  const [recent] = dd.healthWithJobs({ printers: [p], health: [], lastJobs: { 'prn-1': { done: { printer_ip: p.ip, processed_at: iso(20 * MIN) } } } });
+  assert.equal(recent.success_from_jobs, true);
+  assert.equal(dd.shouldLearnMac({ printer: p, health: recent, nowMs: NOW }), true);
+  const [overnight] = dd.healthWithJobs({ printers: [p], health: [], lastJobs: { 'prn-1': { done: { printer_ip: p.ip, processed_at: iso(8 * HOUR) } } } });
+  assert.equal(dd.shouldLearnMac({ printer: p, health: overnight, nowMs: NOW }), false);
+});
+
+test('only prints that gave up count as failures; printed rows count as prints', () => {
+  const src = read('supabase/functions/ai-device-doctor/index.ts');
+  assert.match(src, /\.in\('status', \['done', 'printed'\]\)/);
+  assert.match(src, /\.eq\('status', 'failed_permanent'\)\s*\.gte\('created_at', new Date\(nowMs - FAILED_LOOKBACK_MS\)/);
+});

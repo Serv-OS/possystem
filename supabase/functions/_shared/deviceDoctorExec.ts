@@ -84,7 +84,11 @@ export async function runDoctorAction(ops: any, item: any, opts: { timeZone?: st
       .eq('id', pl.printer_id).eq('location_id', loc).eq('ip', pl.old_ip).select('id, name, ip, port').maybeSingle();
     if (error) return fail(`The printer could not be updated: ${error.message}. Nothing was changed.`);
     if (!moved) return fail('Someone changed the printer at the same moment. Nothing was changed.', 'expired');
-    await ops.from('device_doctor_printers').upsert({ printer_id: pl.printer_id, location_id: loc, mac: pl.mac, learned_ip: pl.new_ip, learned_at: nowIso }, { onConflict: 'printer_id' });
+    // 5.12.358: a move found in UniFi's history is not stored as learned: the address is learned the
+    // normal way once the printer prints at the new address (a wrong match can never self heal later).
+    if (!pl.from_history) {
+      await ops.from('device_doctor_printers').upsert({ printer_id: pl.printer_id, location_id: loc, mac: pl.mac, learned_ip: pl.new_ip, learned_at: nowIso }, { onConflict: 'printer_id' });
+    }
 
     // Tickets still waiting for this printer go to the new address (the POS re-reads the printer
     // list when it changes, so new tickets do too).
@@ -107,7 +111,8 @@ export async function runDoctorAction(ops: any, item: any, opts: { timeZone?: st
         payload: { printer_id: pl.printer_id, printer_name: label, job_ids: stuck.map((j: any) => j.id), count: n, display: stuck.map((j: any) => jobLine(j, opts.timeZone)) },
       })) chained.push('print.retry');
     }
-    if (api && await suggest(ops, item, fixedIpProposal(moved, pl.mac, pl.new_ip, seen?.network_id || pl.network_id))) chained.push('unifi.fixed_ip');
+    // A history match is not pinned in UniFi yet: that is offered once it prints there and is learned.
+    if (api && !pl.from_history && await suggest(ops, item, fixedIpProposal(moved, pl.mac, pl.new_ip, seen?.network_id || pl.network_id))) chained.push('unifi.fixed_ip');
     return { status: 'done', result: { ok: true, old_ip: pl.old_ip, new_ip: pl.new_ip, suggested_next: chained } };
   }
 
