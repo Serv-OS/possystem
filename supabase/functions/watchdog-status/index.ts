@@ -95,7 +95,7 @@ Deno.serve(async (req) => {
     const [strandedRes, lostRes, stuckRes, openRes] = await Promise.all([
       realVenues(admin.from('terminal_jobs').select('location_id'))
         .in('status', ['charging', 'charging_unsent']).lt('created_at', ago(cardOlder)).limit(500),
-      realVenues(admin.from('print_jobs').select('location_id'))
+      realVenues(admin.from('print_jobs').select('location_id, job_type'))
         .eq('status', 'failed_permanent').gt('created_at', ago(lostWithin)).limit(500),
       realVenues(admin.from('print_jobs').select('location_id'))
         .in('status', ['pending', 'claimed']).lt('created_at', ago(printOlder)).limit(500),
@@ -236,7 +236,12 @@ Deno.serve(async (req) => {
       venuesKnown: names.size,
       demoVenuesSkipped: demoIds.length,
       cardStranded: byVenue(strandedRes.data as Row[]),
-      ticketsLost: byVenue(lostRes.data as Row[]),
+      // 5.12.358: how many of them were kitchen tickets (the rest are receipts, drawer kicks, labels).
+      ticketsLost: byVenue(lostRes.data as Row[]).map((v) => ({
+        ...v,
+        kitchen: ((lostRes.data ?? []) as Row[]).filter((r) => (names.get(String(r.location_id)) ?? 'an unnamed venue') === v.venue
+          && String((r as Record<string, unknown>).job_type || '') === 'kitchen').length,
+      })),
       printStuck: byVenue(stuckRes.data as Row[]),
       ordersOpen: byVenue(openRes.data as Row[]),
       stockBacklog: byVenue(stockBy((r) => r.pending_old)),

@@ -201,6 +201,122 @@ export function shouldLearnMac({ printer, health, nowMs = Date.now() }) {
   return lastErr == null || lastOk >= lastErr;
 }
 
+/**
+ * 5.12.358: printer_health is written only by the browser print path, so a printer that prints
+ * through the Sunmi POS can look as if it never printed (Doncaster: 1,710 prints, no success
+ * recorded), and then the doctor never learned its hardware address. The print jobs are the
+ * truth. Each printer's latest done job and latest failed job AT ITS ADDRESS NOW are folded into
+ * its health row (the newer of the two records wins for each time).
+ *
+ * @param lastJobs { [printer_id]: { done: job | null, failed: job | null } }
+ *   job: { printer_ip, processed_at, created_at, error_message?, error? }
+ * @returns printer_health rows (one per printer that has a row or a job)
+ */
+export function healthWithJobs({ printers = [], health = [], lastJobs = {} }) {
+  const byId = new Map((health || []).filter(Boolean).map((h) => [String(h.printer_id), h]));
+  const out = [];
+  const seen = new Set();
+  for (const p of printers || []) {
+    if (!p?.id) continue;
+    const id = String(p.id);
+    seen.add(id);
+    const h = byId.get(id) || null;
+    const lj = lastJobs?.[id] || {};
+    const atHere = (j) => j && (!j.printer_ip || String(j.printer_ip) === String(p.ip || ''));
+    const jobMs = (j) => ms(j?.processed_at) ?? ms(j?.created_at);
+    const done = atHere(lj.done) ? jobMs(lj.done) : null;
+    const failed = atHere(lj.failed) ? jobMs(lj.failed) : null;
+    if (!h && done == null && failed == null) continue;
+    const hOk = ms(h?.last_success_at);
+    const hErr = ms(h?.last_error_at);
+    const okMs = Math.max(hOk ?? -Infinity, done ?? -Infinity);
+    const errMs = Math.max(hErr ?? -Infinity, failed ?? -Infinity);
+    const ok = Number.isFinite(okMs) ? okMs : null;
+    const err = Number.isFinite(errMs) ? errMs : null;
+    const errText = failed != null && (hErr == null || failed > hErr)
+      ? String(lj.failed.error_message || lj.failed.error || '')
+      : String(h?.last_error || '');
+    const jobsSaySomething = done != null || failed != null;
+    let status = h?.status ?? null;
+    if (jobsSaySomething) status = ok != null && (err == null || ok >= err) ? 'online' : (err != null ? 'offline' : status);
+    out.push({
+      ...(h || {}), printer_id: id, location_id: h?.location_id ?? p.location_id ?? null, status,
+      last_success_at: ok != null ? new Date(ok).toISOString() : null,
+      last_error_at: err != null ? new Date(err).toISOString() : null,
+      last_error: errText || null,
+    });
+  }
+  for (const h of health || []) if (h && !seen.has(String(h.printer_id))) out.push(h);
+  return out;
+}
+
+/** How far back UniFi's client history is asked for (hours), and how near the last print it must be. */
+export const HISTORY_HOURS = 14 * 24;
+export const HISTORY_SLACK_MS = 10 * 60 * 1000;
+
+/** A known client from UniFi's history (stat/alluser) as the doctor uses it. */
+export function knownClientOf(c) {
+  if (!c) return null;
+  const mac = normMac(c.mac);
+  if (!mac) return null;
+  const last = Number(c.last_seen);
+  return {
+    mac,
+    last_ip: isIPv4(c.last_ip) ? String(c.last_ip) : null,
+    last_seen_ms: Number.isFinite(last) && last > 0 ? last * 1000 : null,
+    name: String(c.name || c.hostname || '').slice(0, 60),
+  };
+}
+
+/**
+ * A printer that went away before ServOS learned its hardware address: find it in UniFi's history.
+ * It is the ONE known client that had the printer's address at or after its last good print.
+ * Then, if UniFi sees that client connected at another address now, it is a move (a suggestion:
+ * never healed by itself, the learned address is not stored until it prints there); if UniFi
+ * cannot see it now, the printer is off or off the network.
+ *
+ * @returns {{ kind: 'move', proposal } | { kind: 'gone', note } | null}
+ */
+export function historyFinding({ printer, lastDoneMs, known, clients, printers = [], tz = 'Europe/London' }) {
+  if (!printer || !isNetworkPrinter(printer) || normMac(printer.mac)) return null;
+  if (!Array.isArray(known) || !Array.isArray(clients) || lastDoneMs == null) return null;
+  const label = printerLabel(printer.name);
+  const hits = known.filter((k) => k && k.last_ip === printer.ip && k.last_seen_ms != null && k.last_seen_ms >= lastDoneMs - HISTORY_SLACK_MS);
+  const macs = [...new Set(hits.map((k) => k.mac))];
+  if (macs.length !== 1) return null;
+  const mac = macs[0];
+  const now = clients.filter((c) => c && c.mac === mac);
+  const ips = [...new Set(now.map((c) => c.ip || ''))];
+  if (!now.length) {
+    const last = hits.reduce((m, k) => Math.max(m, k.last_seen_ms || 0), 0);
+    return {
+      kind: 'gone',
+      note: note(`printer:${printer.id}`, `${label} is off or not on the network`,
+        `UniFi last saw it${last ? ` at ${clockText(new Date(last).toISOString(), tz)}` : ''}. Check its power, and its network cable or WiFi, then print a test page.`),
+    };
+  }
+  if (ips.length !== 1 || !isIPv4(ips[0]) || ips[0] === printer.ip) return null;
+  const newIp = ips[0];
+  if (clients.filter((c) => c && c.ip === newIp).length !== 1) return null;
+  if ((printers || []).some((x) => x && String(x.id) !== String(printer.id) && String(x.ip || '') === newIp)) return null;
+  return {
+    kind: 'move',
+    proposal: {
+      kind: 'printer.update_ip', target_key: printer.id,
+      title: `${label} moved from ${printer.ip} to ${newIp}`,
+      why: `UniFi saw it at ${printer.ip} when it last printed, and sees the same device at ${newIp} now. Yes updates the POS to the new address.`,
+      payload: { printer_id: printer.id, printer_name: label, old_ip: printer.ip, new_ip: newIp, mac, network_id: now[0].network_id || null },
+      ttlMs: WRITE_TTL_MS,
+    },
+  };
+}
+
+/** Does this run need UniFi's client history? Only for a printer that is down with no learned address. */
+export function needsHistory({ printers = [], states = {}, lastDone = {} }) {
+  return (printers || []).some((p) => p && isNetworkPrinter(p) && !normMac(p.mac)
+    && states[p.id]?.state === 'down' && lastDone[p.id] != null);
+}
+
 // ── UniFi (classic API) ──────────────────────────────────────────────────────────────────────
 
 /**
@@ -310,6 +426,7 @@ const keyOf = (kind, target) => `${kind}|${target}`;
  * @param a.staleSince   { device_id: iso } first seen on an old version (kept in device_doctor_state)
  * @param a.pending      ai_actions waiting at this venue from this agent
  * @param a.recent       ai_actions from this agent answered or closed in the cool off window
+ * @param a.history      5.12.358 { known: knownClientOf[] | null (UniFi history, read only when needed), lastDone: { printer_id: ms } }
  * @returns {{ proposals, clears: { id, why }[], learn: { printer_id, mac, ip }[], staleSince, summary }}
  */
 export function diagnoseVenue(a) {
@@ -366,9 +483,13 @@ export function diagnoseVenue(a) {
         found.push(note(`printer:${p.id}`, `${label} is not answering at ${p.ip || 'its address'}`,
           'Check its power and its network cable. If it has a new address, print its self test page (hold FEED while switching it on) and fix the address in Back Office, Printers.'));
       }
-      // mac unknown with UniFi read: the same plain note (ServOS cannot look for it by hardware address yet).
+      // mac unknown with UniFi read: 5.12.358 look in UniFi's history for the device that had its
+      // address when it last printed; else the plain note.
       if (!mac && clients) {
-        found.push(note(`printer:${p.id}`, `${label} is not answering at ${p.ip || 'its address'}`,
+        const hist = historyFinding({ printer: p, lastDoneMs: a.history?.lastDone?.[p.id] ?? null, known: a.history?.known ?? null, clients, printers, tz });
+        if (hist?.kind === 'move') found.push(hist.proposal);
+        else if (hist?.kind === 'gone') found.push(hist.note);
+        else found.push(note(`printer:${p.id}`, `${label} is not answering at ${p.ip || 'its address'}`,
           'Check its power and its network cable. ServOS has not learned its hardware address yet, so it cannot look for it in UniFi.'));
       }
     }
